@@ -8,7 +8,7 @@
 
 :root {
   --cinema-camera-perspective: 1600px;
-  --cinema-screen-tilt-y: 11deg;
+  --cinema-screen-tilt-y: 8deg;
   --cinema-screen-tilt-x: 1.5deg;
   --cinema-screen-width: min(68vw, 1150px);
   --cinema-beam-color-core: rgba(255, 248, 220, 0.45);
@@ -135,36 +135,37 @@
         opacity: 0.98;
       }
 
-      // Pared lateral derecha con arquitectura Art Deco sutil en fuga
+      // Pared lateral derecha con arquitectura Art Deco en fuga (caoba/burdeos)
       .theater-wall-right {
         position: absolute;
         top: 0;
         right: 0;
         width: 38vw;
         height: 100vh;
-        background: linear-gradient(90deg, transparent 0%, #0a0806 20%, #140f0b 60%, #0e0a07 100%);
+        background: linear-gradient(90deg, transparent 0%, #100708 18%, #1b0b0c 58%, #120708 100%);
         box-shadow: inset 30px 0 60px rgba(0, 0, 0, 0.9);
         z-index: 2;
-        opacity: 0.75;
+        opacity: 0.85;
 
-        // Pilastras verticales acanaladas muy sutiles
+        // Pilastras verticales acanaladas con filetes dorados Art Deco
         .wall-pilasters {
           position: absolute;
           inset: 0;
           background: repeating-linear-gradient(
             90deg,
             transparent 0px,
-            transparent 90px,
-            rgba(212, 175, 55, 0.08) 91px,
-            #1e1610 92px,
-            #130e09 104px,
-            rgba(5, 4, 3, 0.8) 108px,
-            transparent 112px
+            transparent 88px,
+            rgba(201, 169, 98, 0.14) 89px,
+            #261113 91px,
+            #170a0b 103px,
+            rgba(201, 169, 98, 0.08) 105px,
+            rgba(5, 4, 3, 0.85) 109px,
+            transparent 114px
           );
-          opacity: 0.85;
+          opacity: 0.9;
         }
 
-        // Molduras horizontales (friso y dado rail)
+        // Molduras horizontales (friso y dado rail con acento dorado)
         .wall-boiserie {
           position: absolute;
           inset: 0;
@@ -172,44 +173,69 @@
             linear-gradient(
               180deg,
               transparent 0%,
-              transparent 28%,
-              rgba(212, 175, 55, 0.12) 28.5%,
-              #22170f 29%,
+              transparent 27.5%,
+              rgba(201, 169, 98, 0.2) 28%,
+              #2a1214 28.8%,
+              rgba(201, 169, 98, 0.12) 29.3%,
               transparent 30%
             ),
             linear-gradient(
               180deg,
               transparent 0%,
-              transparent 72%,
-              rgba(212, 175, 55, 0.1) 72.5%,
-              #22170f 73%,
+              transparent 71.5%,
+              rgba(201, 169, 98, 0.18) 72%,
+              #2a1214 72.8%,
+              rgba(201, 169, 98, 0.1) 73.3%,
               transparent 74%
             );
         }
 
-        // Aplique vintage con halo cálido amortiguado
+        // Aplique Art Deco escalonado con halo ámbar cálido
         .theater-sconce {
           position: absolute;
           top: 38%;
-          left: 45%;
+          left: 48%;
           z-index: 3;
 
+          &.theater-sconce-far {
+            top: 41%;
+            left: 18%;
+            transform: scale(0.75);
+            opacity: 0.75;
+          }
+
           .sconce-fixture {
-            width: 12px;
-            height: 28px;
-            background: linear-gradient(135deg, #c2a652 0%, #7d601b 60%, #3e2f0d 100%);
-            border-radius: 2px;
-            box-shadow: 0 0 10px rgba(212, 175, 55, 0.4);
+            position: relative;
+            width: 14px;
+            height: 30px;
+            background: linear-gradient(135deg, #d8bc6e 0%, #9a7b2d 55%, #3e2f0d 100%);
+            border: 1px solid rgba(255, 232, 165, 0.4);
+            box-shadow:
+              0 0 14px rgba(212, 175, 55, 0.45),
+              inset 0 2px 4px rgba(255, 245, 210, 0.35);
 
             &::before {
-              content: "◆";
+              content: "";
               position: absolute;
-              top: -9px;
+              top: -8px;
               left: 50%;
               transform: translateX(-50%);
-              color: #dfc87a;
-              font-size: 0.6rem;
-              opacity: 0.8;
+              width: 22px;
+              height: 8px;
+              background: linear-gradient(180deg, #ffe7a3 0%, #c9a962 100%);
+              clip-path: polygon(15% 100%, 0% 0%, 100% 0%, 85% 100%);
+            }
+
+            &::after {
+              content: "";
+              position: absolute;
+              bottom: -7px;
+              left: 50%;
+              transform: translateX(-50%);
+              width: 8px;
+              height: 7px;
+              background: #7a5f1d;
+              clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
             }
           }
 
@@ -218,18 +244,75 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 220px;
-            height: 300px;
+            width: 240px;
+            height: 320px;
             background: radial-gradient(
               ellipse at center,
-              rgba(255, 220, 130, 0.14) 0%,
-              rgba(212, 175, 55, 0.05) 35%,
+              rgba(255, 215, 120, 0.16) 0%,
+              rgba(212, 175, 55, 0.06) 35%,
               rgba(212, 175, 55, 0.015) 60%,
               transparent 80%
             );
             pointer-events: none;
           }
         }
+      }
+
+      // Telones laterales de terciopelo carmesí plisado
+      .theater-curtain {
+        position: absolute;
+        top: var(--nav-height);
+        bottom: 0;
+        pointer-events: none;
+        z-index: 3;
+        background: repeating-linear-gradient(
+          90deg,
+          #1d0407 0px,
+          #420c13 14px,
+          #59111b 22px,
+          #240509 34px,
+          #120204 42px
+        );
+      }
+
+      .theater-curtain-left {
+        left: 0;
+        width: clamp(28px, 3.8vw, 64px);
+        box-shadow:
+          inset -16px 0 28px rgba(0, 0, 0, 0.88),
+          8px 0 24px rgba(0, 0, 0, 0.75);
+        border-right: 1px solid rgba(201, 169, 98, 0.25);
+      }
+
+      .theater-curtain-right {
+        right: 0;
+        width: clamp(44px, 6vw, 96px);
+        box-shadow:
+          inset 22px 0 36px rgba(0, 0, 0, 0.9),
+          -10px 0 28px rgba(0, 0, 0, 0.75);
+        border-left: 1px solid rgba(201, 169, 98, 0.2);
+      }
+
+      // Bambalina superior de terciopelo con ribete dorado Art Deco
+      .theater-valance {
+        position: absolute;
+        top: var(--nav-height);
+        left: 0;
+        right: 0;
+        height: 22px;
+        z-index: 4;
+        background:
+          linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 45%, rgba(0, 0, 0, 0.65) 100%),
+          repeating-linear-gradient(
+            90deg,
+            #1d0407 0px,
+            #420c13 14px,
+            #59111b 22px,
+            #240509 34px,
+            #120204 42px
+          );
+        border-bottom: 2px solid rgba(201, 169, 98, 0.55);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
       }
 
       // Cabina de proyección sutil en la esquina superior derecha
@@ -265,37 +348,46 @@
         }
       }
 
-      // Friso superior de la sala (crown moulding)
+      // Friso superior de la sala (crown moulding Art Deco escalonado)
       .theater-crown-moulding {
         position: absolute;
         top: 0;
         left: 0;
         right: 0;
-        height: 8px;
-        background: linear-gradient(
-          180deg,
-          #1a130c 0%,
-          rgba(212, 175, 55, 0.25) 50%,
-          transparent 100%
-        );
-        opacity: 0.7;
+        height: 14px;
+        background:
+          repeating-linear-gradient(
+            90deg,
+            rgba(201, 169, 98, 0.18) 0px,
+            rgba(201, 169, 98, 0.18) 12px,
+            transparent 12px,
+            transparent 24px
+          ),
+          linear-gradient(180deg, #1a100c 0%, rgba(201, 169, 98, 0.3) 65%, transparent 100%);
+        opacity: 0.8;
         z-index: 3;
       }
 
-      // Base del proscenio bajo la pantalla
+      // Base del proscenio bajo la pantalla con candilejas cálidas
       .theater-stage-apron {
         position: absolute;
         bottom: 0;
         left: 0;
-        width: 70vw;
-        height: 48px;
-        background: linear-gradient(
-          180deg,
-          transparent 0%,
-          rgba(18, 14, 10, 0.5) 40%,
-          #090705 100%
-        );
-        border-top: 1px solid rgba(212, 175, 55, 0.12);
+        width: 72vw;
+        height: 54px;
+        background:
+          repeating-radial-gradient(
+            circle at 50% 0,
+            rgba(255, 220, 140, 0.12) 0,
+            rgba(255, 220, 140, 0.04) 14px,
+            transparent 28px
+          ),
+          linear-gradient(180deg, transparent 0%, rgba(24, 12, 10, 0.6) 35%, #090505 100%);
+        background-size:
+          96px 28px,
+          100% 100%;
+        background-repeat: repeat-x, no-repeat;
+        border-top: 2px solid rgba(201, 169, 98, 0.35);
         z-index: 2;
 
         .apron-screen-reflection {
@@ -303,14 +395,43 @@
           top: 0;
           left: 15%;
           right: 25%;
-          height: 12px;
+          height: 14px;
           background: radial-gradient(
             ellipse at 50% 0%,
-            rgba(255, 235, 175, 0.1) 0%,
-            rgba(255, 235, 175, 0.03) 50%,
+            rgba(255, 235, 175, 0.14) 0%,
+            rgba(255, 235, 175, 0.04) 50%,
             transparent 85%
           );
         }
+      }
+
+      // Siluetas de butacas de cine de época en primer plano
+      .theater-seats {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 54px;
+        z-index: 4;
+        pointer-events: none;
+        background:
+          radial-gradient(
+            ellipse 24px 30px at 28px 54px,
+            #070203 94%,
+            rgba(201, 169, 98, 0.14) 97%,
+            transparent 100%
+          ),
+          radial-gradient(
+            ellipse 22px 24px at 56px 54px,
+            #0d0405 94%,
+            rgba(255, 225, 155, 0.08) 97%,
+            transparent 100%
+          );
+        background-size:
+          56px 54px,
+          56px 54px;
+        background-repeat: repeat-x;
+        opacity: 0.92;
       }
 
       // Matices tenues de profundidad espacial
@@ -374,16 +495,17 @@
     height: min(84vh, 880px);
     position: relative;
     background: #0f0d0b;
-    border: 10px solid #171411;
-    border-right: 12px solid #33271c; // El marco derecho recibe luz rasante del proyector
-    border-radius: 6px;
+    border: 10px solid #14100d;
+    border-right: 12px solid #382a1c; // El marco derecho recibe luz rasante del proyector
+    border-radius: 2px;
     box-shadow:
       0 20px 70px rgba(0, 0, 0, 0.95),
       25px 0 55px rgba(255, 230, 150, 0.38),
       // Reflejo del haz golpeando la pantalla
       0 0 45px rgba(212, 175, 55, 0.22),
       inset 0 0 25px rgba(0, 0, 0, 0.85);
-    outline: 1px solid rgba(212, 175, 55, 0.4);
+    outline: 2px solid rgba(201, 169, 98, 0.5);
+    outline-offset: -4px;
     transform: rotateY(var(--cinema-screen-tilt-y)) rotateX(var(--cinema-screen-tilt-x));
     transform-origin: left center;
     transition:
@@ -665,11 +787,97 @@
     // Asegurar que las secciones se vean impecables dentro de la pantalla proyectada
     section {
       min-height: 100%;
-      padding-block: 2.5rem;
+      padding-block: 1.75rem 2rem;
+    }
+
+    .container {
+      padding-inline: clamp(1.25rem, 2.5vw, 2.25rem);
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+      margin-block-end: 0.75rem;
+    }
+
+    .divider-deco.mb-6 {
+      margin-block-end: 1.5rem;
+    }
+
+    .divider-deco.mb-4 {
+      margin-block-end: 1rem;
     }
 
     .hero-section {
       min-height: calc(84vh - 60px);
+    }
+  }
+
+  // Centrado vertical para slides compactos en pantalla proyectada
+  [data-view-mode="cinema"] :is(app-about, app-education, app-contact).cinema-slide section {
+    display: flex;
+    align-items: center;
+  }
+
+  [data-view-mode="cinema"] app-about.cinema-slide {
+    .about-card {
+      padding: 1.75rem 2rem;
+    }
+
+    .about-content {
+      gap: 1.75rem;
+      align-items: center;
+    }
+  }
+
+  [data-view-mode="cinema"] app-experience.cinema-slide {
+    .film-strip {
+      padding: 1.25rem 2.75rem;
+    }
+
+    .frame-card {
+      padding: 1.15rem 1.35rem;
+    }
+  }
+
+  [data-view-mode="cinema"] app-skills.cinema-slide {
+    .skills-group {
+      margin-block-end: 1.75rem;
+    }
+
+    .skills-group-headliners {
+      margin-block-end: 2rem;
+
+      .skill-marquee.headliner {
+        padding: 1rem 1rem 1.75rem;
+      }
+    }
+
+    .skills-subtitle {
+      margin-block-end: 1.1rem;
+    }
+  }
+
+  [data-view-mode="cinema"] app-projects.cinema-slide {
+    .grid {
+      gap: 1.25rem;
+    }
+
+    .project-card {
+      padding: 1.25rem;
+    }
+
+    .project-links {
+      margin-block: 1rem;
+    }
+  }
+
+  [data-view-mode="cinema"] app-certifications.cinema-slide {
+    .certs-list {
+      gap: 0.9rem;
+    }
+
+    .cert-item {
+      padding: 0.9rem 1rem;
     }
   }
 
@@ -681,7 +889,7 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 2.5rem 2rem;
+      padding: 1.25rem 1.5rem;
       background: radial-gradient(
         ellipse at center,
         rgba(248, 236, 218, 0.98) 0%,
@@ -693,9 +901,9 @@
 
     // Marco ornamental de apertura cinematográfica
     .hero-content {
-      max-width: 680px;
+      max-width: 780px;
       width: 100%;
-      padding: 3rem 2.5rem;
+      padding: 1.75rem 2rem;
       border: 3px solid var(--color-gold);
       outline: 1px dashed rgba(212, 175, 55, 0.7);
       outline-offset: -10px;
@@ -727,7 +935,7 @@
 
     // Sello de producción / Estudio de cine de época
     .film-badge {
-      margin-bottom: 1.25rem;
+      margin-bottom: 0.75rem;
       display: inline-flex;
       flex-direction: column;
       align-items: center;
@@ -755,10 +963,10 @@
 
     // Título principal: El Nombre como Protagonista en Pantalla
     .hero-title {
-      font-size: clamp(3rem, 5.5vw, 4.4rem);
+      font-size: clamp(2.1rem, 3.6vw, 3.1rem);
       line-height: 1.1;
-      margin-bottom: 1.25rem;
-      letter-spacing: 0.18em;
+      margin-bottom: 0.75rem;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       text-shadow:
         2px 2px 0px rgba(212, 175, 55, 0.4),
@@ -778,21 +986,21 @@
     // Subtítulo: Papel estelar / Ocupación
     .hero-subtitle {
       font-family: var(--font-display);
-      font-size: 1.1rem;
+      font-size: 1rem;
       letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--color-text);
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.45rem;
       font-weight: 600;
     }
 
     .hero-location {
       font-family: var(--font-body);
-      font-size: 0.95rem;
+      font-size: 0.85rem;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--color-text-muted);
-      margin-bottom: 1.75rem;
+      margin-bottom: 1.1rem;
 
       .location-icon {
         margin-right: 0.3rem;
@@ -801,15 +1009,19 @@
 
     // Botones con estilo billete de cine / programa de mano
     .hero-actions {
+      margin-top: 1rem;
       display: flex;
-      gap: 1rem;
+      gap: 0.65rem;
       justify-content: center;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
 
       .btn-deco {
-        padding: 0.6rem 1.4rem;
-        font-size: 0.78rem;
-        letter-spacing: 0.16em;
+        min-width: auto;
+        min-height: 40px;
+        padding: 0.5rem 1.05rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.14em;
+        white-space: nowrap;
         border: 2px solid var(--color-gold);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 
@@ -827,12 +1039,18 @@
       bottom: auto;
       left: auto;
       transform: none;
-      margin-top: 1.5rem;
+      margin-top: 0.85rem;
       font-family: var(--font-display);
       font-size: 0.7rem;
       letter-spacing: 0.3em;
       color: var(--color-gold-dark);
       opacity: 0.85;
+
+      .camera-focus {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 0.25rem;
+      }
 
       span {
         display: block;

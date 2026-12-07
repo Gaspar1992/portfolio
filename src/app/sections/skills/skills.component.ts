@@ -125,6 +125,7 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
                   [attr.aria-label]="skill.name + ' — ' + skill.count + ' positions, ' + skill.totalYears + ' years'"
                   data-testid="skill-item-headliner">
                   <span class="skill-name">{{ skill.name }}</span>
+                  <span class="skill-meta">{{ skill.totalYears }}+ yrs · {{ skill.count }} {{ skill.count === 1 ? 'role' : 'roles' }}</span>
                 </li>
               }
             </ul>
@@ -143,6 +144,9 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
               @for (skill of expertSkills(); track skill.name) {
                 <li class="skill-item skill-marquee" [attr.aria-label]="skill.name" data-testid="skill-item-expert">
                   <span class="skill-name">{{ skill.name }}</span>
+                  @if (skill.totalYears > 0) {
+                    <span class="skill-years">{{ skill.totalYears }}y</span>
+                  }
                 </li>
               }
             </ul>
@@ -214,9 +218,20 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
       );
     }
 
-    /* Starring (Expert) differentiation */
+    /* Starring (Expert) — Compact Plaques */
     .skills-group-expert {
+      .skills-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem;
+      }
+
       .skill-marquee {
+        padding: 0.6rem 1.1rem;
+        min-height: auto;
+        flex-direction: row;
+        gap: 0.45rem;
         background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
         box-shadow: inset 0 0 15px color-mix(in srgb, var(--color-gold), transparent 95%);
         
@@ -230,18 +245,40 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
           box-shadow: 0 10px 25px color-mix(in srgb, var(--color-gold), transparent 85%);
         }
       }
+
+      .skill-years {
+        font-family: var(--font-display);
+        font-size: 0.7rem;
+        color: var(--color-gold-text);
+        letter-spacing: 0.05em;
+        z-index: 1;
+      }
     }
 
-    /* Also Featuring (Additional) - More subtle */
+    /* Also Featuring (Additional) — Compact Credit-Roll Pills */
     .skills-group-additional {
       opacity: 0.9;
+
+      .skills-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+      }
       
       .skill-marquee {
+        padding: 0.4rem 0.85rem;
+        min-height: auto;
         background: transparent;
         border-color: color-mix(in srgb, var(--color-gold), transparent 40%);
+
+        &::before {
+          display: none;
+        }
         
         .skill-name {
           color: var(--color-text-muted);
+          font-size: 0.78rem;
           font-weight: 500;
         }
       }
@@ -249,10 +286,10 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
 
     /* Podio — Leading Roles (top 3) */
     .skills-group-headliners {
-      margin-block-end: 5rem;
+      margin-block-end: 3rem;
 
       .skills-subtitle {
-        color: var(--color-gold);
+        color: var(--color-gold-text);
         font-size: 0.9rem;
         letter-spacing: 0.45em;
       }
@@ -263,14 +300,27 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
 
       .skills-grid {
         grid-template-columns: repeat(3, 1fr);
-        gap: 2.5rem;
+        gap: 1.5rem;
         max-width: 1000px;
         margin-inline: auto;
 
         @container section-container (max-width: 720px) {
           grid-template-columns: 1fr;
-          gap: 1.5rem;
+          gap: 1.25rem;
         }
+      }
+
+      .skill-marquee.headliner {
+        padding-block-end: 2rem;
+      }
+
+      .skill-meta {
+        font-family: var(--font-body);
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        color: var(--color-bronze-on-dark);
+        margin-block-start: 0.35rem;
+        z-index: 1;
       }
     }
     `,

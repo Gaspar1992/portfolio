@@ -34,7 +34,7 @@ import { ProfileService } from '@core';
                     @if (cert.expirationDate) {
                       — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
                     } @else {
-                      <span class="cert-valid">— Valid indefinitely</span>
+                      <span class="cert-valid"> — Valid indefinitely</span>
                     }
                   </span>
                 </div>
@@ -60,22 +60,24 @@ import { ProfileService } from '@core';
   styles: [
     `
     .certs-list {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-      max-width: 600px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      max-width: 960px;
       margin: 0 auto;
     }
 
     .cert-item {
       display: flex;
-      align-items: center;
-      gap: 1.5rem;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.15rem 1.25rem;
+      height: 100%;
     }
 
     .cert-medallion {
-      width: 70px;
-      height: 70px;
+      width: 54px;
+      height: 54px;
       position: relative;
       display: flex;
       align-items: center;
@@ -110,10 +112,15 @@ import { ProfileService } from '@core';
       z-index: 1;
       color: var(--color-gold-light);
       font-family: var(--font-display);
-      font-size: 0.75rem;
+      font-size: 0.65rem;
       font-weight: 700;
       letter-spacing: 0.05em;
       text-shadow: 0 0 10px rgba(180, 140, 60, 0.4);
+    }
+
+    .cert-info {
+      min-width: 0;
+      flex: 1;
     }
 
     .cert-info h3 {
@@ -150,9 +157,23 @@ import { ProfileService } from '@core';
       color: var(--color-gold-text);
     }
 
+    .cert-link {
+      display: inline-block;
+      margin-block-start: 0.4rem;
+      font-family: var(--font-display);
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+    }
+
     @container section-container (max-width: 720px) {
+      .certs-list {
+        grid-template-columns: 1fr;
+      }
       .cert-item {
         flex-direction: column;
+        align-items: center;
         text-align: center;
       }
     }
