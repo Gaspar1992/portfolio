@@ -39,13 +39,14 @@
 }
 
 .keyboard-shortcuts {
+  color-scheme: dark;
   background: var(--color-black);
   border: 2px solid var(--color-gold);
   border-radius: 0;
   padding: 1.25rem;
   font-family: var(--font-body);
   font-size: 0.85rem;
-  color: var(--color-on-dark);
+  color: var(--ink-primary);
   opacity: 0;
   transform: translateX(20px);
   transition:

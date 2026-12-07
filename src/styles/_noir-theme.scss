@@ -1,34 +1,13 @@
 // ==============================================================================
 // FILM NOIR THEME (Midnight Screening)
-// Orthogonal Art Deco dark palette for both Cinema and Classic modes.
+// light-dark() handles all semantic tokens via color-scheme: dark.
+// Unlayered so it overrides both _cinema-stage and Angular component styles.
 // ==============================================================================
 
 [data-theme="noir"] {
   color-scheme: dark;
-  color: var(--color-text);
-
-  --color-cream: #111114;
-  --color-cream-dark: #1c1c22;
-  --color-cream-light: #18181f;
-  --color-white: #16161c;
-
-  --color-black: #0a0a0c;
-  --color-black-soft: #d6cbb8;
-
-  --color-gold: #c9a962;
-  --color-gold-dark: #d8bc78;
-  --color-gold-text: #e0c684;
-  --color-gold-light: #e7d29e;
-  --color-bronze: #b8a88a;
-  --color-bronze-on-dark: #c9b58e;
-
-  --color-text: #f0e8d8;
-  --color-text-light: #d6cbb8;
-  --color-text-muted: #a9a295;
-  --color-bg: var(--color-cream);
-  --color-card: var(--color-white);
-
-  scrollbar-color: var(--color-gold) #18181f;
+  color: var(--ink-primary);
+  scrollbar-color: var(--accent-gold) var(--surface-subtle);
 
   &.film-container .main-nav {
     background: rgba(14, 14, 18, 0.96);
@@ -37,23 +16,22 @@
     .nav-link,
     .noir-toggle,
     .view-mode-toggle {
-      color: var(--color-text);
+      color: var(--ink-primary);
 
       &:hover,
       &:focus,
       &.active,
       &[aria-current="location"] {
-        color: var(--color-gold-text);
+        color: var(--ink-accent);
       }
     }
 
-    .noir-toggle,
-    .view-mode-toggle {
-      &:hover,
-      &:focus-visible {
-        background: var(--color-gold);
-        color: var(--color-black);
-      }
+    .noir-toggle:hover,
+    .noir-toggle:focus-visible,
+    .view-mode-toggle:hover,
+    .view-mode-toggle:focus-visible {
+      background: var(--accent-gold);
+      color: var(--surface-inverse);
     }
   }
 
@@ -62,75 +40,54 @@
   }
 
   .btn-deco {
-    color: var(--color-text);
+    color: var(--ink-primary);
 
     &:hover,
-    &:focus-visible {
-      background: var(--color-gold);
-      color: var(--color-black);
-    }
-
+    &:focus-visible,
     &.btn-gold {
-      color: var(--color-black);
+      color: var(--surface-inverse);
     }
 
     &.btn-dark {
-      background: var(--color-cream-dark);
-      color: var(--color-text);
-      border-color: var(--color-gold);
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+      border-color: var(--accent-gold);
 
       &:hover,
       &:focus-visible {
-        background: var(--color-gold);
-        color: var(--color-black);
+        background: var(--accent-gold);
+        color: var(--surface-inverse);
       }
     }
   }
 
   .tag-deco {
-    background: var(--color-cream-dark);
-    color: var(--color-text);
+    background: var(--surface-subtle);
+    color: var(--ink-primary);
     border-color: rgba(201, 169, 98, 0.45);
   }
 
   .project-type,
   .skill-marquee.headliner {
     background: #08080a;
-    border-color: var(--color-gold);
-  }
-
-  .skill-marquee .skill-name {
-    color: var(--color-text);
-  }
-
-  .contact-link:hover,
-  .contact-copy-btn:hover {
-    background: var(--color-cream-dark);
+    border-color: var(--accent-gold);
   }
 
   .portrait-frame {
-    border-color: var(--color-gold);
-    background: #0a0a0c;
+    border-color: var(--accent-gold);
+    background: var(--surface-inverse);
   }
 
   .portrait-image {
     filter: grayscale(85%) contrast(1.12);
   }
 
-  .frame-card {
-    background: var(--color-white);
-  }
-
-  .certs-archive-toggle:hover {
-    color: var(--color-black);
-  }
-
+  .certs-archive-toggle:hover,
   .diploma-card::after {
-    color: var(--color-black);
+    color: var(--surface-inverse);
   }
 }
 
-// Midnight Screening Cinema Palace overrides
 @media (min-width: 1024px) {
   [data-theme="noir"][data-view-mode="cinema"] {
     --cinema-beam-color-core: rgba(210, 224, 245, 0.34);

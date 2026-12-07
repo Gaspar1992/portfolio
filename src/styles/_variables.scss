@@ -1,92 +1,94 @@
-// Paleta de colores años 30 - Estilo Art Deco
-// ============================================
-// COLORES PRIMARIOS
-// ============================================
-:root {
-  // Fondos
-  --color-cream: #f5e6d3;
-  --color-cream-dark: #e8d5c0;
-  --color-cream-light: #fff8f0;
-  --color-white: #fafafa;
+@layer reset, tokens, base, components, stage, theme;
 
-  // Textos - Negros mejorados para contraste WCAG AA
-  --color-black: #0d0d0d;
-  --color-black-soft: #2a2a2a;
+// Paleta de colores años 30 - Estilo Art Deco (Sepia / Film Noir)
+@layer tokens {
+  :root {
+    color-scheme: light;
 
-  // Acentos - Dorados oscurecidos para mejor contraste
-  --color-gold: #9a7b2d;
-  --color-gold-dark: #7a5f1d;
-  --color-gold-text: #745814;
-  --color-gold-light: #c9a962;
-  --color-bronze: #6b5a3e;
-  --color-bronze-on-dark: #c9b58e;
-  --color-on-dark: #f5e6d3;
+    // Tier 1: Tokens semánticos adaptativos vía light-dark()
+    --surface-page: light-dark(#f5e6d3, #111114);
+    --surface-subtle: light-dark(#e8d5c0, #1c1c22);
+    --surface-elevated: light-dark(#fff8f0, #18181f);
+    --surface-card: light-dark(#fafafa, #16161c);
+    --surface-inverse: #0a0a0c;
 
-  // Alias semánticos
-  --color-accent: var(--color-gold);
-  --color-text: var(--color-black);
-  --color-text-light: var(--color-black-soft);
-  --color-text-muted: #5c5c5c;
-  --color-bg: var(--color-cream);
-  --color-card: var(--color-white);
+    --ink-primary: light-dark(#0d0d0d, #f0e8d8);
+    --ink-secondary: light-dark(#2a2a2a, #d6cbb8);
+    --ink-muted: light-dark(#5c5c5c, #a9a295);
+    --ink-accent: light-dark(#745814, #e0c684);
+    --ink-bronze: light-dark(#6b5a3e, #b8a88a);
 
-  // Estados
-  --color-success: #2d5a3d;
-  --color-warning: #8b6914;
-  --color-error: #8b1a1a;
+    --accent-gold: light-dark(#9a7b2d, #c9a962);
+    --accent-gold-strong: light-dark(#7a5f1d, #d8bc78);
+    --accent-gold-soft: light-dark(#c9a962, #e7d29e);
 
-  // ============================================
-  // TIPOGRAFÍA
-  // ============================================
-  --font-display: "Cinzel", "Playfair Display", serif;
-  --font-heading: "Playfair Display", serif;
-  --font-body: "Libre Baskerville", Georgia, serif;
+    // Tier 2: Alias de compatibilidad
+    --color-cream: var(--surface-page);
+    --color-cream-dark: var(--surface-subtle);
+    --color-cream-light: var(--surface-elevated);
+    --color-white: var(--surface-card);
+    --color-black: var(--surface-inverse);
+    --color-black-soft: var(--ink-secondary);
 
-  // ============================================
-  // ESPACIADO
-  // ============================================
-  --spacing-xs: 0.25rem;
-  --spacing-sm: 0.5rem;
-  --spacing-md: 1rem;
-  --spacing-lg: 2rem;
-  --spacing-xl: 3rem;
-  --spacing-xxl: 4rem;
+    --color-gold: var(--accent-gold);
+    --color-gold-dark: var(--accent-gold-strong);
+    --color-gold-text: var(--ink-accent);
+    --color-gold-light: var(--accent-gold-soft);
+    --color-bronze: var(--ink-bronze);
+    --color-bronze-on-dark: #c9b58e;
+    --color-on-dark: #f5e6d3;
 
-  // ============================================
-  // BORDES Y SOMBRAS
-  // ============================================
-  --border-width-thin: 1px;
-  --border-width-thick: 2px;
-  --border-radius: 0;
+    --color-accent: var(--accent-gold);
+    --color-text: var(--ink-primary);
+    --color-text-light: var(--ink-secondary);
+    --color-text-muted: var(--ink-muted);
+    --color-bg: var(--surface-page);
+    --color-card: var(--surface-card);
 
-  // Sombras suaves para profundidad sin oscurecer
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+    // Estados
+    --color-success: #2d5a3d;
+    --color-warning: #8b6914;
+    --color-error: #8b1a1a;
 
-  // ============================================
-  // TRANSICIONES
-  // ============================================
-  --transition-fast: 0.2s ease;
-  --transition-normal: 0.3s ease;
-  --transition-slow: 0.5s ease;
+    // Tipografía
+    --font-display: "Cinzel", "Playfair Display", serif;
+    --font-heading: "Playfair Display", serif;
+    --font-body: "Libre Baskerville", Georgia, serif;
 
-  // ============================================
-  // Z-INDEX
-  // ============================================
-  --z-grain: 990;
-  --z-vignette: 999;
-  --z-stripes: 998;
-  --z-dust: 997;
-  --z-flicker: 996;
-  --z-nav: 1000;
-  --z-skip-link: 10000;
+    // Espaciado
+    --spacing-xs: 0.25rem;
+    --spacing-sm: 0.5rem;
+    --spacing-md: 1rem;
+    --spacing-lg: 2rem;
+    --spacing-xl: 3rem;
+    --spacing-xxl: 4rem;
 
-  // ============================================
-  // NAVEGACIÓN
-  // ============================================
-  --nav-height: 64px;
-  --nav-height-mobile: 56px;
+    // Bordes y sombras
+    --border-width-thin: 1px;
+    --border-width-thick: 2px;
+    --border-radius: 0;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+
+    // Transiciones
+    --transition-fast: 0.2s ease;
+    --transition-normal: 0.3s ease;
+    --transition-slow: 0.5s ease;
+
+    // Z-Index
+    --z-grain: 990;
+    --z-vignette: 999;
+    --z-stripes: 998;
+    --z-dust: 997;
+    --z-flicker: 996;
+    --z-nav: 1000;
+    --z-skip-link: 10000;
+
+    // Navegación
+    --nav-height: 64px;
+    --nav-height-mobile: 56px;
+  }
 }
 
 // ============================================

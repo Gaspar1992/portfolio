@@ -86,8 +86,10 @@
       display: none;
     }
 
-    // Adaptar navegación superior a tonos de sala oscura
+    // Adaptar navegación superior a tonos de sala oscura (resuelve tokens light-dark a oscuro)
     .main-nav {
+      color-scheme: dark;
+      color: var(--ink-primary);
       background: rgba(12, 10, 8, 0.85);
       border-bottom: 1px solid rgba(212, 175, 55, 0.35);
       backdrop-filter: blur(12px);
@@ -95,7 +97,7 @@
       .nav-link,
       .noir-toggle,
       .view-mode-toggle {
-        color: var(--color-on-dark);
+        color: var(--ink-primary);
 
         &:hover,
         &:focus,
