@@ -1,15 +1,15 @@
 packages:
-  - '.'
+  - "."
 allowBuilds:
-  '@parcel/watcher': true
+  "@parcel/watcher": true
   esbuild: true
   lmdb: true
   msgpackr-extract: true
   sharp: true
 minimumReleaseAgeExclude:
-  - '@vitest/coverage-v8@4.1.7'
-  - '@vitest/pretty-format@4.1.7'
-  - '@vitest/utils@4.1.7'
+  - "@vitest/coverage-v8@4.1.7"
+  - "@vitest/pretty-format@4.1.7"
+  - "@vitest/utils@4.1.7"
   - brace-expansion@1.1.16
   - brace-expansion@5.0.7
   - js-yaml@4.3.0
@@ -35,7 +35,7 @@ minimumReleaseAgeExclude:
   - fast-uri@3.1.6
   - immutable@5.1.8
   - vitest@4.1.11
-  - '@vitest/mocker@4.1.11'
+  - "@vitest/mocker@4.1.11"
   - baseline-browser-mapping@2.11.0
   - sharp@0.35.4
   - js-yaml@4.3.2

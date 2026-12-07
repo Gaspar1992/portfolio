@@ -16,7 +16,9 @@
   border-radius: 8px;
   padding: 0.75rem;
   cursor: pointer;
-  transition: background-color 0.25s ease, transform 0.25s ease;
+  transition:
+    background-color 0.25s ease,
+    transform 0.25s ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +47,10 @@
   color: var(--color-cream);
   opacity: 0;
   transform: translateX(20px);
-  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease,
+    visibility 0.3s;
   min-width: 140px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   visibility: hidden;

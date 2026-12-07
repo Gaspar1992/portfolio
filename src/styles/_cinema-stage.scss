@@ -142,13 +142,7 @@
         right: 0;
         width: 38vw;
         height: 100vh;
-        background: linear-gradient(
-          90deg,
-          transparent 0%,
-          #0a0806 20%,
-          #140f0b 60%,
-          #0e0a07 100%
-        );
+        background: linear-gradient(90deg, transparent 0%, #0a0806 20%, #140f0b 60%, #0e0a07 100%);
         box-shadow: inset 30px 0 60px rgba(0, 0, 0, 0.9);
         z-index: 2;
         opacity: 0.75;
@@ -208,7 +202,7 @@
             box-shadow: 0 0 10px rgba(212, 175, 55, 0.4);
 
             &::before {
-              content: '◆';
+              content: "◆";
               position: absolute;
               top: -9px;
               left: 50%;
@@ -331,11 +325,7 @@
             rgba(20, 15, 11, 0.3) 88%,
             rgba(6, 5, 4, 0.7) 100%
           ),
-          radial-gradient(
-            ellipse at 50% 50%,
-            transparent 55%,
-            rgba(0, 0, 0, 0.55) 100%
-          );
+          radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
         z-index: 1;
       }
 
@@ -389,18 +379,21 @@
     border-radius: 6px;
     box-shadow:
       0 20px 70px rgba(0, 0, 0, 0.95),
-      25px 0 55px rgba(255, 230, 150, 0.38), // Reflejo del haz golpeando la pantalla
+      25px 0 55px rgba(255, 230, 150, 0.38),
+      // Reflejo del haz golpeando la pantalla
       0 0 45px rgba(212, 175, 55, 0.22),
       inset 0 0 25px rgba(0, 0, 0, 0.85);
     outline: 1px solid rgba(212, 175, 55, 0.4);
     transform: rotateY(var(--cinema-screen-tilt-y)) rotateX(var(--cinema-screen-tilt-x));
     transform-origin: left center;
-    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.6s ease;
+    transition:
+      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.6s ease;
 
     // Efecto sutil de marco Art Deco en las esquinas
     &::before,
     &::after {
-      content: '◆';
+      content: "◆";
       position: absolute;
       color: var(--color-gold);
       font-size: 0.75rem;
@@ -469,32 +462,32 @@
       inset: 0;
       background:
         // Light shafts radiating from the lens, feathered so they read as haze
-        repeating-conic-gradient(
-          from 0deg at var(--vp),
-          transparent 0deg,
-          rgba(255, 236, 196, 0.045) 0.5deg,
-          transparent 1.2deg,
-          transparent 1.6deg,
-          rgba(255, 230, 180, 0.03) 2deg,
-          transparent 2.9deg
-        ),
-        repeating-conic-gradient(
-          from 1.3deg at var(--vp),
-          transparent 0deg,
-          rgba(255, 244, 214, 0.035) 1.4deg,
-          transparent 3.1deg,
-          transparent 5.3deg
-        ),
-        // Density: dim where the beam spreads over the screen,
-        // brighter and tighter towards the projector
-        radial-gradient(
-          circle at var(--vp),
-          transparent 0%,
-          rgba(255, 226, 168, 0.07) 16%,
-          rgba(255, 232, 182, 0.16) 30%,
-          rgba(255, 238, 200, 0.26) 55%,
-          rgba(255, 244, 218, 0.34) 85%
-        );
+          repeating-conic-gradient(
+            from 0deg at var(--vp),
+            transparent 0deg,
+            rgba(255, 236, 196, 0.045) 0.5deg,
+            transparent 1.2deg,
+            transparent 1.6deg,
+            rgba(255, 230, 180, 0.03) 2deg,
+            transparent 2.9deg
+          ),
+          repeating-conic-gradient(
+            from 1.3deg at var(--vp),
+            transparent 0deg,
+            rgba(255, 244, 214, 0.035) 1.4deg,
+            transparent 3.1deg,
+            transparent 5.3deg
+          ),
+          // Density: dim where the beam spreads over the screen,
+          // brighter and tighter towards the projector
+          radial-gradient(
+            circle at var(--vp),
+            transparent 0%,
+            rgba(255, 226, 168, 0.07) 16%,
+            rgba(255, 232, 182, 0.16) 30%,
+            rgba(255, 238, 200, 0.26) 55%,
+            rgba(255, 244, 218, 0.34) 85%
+          );
     }
 
     // Upper face: from the top edge of the screen up towards the projector
@@ -530,12 +523,19 @@
     .cinema-beam-dust {
       position: absolute;
       inset: 0;
-      clip-path: polygon(var(--tl), var(--tr), var(--br), var(--br-far), var(--tr-far), var(--tl-far));
+      clip-path: polygon(
+        var(--tl),
+        var(--tr),
+        var(--br),
+        var(--br-far),
+        var(--tr-far),
+        var(--tl-far)
+      );
       overflow: hidden;
       opacity: 0.35;
 
       &::before {
-        content: '';
+        content: "";
         position: absolute;
         inset: -290px -340px;
         background-image:
@@ -576,7 +576,7 @@
       gap: 0.5rem;
 
       &::before {
-        content: '';
+        content: "";
         display: inline-block;
         width: 6px;
         height: 6px;
@@ -626,7 +626,7 @@
 
     // Hotspot estático de luz proyectada sobre el lienzo de la pantalla
     &::before {
-      content: '';
+      content: "";
       position: absolute;
       inset: 0;
       pointer-events: none;
@@ -642,7 +642,7 @@
 
     // Viñeta y parpadeo interno de película proyectada
     &::after {
-      content: '';
+      content: "";
       position: sticky;
       bottom: 0;
       left: 0;
@@ -707,7 +707,7 @@
       // Esquinas Art Deco con emblemas de apertura
       &::before,
       &::after {
-        content: '❖';
+        content: "❖";
         position: absolute;
         color: var(--color-gold);
         font-size: 1.1rem;
@@ -760,7 +760,9 @@
       margin-bottom: 1.25rem;
       letter-spacing: 0.18em;
       text-transform: uppercase;
-      text-shadow: 2px 2px 0px rgba(212, 175, 55, 0.4), 0 0 15px rgba(212, 175, 55, 0.2);
+      text-shadow:
+        2px 2px 0px rgba(212, 175, 55, 0.4),
+        0 0 15px rgba(212, 175, 55, 0.2);
 
       .title-line {
         display: block;
@@ -844,7 +846,11 @@
     min-height: calc(84vh - 60px);
     padding: 3rem 2rem;
     position: relative;
-    background: radial-gradient(circle at center, rgba(245, 230, 211, 0.98) 0%, rgba(230, 210, 185, 0.94) 100%);
+    background: radial-gradient(
+      circle at center,
+      rgba(245, 230, 211, 0.98) 0%,
+      rgba(230, 210, 185, 0.94) 100%
+    );
     text-align: center;
 
     .the-end-frame {
@@ -863,7 +869,7 @@
 
       &::before,
       &::after {
-        content: '✦';
+        content: "✦";
         position: absolute;
         color: var(--color-gold);
         font-size: 1rem;
@@ -958,7 +964,8 @@
 // 5. Animaciones Cinematográficas Propias
 // ------------------------------------------------------------------------------
 @keyframes pulse-dot {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.7;
     transform: scale(0.9);
   }
@@ -967,7 +974,6 @@
     transform: scale(1.15);
   }
 }
-
 
 // Slow breathing of the lamp intensity (GPU-composited opacity)
 @keyframes beam-breath {
@@ -989,7 +995,7 @@
 }
 
 // Pausar efectos ambientales persistentes (WCAG 2.2.2)
-[data-effects-paused='true'] {
+[data-effects-paused="true"] {
   .film-grain,
   .cinema-beam,
   .cinema-beam-dust::before,
