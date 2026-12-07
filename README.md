@@ -1,75 +1,48 @@
 # Portfolio
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.4.
+1930s Art Deco cinema-themed portfolio built as a zoneless Angular 22.3 SPA, with dual **Cinema Mode** (3D projection stage) and **Classic Mode** views.
 
-## Development server
-
-To start a local development server, run:
+## Development Server
 
 ```bash
-ng serve
+pnpm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
+Open `http://localhost:4200/`. The dev server reloads automatically on source changes.
 
 ## Building
 
-To build the project run:
-
 ```bash
-ng build
+# Development/local production build
+pnpm run build
+
+# GitHub Pages production build (--base-href /portfolio/)
+pnpm run build:prod
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Testing & Quality
 
 ```bash
-ng test
+# Unit tests (Vitest)
+pnpm test
+
+# E2E tests (Playwright Chromium)
+pnpm run test:e2e:ci
+
+# Full E2E suite
+pnpm run test:e2e
+
+# Biome lint/format + HTML ESLint
+pnpm run check
+pnpm run lint:html
 ```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
 
 ## Deploying to GitHub Pages
 
-This project is configured for automatic deployment to GitHub Pages via GitHub Actions.
+Automatic deployment runs via GitHub Actions on push to `main`:
 
-### Setup
+1. **Enable GitHub Pages**: Repository Settings → Pages → Source: **GitHub Actions**.
+2. **Data Sync**: Export LinkedIn data to `scripts/linkedin-export/` and run `pnpm run import:linkedin` to update `src/assets/data/profile.json`.
+3. **Deploy**: Push to `main` or trigger the workflow manually from the Actions tab.
 
-1. **Enable GitHub Pages**: Go to repository Settings → Pages → Source, select "GitHub Actions"
-
-2. **Data Sync**: Export your LinkedIn data zip file to `scripts/linkedin-export/` and run `npm run import:linkedin` to update `src/assets/data/profile.json`.
-
-3. **Deploy**: Push to `main` branch or run workflow manually from Actions tab.
-
-The site will be available at: `https://gaspar1992.github.io/portfolio/`
-
----
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Live URL: `https://gaspar1992.github.io/portfolio/`

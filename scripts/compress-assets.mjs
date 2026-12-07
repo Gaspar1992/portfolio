@@ -31,30 +31,26 @@ const COMPRESSIBLE_EXTENSIONS = new Set([
 /**
  * Comprime un archivo individual
  */
-function compressFile(filePath) {
+async function compressFile(filePath) {
   try {
     const stats = statSync(filePath);
     const input = createReadStream(filePath);
     const output = createWriteStream(`${filePath}.gz`);
     const gzip = createGzip({ level: 9 });
 
-    pipeline(input, gzip, output)
-      .then(() => {
-        const originalSize = stats.size;
-        const compressedStats = statSync(`${filePath}.gz`);
-        const compressedSize = compressedStats.size;
-        const savings = (((originalSize - compressedSize) / originalSize) * 100).toFixed(1);
+    await pipeline(input, gzip, output);
 
-        const relativePath = relative(DIST_DIR, filePath);
-        console.log(
-          `✅ ${relativePath}: ${formatBytes(originalSize)} → ${formatBytes(compressedSize)} (${savings}% saved)`
-        );
-      })
-      .catch((err) => {
-        console.error(`❌ Error compressing ${filePath}:`, err.message);
-      });
+    const originalSize = stats.size;
+    const compressedStats = statSync(`${filePath}.gz`);
+    const compressedSize = compressedStats.size;
+    const savings = (((originalSize - compressedSize) / originalSize) * 100).toFixed(1);
+
+    const relativePath = relative(DIST_DIR, filePath);
+    console.log(
+      `✅ ${relativePath}: ${formatBytes(originalSize)} → ${formatBytes(compressedSize)} (${savings}% saved)`
+    );
   } catch (error) {
-    console.error(`❌ Error accessing ${filePath}:`, error.message);
+    console.error(`❌ Error compressing ${filePath}:`, error.message);
   }
 }
 
@@ -111,7 +107,7 @@ async function main() {
     }
   } catch (error) {
     console.error(`❌ Error: ${error.message}`);
-    console.log('💡 Run "npm run build" first to generate the dist directory');
+    console.log('💡 Run "pnpm run build" first to generate the dist directory');
     process.exit(1);
   }
 
