@@ -1,0 +1,93 @@
+name: Sync LinkedIn Profile (Apify)
+
+on:
+  schedule:
+    # 1st day of every month at 06:00 UTC
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-profile:
+    name: Sync profile.json via Apify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check APIFY_TOKEN secret
+        id: check_token
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          if [ -z "$APIFY_TOKEN" ]; then
+            echo "APIFY_TOKEN secret is not configured. Skipping LinkedIn sync."
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.check_token.outputs.has_token == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: steps.check_token.outputs.has_token == 'true'
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        if: steps.check_token.outputs.has_token == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.check_token.outputs.has_token == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync LinkedIn profile via Apify
+        if: steps.check_token.outputs.has_token == 'true'
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_ACTOR_ID: ${{ vars.APIFY_ACTOR_ID }}
+          LINKEDIN_PROFILE_URL: ${{ vars.LINKEDIN_PROFILE_URL }}
+        run: pnpm run sync:linkedin
+
+      - name: Check for profile changes
+        if: steps.check_token.outputs.has_token == 'true'
+        id: diff
+        run: |
+          if git diff --quiet src/assets/data/profile.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify lint, unit tests, and production build
+        if: steps.check_token.outputs.has_token == 'true' && steps.diff.outputs.changed == 'true'
+        run: |
+          pnpm run check:fix
+          pnpm test
+          pnpm run build:prod
+
+      - name: Push branch and open Pull Request
+        if: steps.check_token.outputs.has_token == 'true' && steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/sync-linkedin-profile
+          git add src/assets/data/profile.json
+          git commit -m "chore(profile): sync LinkedIn profile via Apify"
+          git push --force-with-lease origin chore/sync-linkedin-profile
+
+          EXISTING_PR=$(gh pr list --head chore/sync-linkedin-profile --base main --state open --json number --jq '.[0].number')
+          if [ -z "$EXISTING_PR" ]; then
+            gh pr create \
+              --base main \
+              --head chore/sync-linkedin-profile \
+              --title "chore(profile): monthly LinkedIn profile sync" \
+              --body "Automated monthly LinkedIn profile sync via Apify. Review the diff in \`src/assets/data/profile.json\` and merge to deploy."
+          fi
