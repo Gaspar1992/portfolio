@@ -170,7 +170,7 @@ import { ProfileService, UpperCasePipe } from '@core';
         padding: 1rem;
         border: 1px solid var(--color-cream-dark);
         text-decoration: none;
-        color: var(--color-black);
+        color: var(--color-text);
         border-block-end: 1px solid var(--color-cream-dark);
         transition: border-color 0.25s ease, background-color 0.25s ease;
 
@@ -235,7 +235,7 @@ import { ProfileService, UpperCasePipe } from '@core';
         font-family: var(--font-display);
         font-size: 1rem;
         letter-spacing: 0.2em;
-        color: var(--color-black);
+        color: var(--color-text);
       }
 
       .footer-tagline {

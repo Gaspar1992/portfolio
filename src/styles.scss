@@ -1,6 +1,7 @@
 @use "styles/variables";
 @use "styles/animations";
 @use "styles/cinema-stage";
+@use "styles/noir-theme";
 
 // Google Fonts se cargan via <link rel="preconnect" + stylesheet> en src/index.html
 // para evitar el bloqueo que produce @import url() en el CSS parser.
@@ -196,7 +197,7 @@ a {
   &.btn-dark {
     background: var(--color-black);
     border-color: var(--color-black);
-    color: var(--color-cream);
+    color: var(--color-on-dark);
 
     &::before {
       background: var(--color-gold);

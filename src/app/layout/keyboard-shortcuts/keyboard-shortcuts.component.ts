@@ -22,7 +22,7 @@ export class KeyboardShortcutsComponent {
   isNavigating = this.keyboardNav.isNavigatingWithKeyboard;
   totalSections = computed(() => this.keyboardNav.getTotalSections());
 
-  isVisible = computed(() => this.isPanelOpen() && this.isNavigating());
+  isVisible = computed(() => this.isPanelOpen());
 
   currentSectionLabel = computed(() => {
     const index = this.currentIndex();

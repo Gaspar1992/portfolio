@@ -100,6 +100,19 @@
     </button>
     }
     <button
+      class="noir-toggle"
+      type="button"
+      (click)="toggleTheme()"
+      [attr.aria-pressed]="isNoir()"
+      [attr.aria-label]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
+      [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
+      [class.noir-active]="isNoir()"
+      data-testid="noir-toggle"
+    >
+      <span class="view-mode-icon" aria-hidden="true">◐</span>
+      <span class="view-mode-label">Noir</span>
+    </button>
+    <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"

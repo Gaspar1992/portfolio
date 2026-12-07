@@ -1,0 +1,187 @@
+// ==============================================================================
+// FILM NOIR THEME (Midnight Screening)
+// Orthogonal Art Deco dark palette for both Cinema and Classic modes.
+// ==============================================================================
+
+[data-theme="noir"] {
+  color-scheme: dark;
+  color: var(--color-text);
+
+  --color-cream: #111114;
+  --color-cream-dark: #1c1c22;
+  --color-cream-light: #18181f;
+  --color-white: #16161c;
+
+  --color-black: #0a0a0c;
+  --color-black-soft: #d6cbb8;
+
+  --color-gold: #c9a962;
+  --color-gold-dark: #d8bc78;
+  --color-gold-text: #e0c684;
+  --color-gold-light: #e7d29e;
+  --color-bronze: #b8a88a;
+  --color-bronze-on-dark: #c9b58e;
+
+  --color-text: #f0e8d8;
+  --color-text-light: #d6cbb8;
+  --color-text-muted: #a9a295;
+  --color-bg: var(--color-cream);
+  --color-card: var(--color-white);
+
+  scrollbar-color: var(--color-gold) #18181f;
+
+  &.film-container .main-nav {
+    background: rgba(14, 14, 18, 0.96);
+    border-bottom-color: rgba(201, 169, 98, 0.45);
+
+    .nav-link,
+    .noir-toggle,
+    .view-mode-toggle {
+      color: var(--color-text);
+
+      &:hover,
+      &:focus,
+      &.active,
+      &[aria-current="location"] {
+        color: var(--color-gold-text);
+      }
+    }
+
+    .noir-toggle,
+    .view-mode-toggle {
+      &:hover,
+      &:focus-visible {
+        background: var(--color-gold);
+        color: var(--color-black);
+      }
+    }
+  }
+
+  .nav-list {
+    background: rgba(14, 14, 18, 0.98);
+  }
+
+  .btn-deco {
+    color: var(--color-text);
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-gold);
+      color: var(--color-black);
+    }
+
+    &.btn-gold {
+      color: var(--color-black);
+    }
+
+    &.btn-dark {
+      background: var(--color-cream-dark);
+      color: var(--color-text);
+      border-color: var(--color-gold);
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-gold);
+        color: var(--color-black);
+      }
+    }
+  }
+
+  .tag-deco {
+    background: var(--color-cream-dark);
+    color: var(--color-text);
+    border-color: rgba(201, 169, 98, 0.45);
+  }
+
+  .project-type,
+  .skill-marquee.headliner {
+    background: #08080a;
+    border-color: var(--color-gold);
+  }
+
+  .skill-marquee .skill-name {
+    color: var(--color-text);
+  }
+
+  .contact-link:hover,
+  .contact-copy-btn:hover {
+    background: var(--color-cream-dark);
+  }
+
+  .portrait-frame {
+    border-color: var(--color-gold);
+    background: #0a0a0c;
+  }
+
+  .portrait-image {
+    filter: grayscale(85%) contrast(1.12);
+  }
+
+  .frame-card {
+    background: var(--color-white);
+  }
+
+  .certs-archive-toggle:hover {
+    color: var(--color-black);
+  }
+
+  .diploma-card::after {
+    color: var(--color-black);
+  }
+}
+
+// Midnight Screening Cinema Palace overrides
+@media (min-width: 1024px) {
+  [data-theme="noir"][data-view-mode="cinema"] {
+    --cinema-beam-color-core: rgba(210, 224, 245, 0.34);
+    --cinema-beam-color-spread: rgba(160, 180, 210, 0.12);
+
+    .cinema-stage-environment .cinema-theater-room {
+      .theater-wall-right {
+        background: linear-gradient(90deg, transparent 0%, #0a0b10 18%, #121520 58%, #0b0d14 100%);
+      }
+
+      .theater-curtain,
+      .theater-valance {
+        background: repeating-linear-gradient(
+          90deg,
+          #0b0d14 0px,
+          #181d2b 14px,
+          #22293d 22px,
+          #10131d 34px,
+          #07080d 42px
+        );
+      }
+    }
+
+    .cinema-screen-viewport {
+      background: #101014;
+    }
+
+    app-hero.cinema-slide .hero-section {
+      background: radial-gradient(
+        ellipse at center,
+        rgba(24, 25, 32, 0.98) 0%,
+        rgba(15, 16, 21, 0.96) 75%,
+        rgba(8, 9, 12, 0.99) 100%
+      );
+    }
+
+    app-hero.cinema-slide .hero-content {
+      background: rgba(18, 19, 24, 0.84);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    app-hero.cinema-slide .film-year {
+      text-shadow: none;
+    }
+
+    .cinema-the-end-slide {
+      background: radial-gradient(
+        circle at center,
+        rgba(22, 23, 30, 0.98) 0%,
+        rgba(10, 11, 15, 0.98) 100%
+      );
+    }
+  }
+}

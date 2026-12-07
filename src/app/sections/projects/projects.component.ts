@@ -106,7 +106,7 @@ type Project = LinkedInProfile['projects'][number];
       text-transform: uppercase;
       padding: 0.2rem 0.6rem;
       background: var(--color-black);
-      color: var(--color-cream);
+      color: var(--color-on-dark);
     }
 
     .project-links { margin-block: 1.25rem; }

@@ -95,4 +95,19 @@ describe('ViewModeService', () => {
 
     delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
   });
+
+  it('should default theme to sepia and toggle to noir with persistence', () => {
+    expect(service.theme()).toBe('sepia');
+    expect(service.isNoir()).toBe(false);
+
+    service.toggleTheme();
+    expect(service.theme()).toBe('noir');
+    expect(service.isNoir()).toBe(true);
+    expect(window.localStorage.getItem('portfolio_theme')).toBe('noir');
+
+    service.setTheme('sepia');
+    expect(service.theme()).toBe('sepia');
+    expect(service.isNoir()).toBe(false);
+    expect(window.localStorage.getItem('portfolio_theme')).toBe('sepia');
+  });
 });

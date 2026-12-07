@@ -159,7 +159,7 @@ import { DateRangePipe, ProfileService } from '@core';
       font-family: var(--font-display);
       font-size: 0.7rem;
       letter-spacing: 0.2em;
-      color: var(--color-cream);
+      color: var(--color-on-dark);
       text-shadow: 1px 1px 0 var(--color-black);
     }
 

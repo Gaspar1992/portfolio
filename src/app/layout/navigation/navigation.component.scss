@@ -8,14 +8,16 @@
   background: rgba(245, 230, 211, 0.98);
   backdrop-filter: blur(10px);
   z-index: 1000;
-  padding: 1rem 2rem;
+  padding: 0.75rem 1.5rem;
   border-bottom: 2px solid var(--color-gold);
   transition:
     transform 0.3s ease,
     opacity 0.3s ease;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .main-nav.hidden {
@@ -75,8 +77,9 @@
 
 .nav-list {
   display: flex;
+  flex: 1;
   justify-content: center;
-  gap: 2rem;
+  gap: clamp(0.4rem, 1.2vw, 1.5rem);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -130,14 +133,15 @@
 @media (max-width: 640px) {
   .mobile-menu-toggle {
     display: flex;
-    margin-left: auto;
   }
 
   .nav-list {
     display: none;
+    flex-basis: 100%;
+    order: 3;
     flex-direction: column;
     gap: 0;
-    margin-top: 1rem;
+    margin-top: 0.5rem;
     padding: 0.5rem 0;
     background: rgba(245, 230, 211, 0.98);
     border-top: 1px solid var(--color-gold);
@@ -168,34 +172,65 @@
   }
 }
 
+.nav-view-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.effects-toggle,
+.view-mode-toggle {
+  display: none;
+}
+
+.noir-toggle {
+  display: inline-flex;
+}
+
+.noir-toggle,
+.view-mode-toggle {
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.36rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-gold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.25s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-gold-text);
+    color: var(--color-on-dark);
+  }
+
+  &.noir-active,
+  &.cinema-active {
+    background: rgba(154, 123, 45, 0.18);
+    color: var(--color-gold-text);
+  }
+}
+
 @media (min-width: 1024px) {
   .main-nav {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: nowrap;
   }
 
   .nav-list {
-    flex: 1;
     flex-wrap: nowrap;
-    justify-content: center;
-    gap: clamp(0.35rem, 1vw, 1.25rem);
+    gap: clamp(0.3rem, 0.9vw, 1.1rem);
   }
 
   .nav-link {
-    padding: 0.4rem 0.65rem;
-    font-size: 0.78rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.76rem;
     white-space: nowrap;
-  }
-
-  .nav-view-mode {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    position: static;
-    transform: none;
-    flex-shrink: 0;
   }
 
   .effects-toggle {
@@ -209,9 +244,7 @@
     background: rgba(154, 123, 45, 0.1);
     border: 1px solid rgba(154, 123, 45, 0.5);
     cursor: pointer;
-    transition:
-      background-color 0.25s ease,
-      color 0.25s ease;
+    transition: 0.25s ease;
 
     &:hover,
     &:focus-visible {
@@ -222,35 +255,6 @@
 
   .view-mode-toggle {
     display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    font-family: var(--font-display);
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-text);
-    background: transparent;
-    border: 1px solid var(--color-gold);
-    cursor: pointer;
-    white-space: nowrap;
-    transition:
-      background-color 0.25s ease,
-      color 0.25s ease,
-      box-shadow 0.25s ease;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--color-gold);
-      color: var(--color-white);
-      box-shadow: 0 0 12px rgba(154, 123, 45, 0.4);
-    }
-
-    &.cinema-active {
-      background: rgba(154, 123, 45, 0.15);
-      color: var(--color-gold-text);
-      box-shadow: 0 0 10px rgba(154, 123, 45, 0.25);
-    }
 
     .view-mode-icon {
       font-size: 0.95rem;

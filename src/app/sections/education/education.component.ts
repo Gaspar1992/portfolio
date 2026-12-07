@@ -149,7 +149,7 @@ import { DateRangePipe, ProfileService } from '@core';
       font-family: var(--font-heading);
       font-size: 1.3rem;
       font-weight: 700;
-      color: var(--color-black);
+      color: var(--color-text);
       line-height: 1.3;
       margin-bottom: 0.75rem;
     }
@@ -171,7 +171,7 @@ import { DateRangePipe, ProfileService } from '@core';
       font-family: var(--font-heading);
       font-style: italic;
       font-size: 1rem;
-      color: var(--color-black);
+      color: var(--color-text);
       margin-bottom: 0.4rem;
     }
 

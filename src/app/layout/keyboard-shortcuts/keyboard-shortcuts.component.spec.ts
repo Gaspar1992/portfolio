@@ -56,6 +56,13 @@ describe('KeyboardShortcutsComponent', () => {
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
   });
 
+  it('should make panel visible when toggled open even without keyboard navigation', () => {
+    expect(component.isVisible()).toBe(false);
+
+    component.togglePanel();
+    expect(component.isVisible()).toBe(true);
+  });
+
   it('should close panel explicitly', () => {
     component.isPanelOpen.set(true);
     mockKeyboardNav.isKeyboardPanelOpen.set(true);

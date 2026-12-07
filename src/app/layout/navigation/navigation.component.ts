@@ -12,11 +12,16 @@ export class NavigationComponent {
 
   readonly mobileMenuOpen = signal(false);
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
+  readonly isNoir = computed(() => this.viewModeService.isNoir());
   readonly effectsPaused = this.viewModeService.effectsPaused;
   readonly activeSection = computed(() => this.keyboardNav.getCurrentSection()?.id ?? 'hero');
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();
+  }
+
+  toggleTheme(): void {
+    this.viewModeService.toggleTheme();
   }
 
   toggleEffects(): void {
