@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, Injectable, inject, NgZone, signal } from '@angular/core';
+import { DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
 export interface Section {
   id: string;
@@ -11,8 +11,11 @@ export interface Section {
 export class KeyboardNavigationService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly ngZone = inject(NgZone);
   private readonly observedSectionIds = new Set<string>();
+  private arrowTimerId: ReturnType<typeof setTimeout> | null = null;
+  private tabFocusTimerId: ReturnType<typeof setTimeout> | null = null;
+  private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
+  private scrollRafId: number | null = null;
 
   private readonly sections: Section[] = [
     { id: 'hero', label: 'Home' },
@@ -49,8 +52,6 @@ export class KeyboardNavigationService {
 
         event.preventDefault();
 
-        // We re-enter the zone only when we actually update state if needed,
-        // but with Signals it's safe to update outside the zone!
         this.isNavigatingWithKeyboard.set(true);
 
         if (event.key === 'ArrowDown') {
@@ -59,8 +60,12 @@ export class KeyboardNavigationService {
           this.navigateToPrevious();
         }
 
-        setTimeout(() => {
+        if (this.arrowTimerId !== null) {
+          clearTimeout(this.arrowTimerId);
+        }
+        this.arrowTimerId = setTimeout(() => {
           this.isNavigatingWithKeyboard.set(false);
+          this.arrowTimerId = null;
         }, 1000);
         return;
       }
@@ -69,22 +74,31 @@ export class KeyboardNavigationService {
       if (event.key === 'Tab') {
         this.isNavigatingWithKeyboard.set(true);
         // Let default Tab behavior work, but show indicator
-        setTimeout(() => {
+        if (this.tabFocusTimerId !== null) {
+          clearTimeout(this.tabFocusTimerId);
+        }
+        this.tabFocusTimerId = setTimeout(() => {
           this.updateCurrentSectionFromFocus();
+          this.tabFocusTimerId = null;
         }, 0);
 
-        setTimeout(() => {
+        if (this.tabResetTimerId !== null) {
+          clearTimeout(this.tabResetTimerId);
+        }
+        this.tabResetTimerId = setTimeout(() => {
           this.isNavigatingWithKeyboard.set(false);
+          this.tabResetTimerId = null;
         }, 500);
       }
     };
 
-    this.ngZone.runOutsideAngular(() => {
-      window.addEventListener('keydown', handleKeyDown);
-    });
+    window.addEventListener('keydown', handleKeyDown);
 
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('keydown', handleKeyDown);
+      if (this.arrowTimerId !== null) clearTimeout(this.arrowTimerId);
+      if (this.tabFocusTimerId !== null) clearTimeout(this.tabFocusTimerId);
+      if (this.tabResetTimerId !== null) clearTimeout(this.tabResetTimerId);
     });
   }
 
@@ -150,17 +164,25 @@ export class KeyboardNavigationService {
     if (typeof window === 'undefined') return;
 
     const handleScroll = () => {
-      if (!this.isNavigatingWithKeyboard()) {
-        this.updateCurrentSectionFromViewportMiddle();
+      if (this.isNavigatingWithKeyboard() || this.scrollRafId !== null) {
+        return;
       }
+      this.scrollRafId = requestAnimationFrame(() => {
+        this.scrollRafId = null;
+        if (!this.isNavigatingWithKeyboard()) {
+          this.updateCurrentSectionFromViewportMiddle();
+        }
+      });
     };
 
-    this.ngZone.runOutsideAngular(() => {
-      window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
-    });
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
 
     this.destroyRef.onDestroy(() => {
-      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+      if (this.scrollRafId !== null) {
+        cancelAnimationFrame(this.scrollRafId);
+        this.scrollRafId = null;
+      }
     });
   }
 
@@ -223,7 +245,12 @@ export class KeyboardNavigationService {
 
     if (element) {
       const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-      if (cinemaViewport?.contains(element)) {
+      if (
+        cinemaViewport?.contains(element) &&
+        typeof getComputedStyle === 'function' &&
+        getComputedStyle(cinemaViewport).display !== 'contents' &&
+        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+      ) {
         const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
         const viewportRect = cinemaViewport.getBoundingClientRect();
         const slideRect = slide.getBoundingClientRect();

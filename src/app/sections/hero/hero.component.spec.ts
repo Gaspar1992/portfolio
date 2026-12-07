@@ -100,7 +100,7 @@ describe('HeroComponent', () => {
 
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('aria-label')).toBe('Main presentation');
-    expect(section.getAttribute('role')).toBe('banner');
+    expect(section.getAttribute('role')).toBeNull();
   });
 
   it('should render experience and contact action buttons', () => {

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
 import { vi } from 'vitest';
 import { App } from './app';
@@ -7,36 +8,34 @@ import { App } from './app';
 describe('App', () => {
   let fixture: ComponentFixture<App>;
   let component: App;
+  let titleService: Title;
+
+  const sampleProfile: LinkedInProfile = {
+    _meta: { source: 'test', syncedAt: '2024-01-01', profileId: 'test' },
+    firstName: 'Test',
+    lastName: 'User',
+    fullName: 'Test User',
+    headline: 'Test Developer',
+    email: 'test@example.com',
+    linkedInUrl: null,
+    vanityName: null,
+    profilePictureUrl: null,
+    location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    summary: 'Test summary',
+    industry: 'Technology',
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    projects: [],
+    languages: [],
+    contactInfo: { email: 'test@example.com', website: null, github: null, twitter: null },
+    interests: [],
+    honors: [],
+  };
 
   const mockProfileService = {
     profile: signal<LinkedInProfile | null>(null),
-    loadProfile: vi.fn().mockImplementation(async () => {
-      const data: LinkedInProfile = {
-        _meta: { source: 'test', syncedAt: '2024-01-01', profileId: 'test' },
-        firstName: 'Test',
-        lastName: 'User',
-        fullName: 'Test User',
-        headline: 'Test Developer',
-        email: 'test@example.com',
-        linkedInUrl: null,
-        vanityName: null,
-        profilePictureUrl: null,
-        location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
-        summary: 'Test summary',
-        industry: 'Technology',
-        experience: [],
-        education: [],
-        skills: [],
-        certifications: [],
-        projects: [],
-        languages: [],
-        contactInfo: { email: 'test@example.com', website: null, github: null, twitter: null },
-        interests: [],
-        honors: [],
-      };
-      mockProfileService.profile.set(data);
-      return data;
-    }),
   };
 
   const mockKeyboardNavService = {
@@ -55,9 +54,12 @@ describe('App', () => {
       { id: 'contact', label: 'Contact' },
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
+    navigateToSection: vi.fn(),
   };
 
   beforeEach(async () => {
+    mockProfileService.profile.set(null);
+
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -66,6 +68,7 @@ describe('App', () => {
       ],
     }).compileComponents();
 
+    titleService = TestBed.inject(Title);
     fixture = TestBed.createComponent(App);
     component = fixture.componentInstance;
   });
@@ -74,21 +77,16 @@ describe('App', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should have correct title', () => {
-    expect((component as unknown as { title: () => string }).title()).toBe('portfolio');
+  it('should update page title when profile signal resolves', () => {
+    const setTitleSpy = vi.spyOn(titleService, 'setTitle');
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    expect(setTitleSpy).toHaveBeenCalledWith('Test User | Test Developer');
   });
 
-  it('should load profile on init', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(mockProfileService.loadProfile).toHaveBeenCalled();
-    expect((component as unknown as { profile: () => unknown }).profile()).not.toBeNull();
-  });
-
-  it('should set loading to false after profile loads', async () => {
-    fixture.detectChanges();
-    expect((component as unknown as { loading: () => boolean }).loading()).toBe(true);
-    await fixture.whenStable();
-    expect((component as unknown as { loading: () => boolean }).loading()).toBe(false);
+  it('should delegate rewindToStart to KeyboardNavigationService', () => {
+    component.rewindToStart();
+    expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
   });
 });

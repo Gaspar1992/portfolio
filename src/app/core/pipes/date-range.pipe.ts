@@ -2,7 +2,6 @@ import { Pipe, type PipeTransform } from '@angular/core';
 
 @Pipe({
   name: 'dateRange',
-  standalone: true,
 })
 export class DateRangePipe implements PipeTransform {
   transform(startDate: string, endDate: string | null, isCurrent = false): string {

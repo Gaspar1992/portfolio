@@ -1,8 +1,4 @@
-<main
-  class="film-container snap-container pattern-deco"
-  [attr.data-view-mode]="viewMode()"
-  aria-label="Portfolio of Gaspar Rodriguez Valero"
->
+<div class="film-container snap-container pattern-deco" [attr.data-view-mode]="viewMode()">
   <!-- Skip link for accessibility -->
   <a href="#about" class="skip-link">Skip to main content</a>
 
@@ -14,6 +10,7 @@
   <div class="projector-flicker" aria-hidden="true"></div>
 
   <!-- Cinema Stage Decor: Auditorio de Época y Haz de Luz desde Atrás -->
+  @if (viewMode() === 'cinema') {
   <div class="cinema-stage-environment" aria-hidden="true">
     <div class="cinema-theater-room">
       <div class="theater-backwall"></div>
@@ -47,12 +44,13 @@
       <div class="theater-ambient-depth"></div>
     </div>
   </div>
+  }
 
   <!-- Main navigation -->
   <app-navigation></app-navigation>
 
   <!-- Cinema Stage Shell (desacoplado de las secciones) -->
-  <div class="cinema-stage-wrapper">
+  <main class="cinema-stage-wrapper" aria-label="Portfolio of Gaspar Rodriguez Valero">
     <div class="cinema-screen-frame">
       <!-- Projection beam: drawn in the screen plane so its edges always meet the frame corners -->
       <div class="cinema-beam" aria-hidden="true">
@@ -135,11 +133,11 @@
         }
       </div>
     </div>
-  </div>
+  </main>
 
   <!-- Section indicator for keyboard navigation -->
   <app-section-indicator></app-section-indicator>
 
   <!-- Keyboard shortcuts panel on right side -->
   <app-keyboard-shortcuts></app-keyboard-shortcuts>
-</main>
+</div>

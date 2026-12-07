@@ -1,5 +1,4 @@
 @use 'styles/variables';
-@use 'styles/mixins';
 @use 'styles/animations';
 @use 'styles/cinema-stage';
 
@@ -469,25 +468,6 @@ a {
   font-size: 1.5rem;
   letter-spacing: 1.2rem;
   pointer-events: none;
-}
-
-/* Efecto de quemado de película (vignette sutil) */
-.film-burn-edge {
-  position: absolute;
-  inset-inline: 0;
-  height: 100px;
-  pointer-events: none;
-  z-index: 2;
-
-  &--top {
-    inset-block-start: 0;
-    background: linear-gradient(to bottom, rgba(0,0,0,0.15), transparent);
-  }
-
-  &--bottom {
-    inset-block-end: 0;
-    background: linear-gradient(to top, rgba(0,0,0,0.15), transparent);
-  }
 }
 
 .quote-deco {

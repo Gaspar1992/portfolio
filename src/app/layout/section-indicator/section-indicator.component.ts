@@ -4,7 +4,7 @@ import { KeyboardNavigationService } from '@core';
 @Component({
   selector: 'app-section-indicator',
   templateUrl: './section-indicator.component.html',
-  styleUrls: ['./section-indicator.component.scss'],
+  styleUrl: './section-indicator.component.scss',
 })
 export class SectionIndicatorComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);

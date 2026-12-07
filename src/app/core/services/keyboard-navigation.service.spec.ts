@@ -41,6 +41,15 @@ describe('KeyboardNavigationService', () => {
       innerHeight: 1000,
     });
 
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      })
+    );
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
     service = TestBed.inject(KeyboardNavigationService);
   });
 
@@ -208,5 +217,69 @@ describe('KeyboardNavigationService', () => {
     triggerEvent('scroll', new Event('scroll'));
 
     expect(service.currentSectionIndex()).toBe(0);
+  });
+
+  it('should fall back to scrollIntoView when cinema viewport is display: contents', () => {
+    const mockElement = { scrollIntoView: vi.fn() } as unknown as HTMLElement;
+    const mockViewport = {
+      contains: vi.fn().mockReturnValue(true),
+      scrollTo: vi.fn(),
+      scrollHeight: 0,
+      clientHeight: 0,
+      scrollTop: 0,
+      getBoundingClientRect: vi.fn(),
+    } as unknown as HTMLElement;
+
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(mockViewport);
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'contents' }) as CSSStyleDeclaration)
+    );
+
+    service.navigateToSection(1);
+
+    expect(mockViewport.scrollTo).not.toHaveBeenCalled();
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  });
+
+  it('should use cinemaViewport.scrollTo when cinema viewport is an active scroll container', () => {
+    const mockSlide = {
+      getBoundingClientRect: () => ({ top: 500 }),
+    };
+    const mockElement = {
+      scrollIntoView: vi.fn(),
+      closest: vi.fn().mockReturnValue(mockSlide),
+    } as unknown as HTMLElement;
+    const mockViewport = {
+      contains: vi.fn().mockReturnValue(true),
+      scrollTo: vi.fn(),
+      scrollHeight: 2000,
+      clientHeight: 700,
+      scrollTop: 100,
+      getBoundingClientRect: () => ({ top: 80 }),
+    } as unknown as HTMLElement;
+
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(mockViewport);
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block' }) as CSSStyleDeclaration)
+    );
+
+    service.navigateToSection(2);
+
+    expect(mockViewport.scrollTo).toHaveBeenCalledWith({ top: 520, behavior: 'smooth' });
+    expect(mockElement.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should remove scroll listener with capture: true on destroy', () => {
+    TestBed.resetTestingModule();
+    expect(window.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      capture: true,
+    });
   });
 });

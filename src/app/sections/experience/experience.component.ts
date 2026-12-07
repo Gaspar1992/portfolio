@@ -46,16 +46,18 @@ import { DateRangePipe, ProfileService } from '@core';
                 </header>
                 
                 @if (exp.description; as desc) {
-                <p class="timeline-description" role="text">
+                <p class="timeline-description">
                   {{ getFirstParagraph(desc) }}
                 </p>
-                
-                @if (getAchievements(desc).length > 0) {
-                  <ul class="timeline-achievements" role="list" aria-label="Key achievements">
-                    @for (achievement of getAchievements(desc); track achievement) {
-                      <li role="listitem">{{ achievement }}</li>
-                    }
-                  </ul>
+
+                @if (getAchievements(desc); as achievements) {
+                  @if (achievements.length > 0) {
+                    <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                      @for (achievement of achievements; track achievement) {
+                        <li role="listitem">{{ achievement }}</li>
+                      }
+                    </ul>
+                  }
                 }
                 
                 <div class="timeline-tags" role="list" aria-label="Technologies used">
@@ -270,7 +272,6 @@ import { DateRangePipe, ProfileService } from '@core';
 })
 export class ExperienceComponent {
   profile = inject(ProfileService).profile;
-  profileService = inject(ProfileService);
 
   getAchievements(description: string): string[] {
     if (!description) return [];

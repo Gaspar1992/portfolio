@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { KeyboardNavigationService, ViewModeService } from '@core';
 
 @Component({
@@ -11,13 +11,10 @@ export class NavigationComponent {
   protected readonly viewModeService = inject(ViewModeService);
 
   readonly mobileMenuOpen = signal(false);
+  readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();
-  }
-
-  isCinemaMode(): boolean {
-    return this.viewModeService.isCinema();
   }
 
   toggleMobileMenu(): void {

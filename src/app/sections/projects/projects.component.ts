@@ -19,14 +19,14 @@ import { ProfileService } from '@core';
           </div>
         </div>
         
-        <div class="grid grid-2" role="list" aria-label="Proyectos destacados" data-testid="projects-grid">
+        <div class="grid grid-2" role="list" aria-label="Featured projects" data-testid="projects-grid">
           @for (project of profile()?.projects; track project.id) {
             <article class="card-deco project-card" role="listitem" [attr.aria-labelledby]="'project-' + project.id" data-testid="project-card">
               <header class="project-header">
                 <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
                 <span class="project-type" data-testid="project-technologies">{{ project.technologies.join(', ') }}</span>
               </header>
-              <p role="text" data-testid="project-description">{{ project.description }}</p>
+              <p data-testid="project-description">{{ project.description }}</p>
               @if (project.url) {
                 <div class="project-links" data-testid="project-links">
                   <a [href]="project.url" 

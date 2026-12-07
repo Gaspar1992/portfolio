@@ -9,7 +9,6 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
       class="hero-section"
       id="hero"
       aria-label="Main presentation"
-      role="banner"
       data-testid="hero-section"
     >
       <div class="container">
@@ -20,10 +19,10 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
           </div>
 
           <h1 class="hero-title" data-testid="hero-title">
-            <span class="title-line" role="text">{{
+            <span class="title-line">{{
               profile()?.firstName | uppercase
             }}</span>
-            <span class="title-line title-accent" role="text">{{
+            <span class="title-line title-accent">{{
               profile()?.lastName | uppercase
             }}</span>
           </h1>

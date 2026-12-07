@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ProfileService } from '@core';
 @Component({
   selector: 'app-about',
@@ -57,12 +57,12 @@ import { ProfileService } from '@core';
               aria-label="Biography"
               data-testid="about-biography"
             >
-              @if (getFirstParagraph(); as firstPara) {
-                <p class="quote-deco" role="text">{{ firstPara }}</p>
+              @if (firstParagraph(); as firstPara) {
+                <p class="quote-deco">{{ firstPara }}</p>
               }
 
-              @for (paragraph of getSummaryParagraphs(); track $index) {
-                <p role="text">{{ paragraph }}</p>
+              @for (paragraph of summaryParagraphs(); track $index) {
+                <p>{{ paragraph }}</p>
               }
 
               <div
@@ -71,7 +71,7 @@ import { ProfileService } from '@core';
                 aria-label="Top skills"
                 data-testid="about-skills"
               >
-                @for (skill of getTopSkills(); track skill.name) {
+                @for (skill of topSkills(); track skill.name) {
                   <span
                     class="tag-deco"
                     role="listitem"
@@ -156,6 +156,19 @@ import { ProfileService } from '@core';
 export class AboutComponent {
   profile = inject(ProfileService).profile;
 
+  readonly firstParagraph = computed(() => {
+    const summary = this.profile()?.summary || '';
+    return summary.split('\n\n')[0] || '';
+  });
+
+  readonly summaryParagraphs = computed(() => {
+    const summary = this.profile()?.summary || '';
+    const parts = summary.split('\n\n');
+    return parts.slice(1).filter((p) => p.trim() !== '');
+  });
+
+  readonly topSkills = computed(() => (this.profile()?.skills || []).slice(0, 6));
+
   getInitials(fullName: string | undefined): string {
     if (!fullName) return '';
     return fullName
@@ -166,17 +179,14 @@ export class AboutComponent {
   }
 
   getFirstParagraph(): string {
-    const summary = this.profile()?.summary || '';
-    return summary.split('\n\n')[0] || '';
+    return this.firstParagraph();
   }
 
   getSummaryParagraphs(): string[] {
-    const summary = this.profile()?.summary || '';
-    const parts = summary.split('\n\n');
-    return parts.slice(1).filter((p) => p.trim() !== '');
+    return this.summaryParagraphs();
   }
 
   getTopSkills() {
-    return (this.profile()?.skills || []).slice(0, 6);
+    return this.topSkills();
   }
 }

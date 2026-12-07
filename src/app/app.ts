@@ -1,4 +1,4 @@
-import { Component, inject, type OnInit, signal } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
@@ -40,30 +40,26 @@ import { SkillsComponent } from '@sections/skills/skills.component';
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App implements OnInit {
-  protected readonly title = signal('portfolio');
+export class App {
   protected profileService = inject(ProfileService);
   protected profile = this.profileService.profile;
-  protected loading = signal(true);
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly viewMode = this.viewModeService.mode;
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private titleService = inject(Title);
   private metaService = inject(Meta);
 
-  rewindToStart(): void {
-    this.keyboardNav.navigateToSection(0);
+  constructor() {
+    effect(() => {
+      const data = this.profile();
+      if (data) {
+        this.updatePageMetadata(data);
+      }
+    });
   }
 
-  async ngOnInit() {
-    try {
-      const data = await this.profileService.loadProfile();
-      this.updatePageMetadata(data);
-    } catch (error) {
-      console.error('Error loading profile:', error);
-    } finally {
-      this.loading.set(false);
-    }
+  rewindToStart(): void {
+    this.keyboardNav.navigateToSection(0);
   }
 
   private updatePageMetadata(profile: LinkedInProfile): void {

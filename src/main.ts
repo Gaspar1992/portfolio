@@ -1,22 +1,19 @@
-async function bootstrap() {
-  if (typeof ngDevMode === 'undefined' || ngDevMode) {
-    await import('@angular/compiler');
-  }
-  const { bootstrapApplication } = await import('@angular/platform-browser');
-  const { App } = await import('./app/app');
-  const { appConfig } = await import('./app/app.config');
+import { bootstrapApplication } from '@angular/platform-browser';
+import { App } from './app/app';
+import { appConfig } from './app/app.config';
 
-  // GitHub Pages SPA redirect handling
+// GitHub Pages SPA redirect handling
+try {
   const redirect = sessionStorage.getItem('redirect');
   if (redirect) {
     sessionStorage.removeItem('redirect');
-    const url = new URL(redirect);
-    if (url.pathname !== '/') {
+    const url = new URL(redirect, window.location.origin);
+    if (url.origin === window.location.origin && url.pathname !== '/') {
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   }
-
-  await bootstrapApplication(App, appConfig);
+} catch {
+  // Ignore invalid redirect URLs or restricted sessionStorage
 }
 
-bootstrap().catch((err) => console.error(err));
+bootstrapApplication(App, appConfig).catch((err) => console.error(err));

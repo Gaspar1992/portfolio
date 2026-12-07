@@ -23,7 +23,7 @@ import { ProfileService, UpperCasePipe } from '@core';
               </div>
             </div>
 
-            <p class="text-center contact-text" role="text">
+            <p class="text-center contact-text">
               Open to collaborations on challenging projects. Currently
               accepting new opportunities in architecture and frontend
               engineering.
@@ -97,7 +97,7 @@ import { ProfileService, UpperCasePipe } from '@core';
       </div>
     </section>
 
-    <footer class="footer-section" role="contentinfo" data-testid="footer">
+    <footer class="footer-section" data-testid="footer">
       <div class="container">
         <div class="footer-content">
           <div class="footer-brand">
@@ -271,9 +271,13 @@ export class ContactComponent {
   async copyEmail(email: string): Promise<void> {
     if (!email) return;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(email);
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
+      try {
+        await navigator.clipboard.writeText(email);
+        this.copied.set(true);
+        setTimeout(() => this.copied.set(false), 2000);
+      } catch {
+        // Clipboard access may be denied in non-secure or restricted contexts
+      }
     }
   }
 

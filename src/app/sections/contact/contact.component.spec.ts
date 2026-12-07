@@ -142,12 +142,13 @@ describe('ContactComponent', () => {
     expect(footerFilm.textContent).toContain('THE END');
   });
 
-  it('should have footer with contentinfo role', () => {
+  it('should render semantic footer element without nested contentinfo role', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('footer');
-    expect(footer.getAttribute('role')).toBe('contentinfo');
+    expect(footer).toBeTruthy();
+    expect(footer.getAttribute('role')).toBeNull();
   });
 
   it('should use native ul and li elements for contact methods', () => {

@@ -4,7 +4,10 @@ import { KeyboardNavigationService } from '@core';
 @Component({
   selector: 'app-keyboard-shortcuts',
   templateUrl: './keyboard-shortcuts.component.html',
-  styleUrls: ['./keyboard-shortcuts.component.scss'],
+  styleUrl: './keyboard-shortcuts.component.scss',
+  host: {
+    '(window:keydown.escape)': 'onEscapeKey()',
+  },
 })
 export class KeyboardShortcutsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
@@ -19,28 +22,17 @@ export class KeyboardShortcutsComponent {
   isNavigating = this.keyboardNav.isNavigatingWithKeyboard;
   totalSections = computed(() => this.keyboardNav.getTotalSections());
 
-  // Combined visibility: visible if panel is open AND user is navigating with keyboard
-  isVisible = computed(
-    () => this.isPanelOpen() && (this.isNavigating() || this.currentIndex() >= 0)
-  );
+  isVisible = computed(() => this.isPanelOpen() && this.isNavigating());
 
   currentSectionLabel = computed(() => {
     const index = this.currentIndex();
     return this.keyboardNav.getAllSections()[index]?.label ?? '';
   });
 
-  constructor() {
-    this.setupEscapeKey();
-  }
-
-  private setupEscapeKey(): void {
-    if (typeof window === 'undefined') return;
-
-    window.addEventListener('keydown', (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && this.isPanelOpen()) {
-        this.closePanel();
-      }
-    });
+  onEscapeKey(): void {
+    if (this.isPanelOpen()) {
+      this.closePanel();
+    }
   }
 
   togglePanel(): void {
