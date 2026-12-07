@@ -1,4 +1,8 @@
-<div class="film-container snap-container pattern-deco" [attr.data-view-mode]="viewMode()">
+<div
+  class="film-container snap-container pattern-deco"
+  [attr.data-view-mode]="viewMode()"
+  [attr.data-effects-paused]="effectsPaused()"
+>
   <!-- Skip link for accessibility -->
   <a href="#about" class="skip-link">Skip to main content</a>
 

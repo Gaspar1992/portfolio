@@ -27,16 +27,29 @@ import { ProfileService } from '@core';
                 aria-label="Profile photo"
               >
                 @if (profile()?.profilePictureUrl) {
-                  <img
-                    [src]="profile()?.profilePictureUrl"
-                    [alt]="'Professional photo of ' + (profile()?.fullName ?? '')"
-                    class="portrait-image"
-                    width="180"
-                    height="270"
-                    loading="lazy"
-                    role="img"
-                    data-testid="about-portrait-image"
-                  />
+                  <picture>
+                    <source
+                      type="image/webp"
+                      srcset="profile-photo-small.webp 300w, profile-photo-medium.webp 500w, profile-photo-large.webp 800w"
+                      sizes="(max-width: 768px) 220px, 320px"
+                    />
+                    <source
+                      type="image/jpeg"
+                      srcset="profile-photo-small.jpg 300w, profile-photo-medium.jpg 500w, profile-photo-large.jpg 800w"
+                      sizes="(max-width: 768px) 220px, 320px"
+                    />
+                    <img
+                      [src]="profile()?.profilePictureUrl"
+                      [alt]="'Professional photo of ' + (profile()?.fullName ?? '')"
+                      class="portrait-image"
+                      width="180"
+                      height="270"
+                      loading="lazy"
+                      decoding="async"
+                      role="img"
+                      data-testid="about-portrait-image"
+                    />
+                  </picture>
                 } @else {
                   <div
                     class="portrait-placeholder"

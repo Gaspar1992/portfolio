@@ -75,6 +75,8 @@ test.describe('Responsive Design E2E Tests', () => {
     // Switch to Classic mode to verify full-width desktop container
     const toggle = page.locator('.view-mode-toggle');
     await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await page.waitForTimeout(400);
 
     // Content should use full width
     const container = page.locator('.container').first();

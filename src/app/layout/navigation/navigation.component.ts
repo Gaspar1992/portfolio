@@ -12,9 +12,14 @@ export class NavigationComponent {
 
   readonly mobileMenuOpen = signal(false);
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
+  readonly effectsPaused = this.viewModeService.effectsPaused;
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();
+  }
+
+  toggleEffects(): void {
+    this.viewModeService.toggleEffects();
   }
 
   toggleMobileMenu(): void {

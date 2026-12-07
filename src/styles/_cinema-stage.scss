@@ -987,3 +987,23 @@
     transform: translate3d(-340px, 180px, 0);
   }
 }
+
+// Pausar efectos ambientales persistentes (WCAG 2.2.2)
+[data-effects-paused='true'] {
+  .film-grain,
+  .cinema-beam,
+  .cinema-beam-dust::before,
+  .cinema-screen-header .screen-indicator::before,
+  .recording-symbol {
+    animation-play-state: paused !important;
+  }
+}
+
+// View Transitions entre Modo Cine y Modo Clásico
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.35s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

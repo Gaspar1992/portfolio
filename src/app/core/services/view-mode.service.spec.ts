@@ -63,4 +63,36 @@ describe('ViewModeService', () => {
     expect(service.mode()).toBe('cinema');
     expect(window.localStorage.getItem('portfolio_view_mode')).toBe('cinema');
   });
+
+  it('should toggle effectsPaused and persist to localStorage', () => {
+    expect(service.effectsPaused()).toBe(false);
+
+    service.toggleEffects();
+    expect(service.effectsPaused()).toBe(true);
+    expect(window.localStorage.getItem('portfolio_effects_paused')).toBe('true');
+
+    service.toggleEffects();
+    expect(service.effectsPaused()).toBe(false);
+    expect(window.localStorage.getItem('portfolio_effects_paused')).toBe('false');
+  });
+
+  it('should use startViewTransition when available and reduced-motion is not active', () => {
+    const startViewTransition = vi.fn((cb: () => void) => cb());
+    Object.defineProperty(document, 'startViewTransition', {
+      value: startViewTransition,
+      writable: true,
+      configurable: true,
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false }) as MediaQueryList)
+    );
+
+    service.setMode('standard');
+
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(service.mode()).toBe('standard');
+
+    delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
+  });
 });

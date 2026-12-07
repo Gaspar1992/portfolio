@@ -45,6 +45,7 @@ export class App {
   protected profile = this.profileService.profile;
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly viewMode = this.viewModeService.mode;
+  protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private titleService = inject(Title);
   private metaService = inject(Meta);

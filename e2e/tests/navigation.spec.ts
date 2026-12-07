@@ -69,14 +69,8 @@ test.describe('Portfolio E2E Tests', () => {
     ];
 
     for (const section of sections) {
-      // Navigate to the section first to trigger lazy loading
-      await page.goto(`/#${section.id}`);
-      await page.waitForLoadState('networkidle');
-
-      // Wait a bit more for lazy loading to complete
-      await page.waitForTimeout(1000);
-
       const sectionElement = page.locator(`[data-testid="${section.testid}"]`);
+      await sectionElement.scrollIntoViewIfNeeded();
       await expect(sectionElement).toBeVisible();
 
       const sectionTitle = sectionElement.locator('h2');

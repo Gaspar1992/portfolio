@@ -181,11 +181,34 @@
 
 @media (min-width: 1024px) {
   .nav-view-mode {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     position: absolute;
     right: 2rem;
     top: 50%;
     transform: translateY(-50%);
+  }
+
+  .effects-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: 0.7rem;
+    color: var(--color-gold);
+    background: rgba(212, 175, 55, 0.1);
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background-color 0.25s ease, color 0.25s ease;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-gold);
+      color: var(--color-black);
+    }
   }
 
   .view-mode-toggle {

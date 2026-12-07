@@ -50,6 +50,17 @@
 
   <!-- Cinema / Classic View Mode Switcher -->
   <div class="nav-view-mode">
+    @if (isCinemaMode()) {
+    <button
+      class="effects-toggle"
+      type="button"
+      (click)="toggleEffects()"
+      [attr.aria-label]="effectsPaused() ? 'Play ambient effects' : 'Pause ambient effects'"
+      [attr.title]="effectsPaused() ? 'Play ambient effects' : 'Pause ambient effects'"
+    >
+      <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
+    </button>
+    }
     <button
       class="view-mode-toggle"
       type="button"
