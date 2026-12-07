@@ -40,17 +40,24 @@ test.describe('Accessibility E2E Tests', () => {
     const main = page.locator('main, [role="main"]');
     await expect(main).toHaveCount(1);
 
-    // Check for banner/header (hero section has role="banner")
-    const banner = page.locator('[data-testid="hero-section"][role="banner"]');
-    await expect(banner).toBeVisible();
-
-    // Check for contentinfo/footer
-    const footer = page.locator('[data-testid="footer"][role="contentinfo"]');
-    await expect(footer).toBeVisible();
+    // Check for hero presentation section
+    const hero = page.locator('[data-testid="hero-section"]');
+    await expect(hero).toBeVisible();
 
     // Check for navigation
     const navigation = page.locator('nav[aria-label="Main navigation"]');
     await expect(navigation).toBeVisible();
+
+    // Footer is visible in Classic Mode (in Cinema Mode, #the-end slide replaces it)
+    const toggle = page.locator('.view-mode-toggle');
+    if (await toggle.isVisible().catch(() => false)) {
+      const label = await toggle.getAttribute('aria-label');
+      if (label?.includes('classic')) {
+        await toggle.click();
+      }
+    }
+    const footer = page.locator('[data-testid="footer"]');
+    await expect(footer).toBeVisible();
   });
 
   test('should have alt text for images', async ({ page }) => {

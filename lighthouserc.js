@@ -1,18 +1,15 @@
 module.exports = {
   ci: {
     collect: {
-      url: ['http://localhost:4200'],
+      staticDistDir: './dist/portfolio/browser',
       numberOfRuns: 3,
-      startServerCommand: 'npm run start',
-      startServerReadyPattern: 'Local:',
-      startServerReadyTimeout: 30000,
     },
     assert: {
       assertions: {
-        'categories:performance': ['warn', { minScore: 0.8 }],
+        'categories:performance': ['warn', { minScore: 0.85 }],
         'categories:accessibility': ['error', { minScore: 0.9 }],
-        'categories:best-practices': ['warn', { minScore: 0.8 }],
-        'categories:seo': ['warn', { minScore: 0.8 }],
+        'categories:best-practices': ['warn', { minScore: 0.9 }],
+        'categories:seo': ['warn', { minScore: 0.9 }],
         'categories:pwa': 'off',
       },
     },

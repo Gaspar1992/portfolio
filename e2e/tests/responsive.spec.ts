@@ -72,6 +72,10 @@ test.describe('Responsive Design E2E Tests', () => {
     const mainNav = page.locator('.main-nav, nav');
     await expect(mainNav).toBeVisible();
 
+    // Switch to Classic mode to verify full-width desktop container
+    const toggle = page.locator('.view-mode-toggle');
+    await toggle.click();
+
     // Content should use full width
     const container = page.locator('.container').first();
     const width = await container.evaluate((el) => el.getBoundingClientRect().width);
@@ -142,11 +146,20 @@ test.describe('Responsive Design E2E Tests', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto('/#contact');
       await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(500);
+
+      // In desktop Cinema Mode, switch to Classic Mode to verify .footer-section
+      if (viewport.name === 'desktop') {
+        const toggle = page.locator('.view-mode-toggle');
+        const label = await toggle.getAttribute('aria-label');
+        if (label?.includes('classic')) {
+          await toggle.click();
+        }
+      }
 
       // Scroll to bottom to ensure footer is visible
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(300);
 
       // Use data-testid for footer
       const footer = page.locator('[data-testid="footer"]');

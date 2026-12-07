@@ -18,8 +18,8 @@ Branch: `feat/portfolio-modernization` | Baseline: `4e44251`
 
 | ID | Task | Specs | Route | Status | Commit |
 |----|------|-------|-------|--------|--------|
-| T1 | Fix navigation, memory leaks, bootstrap waterfall, and ARIA/code debt | S1, S2, S3 | inline | pending | - |
-| T2 | Remove unused deps, fix Lighthouse CI target, and align E2E tests | S4 | inline | pending | - |
+| T1 | Fix navigation, memory leaks, bootstrap waterfall, and ARIA/code debt | S1, S2, S3 | inline | done | `88bf8c6` |
+| T2 | Remove unused deps, fix Lighthouse CI target, and align E2E tests | S4 | inline | in_progress | - |
 | T3 | Overhaul Cinema Stage & film overlays for 60fps GPU-composited motion | S5 | inline | pending | - |
 | T4 | Add View Transitions, motion pause control, responsive picture, and containment | S6 | inline | pending | - |
 | T5 | Update Angular 22.3 and compatible dev tooling dependencies | S7 | inline | pending | - |

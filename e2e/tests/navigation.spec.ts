@@ -109,15 +109,43 @@ test.describe('Portfolio E2E Tests', () => {
     }
   });
 
+  test('should navigate to sections in both Cinema and Classic modes', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    // Cinema mode (default on desktop)
+    const aboutLink = page.locator('a[href="#about"]:not(.skip-link)').first();
+    await aboutLink.click();
+    await expect(page.locator('section#about')).toBeInViewport();
+
+    // Switch to Classic mode and verify navigation still scrolls properly
+    const toggle = page.locator('.view-mode-toggle');
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    const expLink = page.locator('a[href="#experience"]:not(.skip-link)').first();
+    await expLink.click();
+    await expect(page.locator('section#experience')).toBeInViewport();
+  });
+
   test('should have proper footer content', async ({ page }) => {
+    // Switch to Classic mode on desktop so .footer-section is rendered instead of #the-end slide
+    const toggle = page.locator('.view-mode-toggle');
+    if (await toggle.isVisible().catch(() => false)) {
+      const label = await toggle.getAttribute('aria-label');
+      if (label?.includes('classic')) {
+        await toggle.click();
+      }
+    }
+
     // Navigate to contact section and scroll to bottom to ensure footer is loaded
     await page.goto('/#contact');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(500);
 
     // Scroll to bottom to make sure footer is in viewport
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(300);
 
     const footer = page.locator('[data-testid="footer"]');
     await expect(footer).toBeVisible();
