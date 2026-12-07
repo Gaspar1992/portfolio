@@ -3,7 +3,8 @@
  * Los datos se cargan desde un JSON estático generado durante el build.
  */
 
-import { computed, Injectable, linkedSignal, resource } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
+import profileData from '../../../assets/data/profile.json';
 
 export interface ProfileMeta {
   source: string;
@@ -112,33 +113,15 @@ export interface LinkedInProfile {
   providedIn: 'root',
 })
 export class ProfileService {
-  /**
-   * Resource reactiva de Angular 22 para la carga asíncrona del JSON del perfil.
-   */
-  readonly profileResource = resource({
-    loader: async () => {
-      const module = await import('../../../assets/data/profile.json');
-      return (module.default ?? module) as LinkedInProfile;
-    },
-  });
-
-  readonly profile = linkedSignal(() => this.profileResource.value() ?? null);
-  readonly isLoading = computed(() => this.profileResource.isLoading());
-  readonly error = computed(() => this.profileResource.error());
+  readonly profile = signal<LinkedInProfile | null>(profileData as LinkedInProfile);
+  readonly isLoading = computed(() => false);
+  readonly error = computed(() => undefined);
 
   /**
    * Carga los datos del perfil desde el JSON estático (compatibilidad de API)
    */
   async loadProfile(): Promise<LinkedInProfile> {
-    const current = this.profile();
-    if (current) {
-      return current;
-    }
-
-    const module = await import('../../../assets/data/profile.json');
-    const data = (module.default ?? module) as LinkedInProfile;
-    this.profile.set(data);
-    return data;
+    return this.profile() ?? (profileData as LinkedInProfile);
   }
 
   /**

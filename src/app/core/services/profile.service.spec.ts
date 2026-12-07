@@ -92,7 +92,9 @@ describe('ProfileService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should return null when profile is not loaded', () => {
+  it('should initialize profile synchronously and return null when cleared', () => {
+    expect(service.profile()).not.toBeNull();
+    service.profile.set(null);
     expect(service.profile()).toBeNull();
     expect(service.getLastSyncedAt()).toBeNull();
   });
