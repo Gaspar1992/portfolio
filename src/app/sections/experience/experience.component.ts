@@ -28,7 +28,7 @@ import { DateRangePipe, ProfileService } from '@core';
         <div class="film-strip timeline" role="list" aria-label="Work experience" data-testid="experience-timeline">
           @for (exp of profile()?.experience; track exp.id; let i = $index) {
             <article 
-              class="film-frame timeline-item" 
+              class="reel-frame timeline-item" 
               role="listitem" 
               [attr.aria-label]="exp.title + ' at ' + exp.company" 
               data-testid="experience-item">
@@ -112,7 +112,7 @@ import { DateRangePipe, ProfileService } from '@core';
         var(--shadow-lg);
     }
 
-    .film-frame {
+    .reel-frame {
       position: relative;
       margin-block-end: 1.5rem;
       transition: transform var(--transition-normal);
@@ -123,7 +123,7 @@ import { DateRangePipe, ProfileService } from '@core';
 
     @media (prefers-reduced-motion: no-preference) {
       @supports ((animation-timeline: view()) and (animation-range: entry)) {
-        .film-frame {
+        .reel-frame {
           animation: filmReveal linear both;
           animation-timeline: view();
           animation-range: entry 5% cover 25%;
@@ -205,7 +205,7 @@ import { DateRangePipe, ProfileService } from '@core';
       display: block;
       font-family: var(--font-display);
       font-size: 0.9rem;
-      color: var(--color-gold);
+      color: var(--color-gold-text);
       letter-spacing: 0.1em;
     }
 
@@ -239,7 +239,7 @@ import { DateRangePipe, ProfileService } from '@core';
 
     .timeline-tags { margin-block-start: 1rem; }
 
-    @media (max-width: 768px) {
+    @container section-container (max-width: 720px) {
       .film-strip {
         padding: 1.5rem 2.2rem;
         background-size: 1rem 1.8rem, 1rem 1.8rem, auto;
@@ -253,9 +253,9 @@ import { DateRangePipe, ProfileService } from '@core';
 
     /* Reduce motion: sin escalado ni reveal animado */
     @media (prefers-reduced-motion: reduce) {
-      .film-frame,
-      .film-frame:hover,
-      .film-frame.is-visible {
+      .reel-frame,
+      .reel-frame:hover,
+      .reel-frame.is-visible {
         transform: none;
         transition: none;
         animation: none;
@@ -272,19 +272,38 @@ export class ExperienceComponent {
 
   getAchievements(description: string): string[] {
     if (!description) return [];
-    const parts = description.split('\n\n');
-    if (parts.length < 2) return [];
+    if (description.includes('\n\n')) {
+      const parts = description.split('\n\n');
+      return parts[1]
+        .split('\n')
+        .filter((line) => line.trim().startsWith('-'))
+        .map((line) => line.trim().substring(1).trim());
+    }
 
-    const achievementsText = parts[1];
-    return achievementsText
-      .split('\n')
-      .filter((line) => line.trim().startsWith('-'))
-      .map((line) => line.trim().substring(1).trim());
+    if (description.includes('\n')) {
+      const lines = description
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      return lines.slice(1).map((line) => line.replace(/^[-•]\s*/, '').trim());
+    }
+
+    return [];
   }
 
   getFirstParagraph(description: string): string {
     if (!description) return '';
-    return description.split('\n\n')[0] || description;
+    if (description.includes('\n\n')) {
+      return description.split('\n\n')[0] || description;
+    }
+    if (description.includes('\n')) {
+      const firstLine = description
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line.length > 0);
+      return firstLine ?? description.trim();
+    }
+    return description.trim();
   }
 
   formatFrameNumber(n: number): string {

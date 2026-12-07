@@ -31,12 +31,12 @@ import { ProfileService } from '@core';
                     <source
                       type="image/webp"
                       srcset="profile-photo-small.webp 300w, profile-photo-medium.webp 500w, profile-photo-large.webp 800w"
-                      sizes="(max-width: 768px) 220px, 320px"
+                      sizes="180px"
                     />
                     <source
                       type="image/jpeg"
                       srcset="profile-photo-small.jpg 300w, profile-photo-medium.jpg 500w, profile-photo-large.jpg 800w"
-                      sizes="(max-width: 768px) 220px, 320px"
+                      sizes="180px"
                     />
                     <img
                       [src]="profile()?.profilePictureUrl"
@@ -71,7 +71,11 @@ import { ProfileService } from '@core';
               data-testid="about-biography"
             >
               @if (firstParagraph(); as firstPara) {
-                <p class="quote-deco">{{ firstPara }}</p>
+                @if (summaryParagraphs().length > 0) {
+                  <p class="quote-deco">{{ firstPara }}</p>
+                } @else {
+                  <p class="about-summary">{{ firstPara }}</p>
+                }
               }
 
               @for (paragraph of summaryParagraphs(); track $index) {
@@ -151,11 +155,18 @@ import { ProfileService } from '@core';
         color: var(--color-gold);
       }
 
+      .about-summary {
+        font-size: 1.05rem;
+        line-height: 1.75;
+        color: var(--color-text);
+        margin-block-end: 1rem;
+      }
+
       .about-tags {
         margin-block-start: 1.5rem;
       }
 
-      @media (max-width: 768px) {
+      @container section-container (max-width: 720px) {
         .about-content {
           grid-template-columns: 1fr;
         }

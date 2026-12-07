@@ -18,6 +18,7 @@ describe('NavigationComponent', () => {
       { id: 'certifications', label: 'Certifications' },
       { id: 'contact', label: 'Contact' },
     ]),
+    getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
   };
 

@@ -185,7 +185,7 @@ import { ProfileService, UpperCasePipe } from '@core';
         border: 1px solid var(--color-cream-dark);
         color: var(--color-gold);
         cursor: pointer;
-        padding: 0;
+        padding: 0 1rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -252,7 +252,25 @@ import { ProfileService, UpperCasePipe } from '@core';
         color: var(--color-bronze);
       }
 
-      @media (max-width: 768px) {
+      .footer-credits {
+        text-align: center;
+        padding-block-start: 2rem;
+        border-block-start: 1px solid var(--color-cream-dark);
+        color: var(--color-text-muted);
+        font-style: italic;
+        font-size: 0.9rem;
+      }
+
+      .footer-film {
+        font-family: var(--font-display);
+        font-style: normal;
+        letter-spacing: 0.3em;
+        color: var(--color-gold-text);
+        margin-block-start: 0.75rem;
+        font-weight: 600;
+      }
+
+      @container section-container (max-width: 720px) {
         .contact-link {
           flex-direction: column;
           text-align: center;

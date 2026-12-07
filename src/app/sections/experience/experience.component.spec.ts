@@ -126,6 +126,12 @@ describe('ExperienceComponent', () => {
     expect(component.getFirstParagraph(description)).toBe(description);
   });
 
+  it('should split single-newline LinkedIn descriptions into summary and achievements', () => {
+    const description = 'Front-End Architecture Solutions\n- AI configuration\nLed migration';
+    expect(component.getFirstParagraph(description)).toBe('Front-End Architecture Solutions');
+    expect(component.getAchievements(description)).toEqual(['AI configuration', 'Led migration']);
+  });
+
   it('should display experience items', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();

@@ -15,23 +15,52 @@
 
   <ul id="nav-list" class="nav-list">
     <li>
-      <a href="#about" class="nav-link" (click)="navigateToSection('about', $event)">About</a>
+      <a
+        href="#about"
+        class="nav-link"
+        [class.active]="activeSection() === 'about'"
+        [attr.aria-current]="activeSection() === 'about' ? 'location' : null"
+        (click)="navigateToSection('about', $event)"
+        >About</a
+      >
     </li>
     <li>
-      <a href="#experience" class="nav-link" (click)="navigateToSection('experience', $event)"
+      <a
+        href="#experience"
+        class="nav-link"
+        [class.active]="activeSection() === 'experience'"
+        [attr.aria-current]="activeSection() === 'experience' ? 'location' : null"
+        (click)="navigateToSection('experience', $event)"
         >Experience</a
       >
     </li>
     <li>
-      <a href="#skills" class="nav-link" (click)="navigateToSection('skills', $event)">Skills</a>
+      <a
+        href="#skills"
+        class="nav-link"
+        [class.active]="activeSection() === 'skills'"
+        [attr.aria-current]="activeSection() === 'skills' ? 'location' : null"
+        (click)="navigateToSection('skills', $event)"
+        >Skills</a
+      >
     </li>
     <li>
-      <a href="#education" class="nav-link" (click)="navigateToSection('education', $event)"
+      <a
+        href="#education"
+        class="nav-link"
+        [class.active]="activeSection() === 'education'"
+        [attr.aria-current]="activeSection() === 'education' ? 'location' : null"
+        (click)="navigateToSection('education', $event)"
         >Education</a
       >
     </li>
     <li>
-      <a href="#projects" class="nav-link" (click)="navigateToSection('projects', $event)"
+      <a
+        href="#projects"
+        class="nav-link"
+        [class.active]="activeSection() === 'projects'"
+        [attr.aria-current]="activeSection() === 'projects' ? 'location' : null"
+        (click)="navigateToSection('projects', $event)"
         >Projects</a
       >
     </li>
@@ -39,12 +68,21 @@
       <a
         href="#certifications"
         class="nav-link"
+        [class.active]="activeSection() === 'certifications'"
+        [attr.aria-current]="activeSection() === 'certifications' ? 'location' : null"
         (click)="navigateToSection('certifications', $event)"
         >Certifications</a
       >
     </li>
     <li>
-      <a href="#contact" class="nav-link" (click)="navigateToSection('contact', $event)">Contact</a>
+      <a
+        href="#contact"
+        class="nav-link"
+        [class.active]="activeSection() === 'contact'"
+        [attr.aria-current]="activeSection() === 'contact' ? 'location' : null"
+        (click)="navigateToSection('contact', $event)"
+        >Contact</a
+      >
     </li>
   </ul>
 

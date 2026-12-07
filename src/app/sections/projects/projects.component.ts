@@ -1,8 +1,11 @@
-import { Component, inject } from '@angular/core';
-import { ProfileService } from '@core';
+import { Component, computed, inject } from '@angular/core';
+import { DateRangePipe, type LinkedInProfile, ProfileService } from '@core';
+
+type Project = LinkedInProfile['projects'][number];
 
 @Component({
   selector: 'app-projects',
+  imports: [DateRangePipe],
   template: `
     <section 
       class="section-transition projects-section" 
@@ -20,11 +23,11 @@ import { ProfileService } from '@core';
         </div>
         
         <div class="grid grid-2" role="list" aria-label="Featured projects" data-testid="projects-grid">
-          @for (project of profile()?.projects; track project.id) {
+          @for (project of sortedProjects(); track project.id) {
             <article class="card-deco project-card" role="listitem" [attr.aria-labelledby]="'project-' + project.id" data-testid="project-card">
               <header class="project-header">
                 <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
-                <span class="project-type" data-testid="project-technologies">{{ project.technologies.join(', ') }}</span>
+                <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
               </header>
               <p data-testid="project-description">{{ project.description }}</p>
               @if (project.url) {
@@ -33,7 +36,7 @@ import { ProfileService } from '@core';
                      target="_blank" 
                      rel="noopener noreferrer"
                      class="btn-deco"
-                     [attr.aria-label]="'View project ' + project.name + ' on GitHub'"
+                     [attr.aria-label]="getProjectAriaLabel(project)"
                      data-testid="project-link">
                     <span>View Project</span>
                   </a>
@@ -80,4 +83,20 @@ import { ProfileService } from '@core';
 })
 export class ProjectsComponent {
   profile = inject(ProfileService).profile;
+
+  readonly sortedProjects = computed<Project[]>(() => {
+    const projects = this.profile()?.projects ?? [];
+    return [...projects].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
+  });
+
+  getProjectAriaLabel(project: Project): string {
+    const url = project.url ?? '';
+    if (url.includes('github.com')) {
+      return `View project ${project.name} on GitHub`;
+    }
+    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+      return `Watch project ${project.name} on YouTube`;
+    }
+    return `View project ${project.name} in a new tab`;
+  }
 }

@@ -177,7 +177,7 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
       gap: 1.5rem;
     }
 
-    @media (max-width: 768px) {
+    @container section-container (max-width: 720px) {
       .skills-grid {
         grid-template-columns: 1fr;
       }
@@ -267,7 +267,7 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
         max-width: 1000px;
         margin-inline: auto;
 
-        @media (max-width: 768px) {
+        @container section-container (max-width: 720px) {
           grid-template-columns: 1fr;
           gap: 1.5rem;
         }

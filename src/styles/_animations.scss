@@ -48,6 +48,10 @@
     animation: grain 0.45s steps(8) infinite;
     will-change: transform;
   }
+
+  @media (max-width: 1023px) {
+    display: none;
+  }
 }
 
 // Atmósfera cinematográfica consolidada (viñeta + rayas + polvo en una sola capa fija)

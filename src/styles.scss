@@ -21,8 +21,6 @@ html {
   font-size: 16px;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-height) + 16px);
-  overflow-y: scroll;
-  height: 100vh;
   color-scheme: light;
   scrollbar-width: thin;
   scrollbar-color: var(--color-gold) var(--color-cream-dark);

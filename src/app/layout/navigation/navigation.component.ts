@@ -13,6 +13,7 @@ export class NavigationComponent {
   readonly mobileMenuOpen = signal(false);
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly effectsPaused = this.viewModeService.effectsPaused;
+  readonly activeSection = computed(() => this.keyboardNav.getCurrentSection()?.id ?? 'hero');
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();

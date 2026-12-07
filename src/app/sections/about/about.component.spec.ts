@@ -132,4 +132,15 @@ describe('AboutComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('about');
   });
+
+  it('should render single-paragraph summary without quote-deco', () => {
+    const singleParaProfile = { ...mockProfile, summary: 'Single concise bio paragraph.' };
+    profileService.profile.set(singleParaProfile);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.quote-deco')).toBeNull();
+    const summary = fixture.nativeElement.querySelector('.about-summary');
+    expect(summary).toBeTruthy();
+    expect(summary.textContent).toContain('Single concise bio paragraph.');
+  });
 });

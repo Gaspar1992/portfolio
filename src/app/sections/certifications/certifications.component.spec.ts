@@ -105,16 +105,21 @@ describe('CertificationsComponent', () => {
     expect(component.formatDate('2022-06-01')).toBe('2022');
   });
 
-  it('should shorten long titles', () => {
-    const longTitle = 'This is a very long certification title that exceeds the limit';
-    const shortened = component.shortenTitle(longTitle);
-    expect(shortened.length).toBeLessThanOrEqual(45);
-    expect(shortened.endsWith('...')).toBe(true);
-  });
+  it('should render full certification title without JS truncation', () => {
+    const longTitle = 'This is a very long certification title that exceeds the 45 character limit';
+    profileService.profile.set({
+      ...mockProfile,
+      certifications: [
+        {
+          ...mockProfile.certifications[0],
+          name: longTitle,
+        },
+      ],
+    });
+    fixture.detectChanges();
 
-  it('should not shorten short titles', () => {
-    const shortTitle = 'AWS Certification';
-    expect(component.shortenTitle(shortTitle)).toBe(shortTitle);
+    const heading = fixture.nativeElement.querySelector('.cert-info h3');
+    expect(heading.textContent).toBe(longTitle);
   });
 
   it('should display certification items', () => {

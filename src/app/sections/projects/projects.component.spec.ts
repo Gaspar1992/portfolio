@@ -104,14 +104,48 @@ describe('ProjectsComponent', () => {
     expect(headings[1].textContent).toContain('Task Management App');
   });
 
-  it('should display project technologies', () => {
+  it('should display project date range in header without duplicating technologies', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     const firstCard = fixture.nativeElement.querySelectorAll('.project-card')[0];
     const projectType = firstCard.querySelector('.project-type');
-    expect(projectType.textContent).toContain('Angular');
-    expect(projectType.textContent).toContain('Node.js');
+    expect(projectType.textContent).toContain('2023');
+    expect(projectType.textContent).not.toContain('Angular');
+  });
+
+  it('should sort projects newest first by startDate', () => {
+    const unsortedProfile = {
+      ...mockProfile,
+      projects: [mockProfile.projects[1], mockProfile.projects[0]],
+    };
+    profileService.profile.set(unsortedProfile);
+    fixture.detectChanges();
+
+    const headings = fixture.nativeElement.querySelectorAll('h3');
+    expect(headings[0].textContent).toContain('E-commerce Platform');
+    expect(headings[1].textContent).toContain('Task Management App');
+  });
+
+  it('should compute platform-specific aria-label for project links', () => {
+    const youtubeProject = {
+      ...mockProfile.projects[0],
+      id: 'proj-yt',
+      name: 'Retro Game',
+      url: 'https://www.youtube.com/watch?v=123',
+      startDate: '2024-01-01',
+    };
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [youtubeProject, mockProfile.projects[0]],
+    });
+    fixture.detectChanges();
+
+    const links = fixture.nativeElement.querySelectorAll('.project-links a');
+    expect(links[0].getAttribute('aria-label')).toBe('Watch project Retro Game on YouTube');
+    expect(links[1].getAttribute('aria-label')).toBe(
+      'View project E-commerce Platform on GitHub'
+    );
   });
 
   it('should display view project link when URL is available', () => {

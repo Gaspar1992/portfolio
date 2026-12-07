@@ -26,7 +26,7 @@ import { ProfileService } from '@core';
                 <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
               </div>
               <div class="cert-info">
-                <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ shortenTitle(cert.name) }}</h3>
+                <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
                 <div class="cert-meta">
                   <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
                   <span class="cert-dates">
@@ -147,10 +147,10 @@ import { ProfileService } from '@core';
 
     .cert-dates {
       font-size: 0.85rem;
-      color: var(--color-copper);
+      color: var(--color-gold-text);
     }
 
-    @media (max-width: 768px) {
+    @container section-container (max-width: 720px) {
       .cert-item {
         flex-direction: column;
         text-align: center;
@@ -170,10 +170,5 @@ export class CertificationsComponent {
 
   formatDate(dateString: string): string {
     return new Date(dateString).getFullYear().toString();
-  }
-
-  shortenTitle(title: string): string {
-    if (title.length <= 45) return title;
-    return `${title.substring(0, 42)}...`;
   }
 }

@@ -16,8 +16,10 @@
   // Acentos - Dorados oscurecidos para mejor contraste
   --color-gold: #9a7b2d;
   --color-gold-dark: #7a5f1d;
+  --color-gold-text: #745814;
   --color-gold-light: #c9a962;
   --color-bronze: #6b5a3e;
+  --color-bronze-on-dark: #c9b58e;
 
   // Alias semánticos
   --color-accent: var(--color-gold);
@@ -71,7 +73,7 @@
   // ============================================
   // Z-INDEX
   // ============================================
-  --z-grain: 1000;
+  --z-grain: 990;
   --z-vignette: 999;
   --z-stripes: 998;
   --z-dust: 997;
