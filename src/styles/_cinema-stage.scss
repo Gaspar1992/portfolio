@@ -224,15 +224,15 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 180px;
-            height: 260px;
+            width: 220px;
+            height: 300px;
             background: radial-gradient(
               ellipse at center,
-              rgba(255, 220, 130, 0.16) 0%,
-              rgba(212, 175, 55, 0.05) 45%,
-              transparent 75%
+              rgba(255, 220, 130, 0.14) 0%,
+              rgba(212, 175, 55, 0.05) 35%,
+              rgba(212, 175, 55, 0.015) 60%,
+              transparent 80%
             );
-            filter: blur(20px);
             pointer-events: none;
           }
         }
@@ -260,15 +260,14 @@
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          width: 90px;
-          height: 60px;
+          width: 110px;
+          height: 76px;
           background: radial-gradient(
             ellipse at center,
-            rgba(255, 240, 190, 0.25) 0%,
-            rgba(212, 175, 55, 0.08) 50%,
+            rgba(255, 240, 190, 0.22) 0%,
+            rgba(212, 175, 55, 0.07) 45%,
             transparent 80%
           );
-          filter: blur(8px);
         }
       }
 
@@ -310,13 +309,13 @@
           top: 0;
           left: 15%;
           right: 25%;
-          height: 8px;
+          height: 12px;
           background: radial-gradient(
             ellipse at 50% 0%,
-            rgba(255, 235, 175, 0.12) 0%,
-            transparent 80%
+            rgba(255, 235, 175, 0.1) 0%,
+            rgba(255, 235, 175, 0.03) 50%,
+            transparent 85%
           );
-          filter: blur(4px);
         }
       }
 
@@ -343,17 +342,17 @@
       // Halo ambiental difuso alrededor de la pantalla proyectada
       .theater-screen-ambient-glow {
         position: absolute;
-        top: 6%;
-        left: 0;
-        width: 70vw;
-        height: 88vh;
+        top: 4%;
+        left: -4%;
+        width: 78vw;
+        height: 92vh;
         background: radial-gradient(
-          ellipse 65% 60% at 42% 50%,
-          rgba(255, 235, 185, 0.045) 0%,
-          rgba(212, 175, 55, 0.018) 40%,
-          transparent 75%
+          ellipse 65% 60% at 44% 50%,
+          rgba(255, 235, 185, 0.04) 0%,
+          rgba(212, 175, 55, 0.016) 40%,
+          rgba(212, 175, 55, 0.005) 62%,
+          transparent 80%
         );
-        filter: blur(45px);
         pointer-events: none;
         z-index: 1;
       }
@@ -460,7 +459,10 @@
     height: 800%;
     z-index: -1; // never paints over the projected content
     pointer-events: none;
-    animation: beam-shutter 0.12s steps(2) infinite, beam-breath 6s ease-in-out infinite alternate;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: beam-breath 7s ease-in-out infinite alternate;
+    }
 
     .cinema-beam-face {
       position: absolute;
@@ -524,26 +526,30 @@
       );
     }
 
-    // Dust suspended in the beam, only visible inside its volume
+    // Dust suspended in the beam, only visible inside its volume (GPU-composited)
     .cinema-beam-dust {
       position: absolute;
       inset: 0;
       clip-path: polygon(var(--tl), var(--tr), var(--br), var(--br-far), var(--tr-far), var(--tl-far));
-      background-image:
-        radial-gradient(1px 1px at 18% 28%, rgba(255, 248, 225, 0.9) 100%, transparent),
-        radial-gradient(1.4px 1.4px at 61% 47%, rgba(255, 240, 205, 0.8) 100%, transparent),
-        radial-gradient(1px 1px at 83% 14%, rgba(255, 250, 235, 0.7) 100%, transparent),
-        radial-gradient(1.2px 1.2px at 37% 79%, rgba(255, 236, 196, 0.75) 100%, transparent);
-      background-size: 340px 290px;
+      overflow: hidden;
       opacity: 0.35;
-      animation: beam-dust-drift 40s linear infinite;
-    }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    [data-view-mode="cinema"] .cinema-beam,
-    [data-view-mode="cinema"] .cinema-beam .cinema-beam-dust {
-      animation: none;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -290px -340px;
+        background-image:
+          radial-gradient(1px 1px at 18% 28%, rgba(255, 248, 225, 0.9) 100%, transparent),
+          radial-gradient(1.4px 1.4px at 61% 47%, rgba(255, 240, 205, 0.8) 100%, transparent),
+          radial-gradient(1px 1px at 83% 14%, rgba(255, 250, 235, 0.7) 100%, transparent),
+          radial-gradient(1.2px 1.2px at 37% 79%, rgba(255, 236, 196, 0.75) 100%, transparent);
+        background-size: 340px 290px;
+
+        @media (prefers-reduced-motion: no-preference) {
+          animation: beam-dust-drift 40s linear infinite;
+          will-change: transform;
+        }
+      }
     }
   }
 
@@ -577,7 +583,10 @@
         border-radius: 50%;
         background: #4ade80;
         box-shadow: 0 0 8px #4ade80;
-        animation: pulse-dot 2s infinite ease-in-out;
+
+        @media (prefers-reduced-motion: no-preference) {
+          animation: pulse-dot 2s infinite ease-in-out;
+        }
       }
     }
 
@@ -594,7 +603,7 @@
     flex: 1;
     overflow-y: scroll;
     overflow-x: hidden;
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: y proximity;
     scroll-behavior: smooth;
     scroll-padding-top: 0;
     position: relative;
@@ -615,7 +624,7 @@
       border-radius: 2px;
     }
 
-    // Hotspot de luz proyectada sobre el lienzo de la pantalla
+    // Hotspot estático de luz proyectada sobre el lienzo de la pantalla
     &::before {
       content: '';
       position: absolute;
@@ -624,13 +633,11 @@
       z-index: 12;
       background: radial-gradient(
         ellipse at 52% 48%,
-        rgba(255, 255, 245, 0.22) 0%,
-        rgba(255, 240, 200, 0.1) 45%,
-        rgba(212, 175, 55, 0.03) 72%,
+        rgba(255, 255, 245, 0.14) 0%,
+        rgba(255, 240, 200, 0.06) 45%,
+        rgba(212, 175, 55, 0.02) 72%,
         transparent 88%
       );
-      mix-blend-mode: color-dodge;
-      animation: projector-hotspot-flicker 4s infinite alternate ease-in-out;
     }
 
     // Viñeta y parpadeo interno de película proyectada
@@ -651,7 +658,6 @@
   [data-view-mode="cinema"] .cinema-slide {
     display: block;
     scroll-snap-align: start;
-    scroll-snap-stop: always;
     min-height: 100%;
     position: relative;
     background: transparent;
@@ -930,7 +936,11 @@
       background: transparent;
       border: 2px solid var(--color-gold);
       cursor: pointer;
-      transition: all 0.3s ease;
+      transition:
+        background-color 0.25s ease,
+        color 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s ease;
       text-decoration: none;
 
       &:hover,
@@ -959,55 +969,21 @@
 }
 
 
-@keyframes projector-hotspot-flicker {
-  0% {
-    opacity: 0.84;
-    transform: scale(0.98);
-  }
-  35% {
-    opacity: 0.98;
-    transform: scale(1.02);
-  }
-  65% {
-    opacity: 0.86;
-    transform: scale(0.99);
-  }
-  85% {
-    opacity: 1;
-    transform: scale(1.01);
-  }
-  100% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-}
-
-
-// Projector shutter: a barely visible 24fps-like flutter in the beam
-@keyframes beam-shutter {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.94;
-  }
-}
-
-// Slow breathing of the lamp intensity
+// Slow breathing of the lamp intensity (GPU-composited opacity)
 @keyframes beam-breath {
   0% {
-    filter: brightness(0.92);
+    opacity: 0.88;
   }
   100% {
-    filter: brightness(1.08);
+    opacity: 1;
   }
 }
 
 @keyframes beam-dust-drift {
   0% {
-    background-position: 0 0;
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    background-position: -360px 180px;
+    transform: translate3d(-340px, 180px, 0);
   }
 }

@@ -36,7 +36,7 @@
   cursor: pointer;
   padding: 0.5rem;
   gap: 5px;
-  transition: all 0.3s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 .mobile-menu-toggle:hover,
@@ -55,7 +55,7 @@
   width: 24px;
   height: 2px;
   background: var(--color-gold-dark);
-  transition: all 0.3s ease;
+  transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease;
   transform-origin: center;
 }
 
@@ -92,7 +92,7 @@
   text-decoration: none;
   padding: 0.5rem 1rem;
   border: 1px solid transparent;
-  transition: all 0.3s ease;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
   position: relative;
   font-weight: 500;
 }
@@ -201,7 +201,7 @@
     background: transparent;
     border: 1px solid var(--color-gold);
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     border-radius: 2px;
 
     &:hover,

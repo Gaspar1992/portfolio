@@ -3,11 +3,10 @@
   <a href="#about" class="skip-link">Skip to main content</a>
 
   <!-- Film effects -->
+  @if (viewMode() === 'cinema') {
   <div class="film-grain" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
-  <div class="film-stripes" aria-hidden="true"></div>
-  <div class="dust-scratches" aria-hidden="true"></div>
-  <div class="projector-flicker" aria-hidden="true"></div>
+  }
+  <div class="film-atmosphere" aria-hidden="true"></div>
 
   <!-- Cinema Stage Decor: Auditorio de Época y Haz de Luz desde Atrás -->
   @if (viewMode() === 'cinema') {

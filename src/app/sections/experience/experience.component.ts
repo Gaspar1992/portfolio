@@ -136,17 +136,14 @@ import { DateRangePipe, ProfileService } from '@core';
         opacity: 0;
         transform: translateY(24px) scale(0.96);
         clip-path: inset(0 0 100% 0);
-        filter: brightness(0.4) contrast(1.3);
       }
       40% {
         opacity: 0.85;
-        filter: brightness(1.15) contrast(1.1);
       }
       100% {
         opacity: 1;
         transform: translateY(0) scale(1);
         clip-path: inset(0 0 0 0);
-        filter: brightness(1) contrast(1);
       }
     }
 

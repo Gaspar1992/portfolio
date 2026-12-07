@@ -243,7 +243,10 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
       .recording-symbol {
         color: var(--color-gold);
         font-size: 1.2rem;
-        animation: recBlink 1.5s ease-in-out infinite;
+
+        @media (prefers-reduced-motion: no-preference) {
+          animation: recBlink 1.5s ease-in-out infinite;
+        }
       }
 
       @keyframes recBlink {

@@ -172,7 +172,7 @@ import { ProfileService, UpperCasePipe } from '@core';
         text-decoration: none;
         color: var(--color-black);
         border-block-end: 1px solid var(--color-cream-dark);
-        transition: all 0.3s ease;
+        transition: border-color 0.25s ease, background-color 0.25s ease;
 
         &:hover {
           border-color: var(--color-gold);
@@ -189,7 +189,7 @@ import { ProfileService, UpperCasePipe } from '@core';
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.3s ease;
+        transition: border-color 0.25s ease, background-color 0.25s ease;
 
         &:hover {
           border-color: var(--color-gold);
