@@ -46,7 +46,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             aria-label="Location"
             data-testid="hero-location"
           >
-            <span class="location-icon" aria-hidden="true">📍</span>
+            <span class="location-icon" aria-hidden="true">◆</span>
             <span
               >{{ profile()?.location?.city }},
               {{ profile()?.location?.country }}</span
@@ -74,7 +74,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               aria-label="Download CV as PDF"
               data-testid="hero-cv-link"
             >
-              <span>🎬 Get The Reel (CV)</span>
+              <span>✦ Get The Reel (CV)</span>
             </a>
             <button
               (click)="navigateToSection('contact')"
@@ -94,7 +94,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
           <span class="focus-bracket focus-bracket--tr"></span>
           <span class="focus-bracket focus-bracket--bl"></span>
           <span class="focus-bracket focus-bracket--br"></span>
-          <div class="recording-symbol">▷</div>
+          <div class="recording-symbol">▶</div>
         </div>
         <span>SCROLL</span>
       </div>
@@ -243,6 +243,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
       .recording-symbol {
         color: var(--color-gold);
         font-size: 1.2rem;
+        padding-left: 2px;
 
         @media (prefers-reduced-motion: no-preference) {
           animation: recBlink 1.5s ease-in-out infinite;

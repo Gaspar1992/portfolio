@@ -36,9 +36,7 @@
   cursor: pointer;
   padding: 0.5rem;
   gap: 5px;
-  transition:
-    background-color 0.25s ease,
-    border-color 0.25s ease;
+  transition: 0.25s ease;
 }
 
 .hamburger-line {
@@ -46,10 +44,7 @@
   width: 24px;
   height: 2px;
   background: var(--color-gold-dark);
-  transition:
-    transform 0.25s ease,
-    opacity 0.25s ease,
-    background-color 0.25s ease;
+  transition: 0.25s ease;
   transform-origin: center;
 }
 
@@ -97,11 +92,7 @@
   text-decoration: none;
   padding: 0.5rem 1rem;
   border: 1px solid transparent;
-  transition:
-    color 0.25s ease,
-    border-color 0.25s ease,
-    background-color 0.25s ease;
-  position: relative;
+  transition: 0.25s ease;
   font-weight: 500;
 }
 
@@ -137,18 +128,11 @@
 }
 
 @media (max-width: 640px) {
-  /* Show hamburger button on mobile */
   .mobile-menu-toggle {
     display: flex;
     margin-left: auto;
   }
 
-  .main-nav {
-    min-height: var(--nav-height-mobile);
-    padding: 0.75rem 1rem;
-  }
-
-  /* Nav list hidden by default on mobile, shown when open */
   .nav-list {
     display: none;
     flex-direction: column;
@@ -184,11 +168,6 @@
   }
 }
 
-// Botón selector de Modo Cine (solo visible en pantallas >= 1024px)
-.nav-view-mode {
-  display: none;
-}
-
 @media (min-width: 1024px) {
   .main-nav {
     flex-direction: row;
@@ -199,8 +178,15 @@
 
   .nav-list {
     flex: 1;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: clamp(0.75rem, 1.8vw, 2rem);
+    gap: clamp(0.35rem, 1vw, 1.25rem);
+  }
+
+  .nav-link {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
   }
 
   .nav-view-mode {
@@ -220,9 +206,8 @@
     height: 30px;
     font-size: 0.7rem;
     color: var(--color-gold-text);
-    background: rgba(212, 175, 55, 0.1);
-    border: 1px solid rgba(212, 175, 55, 0.5);
-    border-radius: 2px;
+    background: rgba(154, 123, 45, 0.1);
+    border: 1px solid rgba(154, 123, 45, 0.5);
     cursor: pointer;
     transition:
       background-color 0.25s ease,
@@ -239,34 +224,32 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 0.85rem;
+    padding: 0.4rem 0.75rem;
     font-family: var(--font-display);
-    font-size: 0.75rem;
-    letter-spacing: 0.15em;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-text);
     background: transparent;
     border: 1px solid var(--color-gold);
     cursor: pointer;
+    white-space: nowrap;
     transition:
       background-color 0.25s ease,
       color 0.25s ease,
-      border-color 0.25s ease,
       box-shadow 0.25s ease;
-    border-radius: 2px;
 
     &:hover,
     &:focus-visible {
       background: var(--color-gold);
       color: var(--color-white);
-      box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+      box-shadow: 0 0 12px rgba(154, 123, 45, 0.4);
     }
 
     &.cinema-active {
-      background: rgba(212, 175, 55, 0.15);
-      border-color: var(--color-gold);
+      background: rgba(154, 123, 45, 0.15);
       color: var(--color-gold-text);
-      box-shadow: 0 0 10px rgba(212, 175, 55, 0.25);
+      box-shadow: 0 0 10px rgba(154, 123, 45, 0.25);
     }
 
     .view-mode-icon {

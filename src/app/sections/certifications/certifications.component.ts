@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ProfileService } from '@core';
 @Component({
   selector: 'app-certifications',
@@ -18,42 +18,86 @@ import { ProfileService } from '@core';
           </div>
         </div>
         
-        <div class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
-          @for (cert of profile()?.certifications; track cert.id) {
-            <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
-              <div class="cert-medallion" aria-hidden="true">
-                <div class="star-shape"></div>
-                <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
-              </div>
-              <div class="cert-info">
-                <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
-                <div class="cert-meta">
-                  <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
-                  <span class="cert-dates">
-                    <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
-                    @if (cert.expirationDate) {
-                      — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
-                    } @else {
-                      <span class="cert-valid"> — Valid indefinitely</span>
-                    }
-                  </span>
+        @if ((profile()?.certifications?.length ?? 0) === 0) {
+          <p class="text-center" role="status" data-testid="certifications-empty">No certifications available.</p>
+        } @else {
+          <div class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
+            @for (cert of featuredCertifications(); track cert.id) {
+              <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                <div class="cert-medallion" aria-hidden="true">
+                  <div class="star-shape"></div>
+                  <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                 </div>
-                @if (cert.credentialUrl) {
-                  <a [href]="cert.credentialUrl" 
-                     target="_blank" 
-                     rel="noopener noreferrer"
-                     class="cert-link"
-                     [attr.aria-label]="'View credential for ' + cert.name"
-                     data-testid="certification-link">
-                    View Credential
-                  </a>
+                <div class="cert-info">
+                  <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
+                  <div class="cert-meta">
+                    <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
+                    <span class="cert-dates">
+                      <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
+                      @if (cert.expirationDate) {
+                        — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
+                      } @else {
+                        <span class="cert-valid"> — Valid indefinitely</span>
+                      }
+                    </span>
+                  </div>
+                  @if (cert.credentialUrl) {
+                    <a [href]="cert.credentialUrl" 
+                       target="_blank" 
+                       rel="noopener noreferrer"
+                       class="cert-link"
+                       [attr.aria-label]="'View credential for ' + cert.name"
+                       data-testid="certification-link">
+                      View Credential
+                    </a>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+
+          @if (archivedCertifications().length > 0) {
+            <details class="certs-archive" data-testid="certifications-archive">
+              <summary class="certs-archive-toggle">
+                Archive · {{ archivedCertifications().length }} Additional Credentials
+              </summary>
+              <div class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
+                @for (cert of archivedCertifications(); track cert.id) {
+                  <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                    <div class="cert-medallion" aria-hidden="true">
+                      <div class="star-shape"></div>
+                      <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
+                    </div>
+                    <div class="cert-info">
+                      <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
+                      <div class="cert-meta">
+                        <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
+                        <span class="cert-dates">
+                          <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
+                          @if (cert.expirationDate) {
+                            — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
+                          } @else {
+                            <span class="cert-valid"> — Valid indefinitely</span>
+                          }
+                        </span>
+                      </div>
+                      @if (cert.credentialUrl) {
+                        <a [href]="cert.credentialUrl" 
+                           target="_blank" 
+                           rel="noopener noreferrer"
+                           class="cert-link"
+                           [attr.aria-label]="'View credential for ' + cert.name"
+                           data-testid="certification-link">
+                          View Credential
+                        </a>
+                      }
+                    </div>
+                  </article>
                 }
               </div>
-            </article>
-          } @empty {
-            <p class="text-center" role="status" data-testid="certifications-empty">No certifications available.</p>
+            </details>
           }
-        </div>
+        }
       </div>
     </section>
   `,
@@ -167,6 +211,51 @@ import { ProfileService } from '@core';
       color: var(--color-gold-text);
     }
 
+    .certs-archive {
+      max-width: 960px;
+      margin: 1.5rem auto 0;
+    }
+
+    .certs-archive-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border: 1px solid var(--color-gold);
+      background: var(--color-cream-light);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+      cursor: pointer;
+      list-style: none;
+      transition: background-color 0.25s ease, color 0.25s ease;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::before {
+        content: '▸';
+        transition: transform 0.2s ease;
+      }
+
+      &:hover {
+        background: var(--color-gold);
+        color: var(--color-white);
+      }
+    }
+
+    .certs-archive[open] .certs-archive-toggle::before {
+      transform: rotate(90deg);
+    }
+
+    .certs-list-archive {
+      margin-block-start: 1.25rem;
+    }
+
     @container section-container (max-width: 720px) {
       .certs-list {
         grid-template-columns: 1fr;
@@ -182,6 +271,12 @@ import { ProfileService } from '@core';
 })
 export class CertificationsComponent {
   profile = inject(ProfileService).profile;
+
+  readonly featuredCertifications = computed(() =>
+    (this.profile()?.certifications ?? []).slice(0, 4)
+  );
+
+  readonly archivedCertifications = computed(() => (this.profile()?.certifications ?? []).slice(4));
 
   getBadge(organization: string): string {
     if (organization.includes('Amazon') || organization.includes('AWS')) return 'AWS';

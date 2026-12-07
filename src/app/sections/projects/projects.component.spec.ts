@@ -190,4 +190,15 @@ describe('ProjectsComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('projects');
   });
+
+  it('should render playbill production number and platform label', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll('.project-card');
+    expect(cards[0].querySelector('.playbill-number').textContent).toContain('PROD. 01');
+    expect(cards[0].querySelector('.playbill-platform').textContent).toContain('GITHUB');
+    expect(cards[1].querySelector('.playbill-number').textContent).toContain('PROD. 02');
+    expect(cards[1].querySelector('.playbill-platform').textContent).toContain('ARCHIVE');
+  });
 });

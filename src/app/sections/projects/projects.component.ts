@@ -18,13 +18,17 @@ type Project = LinkedInProfile['projects'][number];
         
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
-            <span aria-hidden="true">🎬</span>
+            <span aria-hidden="true">❖</span>
           </div>
         </div>
         
         <div class="grid grid-2" role="list" aria-label="Featured projects" data-testid="projects-grid">
-          @for (project of sortedProjects(); track project.id) {
+          @for (project of sortedProjects(); track project.id; let i = $index) {
             <article class="card-deco project-card" role="listitem" [attr.aria-labelledby]="'project-' + project.id" data-testid="project-card">
+              <div class="project-playbill" aria-hidden="true">
+                <span class="playbill-number">PROD. {{ formatProdNumber(i + 1) }}</span>
+                <span class="playbill-platform">{{ getProjectPlatform(project) }}</span>
+              </div>
               <header class="project-header">
                 <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
                 <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
@@ -57,6 +61,36 @@ type Project = LinkedInProfile['projects'][number];
   `,
   styles: [
     `
+    .project-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .project-playbill {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-block-end: 0.6rem;
+      margin-block-end: 0.9rem;
+      border-block-end: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+      font-family: var(--font-display);
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .playbill-number {
+      color: var(--color-gold-text);
+      font-weight: 700;
+    }
+
+    .playbill-platform {
+      color: var(--color-bronze);
+      border: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+      padding: 0.1rem 0.45rem;
+      font-size: 0.62rem;
+    }
+
     .project-header {
       display: flex;
       flex-direction: column;
@@ -75,8 +109,11 @@ type Project = LinkedInProfile['projects'][number];
       color: var(--color-cream);
     }
 
-    .project-links { margin-block: 1.5rem; }
-    .project-tags { margin-block-start: 1rem; }
+    .project-links { margin-block: 1.25rem; }
+    .project-tags {
+      margin-block-start: auto;
+      padding-block-start: 1rem;
+    }
     
   `,
   ],
@@ -88,6 +125,17 @@ export class ProjectsComponent {
     const projects = this.profile()?.projects ?? [];
     return [...projects].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
   });
+
+  formatProdNumber(index: number): string {
+    return index.toString().padStart(2, '0');
+  }
+
+  getProjectPlatform(project: Project): string {
+    const url = project.url ?? '';
+    if (url.includes('github.com')) return 'GITHUB';
+    if (url.includes('youtube.com') || url.includes('youtu.be')) return 'YOUTUBE';
+    return 'ARCHIVE';
+  }
 
   getProjectAriaLabel(project: Project): string {
     const url = project.url ?? '';

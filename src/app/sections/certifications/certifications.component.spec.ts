@@ -163,4 +163,25 @@ describe('CertificationsComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('certifications');
   });
+
+  it('should split certifications into 4 featured and an archive when more than 4 exist', () => {
+    const sixCerts = Array.from({ length: 6 }, (_, i) => ({
+      ...mockProfile.certifications[0],
+      id: `cert-${i + 1}`,
+      name: `Certification ${i + 1}`,
+    }));
+    profileService.profile.set({ ...mockProfile, certifications: sixCerts });
+    fixture.detectChanges();
+
+    const featured = fixture.nativeElement.querySelectorAll(
+      '[data-testid="certifications-list"] .cert-item'
+    );
+    const archive = fixture.nativeElement.querySelector('[data-testid="certifications-archive"]');
+    const archivedItems = archive.querySelectorAll('.cert-item');
+
+    expect(featured.length).toBe(4);
+    expect(archive).toBeTruthy();
+    expect(archive.querySelector('summary').textContent).toContain('2 Additional Credentials');
+    expect(archivedItems.length).toBe(2);
+  });
 });

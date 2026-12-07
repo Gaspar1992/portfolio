@@ -55,7 +55,7 @@ import { ProfileService, UpperCasePipe } from '@core';
                     [attr.title]="copied() ? 'Copied!' : 'Copy email to clipboard'"
                     data-testid="contact-copy-email"
                   >
-                    <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '📋' }}</span>
+                    <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '⎘' }}</span>
                   </button>
                 </li>
               }
