@@ -143,9 +143,7 @@ describe('ProjectsComponent', () => {
 
     const links = fixture.nativeElement.querySelectorAll('.project-links a');
     expect(links[0].getAttribute('aria-label')).toBe('Watch project Retro Game on YouTube');
-    expect(links[1].getAttribute('aria-label')).toBe(
-      'View project E-commerce Platform on GitHub'
-    );
+    expect(links[1].getAttribute('aria-label')).toBe('View project E-commerce Platform on GitHub');
   });
 
   it('should display view project link when URL is available', () => {
