@@ -41,17 +41,6 @@
     border-color 0.25s ease;
 }
 
-.mobile-menu-toggle:hover,
-.mobile-menu-toggle:focus {
-  background: var(--color-gold);
-  outline: none;
-}
-
-.mobile-menu-toggle:hover .hamburger-line,
-.mobile-menu-toggle:focus .hamburger-line {
-  background: var(--color-white);
-}
-
 .hamburger-line {
   display: block;
   width: 24px;
@@ -62,6 +51,17 @@
     opacity 0.25s ease,
     background-color 0.25s ease;
   transform-origin: center;
+}
+
+.mobile-menu-toggle:hover,
+.mobile-menu-toggle:focus {
+  background: var(--color-gold);
+  outline: none;
+}
+
+.mobile-menu-toggle:hover .hamburger-line,
+.mobile-menu-toggle:focus .hamburger-line {
+  background: var(--color-white);
 }
 
 /* Hamburger animation when menu is open */

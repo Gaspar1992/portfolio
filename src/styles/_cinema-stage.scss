@@ -52,7 +52,7 @@
 }
 
 .cinema-the-end-slide {
-  display: none !important;
+  display: none;
 }
 
 // ------------------------------------------------------------------------------
@@ -78,7 +78,7 @@
 
     // El pie de página convencional solo se usa en modo normal
     .footer-section {
-      display: none !important;
+      display: none;
     }
 
     // Ocultar indicadores flotantes no necesarios en modo cine
@@ -839,7 +839,7 @@
 
   // Diapositiva final THE END exclusiva de la pantalla de cine
   [data-view-mode="cinema"] .cinema-the-end-slide {
-    display: flex !important;
+    display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -908,7 +908,7 @@
       line-height: 1.1;
 
       &::after {
-        display: none !important;
+        display: none;
       }
     }
 
@@ -995,13 +995,13 @@
 }
 
 // Pausar efectos ambientales persistentes (WCAG 2.2.2)
-[data-effects-paused="true"] {
+[data-effects-paused="true"].film-container {
   .film-grain,
   .cinema-beam,
   .cinema-beam-dust::before,
   .cinema-screen-header .screen-indicator::before,
   .recording-symbol {
-    animation-play-state: paused !important;
+    animation-play-state: paused;
   }
 }
 
