@@ -88,9 +88,21 @@
     filter: grayscale(85%) contrast(1.12);
   }
 
-  .certs-archive-toggle:hover,
-  .diploma-card::after {
+  .certs-archive-toggle:hover {
     color: var(--surface-inverse);
+  }
+
+  &.film-container .diploma {
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 28px,
+        rgba(201, 169, 98, 0.06) 28px,
+        rgba(201, 169, 98, 0.06) 29px
+      ),
+      var(--surface-card);
+    outline-color: var(--surface-subtle);
   }
 
   .reel-tab.active {

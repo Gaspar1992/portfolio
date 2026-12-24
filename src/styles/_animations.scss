@@ -104,6 +104,22 @@
   .cinema-screen-viewport {
     scroll-behavior: auto;
   }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .btn-deco,
+  .btn-deco:hover,
+  .skill-marquee:hover,
+  .tag-deco:hover,
+  .diploma:hover {
+    transform: none;
+  }
 }
 
 // Pausar efectos ambientales persistentes (WCAG 2.2.2)
