@@ -370,4 +370,102 @@ describe('ContactComponent', () => {
     expect(component.copied()).toBe(true);
     expect(component.copyStatusMessage()).toBe('Email address copied to clipboard');
   });
+
+  it('should ignore null or invalid experience startDates when computing careerStartYear', () => {
+    const profileWithMixedDates: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          id: 'e1',
+          title: 'Current Role',
+          company: 'Co A',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: null,
+          startDate: null,
+          endDate: null,
+          isCurrent: true,
+          description: null,
+          skills: [],
+        },
+        {
+          id: 'e2',
+          title: 'Malformed Role',
+          company: 'Co B',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: null,
+          startDate: 'not-a-date',
+          endDate: null,
+          isCurrent: false,
+          description: null,
+          skills: [],
+        },
+        {
+          id: 'e3',
+          title: 'Valid Role',
+          company: 'Co C',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: null,
+          startDate: '2018-01-01',
+          endDate: '2020-01-01',
+          isCurrent: false,
+          description: null,
+          skills: [],
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithMixedDates);
+    fixture.detectChanges();
+
+    expect(component.careerStartYear()).toBe('2018');
+    const footerYear = fixture.nativeElement.querySelector('.footer-year');
+    expect(footerYear.textContent).toContain('Est. 2018');
+    expect(footerYear.textContent).not.toContain('1970');
+  });
+
+  it('should fall back to 2017 when all experience startDates are null or invalid', () => {
+    const profileWithAllInvalidDates: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          id: 'e1',
+          title: 'Null Role',
+          company: 'Co A',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: null,
+          startDate: null,
+          endDate: null,
+          isCurrent: false,
+          description: null,
+          skills: [],
+        },
+        {
+          id: 'e2',
+          title: 'Bad Role',
+          company: 'Co B',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: null,
+          startDate: 'invalid',
+          endDate: null,
+          isCurrent: false,
+          description: null,
+          skills: [],
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithAllInvalidDates);
+    fixture.detectChanges();
+
+    expect(component.careerStartYear()).toBe('2017');
+    const footerYear = fixture.nativeElement.querySelector('.footer-year');
+    expect(footerYear.textContent).toContain('Est. 2017');
+    expect(footerYear.textContent).not.toContain('1970');
+    expect(footerYear.textContent).not.toContain('Infinity');
+  });
 });
