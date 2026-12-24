@@ -58,6 +58,13 @@
         "company": "knowmad mood",
         "startDate": "2022-07-01"
       },
+      "summary": "Leading enterprise Angular platform architecture, Nx monorepo governance, and AI-assisted frontend engineering workflows across multi-team delivery.",
+      "highlights": [
+        "Designed modular Nx monorepo libraries and shared UI design patterns for scalable enterprise Angular applications.",
+        "Standardized AI engineering workflows with custom skills, MCP integrations, and context-saving subagent protocols."
+      ],
+      "scope": "Enterprise Angular platforms, Nx monorepos, design systems, and team mentoring.",
+      "impact": "Accelerated cross-team delivery consistency and established reusable AI-assisted engineering standards.",
       "skills": [
         "Design Patterns",
         "Front-end Engineering",
@@ -87,6 +94,13 @@
         "company": "Tasafy",
         "startDate": "2021-11-01"
       },
+      "summary": "Acted as Front-End Architect driving web and mobile application architecture within a unified Nx monorepo and predictable NgRx state management.",
+      "highlights": [
+        "Structured an Nx monorepo to share domain logic, Angular Material UI components, and design patterns across web and mobile clients.",
+        "Implemented Redux-based state management with NgRx to keep complex multi-view workflows predictable and maintainable."
+      ],
+      "scope": "Frontend architecture, cross-platform web & mobile delivery, Nx workspace organization, and NgRx state architecture.",
+      "impact": "Improved code reuse between web and mobile applications and reduced state-related regressions across feature releases.",
       "skills": [
         "Design Patterns",
         "Front-end Engineering",
@@ -106,6 +120,13 @@
         "company": "Accenture España",
         "startDate": "2020-12-01"
       },
+      "summary": "Delivered enterprise Angular applications within Nx monorepo workspaces as part of large-scale business and integration architecture initiatives.",
+      "highlights": [
+        "Built modular Angular 2+ feature modules and reusable Angular Material interfaces inside multi-project Nx monorepos.",
+        "Collaborated across distributed engineering teams to align frontend modules with enterprise integration standards."
+      ],
+      "scope": "Enterprise Angular 2+ applications, Nx monorepo libraries, and remote multi-team integration delivery.",
+      "impact": "Strengthened modularity and delivery reliability across shared enterprise frontend codebases.",
       "skills": [
         "Front-end Engineering",
         "HTML",
@@ -124,6 +145,13 @@
         "company": "Teralco (CONVOTIS Iberia)",
         "startDate": "2019-07-01"
       },
+      "summary": "Engineered production web applications with Angular and hybrid mobile applications with Ionic and Cordova for client engagements.",
+      "highlights": [
+        "Developed responsive Angular 2+ web applications using TypeScript and Angular Material component libraries.",
+        "Delivered cross-platform mobile applications with Ionic Framework and Cordova sharing core frontend architecture."
+      ],
+      "scope": "Client web applications (Angular 2+) and hybrid mobile applications (Ionic, Cordova) from implementation to release.",
+      "impact": "Enabled unified web and mobile client delivery while building deep production mastery of the Angular ecosystem.",
       "skills": [
         "Front-end Engineering",
         "HTML",
@@ -142,6 +170,13 @@
         "company": "Recursos en la Red",
         "startDate": "2017-08-01"
       },
+      "summary": "Full-stack analyst-programmer maintaining and extending enterprise web platforms across PHP, JavaEE, and relational/NoSQL databases.",
+      "highlights": [
+        "Developed and maintained backend and storefront solutions using Zend PHP, JavaEE/JSP, PrestaShop, MySQL, and MongoDB.",
+        "Supported GNU/Linux server environments, Git workflows, Jenkins CI builds, and frontend interfaces with JavaScript, jQuery, and Angular Material."
+      ],
+      "scope": "Full-stack web maintenance, e-commerce platforms, database integration, and CI/Linux delivery workflows.",
+      "impact": "Consolidated end-to-end engineering fundamentals across backend, database, and frontend layers in production environments.",
       "skills": [
         "Front-end Engineering",
         "Java",
@@ -163,6 +198,13 @@
         "company": "Grupo Enfoca",
         "startDate": "2016-08-01"
       },
+      "summary": "Contributed to commercial web and e-commerce projects during an engineering internship spanning PHP frameworks, CMS platforms, and core web standards.",
+      "highlights": [
+        "Implemented frontend layouts and interactive features using HTML5, CSS3, and JavaScript across client websites.",
+        "Assisted in backend and CMS customization with PHP, Symfony, Magento, and WordPress under Git version control."
+      ],
+      "scope": "Agency web development internship covering responsive markup, PHP/Symfony foundations, and e-commerce CMS platforms.",
+      "impact": "Established production web engineering habits and practical foundations that launched a full-time software career.",
       "skills": [
         "Front-end Engineering",
         "Java",

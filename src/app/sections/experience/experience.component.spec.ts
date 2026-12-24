@@ -381,4 +381,102 @@ describe('ExperienceComponent', () => {
       expect(expandedAriaLabel).toContain(punctuatedTitle);
     });
   });
+
+  describe('structured editorial narrative and architectural notes', () => {
+    const editorialProfile: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-editorial',
+          description: 'Raw LinkedIn line 1\nRaw LinkedIn line 2',
+          summary: 'Leading enterprise Angular platform architecture and AI workflows.',
+          highlights: [
+            'Designed modular Nx monorepo libraries for enterprise teams.',
+            'Standardized AI engineering workflows with custom skills and MCPs.',
+          ],
+          scope: 'Enterprise Angular platforms, Nx monorepos, and team mentoring.',
+          impact: 'Accelerated cross-team delivery consistency and reusable standards.',
+        },
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-fallback',
+          description: 'Fallback summary line\n- Fallback bullet 1\n- Fallback bullet 2',
+        },
+      ],
+    };
+
+    it('should prioritize editorial summary and highlights over raw description', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const summaryEl = cards[0].querySelector('[data-testid="experience-summary"]') as HTMLElement;
+      const bullets = Array.from(cards[0].querySelectorAll('.timeline-achievements li')).map((el) =>
+        (el as HTMLElement).textContent?.trim()
+      );
+
+      expect(summaryEl.textContent?.trim()).toBe(
+        'Leading enterprise Angular platform architecture and AI workflows.'
+      );
+      expect(bullets).toEqual([
+        'Designed modular Nx monorepo libraries for enterprise teams.',
+        'Standardized AI engineering workflows with custom skills and MCPs.',
+      ]);
+    });
+
+    it('should render accessible Director’s Cut collapsible notes and toggle Scope and Impact', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const notesBtn = cards[0].querySelector(
+        '[data-testid="experience-notes-toggle"]'
+      ) as HTMLButtonElement | null;
+      const notesPanel = cards[0].querySelector(
+        '[data-testid="experience-notes-panel"]'
+      ) as HTMLElement | null;
+
+      expect(notesBtn).toBeTruthy();
+      expect(notesPanel).toBeTruthy();
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
+      expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+
+      notesBtn?.click();
+      fixture.detectChanges();
+
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(false);
+      expect(cards[0].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
+        'Enterprise Angular platforms, Nx monorepos, and team mentoring.'
+      );
+      expect(cards[0].querySelector('[data-testid="experience-impact"]')?.textContent).toContain(
+        'Accelerated cross-team delivery consistency and reusable standards.'
+      );
+
+      notesBtn?.click();
+      fixture.detectChanges();
+
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('should fall back to getFirstParagraph and getAchievements and omit notes when editorial fields are absent', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const summaryEl = cards[1].querySelector('[data-testid="experience-summary"]') as HTMLElement;
+      const bullets = Array.from(cards[1].querySelectorAll('.timeline-achievements li')).map((el) =>
+        (el as HTMLElement).textContent?.trim()
+      );
+      const notesToggle = cards[1].querySelector('[data-testid="experience-notes-toggle"]');
+
+      expect(summaryEl.textContent?.trim()).toBe('Fallback summary line');
+      expect(bullets).toEqual(['Fallback bullet 1', 'Fallback bullet 2']);
+      expect(notesToggle).toBeNull();
+    });
+  });
 });

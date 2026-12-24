@@ -134,6 +134,10 @@ describe('profile-merge and profile-sanitizer', () => {
       experienceEnrichments: [
         {
           match: { company: 'knowmad mood', startDate: '2022-07-01' },
+          summary: 'Leading enterprise Angular architecture and AI workflows.',
+          highlights: ['Designed modular Nx libraries.', 'Standardized AI engineering workflows.'],
+          scope: 'Enterprise Angular platforms and Nx monorepos.',
+          impact: 'Accelerated cross-team delivery consistency.',
           skills: ['Angular', 'TypeScript', 'Nx monorepo'],
         },
         {
@@ -179,7 +183,18 @@ describe('profile-merge and profile-sanitizer', () => {
 
       // Reordered experience still receives correct skills and deduplicates case-insensitively
       expect(merged.experience[0].skills).toEqual(['Angular', 'TypeScript']);
+      expect(merged.experience[0].summary).toBeUndefined();
+      expect(merged.experience[0].highlights).toBeUndefined();
       expect(merged.experience[1].skills).toEqual(['Angular', 'TypeScript', 'Nx monorepo']);
+      expect(merged.experience[1].summary).toBe(
+        'Leading enterprise Angular architecture and AI workflows.'
+      );
+      expect(merged.experience[1].highlights).toEqual([
+        'Designed modular Nx libraries.',
+        'Standardized AI engineering workflows.',
+      ]);
+      expect(merged.experience[1].scope).toBe('Enterprise Angular platforms and Nx monorepos.');
+      expect(merged.experience[1].impact).toBe('Accelerated cross-team delivery consistency.');
 
       // Skills expert flags applied case-insensitively
       expect(merged.skills).toEqual([
@@ -322,7 +337,18 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
       expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
       expect(merged.summary).toContain('Front End Architect leading scalable Angular platforms');
-      expect(merged.experience[0].skills.length).toBeGreaterThan(0);
+      expect(merged.experience.length).toBe(6);
+      for (const exp of merged.experience) {
+        expect(exp.skills.length).toBeGreaterThan(0);
+        expect(typeof exp.summary).toBe('string');
+        expect(exp.summary?.length).toBeGreaterThan(0);
+        expect(Array.isArray(exp.highlights)).toBe(true);
+        expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
+        expect(typeof exp.scope).toBe('string');
+        expect(exp.scope?.length).toBeGreaterThan(0);
+        expect(typeof exp.impact).toBe('string');
+        expect(exp.impact?.length).toBeGreaterThan(0);
+      }
       expect(merged.projects.find((p) => p.id === 'proj-004')).toBeTruthy();
       expect(merged.projects.find((p) => p.name === 'Vesper')?.associatedWith).toBe(
         "Universitat d'Alacant"

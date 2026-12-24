@@ -63,7 +63,12 @@ const escapeHtml = (s = '') =>
 export function buildCvHtml(profile) {
   const experienceHtml = (profile.experience || [])
     .map((exp) => {
-      const achievements = getAchievements(exp.description);
+      const summary = exp.summary?.trim() || getFirstParagraph(exp.description);
+      const achievements = Array.isArray(exp.highlights)
+        ? exp.highlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
+        : getAchievements(exp.description);
+      const scope = exp.scope?.trim() || '';
+      const impact = exp.impact?.trim() || '';
       const prioritizedSkills = sortSkillsByPriority(exp.skills || []).slice(0, 8);
       return `
       <article class="exp">
@@ -72,12 +77,20 @@ export function buildCvHtml(profile) {
           <span class="exp-company">${escapeHtml(exp.company)}</span>
           <time>${fmtDate(exp.startDate)} — ${fmtDate(exp.endDate, exp.isCurrent)}</time>
         </header>
-        <p class="exp-desc">${escapeHtml(getFirstParagraph(exp.description))}</p>
+        ${summary ? `<p class="exp-desc">${escapeHtml(summary)}</p>` : ''}
         ${
           achievements.length
             ? `<ul class="exp-achievements">${achievements
                 .map((a) => `<li>${escapeHtml(a)}</li>`)
                 .join('')}</ul>`
+            : ''
+        }
+        ${
+          scope || impact
+            ? `<div class="exp-notes">
+                ${scope ? `<p class="exp-note"><strong>Scope:</strong> ${escapeHtml(scope)}</p>` : ''}
+                ${impact ? `<p class="exp-note"><strong>Impact:</strong> ${escapeHtml(impact)}</p>` : ''}
+              </div>`
             : ''
         }
         <div class="exp-skills">${prioritizedSkills
@@ -305,8 +318,26 @@ export function buildCvHtml(profile) {
       }
       .exp-desc { margin-bottom: 4pt; }
       .exp-achievements { padding-left: 14pt; margin-bottom: 4pt; }
-      .exp-achievements li { margin-bottom: 2pt; font-size: 10pt; }
+      .exp-achievements li { margin-bottom: 2pt; font-size: 9.8pt; }
       .exp-achievements li::marker { color: var(--gold); content: '▸ '; }
+      .exp-notes {
+        border-left: 2px solid var(--gold);
+        padding-left: 7pt;
+        margin: 3pt 0 5pt;
+      }
+      .exp-note {
+        font-size: 9.2pt;
+        line-height: 1.4;
+        color: var(--black-soft);
+        margin-bottom: 1.5pt;
+      }
+      .exp-note strong {
+        font-family: 'Cinzel', serif;
+        font-size: 8pt;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
       .exp-skills { margin-top: 3pt; }
       .exp-skills span {
         display: inline-block;

@@ -95,10 +95,38 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
       return { ...cloned, skills: [...baseSkills] };
     }
 
-    return {
+    const merged = {
       ...cloned,
       skills: mergeUniqueStrings(baseSkills, enrichment.skills),
     };
+
+    if (enrichment.summary !== undefined) {
+      merged.summary =
+        typeof enrichment.summary === 'string'
+          ? enrichment.summary.trim() || null
+          : enrichment.summary;
+    }
+
+    if (Array.isArray(enrichment.highlights)) {
+      merged.highlights = enrichment.highlights
+        .filter((item) => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0);
+    }
+
+    if (enrichment.scope !== undefined) {
+      merged.scope =
+        typeof enrichment.scope === 'string' ? enrichment.scope.trim() || null : enrichment.scope;
+    }
+
+    if (enrichment.impact !== undefined) {
+      merged.impact =
+        typeof enrichment.impact === 'string'
+          ? enrichment.impact.trim() || null
+          : enrichment.impact;
+    }
+
+    return merged;
   });
 }
 
