@@ -132,17 +132,42 @@ function normalizeCertifications(rawList, fallback) {
   }));
 }
 
+function normalizeProjectNameKey(name) {
+  return String(name ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
 function normalizeProjects(rawList, fallback) {
   if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `proj-${String(index + 1).padStart(3, '0')}`,
-    name: item.name ?? item.title ?? '',
-    description: item.description ?? null,
-    url: item.url ?? null,
-    technologies: Array.isArray(item.technologies) ? item.technologies.filter(Boolean) : [],
-    startDate: toIsoDate(item.startDate ?? item.startsAt) ?? '1970-01-01',
-    endDate: toIsoDate(item.endDate ?? item.endsAt),
-  }));
+  const fallbackById = new Map((fallback ?? []).map((p) => [p.id, p]));
+  const fallbackByName = new Map((fallback ?? []).map((p) => [normalizeProjectNameKey(p.name), p]));
+
+  return rawList.map((item, index) => {
+    const id = item.id ?? `proj-${String(index + 1).padStart(3, '0')}`;
+    const name = item.name ?? item.title ?? '';
+    const prev = fallbackById.get(id) ?? fallbackByName.get(normalizeProjectNameKey(name));
+    const technologies =
+      Array.isArray(item.technologies) && item.technologies.filter(Boolean).length > 0
+        ? item.technologies.filter(Boolean)
+        : (prev?.technologies ?? []);
+    const images =
+      Array.isArray(item.images) && item.images.length > 0 ? item.images : (prev?.images ?? []);
+    const associatedWith = item.associatedWith ?? prev?.associatedWith ?? undefined;
+
+    return {
+      id,
+      name,
+      description: item.description ?? prev?.description ?? null,
+      url: item.url ?? prev?.url ?? null,
+      technologies,
+      startDate: toIsoDate(item.startDate ?? item.startsAt) ?? prev?.startDate ?? '1970-01-01',
+      endDate: toIsoDate(item.endDate ?? item.endsAt) ?? prev?.endDate ?? null,
+      ...(associatedWith ? { associatedWith } : {}),
+      images,
+    };
+  });
 }
 
 function normalizeLanguages(rawList, fallback) {

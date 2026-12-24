@@ -877,16 +877,38 @@
   }
 
   [data-view-mode="cinema"] app-projects.cinema-slide {
-    .grid {
-      gap: 1.25rem;
+    .project-card {
+      padding: 1.4rem 1.65rem;
     }
 
-    .project-card {
-      padding: 1.25rem;
+    .project-playbill {
+      margin-block-end: 1rem;
+    }
+
+    .spotlight-body {
+      gap: 1.5rem;
+    }
+
+    .project-narrative {
+      gap: 0.65rem;
+      margin-block-end: 0.9rem;
+    }
+
+    .project-narrative p {
+      font-size: 0.94rem;
+      line-height: 1.55;
+    }
+
+    .project-tags {
+      margin-block: 0.25rem 1rem;
     }
 
     .project-links {
-      margin-block: 1rem;
+      margin-block: 0;
+    }
+
+    .projects-archive {
+      margin-block-start: 1rem;
     }
   }
 

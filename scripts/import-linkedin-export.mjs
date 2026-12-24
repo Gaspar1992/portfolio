@@ -351,7 +351,7 @@ function transformLinkedInExport() {
     }))
     .filter((c) => c.name);
 
-  // Transformar proyectos
+  // Transformar proyectos (la curación editorial vive en projects-editorial.json)
   const projectsList = (projects || [])
     .map((proj, index) => ({
       id: `proj-${index}`,
@@ -361,6 +361,8 @@ function transformLinkedInExport() {
       technologies: [],
       startDate: parseLinkedInDate(proj['Start Date'] || proj.startDate),
       endDate: parseLinkedInDate(proj['End Date'] || proj.endDate),
+      ...(proj.associatedWith ? { associatedWith: proj.associatedWith } : {}),
+      images: Array.isArray(proj.images) ? proj.images : [],
     }))
     .filter((p) => p.name);
 

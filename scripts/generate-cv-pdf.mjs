@@ -7,20 +7,54 @@
  * Uso:
  *   npm run cv
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const PROFILE_PATH = join(ROOT, 'src/assets/data/profile.json');
+const EDITORIAL_PATH = join(ROOT, 'src/assets/data/projects-editorial.json');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
 
 // ========================================================================
 // 1. Cargar datos
 // ========================================================================
 const profile = JSON.parse(readFileSync(PROFILE_PATH, 'utf-8'));
+const editorialProjects = existsSync(EDITORIAL_PATH)
+  ? (JSON.parse(readFileSync(EDITORIAL_PATH, 'utf-8')).projects ?? [])
+  : [];
+
+const normalizeProjectKey = (name) =>
+  String(name ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+
+const editorialById = new Map(editorialProjects.filter((p) => p.id).map((p) => [p.id, p]));
+const editorialByName = new Map(
+  editorialProjects.filter((p) => p.matchName).map((p) => [normalizeProjectKey(p.matchName), p])
+);
+
+const mergedProjects = (profile.projects || []).map((project) => {
+  const editorial =
+    editorialById.get(project.id) ?? editorialByName.get(normalizeProjectKey(project.name));
+  const baseTech = Array.isArray(project.technologies) ? project.technologies : [];
+  return {
+    ...project,
+    technologies: baseTech.length > 0 ? baseTech : (editorial?.technologies ?? []),
+    associatedWith: project.associatedWith ?? editorial?.associatedWith ?? null,
+    featured: editorial?.featured ?? false,
+    category: editorial?.category ?? null,
+    narrative: editorial?.narrative ?? null,
+    ctaLabel: editorial?.ctaLabel ?? null,
+  };
+});
+
+const featuredProjects = mergedProjects
+  .filter((project) => project.featured === true)
+  .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
 
 // ========================================================================
 // 2. Helpers
@@ -76,6 +110,46 @@ const experienceHtml = (profile.experience || [])
           .slice(0, 8)
           .map((s) => `<span>${escapeHtml(s)}</span>`)
           .join('')}</div>
+      </article>`;
+  })
+  .join('');
+
+const featuredProjectsHtml = featuredProjects
+  .map((proj) => {
+    const cleanUrl = proj.url ? proj.url.replace(/^https?:\/\//, '') : '';
+    const dateRange = `${fmtDate(proj.startDate)} — ${fmtDate(proj.endDate, !proj.endDate)}`;
+    const narrativeHtml = proj.narrative
+      ? `
+        <ul class="proj-narrative">
+          <li><strong>Challenge:</strong> ${escapeHtml(proj.narrative.challenge)}</li>
+          <li><strong>Architecture:</strong> ${escapeHtml(proj.narrative.architecture)}</li>
+          <li><strong>Impact:</strong> ${escapeHtml(proj.narrative.impact)}</li>
+        </ul>`
+      : proj.description
+        ? `<p class="exp-desc">${escapeHtml(proj.description)}</p>`
+        : '';
+
+    return `
+      <article class="exp proj">
+        <header class="exp-header">
+          <h3>${escapeHtml(proj.name)}</h3>
+          ${
+            cleanUrl
+              ? `<span class="exp-company">${escapeHtml(cleanUrl)}</span>`
+              : proj.category
+                ? `<span class="exp-company">${escapeHtml(proj.category)}</span>`
+                : ''
+          }
+          <time>${escapeHtml(dateRange)}</time>
+        </header>
+        ${narrativeHtml}
+        ${
+          proj.technologies?.length
+            ? `<div class="exp-skills">${proj.technologies
+                .map((tech) => `<span>${escapeHtml(tech)}</span>`)
+                .join('')}</div>`
+            : ''
+        }
       </article>`;
   })
   .join('');
@@ -242,6 +316,25 @@ const html = /* html */ `
         margin: 1pt 2pt 1pt 0;
       }
 
+      /* Selected Productions */
+      .proj-narrative {
+        list-style: none;
+        padding-left: 0;
+        margin-bottom: 4pt;
+      }
+      .proj-narrative li {
+        margin-bottom: 2.5pt;
+        font-size: 9.8pt;
+      }
+      .proj-narrative strong {
+        font-family: 'Cinzel', serif;
+        font-size: 8.2pt;
+        letter-spacing: 0.08em;
+        color: var(--gold);
+        text-transform: uppercase;
+        margin-right: 4pt;
+      }
+
       /* Education */
       .edu { margin-bottom: 8pt; }
       .edu h3 { font-size: 11pt; }
@@ -286,6 +379,8 @@ const html = /* html */ `
 
     <h2>Professional Credits</h2>
     ${experienceHtml}
+
+    ${featuredProjectsHtml ? `<h2>Selected Productions</h2>${featuredProjectsHtml}` : ''}
 
     ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
 

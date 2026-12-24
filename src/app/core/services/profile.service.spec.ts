@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type LinkedInProfile, ProfileService } from './profile.service';
+import {
+  type LinkedInProfile,
+  mergeProjectsWithEditorial,
+  type ProfileProject,
+  ProfileService,
+} from './profile.service';
 
 describe('ProfileService', () => {
   let service: ProfileService;
@@ -117,5 +122,54 @@ describe('ProfileService', () => {
     service.profile.set(mockProfile);
     const data = await service.loadProfile();
     expect(data).toEqual(mockProfile);
+  });
+
+  it('should merge projects-editorial.json metadata into profile projects', () => {
+    const projects = service.profile()?.projects ?? [];
+    const angularHelpers = projects.find((p) => p.name === 'Angular-helpers');
+    const vesper = projects.find((p) => p.name === 'Vesper');
+    const tradams = projects.find((p) => p.name === 'Tradams - RetroGame');
+
+    expect(angularHelpers).toBeDefined();
+    expect(angularHelpers?.featured).toBe(true);
+    expect(angularHelpers?.ctaLabel).toBe('Explore on GitHub');
+    expect(angularHelpers?.narrative?.challenge).toBeTruthy();
+    expect(angularHelpers?.preview?.src).toBe('images/projects/angular-helpers-architecture.svg');
+
+    expect(vesper).toBeDefined();
+    expect(vesper?.featured).toBe(false);
+    expect(vesper?.associatedWith).toBe("Universitat d'Alacant");
+    expect(vesper?.images).toEqual([]);
+
+    expect(tradams?.images?.length).toBeGreaterThan(0);
+    expect(tradams?.ctaLabel).toBe('Watch on YouTube');
+  });
+
+  it('should match editorial metadata by normalized project name when id changes', () => {
+    const baseProjects: ProfileProject[] = [
+      {
+        id: 'proj-999',
+        name: '  angular-helpers ',
+        description: 'Base',
+        url: 'https://github.com/Gaspar1992/angular-helpers',
+        technologies: [],
+        startDate: '2026-03-22',
+        endDate: null,
+      },
+    ];
+
+    const merged = mergeProjectsWithEditorial(baseProjects, [
+      {
+        id: 'proj-004',
+        matchName: 'Angular-helpers',
+        featured: true,
+        ctaLabel: 'Explore on GitHub',
+        technologies: ['Angular', 'TypeScript'],
+      },
+    ]);
+
+    expect(merged[0].featured).toBe(true);
+    expect(merged[0].ctaLabel).toBe('Explore on GitHub');
+    expect(merged[0].technologies).toEqual(['Angular', 'TypeScript']);
   });
 });

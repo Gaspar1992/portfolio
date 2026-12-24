@@ -201,4 +201,154 @@ describe('ProjectsComponent', () => {
     expect(cards[1].querySelector('.playbill-number').textContent).toContain('PROD. 02');
     expect(cards[1].querySelector('.playbill-platform').textContent).toContain('ARCHIVE');
   });
+
+  it('should render spotlight narrative, preview image, all technologies, and destination CTA', () => {
+    const spotlightProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Base description',
+          url: 'https://github.com/Gaspar1992/angular-helpers',
+          technologies: ['Angular', 'TypeScript', 'Web Workers', 'Playwright', 'Vitest', 'Signals'],
+          startDate: '2026-03-22',
+          endDate: null,
+          images: [],
+          featured: true,
+          badge: 'Feature Premiere',
+          category: 'GitHub · Open Source',
+          ctaLabel: 'Explore on GitHub',
+          narrative: {
+            challenge: 'Prevent ReDoS.',
+            architecture: 'Web Worker sandbox.',
+            impact: 'Zero UI freezes.',
+          },
+          preview: {
+            src: 'images/projects/angular-helpers-architecture.svg',
+            alt: 'Architecture diagram',
+            width: 480,
+            height: 540,
+          },
+        },
+      ],
+    };
+
+    profileService.profile.set(spotlightProfile);
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('[data-testid="project-card"]');
+    expect(card.querySelector('.playbill-number').textContent).toContain(
+      'Feature Premiere · PROD. 01'
+    );
+    expect(card.querySelector('.playbill-platform').textContent).toContain('GitHub · Open Source');
+
+    const previewImg = card.querySelector('[data-testid="project-preview"] img');
+    expect(previewImg).toBeTruthy();
+    expect(previewImg.getAttribute('loading')).toBe('lazy');
+    expect(previewImg.getAttribute('width')).toBe('480');
+    expect(previewImg.getAttribute('height')).toBe('540');
+
+    const narrative = card.querySelector('[data-testid="project-narrative"]');
+    expect(narrative.textContent).toContain('Challenge:');
+    expect(narrative.textContent).toContain('Architecture:');
+    expect(narrative.textContent).toContain('Impact:');
+
+    const tags = card.querySelectorAll('.tag-deco');
+    expect(tags.length).toBe(6);
+
+    const cta = card.querySelector('[data-testid="project-link"]');
+    expect(cta.textContent.trim()).toBe('Explore on GitHub');
+  });
+
+  it('should render collapsible archive with Watch on YouTube links and Academic Archive badge for Vesper', () => {
+    const archiveProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          featured: true,
+          ctaLabel: 'Explore on GitHub',
+        },
+        {
+          id: 'proj-001',
+          name: 'Tradams - RetroGame',
+          description: 'CPC game',
+          url: 'https://www.youtube.com/watch?v=Xv-AejgvziU',
+          technologies: ['Assembly language'],
+          startDate: '2017-01-01',
+          endDate: '2018-01-01',
+          featured: false,
+          ctaLabel: 'Watch on YouTube',
+        },
+        {
+          id: 'proj-002',
+          name: 'Vesper',
+          description: 'C++ game',
+          url: null,
+          technologies: ['C++', 'OpenGL'],
+          startDate: '2016-09-01',
+          endDate: '2017-06-01',
+          associatedWith: "Universitat d'Alacant",
+          featured: false,
+          ctaLabel: 'Academic Archive',
+        },
+        {
+          id: 'proj-003',
+          name: 'Dangerous Dave',
+          description: 'SFML game',
+          url: 'https://www.youtube.com/watch?v=ovoS_6A6TxA',
+          technologies: ['C++', 'SFML'],
+          startDate: '2016-06-01',
+          endDate: '2016-07-01',
+          featured: false,
+          ctaLabel: 'Watch on YouTube',
+        },
+      ],
+    };
+
+    profileService.profile.set(archiveProfile);
+    fixture.detectChanges();
+
+    const toggle = fixture.nativeElement.querySelector('[data-testid="projects-archive-toggle"]');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.textContent).toContain('Early Works & University Archive (2016–2018)');
+    expect(toggle.textContent).toContain('3 Productions');
+
+    const archiveCards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="archive-project-card"]'
+    );
+    expect(archiveCards.length).toBe(3);
+
+    const vesperCard = archiveCards[1];
+    expect(vesperCard.querySelector('[data-testid="project-link"]')).toBeNull();
+    expect(vesperCard.querySelector('[data-testid="project-archive-badge"]').textContent).toContain(
+      "Academic Archive · Universitat d'Alacant"
+    );
+
+    expect(archiveCards[0].querySelector('[data-testid="project-link"]').textContent.trim()).toBe(
+      'Watch on YouTube'
+    );
+    expect(archiveCards[2].querySelector('[data-testid="project-link"]').textContent.trim()).toBe(
+      'Watch on YouTube'
+    );
+
+    // Toggle collapse
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="projects-archive-panel"]')
+    ).toBeNull();
+
+    // Toggle expand back
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="projects-archive-panel"]')
+    ).toBeTruthy();
+  });
 });

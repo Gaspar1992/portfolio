@@ -1,0 +1,266 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 480 540"
+  width="480"
+  height="540"
+  role="img"
+  aria-labelledby="diagram-title diagram-desc"
+>
+  <title id="diagram-title">Angular-helpers Architecture &amp; Data Flow Diagram</title>
+  <desc id="diagram-desc">
+    Three-tier Art Deco system diagram illustrating data flow from Browser Main Thread to Web Worker
+    Sandbox and Safe Regex and Permissions API.
+  </desc>
+  <defs>
+    <radialGradient id="parchment-bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#fbf7ee" />
+      <stop offset="70%" stop-color="#f2e8d4" />
+      <stop offset="100%" stop-color="#e3d4b8" />
+    </radialGradient>
+    <linearGradient id="gold-rule" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9a7b2d" stop-opacity="0.15" />
+      <stop offset="50%" stop-color="#9a7b2d" stop-opacity="1" />
+      <stop offset="100%" stop-color="#9a7b2d" stop-opacity="0.15" />
+    </linearGradient>
+    <filter id="poster-shadow" x="-5%" y="-3%" width="110%" height="108%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#1a1610" flood-opacity="0.14" />
+    </filter>
+  </defs>
+
+  <!-- Outer parchment mat -->
+  <rect width="480" height="540" fill="url(#parchment-bg)" />
+
+  <!-- Centered Art Deco poster plate -->
+  <g filter="url(#poster-shadow)">
+    <rect
+      x="48"
+      y="26"
+      width="384"
+      height="488"
+      fill="#fcfaf4"
+      stroke="#9a7b2d"
+      stroke-width="1.5"
+    />
+    <rect
+      x="56"
+      y="34"
+      width="368"
+      height="472"
+      fill="none"
+      stroke="#9a7b2d"
+      stroke-width="0.9"
+      stroke-opacity="0.7"
+    />
+    <rect
+      x="61"
+      y="39"
+      width="358"
+      height="462"
+      fill="none"
+      stroke="#c9a962"
+      stroke-width="0.6"
+      stroke-opacity="0.8"
+    />
+  </g>
+
+  <!-- Art Deco corner ornaments -->
+  <g stroke="#9a7b2d" stroke-width="1.2" fill="none">
+    <!-- Top-left -->
+    <path d="M56,56 L76,56 L76,34 M56,48 L68,48 L68,34" />
+    <!-- Top-right -->
+    <path d="M424,56 L404,56 L404,34 M424,48 L412,48 L412,34" />
+    <!-- Bottom-left -->
+    <path d="M56,484 L76,484 L76,506 M56,492 L68,492 L68,506" />
+    <!-- Bottom-right -->
+    <path d="M424,484 L404,484 L404,506 M424,492 L412,492 L412,506" />
+  </g>
+
+  <!-- Header -->
+  <text
+    x="240"
+    y="80"
+    text-anchor="middle"
+    font-family="Cinzel, Georgia, serif"
+    font-size="22"
+    font-weight="700"
+    letter-spacing="2.2"
+    fill="#181512"
+  >
+    ANGULAR-HELPERS
+  </text>
+
+  <!-- Sunburst chevron divider -->
+  <g stroke="#9a7b2d" stroke-width="1" fill="none">
+    <line x1="92" y1="95" x2="226" y2="95" />
+    <line x1="254" y1="95" x2="388" y2="95" />
+    <polygon points="240,89 246,95 240,101 234,95" fill="#9a7b2d" />
+  </g>
+
+  <text
+    x="240"
+    y="118"
+    text-anchor="middle"
+    font-family="Cinzel, Georgia, serif"
+    font-size="9.5"
+    font-weight="600"
+    letter-spacing="2"
+    fill="#6b5a3e"
+  >
+    ARCHITECTURE &amp; DATA FLOW DIAGRAM
+  </text>
+
+  <!-- Tier 1: Browser Main Thread -->
+  <g transform="translate(104, 140)">
+    <rect x="0" y="0" width="272" height="76" fill="#faf5e8" stroke="#9a7b2d" stroke-width="1.5" />
+    <rect x="5" y="5" width="262" height="66" fill="none" stroke="#c9a962" stroke-width="0.9" />
+    <!-- Corner ticks -->
+    <rect x="0" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="0" y="69" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="69" width="7" height="7" fill="#9a7b2d" />
+    <text
+      x="136"
+      y="34"
+      text-anchor="middle"
+      font-family="Cinzel, Georgia, serif"
+      font-size="13"
+      font-weight="700"
+      letter-spacing="1.4"
+      fill="#181512"
+    >
+      BROWSER MAIN THREAD
+    </text>
+    <text
+      x="136"
+      y="54"
+      text-anchor="middle"
+      font-family="Libre Baskerville, Georgia, serif"
+      font-size="10.5"
+      font-style="italic"
+      fill="#524634"
+    >
+      User Interaction &amp; Core Application
+    </text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <g stroke="#9a7b2d" stroke-width="1.3" fill="none">
+    <line x1="240" y1="216" x2="240" y2="254" />
+    <polygon points="240,257 235,248 245,248" fill="#9a7b2d" />
+    <!-- Side ornamental rules -->
+    <line x1="120" y1="236" x2="218" y2="236" stroke-opacity="0.45" stroke-width="0.9" />
+    <line x1="262" y1="236" x2="360" y2="236" stroke-opacity="0.45" stroke-width="0.9" />
+    <polygon
+      points="240,231 245,236 240,241 235,236"
+      fill="#fcfaf4"
+      stroke="#9a7b2d"
+      stroke-width="1.1"
+    />
+  </g>
+
+  <!-- Tier 2: Web Worker Sandbox -->
+  <g transform="translate(104, 260)">
+    <rect x="0" y="0" width="272" height="76" fill="#faf5e8" stroke="#9a7b2d" stroke-width="1.5" />
+    <rect x="5" y="5" width="262" height="66" fill="none" stroke="#c9a962" stroke-width="0.9" />
+    <rect x="0" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="0" y="69" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="69" width="7" height="7" fill="#9a7b2d" />
+    <text
+      x="136"
+      y="34"
+      text-anchor="middle"
+      font-family="Cinzel, Georgia, serif"
+      font-size="13"
+      font-weight="700"
+      letter-spacing="1.4"
+      fill="#181512"
+    >
+      WEB WORKER SANDBOX
+    </text>
+    <text
+      x="136"
+      y="54"
+      text-anchor="middle"
+      font-family="Libre Baskerville, Georgia, serif"
+      font-size="10.5"
+      font-style="italic"
+      fill="#524634"
+    >
+      Isolated Execution &amp; ReDoS Guard
+    </text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <g stroke="#9a7b2d" stroke-width="1.3" fill="none">
+    <line x1="240" y1="336" x2="240" y2="374" />
+    <polygon points="240,377 235,368 245,368" fill="#9a7b2d" />
+    <line x1="120" y1="356" x2="218" y2="356" stroke-opacity="0.45" stroke-width="0.9" />
+    <line x1="262" y1="356" x2="360" y2="356" stroke-opacity="0.45" stroke-width="0.9" />
+    <polygon
+      points="240,351 245,356 240,361 235,356"
+      fill="#fcfaf4"
+      stroke="#9a7b2d"
+      stroke-width="1.1"
+    />
+  </g>
+
+  <!-- Tier 3: Safe Regex & Permissions API -->
+  <g transform="translate(104, 380)">
+    <rect x="0" y="0" width="272" height="82" fill="#faf5e8" stroke="#9a7b2d" stroke-width="1.5" />
+    <rect x="5" y="5" width="262" height="72" fill="none" stroke="#c9a962" stroke-width="0.9" />
+    <rect x="0" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="0" width="7" height="7" fill="#9a7b2d" />
+    <rect x="0" y="75" width="7" height="7" fill="#9a7b2d" />
+    <rect x="265" y="75" width="7" height="7" fill="#9a7b2d" />
+    <text
+      x="136"
+      y="29"
+      text-anchor="middle"
+      font-family="Cinzel, Georgia, serif"
+      font-size="12.5"
+      font-weight="700"
+      letter-spacing="1.4"
+      fill="#181512"
+    >
+      SAFE REGEX &amp;
+    </text>
+    <text
+      x="136"
+      y="47"
+      text-anchor="middle"
+      font-family="Cinzel, Georgia, serif"
+      font-size="12.5"
+      font-weight="700"
+      letter-spacing="1.4"
+      fill="#181512"
+    >
+      PERMISSIONS API
+    </text>
+    <text
+      x="136"
+      y="65"
+      text-anchor="middle"
+      font-family="Libre Baskerville, Georgia, serif"
+      font-size="10.2"
+      font-style="italic"
+      fill="#524634"
+    >
+      Secure Policy &amp; Pattern Validation
+    </text>
+  </g>
+
+  <!-- Footer stamp -->
+  <line x1="120" y1="477" x2="360" y2="477" stroke="url(#gold-rule)" stroke-width="1" />
+  <text
+    x="240"
+    y="492"
+    text-anchor="middle"
+    font-family="Cinzel, Georgia, serif"
+    font-size="7.5"
+    letter-spacing="1.8"
+    fill="#6b5a3e"
+  >
+    SYSTEM DIAGRAM NO. 042 · ZERO MAIN-THREAD BLOCKING
+  </text>
+</svg>
