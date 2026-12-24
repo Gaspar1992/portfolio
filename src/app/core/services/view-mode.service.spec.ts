@@ -2,6 +2,40 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ViewModeService } from './view-mode.service';
 
+interface MockMediaQueryList {
+  matches: boolean;
+  media: string;
+  addEventListener: ReturnType<typeof vi.fn>;
+  removeEventListener: ReturnType<typeof vi.fn>;
+  triggerChange: (matches: boolean) => void;
+}
+
+function createMockMediaQuery(initialMatches: boolean): MockMediaQueryList {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mql: MockMediaQueryList = {
+    matches: initialMatches,
+    media: '(min-width: 1024px)',
+    addEventListener: vi.fn((event: string, cb: (e: MediaQueryListEvent) => void) => {
+      if (event === 'change') {
+        listeners.add(cb);
+      }
+    }),
+    removeEventListener: vi.fn((event: string, cb: (e: MediaQueryListEvent) => void) => {
+      if (event === 'change') {
+        listeners.delete(cb);
+      }
+    }),
+    triggerChange(matches: boolean) {
+      mql.matches = matches;
+      const event = { matches, media: mql.media } as MediaQueryListEvent;
+      for (const listener of listeners) {
+        listener(event);
+      }
+    },
+  };
+  return mql;
+}
+
 describe('ViewModeService', () => {
   let service: ViewModeService;
   let mockStorage: Record<string, string>;
@@ -30,11 +64,19 @@ describe('ViewModeService', () => {
       });
     }
 
+    for (const el of document.querySelectorAll('link[data-cinema-stage]')) {
+      el.remove();
+    }
+
     TestBed.configureTestingModule({});
     service = TestBed.inject(ViewModeService);
   });
 
   afterEach(() => {
+    for (const el of document.querySelectorAll('link[data-cinema-stage], base')) {
+      el.remove();
+    }
+    delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
     vi.unstubAllGlobals();
   });
 
@@ -92,8 +134,6 @@ describe('ViewModeService', () => {
 
     expect(startViewTransition).toHaveBeenCalledTimes(1);
     expect(service.mode()).toBe('standard');
-
-    delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
   });
 
   it('should default theme to sepia and toggle to noir with persistence', () => {
@@ -109,5 +149,153 @@ describe('ViewModeService', () => {
     expect(service.theme()).toBe('sepia');
     expect(service.isNoir()).toBe(false);
     expect(window.localStorage.getItem('portfolio_theme')).toBe('sepia');
+  });
+
+  it('should report isDesktop false and skip stylesheet injection on mobile viewports', async () => {
+    const mobileQuery = createMockMediaQuery(false);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mobileQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const mobileService = TestBed.inject(ViewModeService);
+
+    expect(mobileService.isDesktop()).toBe(false);
+    expect(mobileService.isDesktopCinema()).toBe(false);
+
+    await mobileService.initializeCinemaStyles();
+
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+  });
+
+  it('should inject cinema-stage.css idempotently on desktop Cinema startup and resolve against baseURI', async () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.com/portfolio/';
+    document.head.appendChild(base);
+
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    expect(desktopService.isDesktop()).toBe(true);
+    expect(desktopService.isDesktopCinema()).toBe(true);
+
+    const firstLoad = desktopService.initializeCinemaStyles();
+    const secondLoad = desktopService.ensureCinemaStylesLoaded();
+
+    const links = document.querySelectorAll<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(links.length).toBe(1);
+    expect(links[0].rel).toBe('stylesheet');
+    expect(links[0].href).toBe('https://example.com/portfolio/cinema-stage.css');
+
+    links[0].dispatchEvent(new Event('load'));
+    await Promise.all([firstLoad, secondLoad]);
+
+    // Subsequent calls remain idempotent
+    await desktopService.ensureCinemaStylesLoaded();
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+  });
+
+  it('should react to viewport resize across 1024px and clean up matchMedia listener on destroy', () => {
+    const mediaQuery = createMockMediaQuery(false);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mediaQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const responsiveService = TestBed.inject(ViewModeService);
+
+    expect(responsiveService.isDesktop()).toBe(false);
+    expect(responsiveService.isDesktopCinema()).toBe(false);
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+
+    mediaQuery.triggerChange(true);
+    expect(responsiveService.isDesktop()).toBe(true);
+    expect(responsiveService.isDesktopCinema()).toBe(true);
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+
+    mediaQuery.triggerChange(false);
+    expect(responsiveService.isDesktop()).toBe(false);
+    expect(responsiveService.isDesktopCinema()).toBe(false);
+
+    TestBed.resetTestingModule();
+    expect(mediaQuery.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+  });
+
+  it('should await cinema-stage.css load before running startViewTransition when switching standard -> cinema on desktop', async () => {
+    mockStorage['portfolio_view_mode'] = 'standard';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        if (query === '(min-width: 1024px)') {
+          return desktopQuery as unknown as MediaQueryList;
+        }
+        return { matches: false } as MediaQueryList;
+      })
+    );
+
+    const startViewTransition = vi.fn((cb: () => void) => cb());
+    Object.defineProperty(document, 'startViewTransition', {
+      value: startViewTransition,
+      writable: true,
+      configurable: true,
+    });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    expect(desktopService.mode()).toBe('standard');
+    expect(desktopService.isDesktopCinema()).toBe(false);
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+
+    desktopService.setMode('cinema');
+
+    // Stylesheet injected, but mode switch waits for load before View Transition
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(link).toBeTruthy();
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(desktopService.mode()).toBe('standard');
+
+    link?.dispatchEvent(new Event('load'));
+    await Promise.resolve();
+
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(desktopService.mode()).toBe('cinema');
+    expect(desktopService.isDesktopCinema()).toBe(true);
+  });
+
+  it('should handle stylesheet load errors safely without hanging mode switching', async () => {
+    mockStorage['portfolio_view_mode'] = 'standard';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    desktopService.setMode('cinema');
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(link).toBeTruthy();
+
+    link?.dispatchEvent(new Event('error'));
+    await Promise.resolve();
+
+    expect(desktopService.mode()).toBe('cinema');
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
   });
 });
