@@ -174,4 +174,206 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should meet WCAG AA 4.5:1 contrast in Sepia for gold button, skip link, and copy button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="hero-cv-link"]');
+
+    const measureContrast = async (selector: string) => {
+      return page.locator(selector).evaluate((el) => {
+        const parseRgba = (color: string): [number, number, number, number] => {
+          const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+          if (!match) return [0, 0, 0, 0];
+          return [
+            Number(match[1]),
+            Number(match[2]),
+            Number(match[3]),
+            match[4] !== undefined ? Number(match[4]) : 1,
+          ];
+        };
+
+        const composite = (
+          fg: [number, number, number, number],
+          bg: [number, number, number, number]
+        ): [number, number, number, number] => {
+          const a = fg[3];
+          return [
+            fg[0] * a + bg[0] * (1 - a),
+            fg[1] * a + bg[1] * (1 - a),
+            fg[2] * a + bg[2] * (1 - a),
+            1,
+          ];
+        };
+
+        const getEffectiveBg = (node: Element): [number, number, number, number] => {
+          const layers: [number, number, number, number][] = [];
+          let cur: Element | null = node;
+          while (cur) {
+            const bg = parseRgba(window.getComputedStyle(cur).backgroundColor);
+            if (bg[3] > 0) {
+              layers.push(bg);
+              if (bg[3] >= 1) break;
+            }
+            cur = cur.parentElement;
+          }
+          let result: [number, number, number, number] = [255, 255, 255, 1];
+          for (let i = layers.length - 1; i >= 0; i--) {
+            result = composite(layers[i], result);
+          }
+          return result;
+        };
+
+        const luminance = ([r, g, b]: [number, number, number, number]) => {
+          const toLinear = (c: number) => {
+            const s = c / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        };
+
+        const fgRaw = parseRgba(window.getComputedStyle(el).color);
+        const bg = getEffectiveBg(el);
+        const fg = fgRaw[3] < 1 ? composite(fgRaw, bg) : fgRaw;
+        const l1 = Math.max(luminance(fg), luminance(bg));
+        const l2 = Math.min(luminance(fg), luminance(bg));
+        return (l1 + 0.05) / (l2 + 0.05);
+      });
+    };
+
+    expect(await measureContrast('[data-testid="hero-cv-link"]')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrast('.skip-link')).toBeGreaterThanOrEqual(4.5);
+
+    const copyBtn = page.locator('[data-testid="contact-copy-email"]');
+    await copyBtn.scrollIntoViewIfNeeded();
+    await expect(copyBtn).toBeVisible();
+    expect(await measureContrast('[data-testid="contact-copy-email"]')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('should meet WCAG AA 4.5:1 contrast in Film Noir Cinema Mode including THE END slide', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="noir-toggle"]');
+
+    await page.locator('[data-testid="noir-toggle"]').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+
+    const measureContrast = async (selector: string) => {
+      return page.locator(selector).evaluate((el) => {
+        const parseRgba = (color: string): [number, number, number, number] => {
+          const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+          if (!match) return [0, 0, 0, 0];
+          return [
+            Number(match[1]),
+            Number(match[2]),
+            Number(match[3]),
+            match[4] !== undefined ? Number(match[4]) : 1,
+          ];
+        };
+
+        const composite = (
+          fg: [number, number, number, number],
+          bg: [number, number, number, number]
+        ): [number, number, number, number] => {
+          const a = fg[3];
+          return [
+            fg[0] * a + bg[0] * (1 - a),
+            fg[1] * a + bg[1] * (1 - a),
+            fg[2] * a + bg[2] * (1 - a),
+            1,
+          ];
+        };
+
+        const getEffectiveBg = (node: Element): [number, number, number, number] => {
+          const layers: [number, number, number, number][] = [];
+          let cur: Element | null = node;
+          while (cur) {
+            const bg = parseRgba(window.getComputedStyle(cur).backgroundColor);
+            if (bg[3] > 0) {
+              layers.push(bg);
+              if (bg[3] >= 1) break;
+            }
+            cur = cur.parentElement;
+          }
+          let result: [number, number, number, number] = [16, 16, 20, 1];
+          for (let i = layers.length - 1; i >= 0; i--) {
+            result = composite(layers[i], result);
+          }
+          return result;
+        };
+
+        const luminance = ([r, g, b]: [number, number, number, number]) => {
+          const toLinear = (c: number) => {
+            const s = c / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        };
+
+        const fgRaw = parseRgba(window.getComputedStyle(el).color);
+        const bg = getEffectiveBg(el);
+        const fg = fgRaw[3] < 1 ? composite(fgRaw, bg) : fgRaw;
+        const l1 = Math.max(luminance(fg), luminance(bg));
+        const l2 = Math.min(luminance(fg), luminance(bg));
+        return (l1 + 0.05) / (l2 + 0.05);
+      });
+    };
+
+    expect(await measureContrast('[data-testid="hero-cv-link"]')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrast('.skip-link')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrast('[data-testid="contact-copy-email"]')).toBeGreaterThanOrEqual(4.5);
+
+    const theEndSlide = page.locator('#the-end');
+    await theEndSlide.scrollIntoViewIfNeeded();
+    await expect(theEndSlide.locator('.the-end-frame')).toBeVisible();
+
+    for (const selector of [
+      '.the-end-frame .the-end-badge',
+      '.the-end-frame .the-end-title',
+      '.the-end-frame .the-end-author',
+      '.the-end-frame .the-end-credits',
+      '.the-end-frame .btn-rewind',
+    ]) {
+      expect(await measureContrast(selector)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('should render cinema vignette only in desktop Cinema Mode without sticky viewport pseudo-element', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-vignette');
+
+    const vignette = page.locator('.cinema-screen-vignette');
+    const cinemaStyles = await vignette.evaluate((el) => {
+      const s = window.getComputedStyle(el);
+      return { display: s.display, position: s.position, pointerEvents: s.pointerEvents };
+    });
+    expect(cinemaStyles).toEqual({
+      display: 'block',
+      position: 'absolute',
+      pointerEvents: 'none',
+    });
+
+    const viewportAfterContent = await page
+      .locator('.cinema-screen-viewport')
+      .evaluate((el) => window.getComputedStyle(el, '::after').content);
+    expect(viewportAfterContent).toBe('none');
+
+    // Classic Mode hides vignette
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    expect(await vignette.evaluate((el) => window.getComputedStyle(el).display)).toBe('none');
+
+    // Mobile viewport hides vignette even in cinema mode
+    await page.locator('.view-mode-toggle').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await vignette.evaluate((el) => window.getComputedStyle(el).display)).toBe('none');
+  });
 });

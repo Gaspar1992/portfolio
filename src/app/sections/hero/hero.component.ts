@@ -283,6 +283,12 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
           max-width: 280px;
         }
 
+        .scroll-indicator {
+          position: static;
+          transform: none;
+          margin-top: 2rem;
+        }
+
         h1 {
           font-size: 2.5rem;
         }

@@ -199,7 +199,8 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 1.5rem;
+      gap: clamp(0.5rem, 3vw, 1.5rem);
+      max-width: 100%;
       margin-block-end: 2.5rem;
       font-family: var(--font-display);
       font-size: 0.8rem;
@@ -208,7 +209,9 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
     }
 
     .subtitle-line {
-      flex: 0 0 80px;
+      flex: 1 1 80px;
+      max-width: 80px;
+      min-width: 16px;
       height: 1px;
       background: linear-gradient(
         90deg,
@@ -295,7 +298,9 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
       }
 
       .subtitle-line {
-        flex: 0 0 120px;
+        flex: 1 1 120px;
+        max-width: 120px;
+        min-width: 16px;
       }
 
       .skills-grid {

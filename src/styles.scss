@@ -173,8 +173,8 @@
     }
 
     &.btn-gold {
-      background: var(--color-gold);
-      border-color: var(--color-gold);
+      background: var(--color-gold-dark);
+      border-color: var(--color-gold-dark);
       color: var(--color-cream-light);
 
       &::before {
@@ -616,7 +616,7 @@
     inset-block-start: 1rem;
     inset-inline-start: 50%;
     transform: translate(-50%, -200%);
-    background: var(--color-gold);
+    background: var(--color-gold-dark);
     color: var(--color-white);
     padding: 1rem 2rem;
     font-family: var(--font-display);

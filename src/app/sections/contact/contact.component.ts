@@ -183,7 +183,7 @@ import { ProfileService, UpperCasePipe } from '@core';
       .contact-copy-btn {
         background: transparent;
         border: 1px solid var(--color-cream-dark);
-        color: var(--color-gold);
+        color: var(--color-gold-text);
         cursor: pointer;
         padding: 0 1rem;
         display: flex;

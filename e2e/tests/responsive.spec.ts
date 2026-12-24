@@ -200,4 +200,66 @@ test.describe('Responsive Design E2E Tests', () => {
       expect(desktopWidth).toBeGreaterThan(100);
     }
   });
+
+  test('hero scroll indicator should not overlap Get In Touch button on 390x844 mobile', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="hero-contact-link"]');
+
+    const contactBtn = page.locator('[data-testid="hero-contact-link"]');
+    const scrollIndicator = page.locator('.scroll-indicator');
+
+    await expect(contactBtn).toBeVisible();
+    await expect(scrollIndicator).toBeVisible();
+
+    const position = await scrollIndicator.evaluate((el) => window.getComputedStyle(el).position);
+    expect(position).toBe('static');
+
+    const contactBox = await contactBtn.boundingBox();
+    const indicatorBox = await scrollIndicator.boundingBox();
+    expect(contactBox).not.toBeNull();
+    expect(indicatorBox).not.toBeNull();
+    if (contactBox && indicatorBox) {
+      expect(indicatorBox.y).toBeGreaterThanOrEqual(contactBox.y + contactBox.height);
+    }
+  });
+
+  test('skills section should not overflow horizontally at 390px and 320px viewports', async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/#skills');
+      await page.waitForSelector('[data-testid="skills-section"]');
+      await page.waitForSelector('[data-testid="skill-item"]');
+
+      const overflow = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const film = document.querySelector('.film-container');
+        const skills = document.querySelector('[data-testid="skills-section"]');
+        const subtitles = Array.from(document.querySelectorAll('.skills-subtitle')).map((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+        return {
+          docOverflow: doc.scrollWidth - doc.clientWidth,
+          filmOverflow: film ? film.scrollWidth - film.clientWidth : 0,
+          skillsOverflow: skills ? skills.scrollWidth - skills.clientWidth : 0,
+          subtitles,
+        };
+      });
+
+      expect(overflow.docOverflow).toBeLessThanOrEqual(0);
+      expect(overflow.filmOverflow).toBeLessThanOrEqual(0);
+      expect(overflow.skillsOverflow).toBeLessThanOrEqual(0);
+      for (const subtitle of overflow.subtitles) {
+        expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
+      }
+    }
+  });
 });
