@@ -1,14 +1,18 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, type ElementRef, inject, signal, viewChild } from '@angular/core';
 import { KeyboardNavigationService, ViewModeService } from '@core';
 
 @Component({
   selector: 'app-navigation',
   templateUrl: './navigation.component.html',
   styleUrl: './navigation.component.scss',
+  host: {
+    '(window:keydown.escape)': 'onEscapeKey()',
+  },
 })
 export class NavigationComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly viewModeService = inject(ViewModeService);
+  private readonly mobileMenuToggle = viewChild<ElementRef<HTMLButtonElement>>('mobileMenuToggle');
 
   readonly mobileMenuOpen = signal(false);
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
@@ -30,6 +34,13 @@ export class NavigationComponent {
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);
+  }
+
+  onEscapeKey(): void {
+    if (this.mobileMenuOpen()) {
+      this.mobileMenuOpen.set(false);
+      this.mobileMenuToggle()?.nativeElement.focus();
+    }
   }
 
   navigateToSection(sectionId: string, event?: Event): void {

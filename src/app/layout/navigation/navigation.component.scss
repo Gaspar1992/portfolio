@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 /* Navegación principal */
 .main-nav {
   position: fixed;
@@ -13,11 +15,7 @@
   transition:
     transform 0.3s ease,
     opacity 0.3s ease;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  @include mixins.responsive-flex-bar(space-between, center, 0.75rem);
 }
 
 .main-nav.hidden {
@@ -76,14 +74,12 @@
 }
 
 .nav-list {
-  display: flex;
-  flex: 1;
-  justify-content: center;
-  gap: clamp(0.4rem, 1.2vw, 1.5rem);
+  @include mixins.responsive-flex-bar(center, center, clamp(0.4rem, 1.2vw, 1.5rem));
+  flex: 1 1 auto;
+  min-width: 0;
   list-style: none;
   margin: 0;
   padding: 0;
-  flex-wrap: wrap;
 }
 
 .nav-link {
@@ -97,6 +93,7 @@
   border: 1px solid transparent;
   transition: 0.25s ease;
   font-weight: 500;
+  @include mixins.wrappable-control;
 }
 
 .nav-link:hover,
@@ -173,10 +170,7 @@
 }
 
 .nav-view-mode {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-shrink: 0;
+  @include mixins.responsive-flex-bar(flex-end, center, 0.45rem);
 }
 
 .effects-toggle,
@@ -201,7 +195,8 @@
   background: transparent;
   border: 1px solid var(--color-gold);
   cursor: pointer;
-  white-space: nowrap;
+  text-align: center;
+  @include mixins.wrappable-control;
   transition: 0.25s ease;
 
   &:hover,
@@ -218,19 +213,13 @@
 }
 
 @media (min-width: 1024px) {
-  .main-nav {
-    flex-wrap: nowrap;
-  }
-
   .nav-list {
-    flex-wrap: nowrap;
     gap: clamp(0.3rem, 0.9vw, 1.1rem);
   }
 
   .nav-link {
     padding: 0.4rem 0.6rem;
     font-size: 0.76rem;
-    white-space: nowrap;
   }
 
   .effects-toggle {

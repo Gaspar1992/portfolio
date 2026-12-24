@@ -105,21 +105,27 @@ describe('CertificationsComponent', () => {
     expect(component.formatDate('2022-06-01')).toBe('2022');
   });
 
-  it('should render full certification title without JS truncation', () => {
+  it('should render full certification title without JS truncation or redundant title attribute', () => {
     const longTitle = 'This is a very long certification title that exceeds the 45 character limit';
+    const sixCerts = Array.from({ length: 5 }, (_, i) => ({
+      ...mockProfile.certifications[0],
+      id: `cert-${i + 1}`,
+      name: `${longTitle} #${i + 1}`,
+    }));
     profileService.profile.set({
       ...mockProfile,
-      certifications: [
-        {
-          ...mockProfile.certifications[0],
-          name: longTitle,
-        },
-      ],
+      certifications: sixCerts,
     });
     fixture.detectChanges();
 
-    const heading = fixture.nativeElement.querySelector('.cert-info h3');
-    expect(heading.textContent).toBe(longTitle);
+    const headings = Array.from(
+      fixture.nativeElement.querySelectorAll('.cert-info h3')
+    ) as HTMLHeadingElement[];
+    expect(headings.length).toBe(5);
+    for (const [index, heading] of headings.entries()) {
+      expect(heading.textContent).toBe(`${longTitle} #${index + 1}`);
+      expect(heading.hasAttribute('title')).toBe(false);
+    }
   });
 
   it('should display certification items', () => {

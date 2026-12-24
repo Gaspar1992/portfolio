@@ -81,4 +81,32 @@ describe('NavigationComponent', () => {
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
+
+  it('should close mobile menu on Escape and return focus to toggle button', () => {
+    const button = fixture.nativeElement.querySelector('.mobile-menu-toggle') as HTMLButtonElement;
+    const focusSpy = vi.spyOn(button, 'focus');
+
+    button.click();
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not focus toggle button on Escape when mobile menu is already closed', () => {
+    const button = fixture.nativeElement.querySelector('.mobile-menu-toggle') as HTMLButtonElement;
+    const focusSpy = vi.spyOn(button, 'focus');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
 });

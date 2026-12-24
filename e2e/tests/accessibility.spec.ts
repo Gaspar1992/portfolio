@@ -174,4 +174,128 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should wrap desktop navigation and toggles at 200% text resize without horizontal clipping', async ({
+    page,
+  }) => {
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.waitForSelector('.main-nav');
+
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(100);
+
+      const navLinks = await page.locator('.main-nav .nav-link').all();
+      expect(navLinks.length).toBe(7);
+
+      for (const link of navLinks) {
+        await expect(link).toBeVisible();
+        const box = await link.boundingBox();
+        expect(box).not.toBeNull();
+        if (box) {
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
+
+      const modeButtons = await page.locator('.nav-view-mode button:visible').all();
+      expect(modeButtons.length).toBeGreaterThanOrEqual(2);
+      for (const button of modeButtons) {
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        if (box) {
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
+    }
+  });
+
+  test('should wrap Cinema Mode hero buttons cleanly inside viewport at 200% text resize', async ({
+    page,
+  }) => {
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.waitForSelector('.cinema-screen-viewport');
+
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(100);
+
+      const viewportBox = await page.locator('.cinema-screen-viewport').boundingBox();
+      expect(viewportBox).not.toBeNull();
+
+      const heroButtons = await page.locator('.hero-actions .btn-deco').all();
+      expect(heroButtons.length).toBe(3);
+
+      for (const button of heroButtons) {
+        await expect(button).toBeVisible();
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        if (box && viewportBox) {
+          expect(box.x).toBeGreaterThanOrEqual(viewportBox.x - 1);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewportBox.x + viewportBox.width + 1);
+        }
+      }
+    }
+  });
+
+  test('should display full certification titles without line-clamping or redundant tooltips', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#certifications');
+    await page.waitForSelector('[data-testid="certifications-section"]');
+
+    const archiveToggle = page.locator('.certs-archive-toggle');
+    if (await archiveToggle.isVisible().catch(() => false)) {
+      await archiveToggle.click();
+    }
+
+    const headings = await page.locator('[data-testid="certification-name"]').all();
+    expect(headings.length).toBeGreaterThan(0);
+
+    for (const heading of headings) {
+      await expect(heading).toBeVisible();
+      const metrics = await heading.evaluate((el) => {
+        const style = window.getComputedStyle(el);
+        return {
+          hasTitleAttr: el.hasAttribute('title'),
+          lineClamp: style.getPropertyValue('-webkit-line-clamp'),
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+        };
+      });
+      expect(metrics.hasTitleAttr).toBe(false);
+      expect(metrics.lineClamp).not.toBe('2');
+      expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 2);
+    }
+  });
+
+  test('should close mobile navigation menu on Escape and restore focus to toggle button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/');
+
+    const toggle = page.locator('.mobile-menu-toggle');
+    const mainNav = page.locator('.main-nav');
+
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+
+    await expect(mainNav).toHaveClass(/mobile-open/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await page.keyboard.press('Escape');
+
+    await expect(mainNav).not.toHaveClass(/mobile-open/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  });
 });

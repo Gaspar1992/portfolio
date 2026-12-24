@@ -1,6 +1,7 @@
 <nav class="main-nav" [class.mobile-open]="mobileMenuOpen()" aria-label="Main navigation">
   <!-- Mobile menu toggle button -->
   <button
+    #mobileMenuToggle
     class="mobile-menu-toggle"
     type="button"
     (click)="toggleMobileMenu()"
