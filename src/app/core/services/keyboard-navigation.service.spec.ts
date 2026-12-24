@@ -767,6 +767,32 @@ describe('KeyboardNavigationService', () => {
     expect(reloadedService.singleKeyShortcutsEnabled()).toBe(false);
   });
 
+  it('should fall back cleanly to in-memory signal state when localStorage throws', () => {
+    TestBed.resetTestingModule();
+    const throwingStorage = {
+      getItem: vi.fn(() => {
+        throw new Error('SecurityError');
+      }),
+      setItem: vi.fn(() => {
+        throw new Error('QuotaExceededError');
+      }),
+    };
+
+    vi.stubGlobal('window', {
+      ...window,
+      localStorage: throwingStorage,
+    });
+
+    TestBed.configureTestingModule({});
+    const fallbackService = TestBed.inject(KeyboardNavigationService);
+
+    expect(fallbackService.singleKeyShortcutsEnabled()).toBe(true);
+    expect(() => fallbackService.setSingleKeyShortcutsEnabled(false)).not.toThrow();
+    expect(fallbackService.singleKeyShortcutsEnabled()).toBe(false);
+    expect(() => fallbackService.toggleSingleKeyShortcuts()).not.toThrow();
+    expect(fallbackService.singleKeyShortcutsEnabled()).toBe(true);
+  });
+
   it('should allow native ArrowDown and ArrowUp scrolling when active cinema slide is taller than viewport', () => {
     const mockViewport = {
       contains: vi.fn().mockReturnValue(true),

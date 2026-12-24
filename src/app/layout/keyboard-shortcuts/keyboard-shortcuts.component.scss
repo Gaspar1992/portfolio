@@ -226,6 +226,21 @@ kbd {
   text-align: right;
 }
 
+.shortcut-item.shortcut-disabled {
+  kbd {
+    background: rgba(201, 169, 98, 0.08);
+    border-style: dashed;
+    border-color: var(--color-bronze-on-dark);
+    color: var(--color-bronze-on-dark);
+    text-decoration: line-through;
+  }
+
+  .shortcut-desc {
+    color: var(--color-bronze-on-dark);
+    text-decoration: line-through;
+  }
+}
+
 .shortcut-section-indicator {
   margin-top: 1rem;
   padding-top: 0.75rem;
@@ -251,6 +266,23 @@ kbd {
 
 @media (max-width: 768px) {
   :host {
-    display: none;
+    top: auto;
+    bottom: 1rem;
+    right: 1rem;
+    transform: none;
+  }
+
+  .keyboard-toggle {
+    padding: 0.65rem;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .keyboard-shortcuts {
+    right: 1rem;
+    left: 1rem;
+    margin: 0 auto;
+    max-width: min(320px, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
   }
 }

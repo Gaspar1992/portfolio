@@ -52,11 +52,11 @@
       type="button"
       class="shortcuts-switch"
       [attr.aria-pressed]="singleKeyShortcutsEnabled()"
-      aria-labelledby="single-key-shortcuts-label"
+      aria-labelledby="single-key-shortcuts-label single-key-shortcuts-state"
       aria-describedby="single-key-shortcuts-desc"
       (click)="toggleSingleKeyShortcuts()"
     >
-      <span class="shortcuts-switch-state">
+      <span id="single-key-shortcuts-state" class="shortcuts-switch-state">
         {{ singleKeyShortcutsEnabled() ? 'ON' : 'OFF' }}
       </span>
     </button>
@@ -74,7 +74,11 @@
         <span class="shortcut-desc">Prev / Next reel</span>
       </div>
 
-      <div class="shortcut-item">
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
         <div class="shortcut-keys">
           <kbd>1</kbd>
           <span class="key-separator" aria-hidden="true">–</span>
@@ -109,28 +113,44 @@
     <div class="shortcut-group">
       <span class="shortcut-group-title">Projection</span>
 
-      <div class="shortcut-item">
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
         <div class="shortcut-keys">
           <kbd>C</kbd>
         </div>
         <span class="shortcut-desc">Cinema mode</span>
       </div>
 
-      <div class="shortcut-item">
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
         <div class="shortcut-keys">
           <kbd>T</kbd>
         </div>
         <span class="shortcut-desc">Sepia / Noir</span>
       </div>
 
-      <div class="shortcut-item">
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
         <div class="shortcut-keys">
           <kbd>P</kbd>
         </div>
         <span class="shortcut-desc">Pause effects</span>
       </div>
 
-      <div class="shortcut-item">
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
         <div class="shortcut-keys">
           <kbd>?</kbd>
         </div>

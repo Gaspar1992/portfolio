@@ -53,6 +53,15 @@ export class App {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly singleKeyShortcutsEnabled = computed(
+    () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
+  );
+  protected readonly screenHint = computed(() => {
+    const themeLabel = this.theme().toUpperCase();
+    return this.singleKeyShortcutsEnabled()
+      ? `${themeLabel} • KEYS 1-${this.sections().length} • ?`
+      : `${themeLabel} • SHORTCUTS OFF`;
+  });
   protected readonly totalReelsFormatted = computed(() =>
     this.formatReelNumber(this.sections().length)
   );

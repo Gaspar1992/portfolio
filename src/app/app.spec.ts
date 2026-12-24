@@ -73,6 +73,7 @@ describe('App', () => {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
+    singleKeyShortcutsEnabled: signal(true),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -94,6 +95,7 @@ describe('App', () => {
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
     mockEffectsPaused.set(false);
+    mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
     mockKeyboardNavService.currentSectionIndex.set(0);
 
     await TestBed.configureTestingModule({
@@ -329,6 +331,26 @@ describe('App', () => {
     expect(viewport?.getAttribute('tabindex')).toBe('0');
     expect(viewport?.getAttribute('role')).toBe('region');
     expect(viewport?.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('should update Cinema Mode header hint when single-character shortcuts are disabled', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockTheme.set('sepia');
+    mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
+    fixture.detectChanges();
+
+    const hint = fixture.nativeElement.querySelector('.screen-hint') as HTMLElement;
+    expect(hint).toBeTruthy();
+    expect(hint.textContent?.replace(/\s+/g, ' ').trim()).toBe('SEPIA • KEYS 1-8 • ?');
+
+    mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
+    fixture.detectChanges();
+
+    expect(hint.textContent?.replace(/\s+/g, ' ').trim()).toBe('SEPIA • SHORTCUTS OFF');
+    expect(hint.textContent).not.toContain('KEYS 1-8');
+    expect(hint.textContent).not.toContain('?');
   });
 
   it('should render active reel count and KEYS hint in Desktop Cinema Mode', () => {
