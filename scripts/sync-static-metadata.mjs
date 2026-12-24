@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import { isSafeHttpUrl } from '../src/app/core/utils/url-validation.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -80,7 +81,9 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
     'Hexagonal Architecture',
   ]);
 
-  const sameAs = uniqueStrings([profile.linkedInUrl, profile.contactInfo?.github]);
+  const sameAs = uniqueStrings([profile.linkedInUrl, profile.contactInfo?.github]).filter(
+    isSafeHttpUrl
+  );
   const imageAlt = `Portrait of ${fullName}, ${headline}`;
   const websiteDescription = `${headline} — ${description}`;
 

@@ -79,4 +79,32 @@ describe('validate-profile', () => {
 
     expect(() => validateProfileFile(filePath)).toThrow(/_meta|Unrecognized key/i);
   });
+
+  it('rejects non-HTTP(S) URL schemes in external URL fields and unsafe asset paths', () => {
+    const badWebsite = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badWebsite.contactInfo.website = 'javascript:alert(1)';
+    expect(() => validateProfileFile(writeTempProfile(badWebsite))).toThrow(/contactInfo\.website/);
+
+    const badLogo = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badLogo.experience[0].companyLogoUrl = 'data:image/svg+xml,<svg/>';
+    expect(() => validateProfileFile(writeTempProfile(badLogo))).toThrow(
+      /experience\.0\.companyLogoUrl/
+    );
+
+    const badCredential = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badCredential.certifications[0].credentialUrl = 'file:///etc/passwd';
+    expect(() => validateProfileFile(writeTempProfile(badCredential))).toThrow(
+      /certifications\.0\.credentialUrl/
+    );
+
+    const badProjectUrl = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badProjectUrl.projects[0].url = 'invalid-scheme:inert-marker';
+    expect(() => validateProfileFile(writeTempProfile(badProjectUrl))).toThrow(/projects\.0\.url/);
+
+    const badProfilePicture = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badProfilePicture.profilePictureUrl = '../outside.webp';
+    expect(() => validateProfileFile(writeTempProfile(badProfilePicture))).toThrow(
+      /profilePictureUrl/
+    );
+  });
 });

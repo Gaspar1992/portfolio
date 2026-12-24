@@ -205,4 +205,89 @@ describe('ProfileService', () => {
     };
     expect(() => parseLinkedInProfile(emptyHighlightEntry)).toThrow(/experience\.0\.highlights/);
   });
+
+  it('should enforce HTTP(S) allowlist on external URLs and safe relative paths on asset fields', () => {
+    const validWithUrlsAndAssets = {
+      ...structuredClone(mockProfile),
+      linkedInUrl: 'https://linkedin.com/in/johndoe',
+      profilePictureUrl: 'profile-photo-medium.webp',
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          companyLogoUrl: 'https://cdn.example.com/company.png',
+        },
+      ],
+      certifications: [
+        {
+          id: 'cert-1',
+          name: 'Angular Cert',
+          issuingOrganization: 'Udemy',
+          issueDate: '2020-03-01',
+          expirationDate: null,
+          credentialUrl: 'https://www.udemy.com/certificate/UC-123',
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'Portfolio',
+          description: 'Site',
+          url: 'http://example.com/project',
+          technologies: ['Angular'],
+          startDate: '2025-01-01',
+          endDate: null,
+          images: ['https://example.com/shot.png'],
+          preview: {
+            src: 'images/projects/angular-helpers-architecture.svg',
+            srcNoir: 'images/projects/angular-helpers-architecture-noir.svg',
+            alt: 'Architecture diagram',
+            width: 480,
+            height: 540,
+          },
+        },
+      ],
+      contactInfo: {
+        email: null,
+        website: 'https://example.com',
+        github: 'https://github.com/johndoe',
+        twitter: 'https://twitter.com/johndoe',
+      },
+    };
+    expect(() => parseLinkedInProfile(validWithUrlsAndAssets)).not.toThrow();
+
+    const unsafeSchemes = [
+      'javascript:alert(1)',
+      'data:text/plain,inert-marker',
+      'file:///etc/passwd',
+      'invalid-scheme:inert-marker',
+    ];
+
+    for (const badUrl of unsafeSchemes) {
+      expect(() =>
+        parseLinkedInProfile({ ...structuredClone(validWithUrlsAndAssets), linkedInUrl: badUrl })
+      ).toThrow(/linkedInUrl/);
+
+      const badContact = structuredClone(validWithUrlsAndAssets);
+      badContact.contactInfo.website = badUrl;
+      expect(() => parseLinkedInProfile(badContact)).toThrow(/contactInfo\.website/);
+
+      const badProjectImage = structuredClone(validWithUrlsAndAssets);
+      badProjectImage.projects[0].images = [badUrl];
+      expect(() => parseLinkedInProfile(badProjectImage)).toThrow(/projects\.0\.images/);
+
+      const badPreviewSrc = structuredClone(validWithUrlsAndAssets);
+      badPreviewSrc.projects[0].preview.src = badUrl;
+      expect(() => parseLinkedInProfile(badPreviewSrc)).toThrow(/projects\.0\.preview\.src/);
+    }
+
+    const traversalPicture = structuredClone(validWithUrlsAndAssets);
+    traversalPicture.profilePictureUrl = '../escape.webp';
+    expect(() => parseLinkedInProfile(traversalPicture)).toThrow(/profilePictureUrl/);
+
+    const traversalPreviewNoir = structuredClone(validWithUrlsAndAssets);
+    traversalPreviewNoir.projects[0].preview.srcNoir = '/leading-slash.svg';
+    expect(() => parseLinkedInProfile(traversalPreviewNoir)).toThrow(
+      /projects\.0\.preview\.srcNoir/
+    );
+  });
 });
