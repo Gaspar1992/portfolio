@@ -184,4 +184,76 @@ describe('CertificationsComponent', () => {
     expect(archive.querySelector('summary').textContent).toContain('2 Additional Credentials');
     expect(archivedItems.length).toBe(2);
   });
+
+  it('should hide honors subsection when honors list is empty', () => {
+    profileService.profile.set({ ...mockProfile, honors: [] });
+    fixture.detectChanges();
+
+    const honorsSubsection = fixture.nativeElement.querySelector(
+      '[data-testid="honors-subsection"]'
+    );
+    expect(honorsSubsection).toBeNull();
+  });
+
+  it('should render honors subsection with title and optional description when honors exist', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      honors: [
+        {
+          title: 'Best Frontend Architecture Award',
+          description: 'Recognized for migrating enterprise apps to standalone Angular.',
+        },
+        {
+          title: 'Speaker Recognition',
+          description: '',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const honorsSubsection = fixture.nativeElement.querySelector(
+      '[data-testid="honors-subsection"]'
+    );
+    const honorCards = fixture.nativeElement.querySelectorAll('[data-testid="honor-card"]');
+
+    expect(honorsSubsection).toBeTruthy();
+    expect(honorCards.length).toBe(2);
+    expect(honorCards[0].querySelector('[data-testid="honor-title"]').textContent).toBe(
+      'Best Frontend Architecture Award'
+    );
+    expect(honorCards[0].querySelector('[data-testid="honor-description"]').textContent).toBe(
+      'Recognized for migrating enterprise apps to standalone Angular.'
+    );
+    expect(honorCards[1].querySelector('[data-testid="honor-title"]').textContent).toBe(
+      'Speaker Recognition'
+    );
+    expect(honorCards[1].querySelector('[data-testid="honor-description"]')).toBeNull();
+  });
+
+  it('should keep honors subsection visible when certifications list is empty', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      certifications: [],
+      honors: [
+        {
+          title: 'Dean List Honor',
+          description: 'Top 5% of graduating class.',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const emptyState = fixture.nativeElement.querySelector('[data-testid="certifications-empty"]');
+    const honorsSubsection = fixture.nativeElement.querySelector(
+      '[data-testid="honors-subsection"]'
+    );
+    const honorCards = fixture.nativeElement.querySelectorAll('[data-testid="honor-card"]');
+
+    expect(emptyState).toBeTruthy();
+    expect(honorsSubsection).toBeTruthy();
+    expect(honorCards.length).toBe(1);
+    expect(honorCards[0].querySelector('[data-testid="honor-title"]').textContent).toBe(
+      'Dean List Honor'
+    );
+  });
 });

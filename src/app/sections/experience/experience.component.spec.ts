@@ -147,4 +147,75 @@ describe('ExperienceComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('experience');
   });
+
+  it('should render skill tags when experience description is null', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-null-desc',
+          description: null,
+          skills: ['TypeScript', 'Angular'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const description = fixture.nativeElement.querySelector('.timeline-description');
+    const tagsContainer = fixture.nativeElement.querySelector('.timeline-tags');
+    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+
+    expect(description).toBeNull();
+    expect(tagsContainer).toBeTruthy();
+    expect(tags).toEqual(['TypeScript', 'Angular']);
+  });
+
+  it('should render skill tags when experience description is empty', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-empty-desc',
+          description: '',
+          skills: ['RxJS', 'Vitest'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const description = fixture.nativeElement.querySelector('.timeline-description');
+    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+
+    expect(description).toBeNull();
+    expect(tags).toEqual(['RxJS', 'Vitest']);
+  });
+
+  it('should omit skill tags container when experience skills list is empty', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-no-skills',
+          skills: [],
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-no-desc-no-skills',
+          description: null,
+          skills: [],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const tagsContainers = fixture.nativeElement.querySelectorAll('.timeline-tags');
+    expect(tagsContainers.length).toBe(0);
+  });
 });

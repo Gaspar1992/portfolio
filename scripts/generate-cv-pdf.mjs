@@ -102,6 +102,18 @@ const certsHtml = (profile.certifications || [])
   )
   .join('');
 
+const honorsHtml = (profile.honors || [])
+  .filter((h) => h?.title?.trim())
+  .map((h) => {
+    const desc = h.description ? h.description.trim() : '';
+    return `
+      <li>
+        <strong>${escapeHtml(h.title)}</strong>
+        ${desc ? `<p>${escapeHtml(desc)}</p>` : ''}
+      </li>`;
+  })
+  .join('');
+
 const html = /* html */ `
 <!doctype html>
 <html lang="en">
@@ -254,6 +266,12 @@ const html = /* html */ `
       .certs strong { display: block; }
       .certs span { color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8.5pt; letter-spacing: 0.1em; }
 
+      /* Honors */
+      .honors { list-style: none; }
+      .honors li { margin-bottom: 4pt; font-size: 9.5pt; }
+      .honors strong { display: block; }
+      .honors p { color: var(--bronze); font-size: 9pt; margin-top: 1pt; }
+
       /* Footer */
       .footer {
         margin-top: 14pt;
@@ -290,6 +308,8 @@ const html = /* html */ `
     ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
 
     ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
+
+    ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
 
     <footer class="footer">★ END OF REEL ★ FIN ★</footer>
   </body>

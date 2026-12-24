@@ -46,25 +46,27 @@ import { DateRangePipe, ProfileService } from '@core';
                 </header>
                 
                 @if (exp.description; as desc) {
-                <p class="timeline-description">
-                  {{ getFirstParagraph(desc) }}
-                </p>
+                  <p class="timeline-description">
+                    {{ getFirstParagraph(desc) }}
+                  </p>
 
-                @if (getAchievements(desc); as achievements) {
-                  @if (achievements.length > 0) {
-                    <ul class="timeline-achievements" role="list" aria-label="Key achievements">
-                      @for (achievement of achievements; track achievement) {
-                        <li role="listitem">{{ achievement }}</li>
-                      }
-                    </ul>
+                  @if (getAchievements(desc); as achievements) {
+                    @if (achievements.length > 0) {
+                      <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                        @for (achievement of achievements; track achievement) {
+                          <li role="listitem">{{ achievement }}</li>
+                        }
+                      </ul>
+                    }
                   }
                 }
-                
-                <div class="timeline-tags" role="list" aria-label="Technologies used">
-                  @for (skill of exp.skills.slice(0, 5); track skill) {
-                    <span class="tag-deco" role="listitem">{{ skill }}</span>
-                  }
-                </div>
+
+                @if (exp.skills.length > 0) {
+                  <div class="timeline-tags" role="list" aria-label="Technologies used">
+                    @for (skill of exp.skills.slice(0, 5); track skill) {
+                      <span class="tag-deco" role="listitem">{{ skill }}</span>
+                    }
+                  </div>
                 }
               </div>
             </article>

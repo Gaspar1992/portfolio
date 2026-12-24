@@ -98,6 +98,32 @@ import { ProfileService } from '@core';
             </details>
           }
         }
+
+        @if (honors().length > 0) {
+          <div class="honors-subsection" data-testid="honors-subsection">
+            <h3 class="honors-heading text-center" id="honors-title">Honors &amp; Awards</h3>
+            <div class="certs-list" role="list" aria-labelledby="honors-title" data-testid="honors-list">
+              @for (honor of honors(); track honor.title + '-' + $index) {
+                <article
+                  class="cert-item card-deco"
+                  role="listitem"
+                  [attr.aria-labelledby]="'honor-' + $index"
+                  data-testid="honor-card">
+                  <div class="cert-medallion" aria-hidden="true">
+                    <div class="star-shape"></div>
+                    <span class="medallion-text">★</span>
+                  </div>
+                  <div class="cert-info">
+                    <h4 [id]="'honor-' + $index" [title]="honor.title" data-testid="honor-title">{{ honor.title }}</h4>
+                    @if (honor.description && honor.description.trim()) {
+                      <p class="honor-description" data-testid="honor-description">{{ honor.description }}</p>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+        }
       </div>
     </section>
   `,
@@ -167,7 +193,8 @@ import { ProfileService } from '@core';
       flex: 1;
     }
 
-    .cert-info h3 {
+    .cert-info h3,
+    .cert-info h4 {
       margin-bottom: 0.25rem;
       font-size: 1rem;
       line-height: 1.4;
@@ -178,7 +205,8 @@ import { ProfileService } from '@core';
       -webkit-box-orient: vertical;
     }
 
-    .cert-info h3:hover {
+    .cert-info h3:hover,
+    .cert-info h4:hover {
       -webkit-line-clamp: unset;
       overflow: visible;
     }
@@ -256,6 +284,28 @@ import { ProfileService } from '@core';
       margin-block-start: 1.25rem;
     }
 
+    .honors-subsection {
+      max-width: 960px;
+      margin: 2.25rem auto 0;
+    }
+
+    .honors-heading {
+      margin-block-end: 1.25rem;
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+    }
+
+    .honor-description {
+      margin-top: 0.4rem;
+      margin-bottom: 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--color-bronze);
+    }
+
     @container section-container (max-width: 720px) {
       .certs-list {
         grid-template-columns: 1fr;
@@ -277,6 +327,8 @@ export class CertificationsComponent {
   );
 
   readonly archivedCertifications = computed(() => (this.profile()?.certifications ?? []).slice(4));
+
+  readonly honors = computed(() => this.profile()?.honors ?? []);
 
   getBadge(organization: string): string {
     if (organization.includes('Amazon') || organization.includes('AWS')) return 'AWS';
