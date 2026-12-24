@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ProfileService, UpperCasePipe } from '@core';
 
 @Component({
@@ -57,6 +57,13 @@ import { ProfileService, UpperCasePipe } from '@core';
                   >
                     <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '⎘' }}</span>
                   </button>
+                  <span
+                    class="sr-only"
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    data-testid="contact-copy-status"
+                  >{{ copyStatusMessage() }}</span>
                 </li>
               }
 
@@ -283,19 +290,72 @@ import { ProfileService, UpperCasePipe } from '@core';
   ],
 })
 export class ContactComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed = false;
+
   profile = inject(ProfileService).profile;
   readonly copied = signal(false);
+  readonly copyStatusMessage = signal('');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+      this.clearCopyTimers();
+    });
+  }
 
   async copyEmail(email: string): Promise<void> {
     if (!email) return;
+
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(email);
+        if (this.isDestroyed) return;
         this.copied.set(true);
-        setTimeout(() => this.copied.set(false), 2000);
+        this.announceCopyStatus('Email address copied to clipboard');
       } catch {
         // Clipboard access may be denied in non-secure or restricted contexts
+        if (this.isDestroyed) return;
+        this.copied.set(false);
+        this.announceCopyStatus('Unable to copy email address');
       }
+      return;
+    }
+
+    this.copied.set(false);
+    this.announceCopyStatus('Unable to copy email address');
+  }
+
+  private announceCopyStatus(message: string): void {
+    this.clearCopyTimers();
+
+    if (this.copyStatusMessage() === message) {
+      this.copyStatusMessage.set('');
+      this.copyAnnounceTimeoutId = setTimeout(() => {
+        this.copyAnnounceTimeoutId = null;
+        this.copyStatusMessage.set(message);
+      }, 0);
+    } else {
+      this.copyStatusMessage.set(message);
+    }
+
+    this.copyResetTimeoutId = setTimeout(() => {
+      this.copyResetTimeoutId = null;
+      this.copied.set(false);
+      this.copyStatusMessage.set('');
+    }, 2000);
+  }
+
+  private clearCopyTimers(): void {
+    if (this.copyAnnounceTimeoutId !== null) {
+      clearTimeout(this.copyAnnounceTimeoutId);
+      this.copyAnnounceTimeoutId = null;
+    }
+    if (this.copyResetTimeoutId !== null) {
+      clearTimeout(this.copyResetTimeoutId);
+      this.copyResetTimeoutId = null;
     }
   }
 
