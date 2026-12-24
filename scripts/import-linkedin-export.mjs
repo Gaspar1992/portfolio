@@ -16,6 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -242,7 +243,7 @@ function transformLinkedInExport() {
   // Parsear ubicación (CSV usa 'Geo Location', JSON usa 'Location')
   const geoLocation =
     profile['Geo Location']?.trim() || profile.Location?.trim() || profile.location?.trim() || '';
-  const locationParts = geoLocation.split(/,\s*/);
+  const location = normalizeLocation(geoLocation);
 
   // Extraer vanity name de la URL pública
   const publicUrl =
@@ -389,11 +390,7 @@ function transformLinkedInExport() {
     linkedInUrl: publicUrl || `https://linkedin.com/in/${vanityName}`,
     vanityName,
     profilePictureUrl: null, // Requiere descarga separada
-    location: {
-      city: locationParts[0] || null,
-      country: locationParts[1] || null,
-      countryCode: null,
-    },
+    location,
     summary,
     industry: profile.Industry || profile.industry || null,
     experience,
@@ -432,49 +429,6 @@ function transformLinkedInExport() {
     ...baseProfile,
     skills: calculatedSkills,
   };
-}
-
-/**
- * Parsea fechas de LinkedIn (varios formatos posibles)
- */
-function parseLinkedInDate(dateValue) {
-  if (!dateValue) return null;
-
-  // Formato: "2020-03-01" (ISO)
-  if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
-    return dateValue;
-  }
-
-  // Formato: "Mar 2020" o "Marzo 2020"
-  if (typeof dateValue === 'string') {
-    const monthYearMatch = dateValue.match(/^([A-Za-z]+)\s+(\d{4})$/);
-    if (monthYearMatch) {
-      const monthNames = {
-        en: ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'],
-        es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
-      };
-
-      const monthStr = monthYearMatch[1].toLowerCase().substring(0, 3);
-      const year = monthYearMatch[2];
-
-      let month = monthNames.en.indexOf(monthStr);
-      if (month === -1) {
-        month = monthNames.es.indexOf(monthStr);
-      }
-
-      if (month !== -1) {
-        return `${year}-${String(month + 1).padStart(2, '0')}-01`;
-      }
-    }
-  }
-
-  // Formato objeto { year: 2020, month: 3 }
-  if (typeof dateValue === 'object' && dateValue.year) {
-    const month = dateValue.month || 1;
-    return `${dateValue.year}-${String(month).padStart(2, '0')}-01`;
-  }
-
-  return null;
 }
 
 /**

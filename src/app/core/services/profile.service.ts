@@ -26,7 +26,7 @@ export interface ProfileExperience {
   companyLogoUrl: string | null;
   location: string | null;
   employmentType: string | null;
-  startDate: string;
+  startDate: string | null;
   endDate: string | null;
   isCurrent: boolean;
   description: string | null;
@@ -38,7 +38,7 @@ export interface ProfileEducation {
   school: string;
   degree: string | null;
   fieldOfStudy: string | null;
-  startDate: string;
+  startDate: string | null;
   endDate: string | null;
   grade: string | null;
   activities: string | null;
@@ -53,7 +53,7 @@ export interface ProfileCertification {
   id: string;
   name: string;
   issuingOrganization: string;
-  issueDate: string;
+  issueDate: string | null;
   expirationDate: string | null;
   credentialUrl: string | null;
 }
@@ -64,7 +64,7 @@ export interface ProfileProject {
   description: string | null;
   url: string | null;
   technologies: string[];
-  startDate: string;
+  startDate: string | null;
   endDate: string | null;
 }
 

@@ -264,5 +264,71 @@ describe('SkillsComponent', () => {
       );
       expect(subtitles).toContain('LEADING ROLES');
     });
+
+    it('should skip experiences with null or invalid dates when computing totalYears and lastYear', () => {
+      const profileWithBadDates: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'Angular', expert: true },
+          { name: 'TypeScript', expert: false },
+        ],
+        experience: [
+          {
+            id: 'e-null',
+            title: 'Null Start Role',
+            company: 'Null Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: null,
+            endDate: null,
+            isCurrent: false,
+            description: null,
+            skills: ['Angular', 'TypeScript'],
+          },
+          {
+            id: 'e-invalid',
+            title: 'Invalid Date Role',
+            company: 'Bad Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: 'not-a-date',
+            endDate: 'also-invalid',
+            isCurrent: false,
+            description: null,
+            skills: ['Angular', 'TypeScript'],
+          },
+          {
+            id: 'e-valid',
+            title: 'Valid Role',
+            company: 'Good Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 2}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['Angular'],
+          },
+        ],
+      };
+
+      profileService.profile.set(profileWithBadDates);
+      fixture.detectChanges();
+
+      const angular = component.getExpertSkills().find((s) => s.name === 'Angular');
+      expect(angular).toBeDefined();
+      expect(angular?.totalYears).toBe(2);
+      expect(angular?.lastYear).toBe(currentYear);
+
+      const typescript = component.getAdditionalSkills().find((s) => s.name === 'TypeScript');
+      expect(typescript).toBeDefined();
+      expect(typescript?.totalYears).toBe(0);
+      expect(typescript?.lastYear).toBe(0);
+      expect(fixture.nativeElement.textContent).not.toContain('1970');
+      expect(fixture.nativeElement.textContent).not.toContain('NaN');
+    });
   });
 });

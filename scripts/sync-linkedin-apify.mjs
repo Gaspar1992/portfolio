@@ -10,8 +10,9 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -19,58 +20,59 @@ const __dirname = dirname(__filename);
 const PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
-function toIsoDate(value) {
-  if (!value) return null;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed || /^present$/i.test(trimmed)) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
-    if (/^\d{4}$/.test(trimmed)) return `${trimmed}-01-01`;
-    const parsed = new Date(trimmed);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10);
-    }
-    return null;
+function normalizeKeyPart(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function findMatchingItem(fallbackList, id, matcher) {
+  if (!Array.isArray(fallbackList) || fallbackList.length === 0) return null;
+  if (id) {
+    const byId = fallbackList.find((entry) => entry?.id === id);
+    if (byId) return byId;
   }
-  if (typeof value === 'object' && value.year) {
-    const year = String(value.year).padStart(4, '0');
-    const month = String(value.month ?? 1).padStart(2, '0');
-    const day = String(value.day ?? 1).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
+  return fallbackList.find(matcher) ?? null;
+}
+
+function resolveDateWithFallback(rawDate, existingDate, contextLabel) {
+  const parsed = parseLinkedInDate(rawDate);
+  if (parsed) return parsed;
+
+  const preserved =
+    existingDate && existingDate !== '1970-01-01' ? parseLinkedInDate(existingDate) : null;
+  if (preserved) return preserved;
+
+  console.warn(
+    `[sync-linkedin-apify] Could not parse date for ${contextLabel}: ${JSON.stringify(rawDate ?? null)}. Storing null.`
+  );
   return null;
 }
 
-function normalizeLocation(raw, fallback) {
-  if (!raw) return fallback;
-  if (typeof raw === 'string') {
-    const [city, ...rest] = raw.split(',').map((part) => part.trim());
-    return {
-      city: city || fallback.city,
-      country: rest.join(', ') || fallback.country,
-      countryCode: fallback.countryCode ?? null,
-    };
-  }
-  return {
-    city: raw.city ?? raw.addressLocality ?? fallback.city ?? null,
-    country: raw.country ?? raw.countryName ?? raw.addressCountry ?? fallback.country ?? null,
-    countryCode: raw.countryCode ?? fallback.countryCode ?? null,
-  };
-}
-
-function normalizeExperience(rawList, fallback) {
+export function normalizeExperience(rawList, fallback) {
   if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
   return rawList.map((item, index) => {
-    const startDate =
-      toIsoDate(item.startDate ?? item.startsAt ?? item.timePeriod?.startDate) ?? '1970-01-01';
-    const endDate = toIsoDate(item.endDate ?? item.endsAt ?? item.timePeriod?.endDate);
+    const id = item.id ?? `exp-${String(index + 1).padStart(3, '0')}`;
+    const title = item.title ?? item.position ?? item.role ?? '';
+    const company = item.company ?? item.companyName ?? item.organization ?? null;
+    const existing = findMatchingItem(
+      fallback,
+      item.id,
+      (entry) =>
+        normalizeKeyPart(entry?.title) === normalizeKeyPart(title) &&
+        normalizeKeyPart(entry?.company) === normalizeKeyPart(company)
+    );
+    const rawStartDate = item.startDate ?? item.startsAt ?? item.timePeriod?.startDate;
+    const startDate = resolveDateWithFallback(
+      rawStartDate,
+      existing?.startDate,
+      `experience "${title || id}"`
+    );
+    const endDate = parseLinkedInDate(item.endDate ?? item.endsAt ?? item.timePeriod?.endDate);
     const isCurrent = Boolean(item.isCurrent ?? item.current ?? endDate === null);
 
     return {
-      id: item.id ?? `exp-${String(index + 1).padStart(3, '0')}`,
-      title: item.title ?? item.position ?? item.role ?? '',
-      company: item.company ?? item.companyName ?? item.organization ?? null,
+      id,
+      title,
+      company,
       companyLogoUrl: item.companyLogoUrl ?? item.logo ?? null,
       location: item.location ?? item.locationName ?? null,
       employmentType: item.employmentType ?? item.type ?? null,
@@ -85,18 +87,37 @@ function normalizeExperience(rawList, fallback) {
   });
 }
 
-function normalizeEducation(rawList, fallback) {
+export function normalizeEducation(rawList, fallback) {
   if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `edu-${String(index + 1).padStart(3, '0')}`,
-    school: item.school ?? item.schoolName ?? item.institution ?? '',
-    degree: item.degree ?? item.degreeName ?? null,
-    fieldOfStudy: item.fieldOfStudy ?? item.field ?? null,
-    startDate: toIsoDate(item.startDate ?? item.startsAt) ?? '1970-01-01',
-    endDate: toIsoDate(item.endDate ?? item.endsAt),
-    grade: item.grade ?? null,
-    activities: item.activities ?? item.description ?? null,
-  }));
+  return rawList.map((item, index) => {
+    const id = item.id ?? `edu-${String(index + 1).padStart(3, '0')}`;
+    const school = item.school ?? item.schoolName ?? item.institution ?? '';
+    const degree = item.degree ?? item.degreeName ?? null;
+    const existing = findMatchingItem(
+      fallback,
+      item.id,
+      (entry) =>
+        normalizeKeyPart(entry?.school) === normalizeKeyPart(school) &&
+        normalizeKeyPart(entry?.degree) === normalizeKeyPart(degree)
+    );
+    const rawStartDate = item.startDate ?? item.startsAt;
+    const startDate = resolveDateWithFallback(
+      rawStartDate,
+      existing?.startDate,
+      `education "${school || id}"`
+    );
+
+    return {
+      id,
+      school,
+      degree,
+      fieldOfStudy: item.fieldOfStudy ?? item.field ?? null,
+      startDate,
+      endDate: parseLinkedInDate(item.endDate ?? item.endsAt),
+      grade: item.grade ?? null,
+      activities: item.activities ?? item.description ?? null,
+    };
+  });
 }
 
 function normalizeSkills(rawList, fallback) {
@@ -120,29 +141,64 @@ function normalizeSkills(rawList, fallback) {
   return normalized.length > 0 ? normalized : fallback;
 }
 
-function normalizeCertifications(rawList, fallback) {
+export function normalizeCertifications(rawList, fallback) {
   if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `cert-${String(index + 1).padStart(3, '0')}`,
-    name: item.name ?? item.title ?? '',
-    issuingOrganization: item.issuingOrganization ?? item.authority ?? item.issuer ?? '',
-    issueDate: toIsoDate(item.issueDate ?? item.issuedAt ?? item.startsAt) ?? '1970-01-01',
-    expirationDate: toIsoDate(item.expirationDate ?? item.expiresAt ?? item.endsAt),
-    credentialUrl: item.credentialUrl ?? item.url ?? null,
-  }));
+  return rawList.map((item, index) => {
+    const id = item.id ?? `cert-${String(index + 1).padStart(3, '0')}`;
+    const name = item.name ?? item.title ?? '';
+    const issuingOrganization = item.issuingOrganization ?? item.authority ?? item.issuer ?? '';
+    const existing = findMatchingItem(
+      fallback,
+      item.id,
+      (entry) =>
+        normalizeKeyPart(entry?.name) === normalizeKeyPart(name) &&
+        normalizeKeyPart(entry?.issuingOrganization) === normalizeKeyPart(issuingOrganization)
+    );
+    const rawIssueDate = item.issueDate ?? item.issuedAt ?? item.startsAt;
+    const issueDate = resolveDateWithFallback(
+      rawIssueDate,
+      existing?.issueDate,
+      `certification "${name || id}"`
+    );
+
+    return {
+      id,
+      name,
+      issuingOrganization,
+      issueDate,
+      expirationDate: parseLinkedInDate(item.expirationDate ?? item.expiresAt ?? item.endsAt),
+      credentialUrl: item.credentialUrl ?? item.url ?? null,
+    };
+  });
 }
 
-function normalizeProjects(rawList, fallback) {
+export function normalizeProjects(rawList, fallback) {
   if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `proj-${String(index + 1).padStart(3, '0')}`,
-    name: item.name ?? item.title ?? '',
-    description: item.description ?? null,
-    url: item.url ?? null,
-    technologies: Array.isArray(item.technologies) ? item.technologies.filter(Boolean) : [],
-    startDate: toIsoDate(item.startDate ?? item.startsAt) ?? '1970-01-01',
-    endDate: toIsoDate(item.endDate ?? item.endsAt),
-  }));
+  return rawList.map((item, index) => {
+    const id = item.id ?? `proj-${String(index + 1).padStart(3, '0')}`;
+    const name = item.name ?? item.title ?? '';
+    const existing = findMatchingItem(
+      fallback,
+      item.id,
+      (entry) => normalizeKeyPart(entry?.name) === normalizeKeyPart(name)
+    );
+    const rawStartDate = item.startDate ?? item.startsAt;
+    const startDate = resolveDateWithFallback(
+      rawStartDate,
+      existing?.startDate,
+      `project "${name || id}"`
+    );
+
+    return {
+      id,
+      name,
+      description: item.description ?? null,
+      url: item.url ?? null,
+      technologies: Array.isArray(item.technologies) ? item.technologies.filter(Boolean) : [],
+      startDate,
+      endDate: parseLinkedInDate(item.endDate ?? item.endsAt),
+    };
+  });
 }
 
 function normalizeLanguages(rawList, fallback) {
@@ -153,7 +209,7 @@ function normalizeLanguages(rawList, fallback) {
   }));
 }
 
-function mapApifyProfile(raw, existing) {
+export function mapApifyProfile(raw, existing) {
   const firstName = raw.firstName ?? existing.firstName;
   const lastName = raw.lastName ?? existing.lastName;
   const fullName = raw.fullName ?? (`${firstName} ${lastName}`.trim() || existing.fullName);
@@ -247,7 +303,10 @@ async function main() {
   console.log(`Updated ${PROFILE_PATH} successfully.`);
 }
 
-main().catch((err) => {
-  console.error('LinkedIn sync failed:', err.message);
-  process.exit(1);
-});
+const isMainModule = process.argv[1] && resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+  main().catch((err) => {
+    console.error('LinkedIn sync failed:', err.message);
+    process.exit(1);
+  });
+}
