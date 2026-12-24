@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { ProfileService, type ProfileSkill } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
   'front-end development',
@@ -10,6 +11,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 ]);
 @Component({
   selector: 'app-about',
+  imports: [SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition about-section"
@@ -20,7 +22,12 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
     >
       <div class="container">
         <div class="corner-deco card-deco about-card">
-          <h2 class="text-center" id="about-title">The Artist</h2>
+          <div class="section-heading-row">
+            <h2 class="text-center" id="about-title">The Artist</h2>
+            <app-section-copy-link
+              sectionId="about"
+              sectionLabel="The Artist" />
+          </div>
 
           <div class="divider-deco mb-4" aria-hidden="true">
             <div class="divider-icon">

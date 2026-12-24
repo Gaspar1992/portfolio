@@ -1,7 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ProfileService } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
+
 @Component({
   selector: 'app-certifications',
+  imports: [SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition certs-section" 
@@ -10,7 +13,12 @@ import { ProfileService } from '@core';
       role="region"
       data-testid="certifications-section">
       <div class="container">
-        <h2 class="text-center" id="certs-title">Credentials</h2>
+        <div class="section-heading-row">
+          <h2 class="text-center" id="certs-title">Credentials</h2>
+          <app-section-copy-link
+            sectionId="certifications"
+            sectionLabel="Credentials" />
+        </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">

@@ -115,6 +115,18 @@
     }
   }
 
+  .section-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-block-end: 1.25rem;
+
+    h2 {
+      margin-block-end: 0;
+    }
+  }
+
   h3 {
     font-size: 1.5rem;
     line-height: 1.3;
@@ -629,6 +641,12 @@
       box-shadow: 0 4px 12px rgba(180, 140, 60, 0.3);
     }
 
+    &.is-skill-match {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+      border-color: var(--accent-gold-strong);
+    }
+
     &--toggle {
       cursor: pointer;
       background: var(--color-black);
@@ -640,6 +658,18 @@
         color: var(--color-black);
       }
     }
+  }
+
+  .project-card.is-highlighted {
+    outline: 3px solid var(--accent-gold);
+    outline-offset: 4px;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
+  }
+
+  .archive-item.is-highlighted {
+    outline: 2px solid var(--accent-gold);
+    outline-offset: 4px;
+    background: color-mix(in srgb, var(--accent-gold), transparent 88%);
   }
 
   .film-reel {

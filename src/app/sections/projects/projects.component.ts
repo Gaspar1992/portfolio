@@ -11,16 +11,19 @@ import {
 import {
   DateRangePipe,
   type LinkedInProfile,
+  normalizeSkillName,
   OverlayFocusDirective,
   ProfileService,
+  SectionHighlightService,
   ViewModeService,
 } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 type Project = LinkedInProfile['projects'][number];
 
 @Component({
   selector: 'app-projects',
-  imports: [DateRangePipe, OverlayFocusDirective],
+  imports: [DateRangePipe, OverlayFocusDirective, SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition projects-section"
@@ -29,7 +32,12 @@ type Project = LinkedInProfile['projects'][number];
       role="region"
       data-testid="projects-section">
       <div class="container">
-        <h2 class="text-center" id="projects-title">Featured Productions</h2>
+        <div class="section-heading-row">
+          <h2 class="text-center" id="projects-title">Featured Productions</h2>
+          <app-section-copy-link
+            sectionId="projects"
+            sectionLabel="Featured Productions" />
+        </div>
 
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
@@ -71,6 +79,8 @@ type Project = LinkedInProfile['projects'][number];
                   class="card-deco project-card project-spotlight"
                   role="tabpanel"
                   [id]="'project-panel-' + project.id"
+                  [class.is-highlighted]="isHighlighted(project.id)"
+                  [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                   [attr.aria-labelledby]="'project-tab-' + project.id"
                   data-testid="project-card">
                   <div class="project-playbill" aria-hidden="true">
@@ -132,7 +142,7 @@ type Project = LinkedInProfile['projects'][number];
                       @if (project.technologies.length > 0) {
                         <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
-                            <li class="tag-deco">{{ tech }}</li>
+                            <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
                           }
                         </ul>
                       }
@@ -196,6 +206,9 @@ type Project = LinkedInProfile['projects'][number];
                       <li class="archive-list-item">
                         <article
                           class="archive-item"
+                          [id]="'project-item-' + project.id"
+                          [class.is-highlighted]="isHighlighted(project.id)"
+                          [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                           [attr.aria-labelledby]="'project-' + project.id"
                           data-testid="archive-project-card">
                           <header class="archive-item-header">
@@ -630,6 +643,7 @@ type Project = LinkedInProfile['projects'][number];
   ],
 })
 export class ProjectsComponent {
+  private readonly highlightService = inject(SectionHighlightService);
   private readonly viewModeService = inject(ViewModeService);
   profile = inject(ProfileService).profile;
 
@@ -641,6 +655,52 @@ export class ProjectsComponent {
   readonly lightboxProject = signal<Project | null>(null);
   readonly lightboxTrigger = signal<HTMLElement | null>(null);
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
+
+  constructor() {
+    effect(() => {
+      const highlighted = this.highlightService.highlightedProjectIds();
+      if (highlighted.size === 0) return;
+
+      const featuredIndex = this.featuredProjects().findIndex((project) =>
+        highlighted.has(project.id)
+      );
+      if (featuredIndex !== -1 && this.selectedTabIndex() !== featuredIndex) {
+        this.selectedTabIndex.set(featuredIndex);
+      }
+
+      const hasArchivedMatch = this.archivedProjects().some((project) =>
+        highlighted.has(project.id)
+      );
+      if (hasArchivedMatch && !this.archiveExpanded()) {
+        this.archiveExpanded.set(true);
+      }
+    });
+
+    effect(() => {
+      const dialog = this.diagramLightbox()?.nativeElement;
+      if (!dialog) {
+        return;
+      }
+
+      if (this.isLightboxOpen()) {
+        if (!dialog.open && typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        }
+      } else if (dialog.open && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+    });
+  }
+
+  isHighlighted(projectId: string): boolean {
+    return this.highlightService.highlightedProjectIds().has(projectId);
+  }
+
+  isMatchingTechnology(projectId: string, tech: string): boolean {
+    const activeSkill = this.highlightService.activeSkillName();
+    if (!activeSkill || !this.isHighlighted(projectId)) return false;
+    return normalizeSkillName(tech) === normalizeSkillName(activeSkill);
+  }
 
   readonly sortedProjects = computed<Project[]>(() => {
     const projects = this.profile()?.projects ?? [];
@@ -677,23 +737,6 @@ export class ProjectsComponent {
     const maxYear = Math.max(...years);
     return minYear === maxYear ? `${minYear}` : `${minYear}–${maxYear}`;
   });
-
-  constructor() {
-    effect(() => {
-      const dialog = this.diagramLightbox()?.nativeElement;
-      if (!dialog) {
-        return;
-      }
-
-      if (this.isLightboxOpen()) {
-        if (!dialog.open && typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        }
-      } else if (dialog.open && typeof dialog.close === 'function') {
-        dialog.close();
-      }
-    });
-  }
 
   selectTab(index: number, focusTab = false): void {
     const count = this.featuredProjects().length;

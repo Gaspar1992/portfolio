@@ -22,6 +22,21 @@
     <span class="hamburger-line"></span>
   </button>
 
+  <!-- Compact Reel Indicator for Mobile & Tablet (< 1024px) -->
+  <button
+    type="button"
+    class="mobile-reel-indicator"
+    (click)="toggleMobileMenu()"
+    [attr.aria-expanded]="mobileMenuOpen()"
+    aria-controls="nav-list"
+    data-testid="mobile-reel-indicator"
+  >
+    <span class="mobile-reel-text">
+      REEL {{ currentReelNumber() }} / {{ totalReelsFormatted() }} • {{ activeSectionLabel() }}
+    </span>
+    <span class="sr-only"> — Toggle chapter navigation</span>
+  </button>
+
   <ul id="nav-list" class="nav-list">
     <li>
       <a
