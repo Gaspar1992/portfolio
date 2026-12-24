@@ -20,8 +20,9 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(panel).toContainText('Evidence for Angular');
     await expect(panel).toContainText('EXPERIENCE (4)');
     await expect(panel).toContainText('knowmad mood');
-    await expect(panel).toContainText('PROJECTS (1)');
+    await expect(panel).toContainText('PROJECTS (2)');
     await expect(panel).toContainText('Angular-helpers');
+    await expect(panel).toContainText('Angular & Nx Platform');
 
     // Jump to Experience via first role item
     await panel.locator('[data-testid="evidence-experience-item"]').first().click();
@@ -37,7 +38,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await projectsBtn.click();
 
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#projects');
-    await expect(page.locator('#project-item-proj-004')).toHaveClass(/is-highlighted/);
+    await expect(page.locator('[data-testid="project-card"].is-highlighted')).toBeVisible();
   });
 
   test('should sync URL hash without polluting history and copy section link', async ({

@@ -1,10 +1,21 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import {
   DateRangePipe,
   type LinkedInProfile,
   normalizeSkillName,
+  OverlayFocusDirective,
   ProfileService,
   SectionHighlightService,
+  ViewModeService,
 } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
@@ -12,7 +23,7 @@ type Project = LinkedInProfile['projects'][number];
 
 @Component({
   selector: 'app-projects',
-  imports: [DateRangePipe, SectionCopyLinkComponent],
+  imports: [DateRangePipe, OverlayFocusDirective, SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition projects-section"
@@ -38,81 +49,125 @@ type Project = LinkedInProfile['projects'][number];
           <p class="text-center" role="status" data-testid="projects-empty">No projects available at this time.</p>
         } @else {
           @if (featuredProjects().length > 0) {
-            <ul class="spotlight-stack" role="list" aria-label="Featured projects" data-testid="projects-grid">
-              @for (project of featuredProjects(); track project.id; let i = $index) {
-                <li class="spotlight-list-item">
-                  <article
-                    class="card-deco project-card project-spotlight"
-                    [id]="'project-item-' + project.id"
-                    [class.is-highlighted]="isHighlighted(project.id)"
-                    [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
-                    [attr.aria-labelledby]="'project-' + project.id"
-                    data-testid="project-card">
-                    <div class="project-playbill" aria-hidden="true">
-                      <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}PROD. {{ formatProdNumber(i + 1) }}</span>
-                      <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
-                    </div>
+            <div class="projects-marquee" data-testid="projects-grid">
+              <div
+                class="reel-tablist"
+                role="tablist"
+                aria-label="Featured productions"
+                data-testid="projects-tablist">
+                @for (project of featuredProjects(); track project.id; let i = $index) {
+                  <button
+                    #projectTab
+                    type="button"
+                    role="tab"
+                    class="reel-tab"
+                    [class.active]="activeTabIndex() === i"
+                    [id]="'project-tab-' + project.id"
+                    [attr.aria-selected]="activeTabIndex() === i"
+                    [attr.aria-controls]="'project-panel-' + project.id"
+                    [attr.tabindex]="activeTabIndex() === i ? 0 : -1"
+                    (click)="selectTab(i)"
+                    (keydown)="onTabKeydown($event, i)"
+                    data-testid="project-tab">
+                    {{ formatProdNumber(i + 1) }} · {{ project.name }}
+                  </button>
+                }
+              </div>
 
-                    <div class="spotlight-body" [class.has-preview]="!!project.preview">
-                      @if (project.preview) {
-                        <div class="spotlight-media" data-testid="project-preview">
+              @if (activeFeaturedProject(); as project) {
+                <article
+                  class="card-deco project-card project-spotlight"
+                  role="tabpanel"
+                  [id]="'project-panel-' + project.id"
+                  [class.is-highlighted]="isHighlighted(project.id)"
+                  [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
+                  [attr.aria-labelledby]="'project-tab-' + project.id"
+                  data-testid="project-card">
+                  <div class="project-playbill" aria-hidden="true">
+                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}PROD. {{ formatProdNumber(activeTabIndex() + 1) }}</span>
+                    <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
+                  </div>
+
+                  <div class="spotlight-body" [class.has-preview]="!!project.preview">
+                    @if (project.preview) {
+                      <div class="spotlight-media" data-testid="project-preview">
+                        <button
+                          type="button"
+                          class="diagram-trigger"
+                          aria-haspopup="dialog"
+                          [attr.aria-label]="'Inspect architecture diagram for ' + project.name"
+                          (click)="openLightbox(project, $event.currentTarget)"
+                          data-testid="inspect-diagram-btn">
                           <img
-                            [src]="project.preview.src"
+                            [src]="getPreviewSrc(project.preview)"
                             [alt]="project.preview.alt"
                             [attr.width]="project.preview.width"
                             [attr.height]="project.preview.height"
                             loading="lazy"
                             decoding="async"
-                            class="spotlight-diagram" />
+                            class="spotlight-diagram"
+                            [class.diagram-auto-noir]="!project.preview.srcNoir" />
+                          <span class="inspect-diagram-chip" aria-hidden="true">
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              class="inspect-icon">
+                              <circle cx="11" cy="11" r="7" />
+                              <path d="M20 20l-3.5-3.5" />
+                            </svg>
+                            <span>Inspect Diagram</span>
+                          </span>
+                        </button>
+                      </div>
+                    }
+
+                    <div class="spotlight-content">
+                      <header class="project-header">
+                        <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
+                        <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
+                      </header>
+
+                      @if (project.narrative) {
+                        <div class="project-narrative" data-testid="project-narrative">
+                          <p><strong class="narrative-label">Challenge:</strong> {{ project.narrative.challenge }}</p>
+                          <p><strong class="narrative-label">Architecture:</strong> {{ project.narrative.architecture }}</p>
+                          <p><strong class="narrative-label">Impact:</strong> {{ project.narrative.impact }}</p>
                         </div>
+                      } @else if (project.description) {
+                        <p class="project-description" data-testid="project-description">{{ project.description }}</p>
                       }
 
-                      <div class="spotlight-content">
-                        <header class="project-header">
-                          <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
-                          <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
-                        </header>
+                      @if (project.technologies.length > 0) {
+                        <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
+                          @for (tech of project.technologies; track tech) {
+                            <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
+                          }
+                        </ul>
+                      }
 
-                        @if (project.narrative) {
-                          <div class="project-narrative" data-testid="project-narrative">
-                            <p><strong class="narrative-label">Challenge:</strong> {{ project.narrative.challenge }}</p>
-                            <p><strong class="narrative-label">Architecture:</strong> {{ project.narrative.architecture }}</p>
-                            <p><strong class="narrative-label">Impact:</strong> {{ project.narrative.impact }}</p>
-                          </div>
-                        } @else if (project.description) {
-                          <p class="project-description" data-testid="project-description">{{ project.description }}</p>
-                        }
-
-                        @if (project.technologies.length > 0) {
-                          <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
-                            @for (tech of project.technologies; track tech) {
-                              <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
-                            }
-                          </ul>
-                        }
-
-                        @if (project.url) {
-                          <div class="project-links" data-testid="project-links">
-                            <a
-                              [href]="project.url"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="btn-deco"
-                              data-testid="project-link">
-                              <span>{{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
-                            </a>
-                          </div>
-                        } @else if (project.associatedWith) {
-                          <div class="project-archive-meta" data-testid="project-archive-badge">
-                            <span>{{ getProjectArchiveLabel(project) }}</span>
-                          </div>
-                        }
-                      </div>
+                      @if (project.url) {
+                        <div class="project-links" data-testid="project-links">
+                          <a
+                            [href]="project.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn-deco"
+                            data-testid="project-link">
+                            <span>{{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                          </a>
+                        </div>
+                      } @else if (project.associatedWith) {
+                        <div class="project-archive-meta" data-testid="project-archive-badge">
+                          <span>{{ getProjectArchiveLabel(project) }}</span>
+                        </div>
+                      }
                     </div>
-                  </article>
-                </li>
+                  </div>
+                </article>
               }
-            </ul>
+            </div>
           }
 
           @if (archivedProjects().length > 0) {
@@ -156,19 +211,45 @@ type Project = LinkedInProfile['projects'][number];
                           [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                           [attr.aria-labelledby]="'project-' + project.id"
                           data-testid="archive-project-card">
-                          <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
-                          @if (project.url) {
-                            <a
-                              [href]="project.url"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="archive-link"
-                              data-testid="project-link">
-                              {{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span>
-                            </a>
-                          } @else {
-                            <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
+                          <header class="archive-item-header">
+                            <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
+                            @if (project.startDate) {
+                              <span class="archive-date" data-testid="archive-project-date">
+                                {{ project.startDate | dateRange: project.endDate : false }}
+                              </span>
+                            }
+                          </header>
+
+                          @if (project.description) {
+                            <p class="archive-description" data-testid="archive-project-description">{{ project.description }}</p>
                           }
+
+                          @if (project.technologies.length > 0) {
+                            <ul
+                              class="archive-tags"
+                              role="list"
+                              aria-label="Archived project technologies"
+                              data-testid="archive-project-tags">
+                              @for (tech of project.technologies.slice(0, 3); track tech) {
+                                <li class="archive-tag">{{ tech }}</li>
+                              }
+                            </ul>
+                          }
+
+                          <div class="archive-footer">
+                            @if (project.url) {
+                              <a
+                                [href]="project.url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="archive-link"
+                                data-testid="project-link">
+                                {{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span>
+                              </a>
+                            } @else {
+                              <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
+                            }
+                          </div>
                         </article>
                       </li>
                     }
@@ -179,42 +260,113 @@ type Project = LinkedInProfile['projects'][number];
           }
         }
       </div>
+
+      <dialog
+        #diagramLightbox
+        class="diagram-lightbox"
+        aria-labelledby="diagram-lightbox-title"
+        aria-describedby="diagram-lightbox-caption"
+        data-testid="diagram-lightbox"
+        [appOverlayFocus]="isLightboxOpen"
+        [overlayTrigger]="lightboxTrigger()"
+        [overlayInitialFocus]="lightboxCloseBtn"
+        (overlayEscape)="closeLightbox()"
+        (cancel)="onLightboxCancel($event)"
+        (close)="onLightboxClose()"
+        (click)="onLightboxBackdropClick($event)"
+        (keydown)="onLightboxKeydown($event)">
+        <div class="lightbox-frame">
+          <header class="lightbox-header">
+            <div class="lightbox-heading">
+              <span class="lightbox-kicker">Architecture Diagram</span>
+              <h3 id="diagram-lightbox-title" class="lightbox-title">
+                {{ lightboxProject()?.name ?? 'Project Architecture' }}
+              </h3>
+            </div>
+            <button
+              #lightboxCloseBtn
+              type="button"
+              class="lightbox-close"
+              (click)="closeLightbox()"
+              aria-label="Close diagram lightbox"
+              data-testid="diagram-lightbox-close">
+              Close ×
+            </button>
+          </header>
+
+          @if (lightboxProject(); as modalProject) {
+            @if (modalProject.preview) {
+              <div class="lightbox-media">
+                <img
+                  [src]="getPreviewSrc(modalProject.preview)"
+                  [alt]="modalProject.preview.alt"
+                  [attr.width]="modalProject.preview.width"
+                  [attr.height]="modalProject.preview.height"
+                  class="lightbox-diagram"
+                  [class.diagram-auto-noir]="!modalProject.preview.srcNoir"
+                  data-testid="diagram-lightbox-image" />
+              </div>
+              <p id="diagram-lightbox-caption" class="lightbox-caption">
+                {{ modalProject.preview.alt }}
+              </p>
+            }
+          }
+        </div>
+      </dialog>
     </section>
   `,
   styles: [
     `
-    .spotlight-stack {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2rem;
+    :host {
+      --gold-border: color-mix(in srgb, var(--color-gold), transparent 35%);
+      --gold-line: color-mix(in srgb, var(--color-gold), transparent 60%);
     }
 
-    .spotlight-list-item { min-width: 0; }
-    .project-card {
+    .projects-marquee, .project-card, .spotlight-content, .lightbox-heading {
       display: flex;
       flex-direction: column;
+    }
 
-      &.is-highlighted {
-        outline: 3px solid var(--accent-gold);
-        outline-offset: 4px;
-        box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
+    .projects-marquee { gap: 1.1rem; }
+    .spotlight-content, .archive-list-item, .archive-item { min-width: 0; }
+
+    .reel-tablist {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border: 1px solid var(--gold-border);
+      background: var(--color-cream-light);
+    }
+
+    .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
+    .narrative-label, .project-archive-meta, .archive-toggle, .archive-date, .archive-tag,
+    .archive-link, .archive-badge, .lightbox-kicker, .lightbox-close {
+      font-family: var(--font-display);
+      text-transform: uppercase;
+    }
+
+    .reel-tab {
+      appearance: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: var(--color-cream-light);
+      color: var(--ink-primary);
+      padding: 0.85rem 0.75rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: 0.14em;
+      text-align: center;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+      &:hover { background: var(--surface-subtle); }
+      &.active {
+        background: var(--surface-inverse);
+        color: var(--color-on-dark);
+        border-bottom-color: var(--color-gold);
       }
     }
 
-    .archive-item.is-highlighted {
-      outline: 2px solid var(--accent-gold);
-      outline-offset: 4px;
-      background: color-mix(in srgb, var(--accent-gold), transparent 88%);
-    }
-
-    .tag-deco.is-skill-match {
-      background: var(--accent-gold-fill);
-      color: var(--ink-on-accent);
-      border-color: var(--accent-gold-strong);
-    }
+    .reel-tab + .reel-tab { border-left: 1px solid var(--gold-border); }
 
     .project-playbill {
       display: flex;
@@ -224,17 +376,18 @@ type Project = LinkedInProfile['projects'][number];
       gap: 0.75rem;
       padding-bottom: 0.75rem;
       margin-bottom: 1.5rem;
-      border-bottom: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
-      font: 700 0.72rem/1 var(--font-display);
+      border-bottom: 1px solid var(--gold-line);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
       letter-spacing: 0.2em;
-      text-transform: uppercase;
     }
 
-    .playbill-number { color: var(--color-gold-text); }
+    .playbill-number, .playbill-platform, .narrative-label, .project-archive-meta,
+    .archive-date, .archive-link, .lightbox-kicker { color: var(--color-gold-text); }
 
     .playbill-platform {
-      color: var(--color-gold-text);
-      border: 1px solid color-mix(in srgb, var(--color-gold), transparent 40%);
+      border: 1px solid var(--gold-border);
       background: var(--color-cream-light);
       padding: 0.25rem 0.65rem;
       font-size: 0.64rem;
@@ -242,24 +395,50 @@ type Project = LinkedInProfile['projects'][number];
       letter-spacing: 0.16em;
     }
 
-    .spotlight-body {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 2rem;
-      align-items: start;
-    }
-
+    .spotlight-body { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
     .spotlight-body.has-preview { grid-template-columns: minmax(240px, 5fr) minmax(0, 7fr); }
 
     .spotlight-media {
-      border: 1px solid color-mix(in srgb, var(--color-gold), transparent 30%);
-      padding: 0.4rem;
-      background: var(--color-cream-light);
+      border: 1px solid var(--gold-border);
+      padding: 0.5rem;
+      background: var(--surface-subtle);
       box-shadow: var(--shadow-sm);
     }
 
+    .diagram-trigger {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.55rem;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--ink-primary);
+      cursor: zoom-in;
+      &:hover .inspect-diagram-chip, &:focus-visible .inspect-diagram-chip {
+        background: var(--surface-inverse);
+        color: var(--color-on-dark);
+      }
+    }
+
     .spotlight-diagram { display: block; width: 100%; height: auto; }
-    .spotlight-content { display: flex; flex-direction: column; min-width: 0; }
+
+    .inspect-diagram-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.7rem;
+      border: 1px solid var(--color-gold);
+      background: var(--color-cream-light);
+      color: var(--ink-primary);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .inspect-icon { width: 0.8rem; height: 0.8rem; flex-shrink: 0; }
 
     .project-header {
       display: flex;
@@ -269,16 +448,11 @@ type Project = LinkedInProfile['projects'][number];
       gap: 0.55rem;
     }
 
-    .project-header h3 {
-      margin-bottom: 0;
-      font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-      letter-spacing: 0.14em;
-    }
+    .project-header h3 { margin-bottom: 0; font-size: clamp(1.35rem, 2.4vw, 1.85rem); letter-spacing: 0.14em; }
 
     .project-type {
-      font: 0.68rem/1.2 var(--font-display);
+      font-size: 0.68rem;
       letter-spacing: 0.18em;
-      text-transform: uppercase;
       padding: 0.25rem 0.7rem;
       background: var(--color-black);
       color: var(--color-on-dark);
@@ -287,30 +461,31 @@ type Project = LinkedInProfile['projects'][number];
 
     .project-narrative { display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1.25rem; }
     .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; color: var(--ink-primary); }
-    .narrative-label {
-      font-family: var(--font-display);
-      font-size: 0.78rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--color-gold-text);
-    }
+    .narrative-label { font-size: 0.78rem; letter-spacing: 0.12em; }
 
-    .project-tags {
+    .project-tags, .archive-tags {
       list-style: none;
-      margin: 0 0 1.25rem;
       padding: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
     }
 
+    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
     .project-links { margin-top: 0.25rem; }
 
-    .projects-archive {
-      margin-top: 1.75rem;
-      border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
-      background: var(--surface-card);
+    .project-archive-meta {
+      display: inline-flex;
+      align-self: flex-start;
+      margin-top: 0.25rem;
+      padding: 0.55rem 0.9rem;
+      border: 1px solid var(--gold-border);
+      background: var(--color-cream-light);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
     }
+
+    .projects-archive { margin-top: 1.5rem; border: 1px solid var(--gold-border); background: var(--surface-card); }
 
     .archive-toggle {
       width: 100%;
@@ -323,9 +498,9 @@ type Project = LinkedInProfile['projects'][number];
       background: transparent;
       color: var(--ink-primary);
       cursor: pointer;
-      font: 600 0.76rem/1.4 var(--font-display);
+      font-size: 0.76rem;
+      font-weight: 600;
       letter-spacing: 0.16em;
-      text-transform: uppercase;
       text-align: left;
     }
 
@@ -337,10 +512,7 @@ type Project = LinkedInProfile['projects'][number];
       &.expanded { transform: rotate(180deg); }
     }
 
-    .archive-panel {
-      border-top: 1px solid color-mix(in srgb, var(--color-gold), transparent 60%);
-      padding: 0.85rem 1.35rem;
-    }
+    .archive-panel { border-top: 1px solid var(--gold-line); padding: 1.1rem 1.35rem; }
 
     .archive-grid {
       list-style: none;
@@ -348,63 +520,123 @@ type Project = LinkedInProfile['projects'][number];
       padding: 0;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1rem;
+      gap: 1.15rem;
     }
 
-    .archive-list-item { min-width: 0; }
+    .archive-item { display: flex; flex-direction: column; gap: 0.6rem; height: 100%; }
+    .archive-list-item + .archive-list-item { border-left: 1px solid var(--gold-line); padding-left: 1.15rem; }
 
-    .archive-item {
+    .archive-item-header {
       display: flex;
-      align-items: center;
+      flex-wrap: wrap;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 0.75rem;
-      min-width: 0;
+      gap: 0.35rem 0.65rem;
     }
 
-    .archive-list-item + .archive-list-item {
-      border-left: 1px solid color-mix(in srgb, var(--color-gold), transparent 65%);
-      padding-left: 1rem;
+    .archive-item-title { margin-bottom: 0; font-size: 0.8rem; letter-spacing: 0.12em; line-height: 1.35; }
+    .archive-date { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
+
+    .archive-description {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
 
-    .archive-item-title { margin-bottom: 0; font-size: 0.78rem; letter-spacing: 0.12em; line-height: 1.35; }
+    .archive-tags { margin: 0; gap: 0.35rem; }
+
+    .archive-tag {
+      border: 1px solid var(--gold-border);
+      background: var(--color-cream-light);
+      color: var(--ink-primary);
+      padding: 0.15rem 0.45rem;
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+    }
+
+    .archive-footer { margin-top: auto; padding-top: 0.2rem; }
 
     .archive-link {
-      font: 0.64rem/1.3 var(--font-display);
+      font-size: 0.64rem;
+      font-weight: 600;
       letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--color-gold-text);
       border-bottom: 1px solid transparent;
       white-space: nowrap;
-      flex-shrink: 0;
       &:hover, &:focus-visible { border-bottom-color: var(--color-gold); }
     }
 
-    .archive-badge {
-      font: 0.62rem/1.35 var(--font-display);
-      letter-spacing: 0.11em;
-      text-transform: uppercase;
-      color: var(--color-text-muted);
-      text-align: right;
+    .archive-badge { font-size: 0.62rem; letter-spacing: 0.11em; color: var(--color-text-muted); }
+
+    .diagram-lightbox {
+      margin: auto;
+      padding: 0;
+      border: 2px solid var(--color-gold);
+      background: var(--surface-card);
+      color: var(--ink-primary);
+      width: min(92vw, 760px);
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      &::backdrop { background: rgba(10, 10, 12, 0.78); backdrop-filter: blur(4px); }
     }
 
-    @container section-container (max-width: 820px) {
-      .spotlight-body.has-preview { grid-template-columns: 1fr; }
+    .lightbox-frame { padding: 1.25rem 1.4rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
+
+    .lightbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--gold-line);
+    }
+
+    .lightbox-heading { gap: 0.2rem; }
+    .lightbox-kicker { font-size: 0.64rem; font-weight: 600; letter-spacing: 0.18em; }
+    .lightbox-title { margin: 0; font-size: clamp(1rem, 2vw, 1.3rem); letter-spacing: 0.14em; text-transform: uppercase; }
+
+    .lightbox-close {
+      border: 1px solid var(--color-gold);
+      background: var(--color-cream-light);
+      color: var(--ink-primary);
+      padding: 0.4rem 0.8rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+      &:hover, &:focus-visible { background: var(--surface-inverse); color: var(--color-on-dark); }
+    }
+
+    .lightbox-media {
+      display: flex;
+      justify-content: center;
+      padding: 0.75rem;
+      border: 1px solid var(--gold-border);
+      background: var(--surface-subtle);
+    }
+
+    .lightbox-diagram { display: block; width: auto; max-width: 100%; max-height: 68vh; height: auto; }
+    .lightbox-caption { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--ink-secondary); text-align: center; }
+
+    @container section-container (max-width: 640px) {
+      .reel-tablist, .spotlight-body.has-preview, .archive-grid { grid-template-columns: 1fr; }
+      .reel-tab { text-align: left; }
+      .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--gold-border); }
       .spotlight-media { max-width: 420px; margin-inline: auto; }
-      .archive-grid { grid-template-columns: 1fr; gap: 0.75rem; }
+      .archive-grid { gap: 0.9rem; }
       .archive-list-item + .archive-list-item {
         border-left: 0;
         padding-left: 0;
-        border-top: 1px solid color-mix(in srgb, var(--color-gold), transparent 70%);
-        padding-top: 0.75rem;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .project-card,
-      .archive-item,
-      .archive-chevron {
-        transition: none;
-        animation: none;
+        border-top: 1px solid var(--gold-line);
+        padding-top: 0.9rem;
       }
     }
   `,
@@ -412,19 +644,50 @@ type Project = LinkedInProfile['projects'][number];
 })
 export class ProjectsComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly viewModeService = inject(ViewModeService);
   profile = inject(ProfileService).profile;
 
-  readonly archiveExpanded = signal(true);
+  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
+  private readonly diagramLightbox = viewChild<ElementRef<HTMLDialogElement>>('diagramLightbox');
+
+  readonly archiveExpanded = signal(false);
+  readonly selectedTabIndex = signal(0);
+  readonly lightboxProject = signal<Project | null>(null);
+  readonly lightboxTrigger = signal<HTMLElement | null>(null);
+  readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
 
   constructor() {
     effect(() => {
       const highlighted = this.highlightService.highlightedProjectIds();
       if (highlighted.size === 0) return;
+
+      const featuredIndex = this.featuredProjects().findIndex((project) =>
+        highlighted.has(project.id)
+      );
+      if (featuredIndex !== -1 && this.selectedTabIndex() !== featuredIndex) {
+        this.selectedTabIndex.set(featuredIndex);
+      }
+
       const hasArchivedMatch = this.archivedProjects().some((project) =>
         highlighted.has(project.id)
       );
       if (hasArchivedMatch && !this.archiveExpanded()) {
         this.archiveExpanded.set(true);
+      }
+    });
+
+    effect(() => {
+      const dialog = this.diagramLightbox()?.nativeElement;
+      if (!dialog) {
+        return;
+      }
+
+      if (this.isLightboxOpen()) {
+        if (!dialog.open && typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        }
+      } else if (dialog.open && typeof dialog.close === 'function') {
+        dialog.close();
       }
     });
   }
@@ -448,6 +711,16 @@ export class ProjectsComponent {
     this.sortedProjects().filter((project) => project.featured !== false)
   );
 
+  readonly activeTabIndex = computed<number>(() => {
+    const count = this.featuredProjects().length;
+    if (count === 0) return 0;
+    return Math.min(this.selectedTabIndex(), count - 1);
+  });
+
+  readonly activeFeaturedProject = computed<Project | null>(
+    () => this.featuredProjects()[this.activeTabIndex()] ?? null
+  );
+
   readonly archivedProjects = computed<Project[]>(() =>
     this.sortedProjects().filter((project) => project.featured === false)
   );
@@ -465,12 +738,86 @@ export class ProjectsComponent {
     return minYear === maxYear ? `${minYear}` : `${minYear}–${maxYear}`;
   });
 
+  selectTab(index: number, focusTab = false): void {
+    const count = this.featuredProjects().length;
+    if (count === 0) return;
+
+    const nextIndex = ((index % count) + count) % count;
+    this.selectedTabIndex.set(nextIndex);
+
+    if (focusTab) {
+      queueMicrotask(() => {
+        this.tabButtons()[nextIndex]?.nativeElement.focus();
+      });
+    }
+  }
+
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const count = this.featuredProjects().length;
+    if (count === 0) return;
+
+    let targetIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      targetIndex = (index + 1) % count;
+    } else if (event.key === 'ArrowLeft') {
+      targetIndex = (index - 1 + count) % count;
+    } else if (event.key === 'Home') {
+      targetIndex = 0;
+    } else if (event.key === 'End') {
+      targetIndex = count - 1;
+    }
+
+    if (targetIndex !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.selectTab(targetIndex, true);
+    }
+  }
+
+  openLightbox(project: Project, trigger: EventTarget | null): void {
+    if (!project.preview) return;
+    this.lightboxTrigger.set(trigger instanceof HTMLElement ? trigger : null);
+    this.lightboxProject.set(project);
+  }
+
+  closeLightbox(): void {
+    this.lightboxProject.set(null);
+  }
+
+  onLightboxCancel(event: Event): void {
+    event.preventDefault();
+    this.closeLightbox();
+  }
+
+  onLightboxClose(): void {
+    if (this.isLightboxOpen()) {
+      this.closeLightbox();
+    }
+  }
+
+  onLightboxBackdropClick(event: MouseEvent): void {
+    const dialog = this.diagramLightbox()?.nativeElement;
+    if (dialog && event.target === dialog) {
+      this.closeLightbox();
+    }
+  }
+
+  onLightboxKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' && event.key !== 'Tab') {
+      event.stopPropagation();
+    }
+  }
+
   toggleArchive(): void {
     this.archiveExpanded.update((expanded) => !expanded);
   }
 
   formatProdNumber(index: number): string {
     return index.toString().padStart(2, '0');
+  }
+
+  getPreviewSrc(preview: NonNullable<Project['preview']>): string {
+    return this.viewModeService.isNoir() ? (preview.srcNoir ?? preview.src) : preview.src;
   }
 
   private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);

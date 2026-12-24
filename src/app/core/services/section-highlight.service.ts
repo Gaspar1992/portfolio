@@ -54,11 +54,11 @@ export class SectionHighlightService {
 
     const targetItemId = request.focusItemId ?? request.itemIds[0];
     if (targetItemId) {
-      const elementId =
+      const candidateIds =
         request.section === 'experience'
-          ? `experience-item-${targetItemId}`
-          : `project-item-${targetItemId}`;
-      this.focusElementWhenAvailable(elementId, behavior);
+          ? [`experience-item-${targetItemId}`]
+          : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`];
+      this.focusElementWhenAvailable(candidateIds, behavior);
     }
 
     this.clearTimerId = setTimeout(() => {
@@ -73,8 +73,16 @@ export class SectionHighlightService {
     this.activeSkillName.set(null);
   }
 
-  private focusElementWhenAvailable(elementId: string, behavior: ScrollBehavior): void {
-    const existing = this.document.getElementById(elementId);
+  private findTargetElement(elementIds: readonly string[]): HTMLElement | null {
+    for (const id of elementIds) {
+      const el = this.document.getElementById(id);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  private focusElementWhenAvailable(elementIds: readonly string[], behavior: ScrollBehavior): void {
+    const existing = this.findTargetElement(elementIds);
     if (existing) {
       this.scrollAndFocusElement(existing, behavior);
       return;
@@ -85,7 +93,7 @@ export class SectionHighlightService {
     }
 
     this.focusObserver = new MutationObserver(() => {
-      const target = this.document.getElementById(elementId);
+      const target = this.findTargetElement(elementIds);
       if (target) {
         this.disconnectFocusObserver();
         this.scrollAndFocusElement(target, behavior);

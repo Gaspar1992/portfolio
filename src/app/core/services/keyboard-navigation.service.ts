@@ -15,6 +15,7 @@ export interface Section {
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const CINEMA_FINALE_SECTION_ID = 'the-end';
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 @Injectable({
@@ -50,10 +51,16 @@ export class KeyboardNavigationService {
     this.sections.map((section, index) => [section.id, index])
   );
 
+  private readonly observableSectionIds: readonly string[] = [
+    ...this.sections.map((section) => section.id),
+    CINEMA_FINALE_SECTION_ID,
+  ];
+
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
 
   currentSectionIndex = signal(0);
+  isFinaleSlideActive = signal(false);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
 
@@ -75,6 +82,10 @@ export class KeyboardNavigationService {
       const isObserverTransition = this.hasInitializedObserver;
       this.hasInitializedObserver = true;
 
+      if (mode !== 'cinema' || !isDesktop) {
+        this.isFinaleSlideActive.set(false);
+      }
+
       if (isObserverTransition && this.currentSectionIndex() > 0) {
         const currentSection = this.getCurrentSection();
         if (currentSection) {
@@ -82,7 +93,6 @@ export class KeyboardNavigationService {
           this.scrollToSectionElement(currentSection.id, 'instant');
         }
       }
-
       const observer = this.createScrollObserver(mode, isDesktop);
       this.syncCinemaSlideInertState();
 
@@ -254,11 +264,15 @@ export class KeyboardNavigationService {
     );
   }
 
+  private isCinemaDesktop(): boolean {
+    return this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+  }
+
   private cacheSectionElements(): void {
-    this.sections.forEach((section) => {
-      const element = this.document.getElementById(section.id);
+    this.observableSectionIds.forEach((sectionId) => {
+      const element = this.document.getElementById(sectionId);
       if (element?.isConnected) {
-        this.sectionElements.set(section.id, element);
+        this.sectionElements.set(sectionId, element);
       }
     });
   }
@@ -300,7 +314,10 @@ export class KeyboardNavigationService {
       (entries) => {
         for (const entry of entries) {
           const sectionId = (entry.target as HTMLElement | undefined)?.id;
-          if (!sectionId || !this.sectionIndexById.has(sectionId)) {
+          if (
+            !sectionId ||
+            (!this.sectionIndexById.has(sectionId) && sectionId !== CINEMA_FINALE_SECTION_ID)
+          ) {
             continue;
           }
 
@@ -353,15 +370,21 @@ export class KeyboardNavigationService {
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
-    this.sections.forEach((section) => {
-      const element = this.document.getElementById(section.id);
-      const previousElement = this.observedSections.get(section.id);
+    this.observableSectionIds.forEach((sectionId) => {
+      const element = this.document.getElementById(sectionId);
+      const previousElement = this.observedSections.get(sectionId);
 
       if (!element) {
         if (previousElement) {
           observer.unobserve(previousElement);
-          this.observedSections.delete(section.id);
-          this.sectionElements.delete(section.id);
+          this.observedSections.delete(sectionId);
+          this.sectionElements.delete(sectionId);
+        }
+        if (sectionId === CINEMA_FINALE_SECTION_ID) {
+          this.intersectionEntries.delete(sectionId);
+          if (this.isFinaleSlideActive()) {
+            this.isFinaleSlideActive.set(false);
+          }
         }
         return;
       }
@@ -375,8 +398,8 @@ export class KeyboardNavigationService {
       }
 
       observer.observe(element);
-      this.observedSections.set(section.id, element);
-      this.sectionElements.set(section.id, element);
+      this.observedSections.set(sectionId, element);
+      this.sectionElements.set(sectionId, element);
     });
     this.syncCinemaSlideInertState();
   }
@@ -386,8 +409,7 @@ export class KeyboardNavigationService {
     const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
     if (slides.length === 0) return;
 
-    const isCinemaDesktop = this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
-    if (!isCinemaDesktop) {
+    if (!this.isCinemaDesktop()) {
       slides.forEach((slide) => {
         slide.inert = false;
         slide.removeAttribute('inert');
@@ -395,8 +417,16 @@ export class KeyboardNavigationService {
       return;
     }
 
-    const activeSection = this.getCurrentSection();
-    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
+    let activeElement: HTMLElement | null = null;
+    if (this.isFinaleSlideActive()) {
+      activeElement = this.getSectionElement(CINEMA_FINALE_SECTION_ID);
+    }
+
+    if (!activeElement) {
+      const activeSection = this.getCurrentSection();
+      activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
+    }
+
     const activeSlide =
       activeElement && typeof activeElement.closest === 'function'
         ? activeElement.closest<HTMLElement>('.cinema-slide')
@@ -418,11 +448,11 @@ export class KeyboardNavigationService {
   private updateCurrentSectionFromEntries(): void {
     if (this.intersectionEntries.size === 0) return;
 
-    let midpointCandidateIndex = -1;
+    let midpointCandidateId: string | null = null;
     let midpointCandidateTime = -1;
     let midpointCandidateRatio = -1;
 
-    let ratioCandidateIndex = -1;
+    let ratioCandidateId: string | null = null;
     let maxRatio = -1;
     let minDistance = Number.POSITIVE_INFINITY;
 
@@ -431,8 +461,9 @@ export class KeyboardNavigationService {
     for (const [sectionId, entry] of this.intersectionEntries) {
       if (!entry.isIntersecting) continue;
 
-      const index = this.sectionIndexById.get(sectionId);
-      if (index === undefined) continue;
+      const isFinale = sectionId === CINEMA_FINALE_SECTION_ID;
+      if (isFinale && !this.isCinemaDesktop()) continue;
+      if (!isFinale && !this.sectionIndexById.has(sectionId)) continue;
 
       const rect = entry.boundingClientRect;
       const rootBounds = entry.rootBounds;
@@ -444,11 +475,11 @@ export class KeyboardNavigationService {
       if (rect.top <= rootMidpoint && rect.bottom >= rootMidpoint) {
         const entryTime = entry.time ?? 0;
         if (
-          midpointCandidateIndex === -1 ||
+          midpointCandidateId === null ||
           entryTime > midpointCandidateTime ||
           (entryTime === midpointCandidateTime && entry.intersectionRatio > midpointCandidateRatio)
         ) {
-          midpointCandidateIndex = index;
+          midpointCandidateId = sectionId;
           midpointCandidateTime = entryTime;
           midpointCandidateRatio = entry.intersectionRatio;
         }
@@ -463,27 +494,47 @@ export class KeyboardNavigationService {
       ) {
         maxRatio = entry.intersectionRatio;
         minDistance = distance;
-        ratioCandidateIndex = index;
+        ratioCandidateId = sectionId;
       }
     }
 
-    const nextIndex = midpointCandidateIndex !== -1 ? midpointCandidateIndex : ratioCandidateIndex;
-    if (nextIndex === -1) return;
+    const nextSectionId = midpointCandidateId ?? ratioCandidateId;
+    if (!nextSectionId) return;
 
-    if (this.pendingNavSectionId) {
-      const pendingIndex = this.sectionIndexById.get(this.pendingNavSectionId);
-      if (pendingIndex !== undefined && nextIndex !== pendingIndex) {
-        return;
-      }
-      this.pendingNavSectionId = null;
-      if (this.pendingNavTimerId !== null) {
-        clearTimeout(this.pendingNavTimerId);
-        this.pendingNavTimerId = null;
-      }
+    if (this.pendingNavSectionId && nextSectionId !== this.pendingNavSectionId) {
+      return;
     }
 
-    if (nextIndex !== this.currentSectionIndex()) {
+    if (nextSectionId === CINEMA_FINALE_SECTION_ID) {
+      const lastIndex = this.sections.length - 1;
+      const indexChanged = this.currentSectionIndex() !== lastIndex;
+      const finaleChanged = !this.isFinaleSlideActive();
+
+      if (indexChanged) {
+        this.currentSectionIndex.set(lastIndex);
+      }
+      if (finaleChanged) {
+        this.isFinaleSlideActive.set(true);
+      }
+      if (indexChanged || finaleChanged) {
+        this.syncCinemaSlideInertState();
+      }
+      return;
+    }
+
+    const nextIndex = this.sectionIndexById.get(nextSectionId);
+    if (nextIndex === undefined) return;
+
+    const indexChanged = nextIndex !== this.currentSectionIndex();
+    const finaleChanged = this.isFinaleSlideActive();
+
+    if (indexChanged) {
       this.currentSectionIndex.set(nextIndex);
+    }
+    if (finaleChanged) {
+      this.isFinaleSlideActive.set(false);
+    }
+    if (indexChanged || finaleChanged) {
       this.syncCinemaSlideInertState();
       this.syncLocationHash(this.sections[nextIndex].id);
     }
@@ -495,6 +546,13 @@ export class KeyboardNavigationService {
     const navigateToCurrentHash = () => {
       const hash = window.location?.hash?.replace(/^#/, '');
       if (!hash) return;
+
+      if (hash === CINEMA_FINALE_SECTION_ID) {
+        if (this.isCinemaDesktop() && this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
+          this.navigateToFinale('instant');
+        }
+        return;
+      }
 
       const index = this.sections.findIndex((section) => section.id === hash);
       if (index !== -1) {
@@ -523,13 +581,48 @@ export class KeyboardNavigationService {
   }
 
   navigateToNext(): void {
-    const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sections.length - 1);
+    if (this.isFinaleSlideActive()) return;
+
+    const lastIndex = this.sections.length - 1;
+    if (this.currentSectionIndex() >= lastIndex) {
+      if (this.isCinemaDesktop() && this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
+        this.navigateToFinale();
+      }
+      return;
+    }
+
+    const nextIndex = Math.min(this.currentSectionIndex() + 1, lastIndex);
     this.navigateToSection(nextIndex);
   }
 
   navigateToPrevious(): void {
+    if (this.isFinaleSlideActive()) {
+      this.navigateToSection(this.sections.length - 1);
+      return;
+    }
+
     const prevIndex = Math.max(this.currentSectionIndex() - 1, 0);
     this.navigateToSection(prevIndex);
+  }
+
+  private navigateToFinale(behavior: ScrollBehavior = 'smooth'): void {
+    if (!this.isCinemaDesktop() || !this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
+      return;
+    }
+
+    this.currentSectionIndex.set(this.sections.length - 1);
+    this.isFinaleSlideActive.set(true);
+    this.syncCinemaSlideInertState();
+    this.pendingNavSectionId = CINEMA_FINALE_SECTION_ID;
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+    }
+    this.pendingNavTimerId = setTimeout(() => {
+      this.pendingNavSectionId = null;
+      this.pendingNavTimerId = null;
+    }, 1000);
+
+    this.scrollToSectionElement(CINEMA_FINALE_SECTION_ID, behavior);
   }
 
   private getOffsetTopRelativeTo(element: HTMLElement, container: HTMLElement): number {
@@ -558,6 +651,7 @@ export class KeyboardNavigationService {
   navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
     if (index < 0 || index >= this.sections.length) return;
 
+    this.isFinaleSlideActive.set(false);
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
     const section = this.sections[index];
@@ -648,12 +742,43 @@ export class KeyboardNavigationService {
     const activeElement = this.document.activeElement;
     if (!activeElement) return;
 
+    if (this.isCinemaDesktop()) {
+      const finaleElement = this.getSectionElement(CINEMA_FINALE_SECTION_ID);
+      if (finaleElement?.contains(activeElement)) {
+        const lastIndex = this.sections.length - 1;
+        const indexChanged = this.currentSectionIndex() !== lastIndex;
+        const finaleChanged = !this.isFinaleSlideActive();
+
+        if (indexChanged) {
+          this.currentSectionIndex.set(lastIndex);
+        }
+        if (finaleChanged) {
+          this.isFinaleSlideActive.set(true);
+        }
+        if (indexChanged || finaleChanged) {
+          this.syncCinemaSlideInertState();
+        }
+        return;
+      }
+    }
+
     // Find which section contains the focused element
     for (let i = 0; i < this.sections.length; i++) {
       const section = this.sections[i];
       const sectionElement = this.getSectionElement(section.id);
       if (sectionElement?.contains(activeElement)) {
-        this.currentSectionIndex.set(i);
+        const indexChanged = this.currentSectionIndex() !== i;
+        const finaleChanged = this.isFinaleSlideActive();
+
+        if (indexChanged) {
+          this.currentSectionIndex.set(i);
+        }
+        if (finaleChanged) {
+          this.isFinaleSlideActive.set(false);
+        }
+        if (indexChanged || finaleChanged) {
+          this.syncCinemaSlideInertState();
+        }
         break;
       }
     }

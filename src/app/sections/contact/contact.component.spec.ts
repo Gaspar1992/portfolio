@@ -158,95 +158,29 @@ describe('ContactComponent', () => {
     expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
   });
 
-  it('should ignore null or invalid experience startDates when computing careerStartYear', () => {
-    const profileWithMixedDates: LinkedInProfile = {
+  it('should display explicit direct-contact fallback notice when email is null and hide it when email is present', () => {
+    const profileNoEmail = {
       ...mockProfile,
-      experience: [
-        {
-          id: 'e1',
-          title: 'Current Role',
-          company: 'Co A',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: null,
-          startDate: null,
-          endDate: null,
-          isCurrent: true,
-          description: null,
-          skills: [],
-        },
-        {
-          id: 'e2',
-          title: 'Malformed Role',
-          company: 'Co B',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: null,
-          startDate: 'not-a-date',
-          endDate: null,
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-        {
-          id: 'e3',
-          title: 'Valid Role',
-          company: 'Co C',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: null,
-          startDate: '2018-01-01',
-          endDate: '2020-01-01',
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-      ],
+      contactInfo: { ...mockProfile.contactInfo, email: null },
     };
-
-    profileService.profile.set(profileWithMixedDates);
+    profileService.profile.set(profileNoEmail);
     fixture.detectChanges();
 
-    expect(component.careerStartYear()).toBe('2018');
+    const fallback = fixture.nativeElement.querySelector('[data-testid="contact-email-fallback"]');
+    expect(fallback).toBeTruthy();
+    expect(fallback.textContent).toContain('LinkedIn');
+    expect(fallback.textContent).toContain('GitHub');
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-email-fallback"]')
+    ).toBeNull();
   });
 
-  it('should fall back to 2017 when all experience startDates are null or invalid', () => {
-    const profileWithAllInvalidDates: LinkedInProfile = {
-      ...mockProfile,
-      experience: [
-        {
-          id: 'e1',
-          title: 'Null Role',
-          company: 'Co A',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: null,
-          startDate: null,
-          endDate: null,
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-        {
-          id: 'e2',
-          title: 'Bad Role',
-          company: 'Co B',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: null,
-          startDate: 'invalid',
-          endDate: null,
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-      ],
-    };
-
-    profileService.profile.set(profileWithAllInvalidDates);
-    fixture.detectChanges();
-
-    expect(component.careerStartYear()).toBe('2017');
+  it('should not expose an unused careerStartYear signal on ContactComponent', () => {
+    expect('careerStartYear' in component).toBe(false);
   });
 
   it('should align LinkedIn and GitHub link accessible names with visible labels and decorative SVGs', () => {

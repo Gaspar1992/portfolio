@@ -5,7 +5,7 @@ import {
   DeferBlockState,
   TestBed,
 } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
@@ -21,6 +21,7 @@ describe('App', () => {
   let fixture: ComponentFixture<App>;
   let component: App;
   let titleService: Title;
+  let metaService: Meta;
 
   const sampleProfile: LinkedInProfile = {
     _meta: { source: 'test', syncedAt: '2024-01-01', profileId: 'test' },
@@ -70,6 +71,7 @@ describe('App', () => {
 
   const mockKeyboardNavService = {
     currentSectionIndex: signal(0),
+    isFinaleSlideActive: signal(false),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
     getTotalSections: vi.fn().mockReturnValue(8),
@@ -93,6 +95,8 @@ describe('App', () => {
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
     mockEffectsPaused.set(false);
+    mockKeyboardNavService.currentSectionIndex.set(0);
+    mockKeyboardNavService.isFinaleSlideActive.set(false);
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -105,6 +109,7 @@ describe('App', () => {
     }).compileComponents();
 
     titleService = TestBed.inject(Title);
+    metaService = TestBed.inject(Meta);
     fixture = TestBed.createComponent(App);
     component = fixture.componentInstance;
   });
@@ -113,12 +118,64 @@ describe('App', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should update page title when profile signal resolves', () => {
+  it('should update page title and metadata using valueProposition when available', () => {
     const setTitleSpy = vi.spyOn(titleService, 'setTitle');
+    const updateTagSpy = vi.spyOn(metaService, 'updateTag');
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      headline: 'Front End Architect · Angular & AI Systems',
+      valueProposition: 'Designing scalable Angular platforms and AI workflows.',
+    });
+    fixture.detectChanges();
+
+    const expectedTitle = 'Test User | Front End Architect · Angular & AI Systems';
+    const expectedDescription = 'Designing scalable Angular platforms and AI workflows.';
+
+    expect(setTitleSpy).toHaveBeenCalledWith(expectedTitle);
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'description',
+      content: expectedDescription,
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:title',
+      content: expectedTitle,
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:description',
+      content: expectedDescription,
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'twitter:title',
+      content: expectedTitle,
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'twitter:description',
+      content: expectedDescription,
+    });
+  });
+
+  it('should fall back to summary and then headline when valueProposition is missing', () => {
+    const updateTagSpy = vi.spyOn(metaService, 'updateTag');
     mockProfileService.profile.set(sampleProfile);
     fixture.detectChanges();
 
-    expect(setTitleSpy).toHaveBeenCalledWith('Test User | Test Developer');
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'description',
+      content: 'Test summary',
+    });
+
+    updateTagSpy.mockClear();
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      valueProposition: null,
+      summary: null,
+    });
+    fixture.detectChanges();
+
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'description',
+      content: 'Test User — Test Developer',
+    });
   });
 
   it('should delegate rewindToStart to KeyboardNavigationService', () => {
@@ -274,5 +331,26 @@ describe('App', () => {
     expect(viewport?.getAttribute('tabindex')).toBe('0');
     expect(viewport?.getAttribute('role')).toBe('region');
     expect(viewport?.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('should display THE END in screen indicator when finale slide is active while keeping 8 reel chapters', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockKeyboardNavService.currentSectionIndex.set(7);
+    mockKeyboardNavService.isFinaleSlideActive.set(true);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const indicator = el.querySelector<HTMLElement>('.screen-indicator');
+    const chapters = el.querySelectorAll('.screen-chapter-btn');
+
+    expect(chapters.length).toBe(8);
+    expect(indicator?.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 08 / 08 • THE END');
+
+    mockKeyboardNavService.isFinaleSlideActive.set(false);
+    fixture.detectChanges();
+
+    expect(indicator?.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 08 / 08 • CONTACT');
   });
 });
