@@ -9,45 +9,50 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   sync-profile:
     name: Sync profile.synced.json via Apify
     runs-on: ubuntu-latest
+    env:
+      SYNC_REPORT_PATH: /tmp/linkedin-sync-report.json
+      PROFILE_MAX_AGE_DAYS: ${{ vars.PROFILE_MAX_AGE_DAYS || '45' }}
     steps:
-      - name: Check APIFY_TOKEN secret
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Verify APIFY_TOKEN secret
         id: check_token
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
           if [ -z "$APIFY_TOKEN" ]; then
-            echo "APIFY_TOKEN secret is not configured. Skipping LinkedIn sync."
-            echo "has_token=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_token=true" >> "$GITHUB_OUTPUT"
+            echo "::error::APIFY_TOKEN secret is not configured. LinkedIn sync cannot run."
+            node scripts/sync-linkedin-apify.mjs --report-missing-credentials
+            exit 1
           fi
-
-      - name: Checkout
-        if: steps.check_token.outputs.has_token == 'true'
-        uses: actions/checkout@v7
+          echo "has_token=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
-        if: steps.check_token.outputs.has_token == 'true'
         uses: pnpm/action-setup@v6
 
-      - name: Setup Node.js
-        if: steps.check_token.outputs.has_token == 'true'
+      - name: Setup Node.js cache for pnpm
         uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install dependencies
-        if: steps.check_token.outputs.has_token == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Sync LinkedIn profile via Apify
-        if: steps.check_token.outputs.has_token == 'true'
+        id: sync
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           APIFY_ACTOR_ID: ${{ vars.APIFY_ACTOR_ID }}
@@ -55,7 +60,6 @@ jobs:
         run: pnpm run sync:linkedin
 
       - name: Check for profile changes
-        if: steps.check_token.outputs.has_token == 'true'
         id: diff
         run: |
           if git diff --quiet src/assets/data/profile.synced.json; then
@@ -64,30 +68,107 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify lint, unit tests, and production build
-        if: steps.check_token.outputs.has_token == 'true' && steps.diff.outputs.changed == 'true'
-        run: |
-          pnpm run check:fix
-          pnpm test
-          pnpm run build:prod
+      - name: Install Playwright Chromium
+        if: steps.diff.outputs.changed == 'true'
+        run: pnpm exec playwright install --with-deps chromium
 
-      - name: Push branch and open Pull Request
-        if: steps.check_token.outputs.has_token == 'true' && steps.diff.outputs.changed == 'true'
+      - name: Generate favicons
+        if: steps.diff.outputs.changed == 'true'
+        run: node scripts/generate-favicon.mjs
+
+      - name: Regenerate CV PDF
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          pnpm run cv
+          if [ ! -s public/cv-gaspar-rodriguez.pdf ]; then
+            echo "::error::Generated CV PDF is missing or empty: public/cv-gaspar-rodriguez.pdf"
+            exit 1
+          fi
+
+      - name: Verify profile schema, lint, and unit tests
+        id: verify
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          pnpm run validate:profile
+          pnpm run check:fix
+          pnpm run lint:html
+          pnpm test
+
+      - name: Run Playwright E2E tests
+        id: e2e
+        if: steps.diff.outputs.changed == 'true'
+        run: pnpm run test:e2e:ci
+
+      - name: Upload Playwright report on failure
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build production bundle
+        if: steps.diff.outputs.changed == 'true'
+        run: pnpm run build:prod
+
+      - name: Push branch and open or update Pull Request
+        id: pr
+        if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/sync-linkedin-profile
-          git add src/assets/data/profile.synced.json
-          git commit -m "chore(profile): sync LinkedIn profile via Apify"
+          git add src/assets/data/profile.synced.json public/cv-gaspar-rodriguez.pdf
+          git commit -m "chore(profile): sync LinkedIn profile and regenerate CV PDF"
           git push --force-with-lease origin chore/sync-linkedin-profile
+
+          CHANGED_FIELDS=$(node -e "const r = JSON.parse(require('node:fs').readFileSync(process.env.SYNC_REPORT_PATH, 'utf8')); console.log((r.changedFields || []).join(', ') || 'profile metadata');")
+          PR_BODY=$(cat <<EOF
+          Automated LinkedIn profile sync via Apify.
+
+          **Changed fields:** ${CHANGED_FIELDS}
+
+          ### Updated files
+          - \`src/assets/data/profile.synced.json\`
+          - \`public/cv-gaspar-rodriguez.pdf\`
+
+          ### Verification
+          - Profile schema (\`pnpm run validate:profile\`) passed
+          - Biome lint & format (\`pnpm run check:fix\`) passed
+          - HTML lint (\`pnpm run lint:html\`) passed
+          - Unit tests (\`pnpm test\`) passed
+          - Playwright E2E tests (\`pnpm run test:e2e:ci\`) passed
+          - Production build (\`pnpm run build:prod\`) passed
+
+          Review the diff and merge to deploy.
+          EOF
+          )
 
           EXISTING_PR=$(gh pr list --head chore/sync-linkedin-profile --base main --state open --json number --jq '.[0].number')
           if [ -z "$EXISTING_PR" ]; then
-            gh pr create \
+            PR_URL=$(gh pr create \
               --base main \
               --head chore/sync-linkedin-profile \
               --title "chore(profile): monthly LinkedIn profile sync" \
-              --body "Automated monthly LinkedIn profile sync via Apify. Review the diff in \`src/assets/data/profile.synced.json\` and merge to deploy."
+              --body "$PR_BODY")
+            PR_NUMBER=$(echo "$PR_URL" | sed -n 's|.*/pull/\([0-9][0-9]*\).*|\1|p')
+          else
+            gh pr edit "$EXISTING_PR" --body "$PR_BODY"
+            PR_NUMBER="$EXISTING_PR"
           fi
+
+          echo "opened=true" >> "$GITHUB_OUTPUT"
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Manage sync alert issue and publish status summary
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          PR_OUTCOME: ${{ steps.pr.outcome }}
+          PR_OPENED: ${{ steps.pr.outputs.opened }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: node scripts/sync-linkedin-workflow-helper.mjs

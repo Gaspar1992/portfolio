@@ -4,15 +4,16 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const PROFILE_FILE = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 
-function calculateSkillEndorsements(profileData) {
+export function calculateSkillEndorsements(profileData) {
   const { experience, certifications, education, skills } = profileData;
   const skillScores = new Map();
 
@@ -98,32 +99,53 @@ function calculateSkillEndorsements(profileData) {
   const multiplier = 3;
   return skills.map((skill) => ({
     name: skill.name,
+    expert: skill.expert,
     endorsements: Math.round((skillScores.get(skill.name) || 0) * multiplier),
   }));
 }
 
-function main() {
+export function recalculateProfileEndorsements(profile) {
+  const calculatedSkills = calculateSkillEndorsements(profile);
+
+  // Ordenar por endorsements descendente
+  calculatedSkills.sort((a, b) => (b.endorsements ?? 0) - (a.endorsements ?? 0));
+
+  const updatedProfile = {
+    ...profile,
+    _meta: {
+      ...profile._meta,
+      endorsementsCalculatedAt: new Date().toISOString(),
+    },
+    skills: calculatedSkills,
+  };
+
+  return parseLinkedInProfile(updatedProfile);
+}
+
+export function main() {
   console.log('🧮 Recalculando endorsements...\n');
 
   const content = readFileSync(PROFILE_FILE, 'utf-8');
   const profile = JSON.parse(content);
 
-  const calculatedSkills = calculateSkillEndorsements(profile);
+  const validatedProfile = recalculateProfileEndorsements(profile);
 
-  // Ordenar por endorsements descendente
-  calculatedSkills.sort((a, b) => b.endorsements - a.endorsements);
-
-  profile.skills = calculatedSkills;
-  profile._meta.endorsementsCalculatedAt = new Date().toISOString();
-
-  writeFileSync(PROFILE_FILE, JSON.stringify(profile, null, 2));
+  writeFileSync(PROFILE_FILE, `${JSON.stringify(validatedProfile, null, 2)}\n`, 'utf-8');
 
   console.log('✅ Endorsements recalculados');
   console.log('\n📊 Top 10 skills por endorsements:');
-  calculatedSkills.slice(0, 10).forEach((s, i) => {
-    console.log(`   ${i + 1}. ${s.name}: ${s.endorsements}`);
+  validatedProfile.skills.slice(0, 10).forEach((s, i) => {
+    console.log(`   ${i + 1}. ${s.name}: ${s.endorsements ?? 0}`);
   });
   console.log(`\n📄 Archivo actualizado: ${PROFILE_FILE}`);
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === __filename) {
+  try {
+    main();
+  } catch (error) {
+    console.error('❌ Error recalculando endorsements:');
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}

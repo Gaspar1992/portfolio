@@ -16,8 +16,8 @@
   "profilePictureUrl": null,
   "location": {
     "city": "Alicante",
-    "country": "Valencian Community",
-    "countryCode": null
+    "country": "Spain",
+    "countryCode": "ES"
   },
   "summary": null,
   "industry": "Strategic Management Services",

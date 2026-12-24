@@ -3,265 +3,240 @@
 /**
  * Syncs LinkedIn public profile data via Apify into src/assets/data/profile.synced.json.
  * Never modifies src/assets/data/profile.editorial.json, sanitizes private contact fields,
- * and skips writing if no meaningful profile fields changed.
+ * and enforces strict payload validation, identity checks, live vs. fallback telemetry,
+ * freshness evaluation, and structured status reporting.
  *
  * Usage:
  *   APIFY_TOKEN=apify_api_xxx pnpm run sync:linkedin
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
+import {
+  DEFAULT_MAX_PROFILE_AGE_DAYS,
+  evaluateProfileFreshness,
+  formatSyncSummary,
+  mapApifyProfile as mapApifyProfileCore,
+  normalizeCertifications as normalizeCertificationsCore,
+  normalizeEducation as normalizeEducationCore,
+  normalizeExperience as normalizeExperienceCore,
+  normalizeHonors as normalizeHonorsCore,
+  normalizeProjects as normalizeProjectsCore,
+  normalizeSkills as normalizeSkillsCore,
+  processApifySync,
+  sanitizeSecret,
+  TRACKED_FIELDS,
+} from './linkedin-sync-core.mjs';
+
+export function normalizeExperience(rawList, fallback) {
+  return normalizeExperienceCore(rawList, fallback).value;
+}
+export function normalizeEducation(rawList, fallback) {
+  return normalizeEducationCore(rawList, fallback).value;
+}
+export function normalizeSkills(rawList, fallback) {
+  return normalizeSkillsCore(rawList, fallback).value;
+}
+export function normalizeCertifications(rawList, fallback) {
+  return normalizeCertificationsCore(rawList, fallback).value;
+}
+export function normalizeProjects(rawList, fallback) {
+  return normalizeProjectsCore(rawList, fallback).value;
+}
+export function normalizeHonors(rawList, fallback) {
+  return normalizeHonorsCore(rawList, fallback).value;
+}
+export function mapApifyProfile(raw, existing, options = {}) {
+  return parseLinkedInProfile(
+    sanitizeSyncedProfile(mapApifyProfileCore(raw, existing, options).profile)
+  );
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
+const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
-function toIsoDate(value) {
-  if (!value) return null;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed || /^present$/i.test(trimmed)) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
-    if (/^\d{4}$/.test(trimmed)) return `${trimmed}-01-01`;
-    const parsed = new Date(trimmed);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toISOString().slice(0, 10);
-    }
-    return null;
-  }
-  if (typeof value === 'object' && value.year) {
-    const year = String(value.year).padStart(4, '0');
-    const month = String(value.month ?? 1).padStart(2, '0');
-    const day = String(value.day ?? 1).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-  return null;
+function parseMaxAgeDays(rawValue) {
+  if (!rawValue) return DEFAULT_MAX_PROFILE_AGE_DAYS;
+  const parsed = Number.parseInt(String(rawValue).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_PROFILE_AGE_DAYS;
 }
 
-function normalizeLocation(raw, fallback) {
-  if (!raw) return fallback;
-  if (typeof raw === 'string') {
-    const [city, ...rest] = raw.split(',').map((part) => part.trim());
-    return {
-      city: city || fallback.city,
-      country: rest.join(', ') || fallback.country,
-      countryCode: fallback.countryCode ?? null,
-    };
-  }
+function writeReportIfConfigured(reportPath, report) {
+  if (!reportPath) return;
+  mkdirSync(dirname(reportPath), { recursive: true });
+  const serializable = {
+    ok: report.ok,
+    status: report.status,
+    hasChanges: report.hasChanges,
+    changedFields: report.changedFields,
+    matchedHandle: report.matchedHandle,
+    telemetry: report.telemetry,
+    freshness: report.freshness,
+    verifiedAt: report.verifiedAt,
+    errors: report.errors,
+    pullRequestOpened: Boolean(report.pullRequestOpened),
+    pullRequestNumber: report.pullRequestNumber ?? null,
+    alertAction: report.alertAction ?? null,
+  };
+  writeFileSync(reportPath, `${JSON.stringify(serializable, null, 2)}\n`, 'utf8');
+}
+
+function buildErrorReport({ status, existing, maxAgeDays, errors }) {
   return {
-    city: raw.city ?? raw.addressLocality ?? fallback.city ?? null,
-    country: raw.country ?? raw.countryName ?? raw.addressCountry ?? fallback.country ?? null,
-    countryCode: raw.countryCode ?? fallback.countryCode ?? null,
+    ok: false,
+    status,
+    profile: null,
+    hasChanges: false,
+    changedFields: [],
+    matchedHandle: null,
+    telemetry: {
+      liveFields: [],
+      fallbackFields: [...TRACKED_FIELDS],
+      liveCount: 0,
+      fallbackCount: TRACKED_FIELDS.length,
+      totalTrackedFields: TRACKED_FIELDS.length,
+    },
+    freshness: evaluateProfileFreshness(existing, { maxAgeDays }),
+    verifiedAt: null,
+    errors,
+    pullRequestOpened: false,
+    pullRequestNumber: null,
   };
 }
 
-function normalizeExperience(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => {
-    const startDate =
-      toIsoDate(item.startDate ?? item.startsAt ?? item.timePeriod?.startDate) ?? '1970-01-01';
-    const endDate = toIsoDate(item.endDate ?? item.endsAt ?? item.timePeriod?.endDate);
-    const isCurrent = Boolean(item.isCurrent ?? item.current ?? endDate === null);
-
-    return {
-      id: item.id ?? `exp-${String(index + 1).padStart(3, '0')}`,
-      title: item.title ?? item.position ?? item.role ?? '',
-      company: item.company ?? item.companyName ?? item.organization ?? null,
-      companyLogoUrl: item.companyLogoUrl ?? item.logo ?? null,
-      location: item.location ?? item.locationName ?? null,
-      employmentType: item.employmentType ?? item.type ?? null,
-      startDate,
-      endDate: isCurrent ? null : endDate,
-      isCurrent,
-      description: item.description ?? item.summary ?? null,
-      skills: Array.isArray(item.skills)
-        ? item.skills.map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean)
-        : [],
-    };
-  });
-}
-
-function normalizeEducation(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `edu-${String(index + 1).padStart(3, '0')}`,
-    school: item.school ?? item.schoolName ?? item.institution ?? '',
-    degree: item.degree ?? item.degreeName ?? null,
-    fieldOfStudy: item.fieldOfStudy ?? item.field ?? null,
-    startDate: toIsoDate(item.startDate ?? item.startsAt) ?? '1970-01-01',
-    endDate: toIsoDate(item.endDate ?? item.endsAt),
-    grade: item.grade ?? null,
-    activities: item.activities ?? item.description ?? null,
-  }));
-}
-
-function normalizeSkills(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  const expertMap = new Map((fallback ?? []).map((s) => [s.name.toLowerCase(), Boolean(s.expert)]));
-  const seen = new Set();
-  const normalized = [];
-
-  for (const item of rawList) {
-    const name = typeof item === 'string' ? item.trim() : (item?.name ?? item?.title ?? '').trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    normalized.push({
-      name,
-      expert: expertMap.get(key) ?? Boolean(item?.expert),
-    });
+async function fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile }) {
+  if (payloadFile) {
+    const rawText = readFileSync(payloadFile, 'utf8');
+    return JSON.parse(rawText);
   }
 
-  return normalized.length > 0 ? normalized : fallback;
-}
-
-function normalizeCertifications(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `cert-${String(index + 1).padStart(3, '0')}`,
-    name: item.name ?? item.title ?? '',
-    issuingOrganization: item.issuingOrganization ?? item.authority ?? item.issuer ?? '',
-    issueDate: toIsoDate(item.issueDate ?? item.issuedAt ?? item.startsAt) ?? '1970-01-01',
-    expirationDate: toIsoDate(item.expirationDate ?? item.expiresAt ?? item.endsAt),
-    credentialUrl: item.credentialUrl ?? item.url ?? null,
-  }));
-}
-
-function normalizeProjects(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item, index) => ({
-    id: item.id ?? `proj-${String(index + 1).padStart(3, '0')}`,
-    name: item.name ?? item.title ?? '',
-    description: item.description ?? null,
-    url: item.url ?? null,
-    technologies: Array.isArray(item.technologies) ? item.technologies.filter(Boolean) : [],
-    startDate: toIsoDate(item.startDate ?? item.startsAt) ?? '1970-01-01',
-    endDate: toIsoDate(item.endDate ?? item.endsAt),
-  }));
-}
-
-function normalizeLanguages(rawList, fallback) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return fallback;
-  return rawList.map((item) => ({
-    language: item.language ?? item.name ?? '',
-    proficiency: item.proficiency ?? item.level ?? '',
-  }));
-}
-
-export function mapApifyProfile(raw, existing) {
-  const firstName = raw.firstName ?? existing.firstName;
-  const lastName = raw.lastName ?? existing.lastName;
-  const fullName = raw.fullName ?? (`${firstName} ${lastName}`.trim() || existing.fullName);
-
-  return sanitizeSyncedProfile({
-    ...existing,
-    _meta: {
-      ...existing._meta,
-      source: 'apify-linkedin',
-      syncedAt: new Date().toISOString(),
-      note: 'Synced from LinkedIn public profile via Apify',
-    },
-    firstName,
-    lastName,
-    fullName,
-    headline: raw.headline ?? raw.jobTitle ?? existing.headline,
-    email: null,
-    profilePictureUrl: null,
-    summary: raw.summary ?? raw.about ?? existing.summary,
-    industry: raw.industry ?? raw.industryName ?? existing.industry,
-    location: normalizeLocation(raw.location ?? raw.geoLocation, existing.location),
-    experience: normalizeExperience(
-      raw.experiences ?? raw.positions ?? raw.experience,
-      existing.experience
-    ),
-    education: normalizeEducation(raw.educations ?? raw.education, existing.education),
-    skills: normalizeSkills(raw.skills, existing.skills),
-    certifications: normalizeCertifications(
-      raw.licensesAndCertifications ?? raw.certifications,
-      existing.certifications
-    ),
-    projects: normalizeProjects(raw.projects, existing.projects),
-    languages: normalizeLanguages(raw.languages, existing.languages),
-    contactInfo: {
-      email: null,
-      website: existing.contactInfo?.website ?? null,
-      github: null,
-      twitter: existing.contactInfo?.twitter ?? null,
-    },
-    honors: Array.isArray(raw.honors) && raw.honors.length > 0 ? raw.honors : existing.honors,
-  });
-}
-
-export function stripSyncTimestamp(profile) {
-  const clone = structuredClone(profile);
-  if (clone._meta) {
-    delete clone._meta.syncedAt;
-    delete clone._meta.source;
-    delete clone._meta.note;
-  }
-  return clone;
-}
-
-async function main() {
-  const token = process.env.APIFY_TOKEN?.trim();
-  if (!token) {
-    console.error('Missing APIFY_TOKEN environment variable.');
-    process.exit(1);
-  }
-
-  const existing = JSON.parse(readFileSync(PROFILE_PATH, 'utf8'));
-  const actorId = process.env.APIFY_ACTOR_ID?.trim() || DEFAULT_ACTOR_ID;
-  const profileUrl = process.env.LINKEDIN_PROFILE_URL?.trim() || existing.linkedInUrl;
-
-  if (!profileUrl) {
-    console.error('Missing LINKEDIN_PROFILE_URL and existing linkedInUrl in profile.synced.json.');
-    process.exit(1);
-  }
-
-  const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}`;
+  const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items`;
   console.log(`Running Apify actor "${actorId}" for ${profileUrl}...`);
 
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ profileUrls: [profileUrl] }),
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Apify API error (${response.status}): ${errorText}`);
+    const rawErrorText = await response.text();
+    const safeErrorText = sanitizeSecret(rawErrorText, token).slice(0, 500);
+    throw new Error(`Apify API error (${response.status}): ${safeErrorText}`);
   }
 
-  const items = await response.json();
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new Error('Apify actor returned no dataset items.');
-  }
-
-  const merged = mapApifyProfile(items[0], existing);
-  const prevComparable = JSON.stringify(stripSyncTimestamp(existing));
-  const nextComparable = JSON.stringify(stripSyncTimestamp(merged));
-
-  if (prevComparable === nextComparable) {
-    console.log('No profile changes detected. Skipping profile.synced.json update.');
-    return;
-  }
-
-  writeFileSync(PROFILE_PATH, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
-  console.log(`Updated ${PROFILE_PATH} successfully.`);
+  return response.json();
 }
 
-const isDirectExecution =
-  Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
+async function main() {
+  const args = new Set(process.argv.slice(2));
+  const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
+  const reportPath = process.env.SYNC_REPORT_PATH?.trim() || null;
+  const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
+  const existing = JSON.parse(readFileSync(profilePath, 'utf8'));
 
-if (isDirectExecution) {
+  if (args.has('--report-missing-credentials')) {
+    const report = buildErrorReport({
+      status: 'missing-credentials',
+      existing,
+      maxAgeDays,
+      errors: [
+        'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.',
+      ],
+    });
+    writeReportIfConfigured(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
+  const token = process.env.APIFY_TOKEN?.trim();
+  const payloadFile = process.env.APIFY_PAYLOAD_FILE?.trim() || null;
+
+  if (!token && !payloadFile) {
+    const report = buildErrorReport({
+      status: 'missing-credentials',
+      existing,
+      maxAgeDays,
+      errors: ['Missing APIFY_TOKEN environment variable.'],
+    });
+    writeReportIfConfigured(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
+  const actorId = process.env.APIFY_ACTOR_ID?.trim() || DEFAULT_ACTOR_ID;
+  const profileUrl = process.env.LINKEDIN_PROFILE_URL?.trim() || existing.linkedInUrl;
+
+  if (!profileUrl) {
+    const report = buildErrorReport({
+      status: 'configuration-error',
+      existing,
+      maxAgeDays,
+      errors: ['Missing LINKEDIN_PROFILE_URL and existing linkedInUrl in profile.synced.json.'],
+    });
+    writeReportIfConfigured(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
+  let items;
+  try {
+    items = await fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile });
+  } catch (err) {
+    const safeMessage = sanitizeSecret(err instanceof Error ? err.message : String(err), token);
+    const report = buildErrorReport({
+      status: 'fetch-failed',
+      existing,
+      maxAgeDays,
+      errors: [safeMessage],
+    });
+    writeReportIfConfigured(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
+  const result = processApifySync(items, existing, {
+    maxAgeDays,
+    expectedProfileUrl: profileUrl,
+  });
+
+  if (!result.ok) {
+    writeReportIfConfigured(reportPath, result);
+    console.error(formatSyncSummary(result));
+    process.exit(1);
+  }
+
+  if (result.hasChanges) {
+    const validated = parseLinkedInProfile(sanitizeSyncedProfile(result.profile));
+    writeFileSync(profilePath, `${JSON.stringify(validated, null, 2)}\n`, 'utf8');
+    console.log(`Updated ${profilePath} successfully.`);
+  } else {
+    console.log(
+      `Verified live LinkedIn profile (${result.matchedHandle}) with no changes. Skipping profile.synced.json write.`
+    );
+  }
+
+  writeReportIfConfigured(reportPath, result);
+  console.log(formatSyncSummary(result));
+}
+
+const isMainModule = process.argv[1] && resolve(process.argv[1]) === __filename;
+if (isMainModule) {
   main().catch((err) => {
-    console.error('LinkedIn sync failed:', err.message);
+    const safeMessage = sanitizeSecret(
+      err instanceof Error ? err.message : String(err),
+      process.env.APIFY_TOKEN
+    );
+    console.error('LinkedIn sync failed:', safeMessage);
     process.exit(1);
   });
 }

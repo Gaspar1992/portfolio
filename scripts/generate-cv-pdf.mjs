@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

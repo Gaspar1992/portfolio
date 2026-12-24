@@ -188,6 +188,7 @@ export function mergeProfileData(synced, editorial = {}) {
     return {
       name: skill.name,
       expert,
+      ...(typeof skill.endorsements === 'number' ? { endorsements: skill.endorsements } : {}),
     };
   });
 

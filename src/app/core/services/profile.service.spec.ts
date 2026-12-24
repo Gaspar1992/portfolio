@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import editorialProfileData from '../../../assets/data/profile.editorial.json';
+import syncedProfileData from '../../../assets/data/profile.synced.json';
+import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
+import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 import { type LinkedInProfile, ProfileService } from './profile.service';
 
 describe('ProfileService', () => {
@@ -128,5 +132,62 @@ describe('ProfileService', () => {
     expect(data?.profilePictureUrl).toBe('profile-photo-medium.webp');
     expect(data?.experience[0].skills.length).toBeGreaterThan(0);
     expect(data?.projects.some((p) => p.id === 'proj-004')).toBe(true);
+  });
+
+  it('should validate the real synced and merged profile data against the shared Zod schema', () => {
+    const syncedResult = linkedInProfileSchema.safeParse(syncedProfileData);
+    expect(syncedResult.success).toBe(true);
+
+    const mergedResult = linkedInProfileSchema.safeParse(
+      mergeProfileData(
+        syncedProfileData as LinkedInProfile,
+        editorialProfileData as ProfileEditorialOverrides
+      )
+    );
+    expect(mergedResult.success).toBe(true);
+
+    const loaded = service.profile();
+    expect(loaded).not.toBeNull();
+    expect(loaded?._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(loaded?.skills.length).toBeGreaterThan(0);
+    expect(loaded?.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
+    expect(loaded?.projects.some((proj) => Array.isArray(proj.images))).toBe(true);
+    expect(loaded?.projects.some((proj) => Boolean(proj.associatedWith))).toBe(true);
+  });
+
+  it('should reject invalid profile payloads via parseLinkedInProfile', () => {
+    const missingExpert = {
+      ...structuredClone(mockProfile),
+      skills: [{ name: 'Angular' }],
+    };
+    expect(() => parseLinkedInProfile(missingExpert)).toThrow(/skills\.0\.expert/);
+
+    const nullStartDate = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          startDate: null,
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(nullStartDate)).not.toThrow();
+
+    const invalidStartDate = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          startDate: 'not-a-date',
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(invalidStartDate)).toThrow(/experience\.0\.startDate/);
+
+    const unmodeledKey = {
+      ...structuredClone(mockProfile),
+      unexpectedField: 'should-fail',
+    };
+    expect(() => parseLinkedInProfile(unmodeledKey)).toThrow(/unexpectedField|Unrecognized key/i);
   });
 });
