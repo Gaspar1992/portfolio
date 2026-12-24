@@ -20,19 +20,32 @@ test.describe('Portfolio E2E Tests', () => {
     await expect(title).toBeVisible();
     await expect(title).not.toBeEmpty();
 
-    // Verify navigation buttons using data-testid
-    const experienceButton = page.locator('[data-testid="hero-experience-link"]');
-    const contactButton = page.locator('[data-testid="hero-contact-link"]');
-    await expect(experienceButton).toBeVisible();
-    await expect(contactButton).toBeVisible();
+    // Verify streamlined hero primary CTAs (Download CV + Explore Projects)
+    const heroActions = page.locator('[data-testid="hero-actions"] > *');
+    await expect(heroActions).toHaveCount(2);
+    const cvLink = page.locator('[data-testid="hero-cv-link"]');
+    const projectsButton = page.locator('[data-testid="hero-projects-link"]');
+    await expect(cvLink).toBeVisible();
+    await expect(cvLink).toContainText('Download CV');
+    await expect(projectsButton).toBeVisible();
+    await expect(projectsButton).toContainText('Explore Projects');
+
+    // Verify top navigation includes Home link first and persistent Download CV link
+    const navHomeLink = page.locator('#nav-list a[href="#hero"]');
+    await expect(navHomeLink).toBeVisible();
+    await expect(navHomeLink).toHaveAttribute('aria-current', 'location');
+    const navCvLink = page.locator('[data-testid="nav-cv-link"]');
+    await expect(navCvLink).toBeVisible();
+    await expect(navCvLink).toHaveAttribute('href', 'cv-gaspar-rodriguez.pdf');
   });
 
   test('should navigate to all sections via anchor links', async ({ page }) => {
     const sections = [
+      'hero',
       'about',
       'experience',
-      'skills',
       'projects',
+      'skills',
       'education',
       'certifications',
       'contact',
@@ -253,9 +266,9 @@ test.describe('Portfolio E2E Tests', () => {
     await page.goto('/');
     await page.waitForSelector('.cinema-screen-header');
 
-    // Navigate to Projects (reel 6) in Cinema Mode
-    await page.locator('.screen-chapter-btn').nth(5).click();
-    await expect(page.locator('.screen-indicator')).toContainText('REEL 06 / 09');
+    // Navigate to Projects (reel 4, directly after Experience) in Cinema Mode
+    await page.locator('.screen-chapter-btn').nth(3).click();
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 04 / 09');
 
     // Switch to Classic Mode -> Projects remains in viewport
     const toggle = page.locator('.view-mode-toggle');
