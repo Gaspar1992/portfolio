@@ -81,4 +81,47 @@ describe('NavigationComponent', () => {
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
+
+  it('should close mobile menu and restore focus to .mobile-menu-toggle on Escape', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const firstLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    firstLink.focus();
+
+    expect(nav.classList.contains('mobile-open')).toBe(true);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(nav.classList.contains('mobile-open')).toBe(false);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should close mobile menu on nav link selection without snapping focus back to toggle', () => {
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const experienceLink = fixture.nativeElement.querySelector(
+      'a[href="#experience"]'
+    ) as HTMLAnchorElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    experienceLink.focus();
+
+    experienceLink.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(toggleBtn);
+  });
 });

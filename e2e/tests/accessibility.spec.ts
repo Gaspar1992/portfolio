@@ -174,4 +174,89 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should manage focus, modal containment, and arrow pause in keyboard shortcuts dialog', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.keyboard-toggle');
+
+    const toggle = page.locator('.keyboard-toggle');
+    const dialog = page.locator('dialog#keyboard-panel');
+    const closeBtn = dialog.locator('.close-btn');
+
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('open', '');
+    await expect(dialog).toHaveAttribute('aria-labelledby', 'keyboard-shortcuts-title');
+    await expect(closeBtn).toBeFocused();
+
+    // Tab and Shift+Tab should stay contained inside the modal dialog
+    await page.keyboard.press('Tab');
+    const activeAfterTab = await page.evaluate(() =>
+      Boolean(document.getElementById('keyboard-panel')?.contains(document.activeElement))
+    );
+    expect(activeAfterTab).toBe(true);
+
+    await page.keyboard.press('Shift+Tab');
+    const activeAfterShiftTab = await page.evaluate(() =>
+      Boolean(document.getElementById('keyboard-panel')?.contains(document.activeElement))
+    );
+    expect(activeAfterShiftTab).toBe(true);
+
+    // ArrowDown and ArrowUp should not scroll background sections while dialog is open
+    const progressBefore = await dialog.locator('.section-progress').textContent();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(150);
+    await expect(dialog.locator('.section-progress')).toHaveText(progressBefore ?? '');
+
+    // Pressing Escape should close dialog and restore focus to .keyboard-toggle
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+
+    // Re-open and close via .close-btn should also restore focus to .keyboard-toggle
+    await toggle.click();
+    await expect(closeBtn).toBeFocused();
+    await closeBtn.click();
+    await expect(dialog).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  });
+
+  test('should dismiss mobile navigation menu on Escape and preserve nav link navigation focus', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForSelector('nav.main-nav');
+
+    const nav = page.locator('nav.main-nav');
+    const mobileToggle = page.locator('.mobile-menu-toggle');
+
+    await expect(mobileToggle).toBeVisible();
+    await mobileToggle.click();
+
+    await expect(nav).toHaveClass(/mobile-open/);
+    await expect(mobileToggle).toHaveAttribute('aria-expanded', 'true');
+
+    // Escape closes mobile menu and restores focus to .mobile-menu-toggle
+    await page.keyboard.press('Escape');
+    await expect(nav).not.toHaveClass(/mobile-open/);
+    await expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(mobileToggle).toBeFocused();
+
+    // Re-open and select a nav link: closes menu without pulling focus back to .mobile-menu-toggle
+    await mobileToggle.click();
+    await expect(nav).toHaveClass(/mobile-open/);
+
+    const aboutLink = page.locator('#nav-list a[href="#about"]');
+    await aboutLink.click();
+    await expect(nav).not.toHaveClass(/mobile-open/);
+    await expect(mobileToggle).not.toBeFocused();
+  });
 });

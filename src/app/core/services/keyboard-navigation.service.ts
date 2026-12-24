@@ -44,8 +44,12 @@ export class KeyboardNavigationService {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
 
-      // Handle arrow keys for section navigation (when not in input)
+      // Handle arrow keys for section navigation (when not in input or shortcuts dialog)
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (this.isKeyboardPanelOpen()) {
+          return;
+        }
+
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
           return;
         }

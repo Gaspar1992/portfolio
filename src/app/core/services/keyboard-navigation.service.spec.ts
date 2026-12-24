@@ -192,6 +192,30 @@ describe('KeyboardNavigationService', () => {
     expect(service.currentSectionIndex()).toBe(0);
   });
 
+  it('should ignore ArrowUp and ArrowDown when keyboard shortcuts panel is open', () => {
+    service.currentSectionIndex.set(2);
+    service.isKeyboardPanelOpen.set(true);
+    const preventDefault = vi.fn();
+
+    triggerEvent('keydown', {
+      key: 'ArrowDown',
+      target: document.body,
+      preventDefault,
+    });
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(2);
+
+    triggerEvent('keydown', {
+      key: 'ArrowUp',
+      target: document.body,
+      preventDefault,
+    });
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(2);
+  });
+
   it('should handle Tab keydown event', () => {
     vi.useFakeTimers();
     vi.spyOn(document, 'getElementById').mockReturnValue({
