@@ -218,4 +218,19 @@ describe('ExperienceComponent', () => {
     const tagsContainers = fixture.nativeElement.querySelectorAll('.timeline-tags');
     expect(tagsContainers.length).toBe(0);
   });
+
+  it('should render experience items as semantic ul > li > article without role="listitem"', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const list = fixture.nativeElement.querySelector('ul[data-testid="experience-timeline"]');
+    expect(list).toBeTruthy();
+
+    const articles = list.querySelectorAll(':scope > li > article[data-testid="experience-item"]');
+    expect(articles.length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
+
+    const tagsLists = fixture.nativeElement.querySelectorAll('ul.timeline-tags');
+    expect(tagsLists.length).toBe(2);
+  });
 });

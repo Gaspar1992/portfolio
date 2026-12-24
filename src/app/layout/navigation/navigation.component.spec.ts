@@ -81,4 +81,123 @@ describe('NavigationComponent', () => {
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
+
+  it('should expose stable accessible text and aria-pressed state on .noir-toggle', () => {
+    const noirToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.noir-toggle');
+    expect(noirToggle).toBeTruthy();
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+
+    const label: HTMLElement | null = noirToggle.querySelector('.view-mode-label');
+    expect(label?.textContent?.trim()).toBe('Noir theme');
+    expect(noirToggle.querySelector('.sr-only')?.textContent).toBe(' theme');
+
+    const initialPressed = noirToggle.getAttribute('aria-pressed');
+    expect(initialPressed).toBe(String(component.isNoir()));
+
+    noirToggle.click();
+    fixture.detectChanges();
+
+    expect(noirToggle.getAttribute('aria-pressed')).toBe(
+      initialPressed === 'true' ? 'false' : 'true'
+    );
+    expect(label?.textContent?.trim()).toBe('Noir theme');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('should expose stable Cinema Mode label and aria-pressed state on .view-mode-toggle', () => {
+    const viewToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.view-mode-toggle');
+    expect(viewToggle).toBeTruthy();
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+
+    const label: HTMLElement | null = viewToggle.querySelector('.view-mode-label');
+    expect(label?.textContent?.trim()).toBe('Cinema Mode');
+
+    const initialPressed = viewToggle.getAttribute('aria-pressed');
+    expect(initialPressed).toBe(String(component.isCinemaMode()));
+
+    viewToggle.click();
+    fixture.detectChanges();
+
+    expect(viewToggle.getAttribute('aria-pressed')).toBe(
+      initialPressed === 'true' ? 'false' : 'true'
+    );
+    expect(label?.textContent?.trim()).toBe('Cinema Mode');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('should render effects-toggle in both Cinema and Classic modes with stable label and aria-pressed', () => {
+    const effectsButton = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+    expect(effectsButton).toBeTruthy();
+    expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
+    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(component.effectsPaused()));
+
+    const initialPaused = component.effectsPaused();
+    effectsButton?.click();
+    fixture.detectChanges();
+
+    expect(component.effectsPaused()).toBe(!initialPaused);
+    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
+    expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
+
+    // Switch view mode and verify .effects-toggle remains rendered with preserved state
+    component.toggleViewMode();
+    fixture.detectChanges();
+
+    const buttonAfterModeSwitch = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+    expect(buttonAfterModeSwitch).toBeTruthy();
+    expect(buttonAfterModeSwitch?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
+    expect(buttonAfterModeSwitch?.getAttribute('aria-label')).toBe('Pause ambient effects');
+
+    // Restore state for isolation
+    if (component.effectsPaused() !== initialPaused) {
+      component.toggleEffects();
+    }
+  });
+
+  it('should close mobile menu and restore focus to .mobile-menu-toggle on Escape', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const firstLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    firstLink.focus();
+
+    expect(nav.classList.contains('mobile-open')).toBe(true);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(nav.classList.contains('mobile-open')).toBe(false);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should close mobile menu on nav link selection without snapping focus back to toggle', () => {
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const experienceLink = fixture.nativeElement.querySelector(
+      'a[href="#experience"]'
+    ) as HTMLAnchorElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    experienceLink.focus();
+
+    experienceLink.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(toggleBtn);
+  });
 });

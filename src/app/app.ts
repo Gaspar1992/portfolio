@@ -8,6 +8,7 @@ import {
   ViewModeService,
 } from '@core';
 import {
+  FooterComponent,
   KeyboardShortcutsComponent,
   NavigationComponent,
   SectionIndicatorComponent,
@@ -32,6 +33,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
     ProjectsComponent,
     CertificationsComponent,
     ContactComponent,
+    FooterComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
     NavigationComponent,
@@ -45,6 +47,7 @@ export class App {
   protected profile = this.profileService.profile;
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly viewMode = this.viewModeService.mode;
+  protected readonly isDesktopCinema = this.viewModeService.isDesktopCinema;
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
@@ -58,6 +61,13 @@ export class App {
         this.updatePageMetadata(data);
       }
     });
+  }
+
+  skipToMainContent(event: Event): void {
+    event.preventDefault();
+    this.keyboardNav.navigateToSection(0);
+    const main = document.getElementById('main-content');
+    main?.focus({ preventScroll: true });
   }
 
   rewindToStart(): void {

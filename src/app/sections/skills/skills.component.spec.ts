@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { type LinkedInProfile, type ProfileExperience, ProfileService } from '@core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import profileJson from '../../../assets/data/profile.json';
 import { SkillsComponent } from './skills.component';
 
 describe('SkillsComponent', () => {
@@ -263,6 +264,476 @@ describe('SkillsComponent', () => {
         (el) => (el as HTMLElement).textContent?.trim()
       );
       expect(subtitles).toContain('LEADING ROLES');
+    });
+
+    it('should skip experiences with null or invalid dates when computing totalYears and lastYear', () => {
+      const profileWithBadDates: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'Angular', expert: true },
+          { name: 'TypeScript', expert: false },
+        ],
+        experience: [
+          {
+            id: 'e-null',
+            title: 'Null Start Role',
+            company: 'Null Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: null,
+            endDate: null,
+            isCurrent: false,
+            description: null,
+            skills: ['Angular', 'TypeScript'],
+          },
+          {
+            id: 'e-invalid',
+            title: 'Invalid Date Role',
+            company: 'Bad Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: 'not-a-date',
+            endDate: 'also-invalid',
+            isCurrent: false,
+            description: null,
+            skills: ['Angular', 'TypeScript'],
+          },
+          {
+            id: 'e-valid',
+            title: 'Valid Role',
+            company: 'Good Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 2}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['Angular'],
+          },
+        ],
+      };
+
+      profileService.profile.set(profileWithBadDates);
+      fixture.detectChanges();
+
+      const angular = component.getExpertSkills().find((s) => s.name === 'Angular');
+      expect(angular).toBeDefined();
+      expect(angular?.totalYears).toBe(2);
+      expect(angular?.lastYear).toBe(currentYear);
+
+      const typescript = component.getAdditionalSkills().find((s) => s.name === 'TypeScript');
+      expect(typescript).toBeDefined();
+      expect(typescript?.totalYears).toBe(0);
+      expect(typescript?.lastYear).toBe(0);
+      expect(fixture.nativeElement.textContent).not.toContain('1970');
+      expect(fixture.nativeElement.textContent).not.toContain('NaN');
+    });
+
+    it('should match skill aliases across experiences', () => {
+      const aliasProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'CSS', expert: true },
+          { name: 'AI', expert: false },
+        ],
+        experience: [
+          {
+            id: 'e1',
+            title: 'Architect',
+            company: 'Current Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 2}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['Cascading Style Sheets (CSS)', 'IA'],
+          },
+          {
+            id: 'e2',
+            title: 'Developer',
+            company: 'Prev Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 5}-01-01`,
+            endDate: `${currentYear - 2}-01-01`,
+            isCurrent: false,
+            description: null,
+            skills: ['Cascading Style Sheets'],
+          },
+        ],
+      };
+
+      profileService.profile.set(aliasProfile);
+
+      const allExpert = component.getExpertSkills();
+      const css = allExpert.find((s) => s.name === 'CSS');
+      const ai = allExpert.find((s) => s.name === 'AI');
+
+      expect(css).toMatchObject({
+        count: 2,
+        totalYears: 5,
+        lastYear: currentYear,
+        isCurrent: true,
+        isExpert: true,
+      });
+      expect(ai).toMatchObject({
+        count: 1,
+        totalYears: 2,
+        lastYear: currentYear,
+        isCurrent: true,
+        isExpert: true,
+      });
+    });
+
+    it('should deduplicate normalized skill aliases within a single experience', () => {
+      const duplicateProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [{ name: 'CSS', expert: true }],
+        experience: [
+          {
+            id: 'e1',
+            title: 'Frontend Lead',
+            company: 'Current Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 4}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['CSS', 'Cascading Style Sheets (CSS)', 'Cascading Style Sheets', ' css '],
+          },
+        ],
+      };
+
+      profileService.profile.set(duplicateProfile);
+
+      const css = component.getExpertSkills().find((s) => s.name === 'CSS');
+      expect(css).toMatchObject({
+        count: 1,
+        totalYears: 4,
+        lastYear: currentYear,
+        isCurrent: true,
+        isExpert: true,
+      });
+    });
+
+    it('should fall back to JSON expert flag and zero stats when skill has no experience evidence', () => {
+      const fallbackProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'Web Workers', expert: true },
+          { name: 'Playwright', expert: false },
+        ],
+        experience: [
+          {
+            id: 'e1',
+            title: 'Engineer',
+            company: 'Current Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 2}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['Angular'],
+          },
+        ],
+      };
+
+      profileService.profile.set(fallbackProfile);
+
+      const webWorkers = component.expertSkills().find((s) => s.name === 'Web Workers');
+      const playwright = component.additionalSkills().find((s) => s.name === 'Playwright');
+
+      expect(webWorkers).toEqual({
+        name: 'Web Workers',
+        count: 0,
+        totalYears: 0,
+        lastYear: 0,
+        isCurrent: false,
+        isExpert: true,
+        isHeadliner: false,
+      });
+      expect(playwright).toEqual({
+        name: 'Playwright',
+        count: 0,
+        totalYears: 0,
+        lastYear: 0,
+        isCurrent: false,
+        isExpert: false,
+        isHeadliner: false,
+      });
+    });
+
+    it('should handle endDate: null using currentYear with a minimum duration of 1 year', () => {
+      const ongoingProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'Angular', expert: true },
+          { name: 'TypeScript', expert: true },
+        ],
+        experience: [
+          {
+            id: 'e1',
+            title: 'New Role',
+            company: 'Current Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['Angular'],
+          },
+          {
+            id: 'e2',
+            title: 'Ongoing Role',
+            company: 'Side Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 3}-06-01`,
+            endDate: null,
+            isCurrent: false,
+            description: null,
+            skills: ['TypeScript'],
+          },
+        ],
+      };
+
+      profileService.profile.set(ongoingProfile);
+
+      const angular = component.getExpertSkills().find((s) => s.name === 'Angular');
+      const ts = component.getExpertSkills().find((s) => s.name === 'TypeScript');
+
+      expect(angular).toMatchObject({
+        count: 1,
+        totalYears: 1,
+        lastYear: currentYear,
+        isCurrent: true,
+        isExpert: true,
+      });
+      expect(ts).toMatchObject({
+        count: 1,
+        totalYears: 3,
+        lastYear: currentYear,
+        isCurrent: false,
+        isExpert: true,
+      });
+    });
+
+    it('should break headliner ties by count, then totalYears, and preserve order on full ties', () => {
+      const tieBreakProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'SkillA', expert: true },
+          { name: 'SkillB', expert: true },
+          { name: 'SkillC', expert: true },
+          { name: 'SkillD', expert: true },
+          { name: 'NonCurrentTop', expert: true },
+        ],
+        experience: [
+          {
+            id: 'e1',
+            title: 'Current Role',
+            company: 'Now Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 1}-01-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: ['SkillA', 'SkillB', 'SkillC', 'SkillD'],
+          },
+          {
+            id: 'e2',
+            title: 'Long Past Role',
+            company: 'Long Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 6}-01-01`,
+            endDate: `${currentYear - 1}-01-01`,
+            isCurrent: false,
+            description: null,
+            skills: ['SkillB', 'SkillC', 'NonCurrentTop'],
+          },
+          {
+            id: 'e3',
+            title: 'Short Past Role',
+            company: 'Short Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 3}-01-01`,
+            endDate: `${currentYear - 2}-01-01`,
+            isCurrent: false,
+            description: null,
+            skills: ['SkillA', 'NonCurrentTop'],
+          },
+          {
+            id: 'e4',
+            title: 'Extra Past Role',
+            company: 'Extra Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 4}-01-01`,
+            endDate: `${currentYear - 3}-01-01`,
+            isCurrent: false,
+            description: null,
+            skills: ['SkillD', 'NonCurrentTop'],
+          },
+        ],
+      };
+
+      profileService.profile.set(tieBreakProfile);
+
+      // SkillB & SkillC: count=2, totalYears=6 (tied -> preserve input order: SkillB, SkillC)
+      // SkillA & SkillD: count=2, totalYears=2 (tied -> preserve input order: SkillA wins 3rd slot)
+      // NonCurrentTop: count=3, totalYears=7, but isCurrent=false -> excluded from headliners
+      const headlinerNames = component.headlinerSkills().map((s) => s.name);
+      expect(headlinerNames).toEqual(['SkillA', 'SkillB', 'SkillC']);
+      expect(headlinerNames).not.toContain('SkillD');
+      expect(headlinerNames).not.toContain('NonCurrentTop');
+    });
+
+    it('should produce exact scoring equivalence on src/assets/data/profile.json', () => {
+      const realProfile = profileJson as LinkedInProfile;
+      const aliases: Record<string, string> = {
+        ia: 'ai',
+        'cascading style sheets': 'css',
+      };
+      const normalizeReference = (raw: string): string => {
+        let value = raw.toLowerCase().trim();
+        const parenAtEnd = value.match(/\(([^)]+)\)\s*$/);
+        if (parenAtEnd) {
+          value = parenAtEnd[1].trim();
+        } else {
+          value = value.replace(/\s*\([^)]*\)\s*/g, '').trim();
+        }
+        return aliases[value] ?? value;
+      };
+
+      const referenceScored = realProfile.skills.map((skill) => {
+        const target = normalizeReference(skill.name);
+        const matching = realProfile.experience.filter((exp) =>
+          exp.skills.some((s) => normalizeReference(s) === target)
+        );
+        const count = matching.length;
+        const totalYears = matching.reduce((sum, exp) => {
+          if (!exp.startDate) return sum;
+          const start = new Date(exp.startDate).getUTCFullYear();
+          const end = exp.endDate ? new Date(exp.endDate).getUTCFullYear() : currentYear;
+          return sum + Math.max(1, end - start);
+        }, 0);
+        const lastYear = matching.length
+          ? Math.max(
+              ...matching.map((exp) =>
+                exp.endDate ? new Date(exp.endDate).getFullYear() : currentYear
+              )
+            )
+          : 0;
+        const isCurrent = matching.some((exp) => exp.isCurrent);
+        const isExpert =
+          matching.length > 0 ? isCurrent || lastYear >= currentYear - 3 : skill.expert;
+
+        return {
+          name: skill.name,
+          count,
+          totalYears,
+          lastYear,
+          isCurrent,
+          isExpert,
+          isHeadliner: false,
+        };
+      });
+
+      const headlinerNames = new Set(
+        [...referenceScored]
+          .filter((s) => s.isExpert && s.isCurrent)
+          .sort((a, b) => b.count - a.count || b.totalYears - a.totalYears)
+          .slice(0, 3)
+          .map((s) => s.name)
+      );
+      const expectedAll = referenceScored.map((s) => ({
+        ...s,
+        isHeadliner: headlinerNames.has(s.name),
+      }));
+
+      profileService.profile.set(realProfile);
+
+      expect(component.headlinerSkills()).toEqual(expectedAll.filter((s) => s.isHeadliner));
+      expect(component.expertSkills()).toEqual(
+        expectedAll.filter((s) => s.isExpert && !s.isHeadliner)
+      );
+      expect(component.additionalSkills()).toEqual(expectedAll.filter((s) => !s.isExpert));
+    });
+
+    it('should scale linearly on large synthetic experience and skill sets', () => {
+      const experienceCount = 400;
+      const skillCount = 200;
+
+      const syntheticExperiences: ProfileExperience[] = Array.from(
+        { length: experienceCount },
+        (_, i) => ({
+          id: `syn-exp-${i}`,
+          title: `Role ${i}`,
+          company: `Company ${i}`,
+          companyLogoUrl: null,
+          location: null,
+          employmentType: 'Full-time',
+          startDate: `${currentYear - (i % 5) - 2}-01-01`,
+          endDate: i === 0 ? null : `${currentYear - (i % 5)}-01-01`,
+          isCurrent: i === 0,
+          description: null,
+          skills: Array.from({ length: 20 }, (__, k) => `Skill ${(i + k) % skillCount}`),
+        })
+      );
+
+      const syntheticSkills = Array.from({ length: skillCount }, (_, i) => ({
+        name: `Skill ${i}`,
+        expert: i % 2 === 0,
+      }));
+
+      const largeProfile: LinkedInProfile = {
+        ...mockProfile,
+        experience: syntheticExperiences,
+        skills: syntheticSkills,
+      };
+
+      const start = performance.now();
+      profileService.profile.set(largeProfile);
+      const headliners = component.headlinerSkills();
+      const experts = component.expertSkills();
+      const additionals = component.additionalSkills();
+      const elapsedMs = performance.now() - start;
+
+      expect(headliners.length).toBe(3);
+      expect(headliners.length + experts.length + additionals.length).toBe(skillCount);
+      // Every skill appears in 400 * 20 / 200 = 40 experiences
+      expect(headliners.every((s) => s.count === 40)).toBe(true);
+      expect(elapsedMs).toBeLessThan(500);
+    });
+
+    it('should not override h3 headings or li skill items with aria-label', () => {
+      profileService.profile.set(profileWithExperience);
+      fixture.detectChanges();
+
+      const headingsWithAriaLabel = fixture.nativeElement.querySelectorAll('h3[aria-label]');
+      const itemsWithAriaLabel = fixture.nativeElement.querySelectorAll('li[aria-label]');
+      expect(headingsWithAriaLabel.length).toBe(0);
+      expect(itemsWithAriaLabel.length).toBe(0);
     });
   });
 });

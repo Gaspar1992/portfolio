@@ -28,6 +28,11 @@
     transform: scale(1.05);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+
   &.hidden {
     display: none;
   }
@@ -40,6 +45,13 @@
 
 .keyboard-shortcuts {
   color-scheme: dark;
+  position: fixed;
+  top: 50%;
+  right: 2rem;
+  left: auto;
+  bottom: auto;
+  margin: 0;
+  transform: translateY(-50%);
   background: var(--color-black);
   border: 2px solid var(--color-gold);
   border-radius: 0;
@@ -47,28 +59,14 @@
   font-family: var(--font-body);
   font-size: 0.85rem;
   color: var(--ink-primary);
-  opacity: 0;
-  transform: translateX(20px);
-  transition:
-    opacity 0.3s ease,
-    transform 0.3s ease,
-    visibility 0.3s;
   min-width: 140px;
+  max-width: calc(100vw - 4rem);
+  max-height: calc(100vh - 4rem);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  visibility: hidden;
 
-  &.visible {
-    opacity: 1;
-    transform: translateX(0);
-    visibility: visible;
-  }
-
-  &.hidden {
-    display: none;
-  }
-
-  &:hover {
-    opacity: 1;
+  &::backdrop {
+    background: rgba(10, 10, 12, 0.45);
+    backdrop-filter: blur(2px);
   }
 }
 
@@ -105,6 +103,12 @@
   transition: color 0.2s;
 
   &:hover {
+    color: var(--color-gold);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
     color: var(--color-gold);
   }
 }
