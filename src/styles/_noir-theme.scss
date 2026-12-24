@@ -86,4 +86,45 @@
   .diploma-card::after {
     color: var(--surface-inverse);
   }
+
+  .reel-tab.active {
+    background: var(--surface-inverse);
+    color: var(--accent-gold-soft);
+    border-bottom-color: var(--accent-gold);
+  }
+
+  .spotlight-media,
+  .lightbox-media {
+    background: var(--surface-inverse);
+    border-color: rgba(201, 169, 98, 0.55);
+  }
+
+  .spotlight-diagram,
+  .lightbox-diagram {
+    filter: invert(0.9) hue-rotate(180deg) sepia(0.18) brightness(0.95) contrast(1.06);
+  }
+
+  .diagram-lightbox {
+    background: var(--surface-card);
+    border-color: var(--accent-gold);
+
+    &::backdrop {
+      background: rgba(4, 4, 6, 0.86);
+    }
+  }
+
+  .inspect-diagram-chip,
+  .lightbox-close {
+    background: var(--surface-subtle);
+    color: var(--ink-primary);
+    border-color: var(--accent-gold);
+  }
+
+  .diagram-trigger:hover .inspect-diagram-chip,
+  .diagram-trigger:focus-visible .inspect-diagram-chip,
+  .lightbox-close:hover,
+  .lightbox-close:focus-visible {
+    background: var(--accent-gold);
+    color: var(--surface-inverse);
+  }
 }
