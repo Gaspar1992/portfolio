@@ -1,8 +1,25 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import {
+  filterBaselineAxeViolations,
+  filterBaselineContrastFailures,
+} from '../helpers/a11y-baseline';
+import {
+  A11Y_STATES,
+  type AxeViolationNodeDiagnostic,
+  applyA11yState,
+  evaluateIncompleteContrast,
+  formatAxeViolationDiagnostics,
+  formatContrastFailureDiagnostics,
+  normalizeSelector,
+  WCAG_22_TAGS,
+} from '../helpers/a11y-state-matrix';
 
 /**
  * E2E Accessibility Tests
- * Verifies WCAG compliance and screen reader compatibility
+ * Enforces WCAG 2.2 Level A & AA conformance via axe-core, computed contrast
+ * checks, skip-link focus/activation checks, and full keyboard traversal across
+ * Cinema, Classic, Sepia, Noir, desktop, and mobile states.
  */
 
 test.describe('Accessibility E2E Tests', () => {
@@ -85,52 +102,6 @@ test.describe('Accessibility E2E Tests', () => {
     }
   });
 
-  test('should support keyboard navigation', async ({ page }) => {
-    // Tab to first interactive element
-    await page.keyboard.press('Tab');
-
-    // Check that focus is visible
-    const focusedElement = page.locator(':focus');
-    await expect(focusedElement).toBeVisible();
-
-    // Tab through all interactive elements
-    let tabCount = 0;
-    const maxTabs = 20; // Prevent infinite loop
-
-    while (tabCount < maxTabs) {
-      const previousFocus = await focusedElement.evaluate((el) => el.outerHTML);
-      await page.keyboard.press('Tab');
-
-      const currentFocus = await focusedElement.evaluate((el) => el.outerHTML);
-      if (previousFocus === currentFocus) break; // We've cycled through
-
-      tabCount++;
-
-      // Check each focused element is visible
-      await expect(focusedElement).toBeVisible();
-    }
-
-    expect(tabCount).toBeGreaterThan(0);
-  });
-
-  test('should have sufficient color contrast', async ({ page }) => {
-    // Check that text elements have sufficient contrast
-    // This is a basic check - full contrast testing requires a11y tools
-
-    const body = page.locator('body');
-    const bgColor = await body.evaluate((el) => window.getComputedStyle(el).backgroundColor);
-
-    // Body should have a background color
-    expect(bgColor).not.toBe('rgba(0, 0, 0, 0)');
-    expect(bgColor).not.toBe('transparent');
-  });
-
-  test('should have skip links or equivalent', async ({ page }) => {
-    // Check for skip link
-    const skipLink = page.locator('.skip-link, [href^="#"]').first();
-    await expect(skipLink).toBeVisible();
-  });
-
   test('should have proper list markup', async ({ page }) => {
     // Check that navigation uses proper list structure using data-testid
     const navLists = page.locator('nav ul, nav ol, [role="navigation"] ul');
@@ -174,4 +145,236 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+});
+
+test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
+  for (const state of A11Y_STATES) {
+    test(`axe-core WCAG 2.2 A/AA and computed contrast gate [${state.name}]`, async ({ page }) => {
+      await applyA11yState(page, state);
+
+      const results = await new AxeBuilder({ page }).withTags([...WCAG_22_TAGS]).analyze();
+
+      const violationDiagnostics: AxeViolationNodeDiagnostic[] = results.violations.flatMap(
+        (violation) =>
+          violation.nodes.map((node) => {
+            const rawSelector = node.target.map((part) => String(part)).join(' ');
+            return {
+              ruleId: violation.id,
+              impact: violation.impact ?? 'unknown',
+              wcagTags: violation.tags.filter((tag) => tag.startsWith('wcag')),
+              selector: rawSelector,
+              normalizedSelector: normalizeSelector(rawSelector),
+              failureSummary: (node.failureSummary ?? violation.help).replace(/\s+/g, ' ').trim(),
+            };
+          })
+      );
+
+      const unexpectedViolations = filterBaselineAxeViolations(state.name, violationDiagnostics);
+      expect(
+        unexpectedViolations,
+        formatAxeViolationDiagnostics(state.name, unexpectedViolations)
+      ).toEqual([]);
+
+      // WCAG 2.2 SC 1.4.3: verify axe-core color-contrast violations and evaluate
+      // computed foreground/background contrast for `incomplete` pseudo-element nodes.
+      const contrastRuleViolations = violationDiagnostics.filter(
+        (v) => v.ruleId === 'color-contrast'
+      );
+      expect(
+        contrastRuleViolations,
+        formatAxeViolationDiagnostics(state.name, contrastRuleViolations)
+      ).toEqual([]);
+
+      const incompleteContrastSelectors = (
+        results.incomplete.find((rule) => rule.id === 'color-contrast')?.nodes ?? []
+      )
+        .map((node) => String(node.target[0] ?? ''))
+        .filter((selector) => selector.length > 0);
+
+      const computedContrastFailures = await evaluateIncompleteContrast(
+        page,
+        incompleteContrastSelectors
+      );
+      const unexpectedContrastFailures = filterBaselineContrastFailures(
+        state.name,
+        computedContrastFailures
+      );
+
+      expect(
+        unexpectedContrastFailures,
+        formatContrastFailureDiagnostics(state.name, unexpectedContrastFailures)
+      ).toEqual([]);
+    });
+  }
+
+  for (const state of A11Y_STATES.filter(
+    (s) => s.name === 'cinema-sepia-desktop' || s.name === 'classic-sepia-desktop'
+  )) {
+    test(`skip link becomes visible on Tab focus and transfers focus to <main> [${state.name}]`, async ({
+      page,
+    }) => {
+      await applyA11yState(page, state);
+
+      const skipLink = page.locator('a.skip-link');
+      await expect(skipLink).toHaveCount(1);
+
+      // Focus the skip link via keyboard Tab
+      await page.keyboard.press('Tab');
+      await expect(skipLink).toBeFocused();
+
+      // Wait for CSS transform transition to place the skip link inside visible viewport bounds
+      await expect
+        .poll(
+          async () => {
+            const metrics = await skipLink.evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              const inViewport =
+                rect.width > 0 &&
+                rect.height > 0 &&
+                rect.top >= 0 &&
+                rect.left >= 0 &&
+                rect.bottom <= window.innerHeight &&
+                rect.right <= window.innerWidth;
+              return {
+                inViewport,
+                top: Math.round(rect.top),
+                left: Math.round(rect.left),
+                bottom: Math.round(rect.bottom),
+                right: Math.round(rect.right),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+                vw: window.innerWidth,
+                vh: window.innerHeight,
+              };
+            });
+            return metrics.inViewport ? 'in-viewport' : JSON.stringify(metrics);
+          },
+          {
+            message: `[WCAG 2.2 SC 2.4.1] Skip link (a.skip-link) must be inside visible viewport on Tab focus in state "${state.name}"`,
+            timeout: 5000,
+          }
+        )
+        .toBe('in-viewport');
+
+      // Activate skip link and verify focus moves to <main> landmark
+      await page.keyboard.press('Enter');
+      const activeTarget = await page.evaluate(() => {
+        const el = document.activeElement;
+        return {
+          tagName: el?.tagName.toLowerCase() ?? null,
+          id: el?.id ?? null,
+          role: el?.getAttribute('role') ?? null,
+        };
+      });
+
+      expect(
+        activeTarget.tagName === 'main' || activeTarget.role === 'main',
+        `[WCAG 2.2 SC 2.4.1] Activating a.skip-link in state "${state.name}" moved focus to <${activeTarget.tagName}#${activeTarget.id}> instead of <main>`
+      ).toBe(true);
+    });
+
+    test(`full keyboard Tab traversal keeps every focused stop inside viewport with no focus traps [${state.name}]`, async ({
+      page,
+    }) => {
+      await applyA11yState(page, state);
+
+      // Disable smooth scrolling and CSS transitions so bounding rects reflect settled focus position
+      await page.addStyleTag({
+        content:
+          'html, body, * { scroll-behavior: auto !important; transition-duration: 0s !important; }',
+      });
+
+      const visitedKeys = new Set<string>();
+      const offscreenStops: string[] = [];
+      let previousKey: string | null = null;
+      let focusTrapDiagnostic: string | null = null;
+      const safetyLimit = 200;
+
+      for (let step = 1; step <= safetyLimit; step++) {
+        await page.keyboard.press('Tab');
+
+        const stop = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body || el === document.documentElement) {
+            return null;
+          }
+
+          const rect = el.getBoundingClientRect();
+          const tag = el.tagName.toLowerCase();
+          const idPart = el.id ? `#${el.id}` : '';
+          const classPart =
+            typeof el.className === 'string' && el.className.trim().length > 0
+              ? `.${el.className.trim().split(/\s+/).join('.')}`
+              : '';
+          const hrefPart = el.getAttribute('href') ? `[href="${el.getAttribute('href')}"]` : '';
+          const labelPart = el.getAttribute('aria-label')
+            ? `[aria-label="${el.getAttribute('aria-label')}"]`
+            : '';
+          const selector = `${tag}${idPart}${classPart}${hrefPart}${labelPart}`;
+          const uniqueKey = `${selector}::${(el.textContent ?? '').trim().slice(0, 30)}`;
+
+          const inViewport =
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.bottom > 0 &&
+            rect.top < window.innerHeight &&
+            rect.right > 0 &&
+            rect.left < window.innerWidth;
+
+          return {
+            selector,
+            uniqueKey,
+            inViewport,
+            rect: {
+              top: Math.round(rect.top),
+              bottom: Math.round(rect.bottom),
+              left: Math.round(rect.left),
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+            },
+            viewport: {
+              width: window.innerWidth,
+              height: window.innerHeight,
+            },
+          };
+        });
+
+        // Focus exited document to browser chrome — traversal complete
+        if (!stop) {
+          break;
+        }
+
+        // Consecutive identical focus target indicates a keyboard focus trap (WCAG 2.2 SC 2.1.2 / 2.4.3)
+        if (stop.uniqueKey === previousKey) {
+          focusTrapDiagnostic = `[WCAG 2.2 SC 2.4.3] Keyboard focus trap detected at Tab step ${step} in state "${state.name}" on selector="${stop.selector}"`;
+          break;
+        }
+        previousKey = stop.uniqueKey;
+
+        // Cycled back to an already-visited element — full traversal complete
+        if (visitedKeys.has(stop.uniqueKey)) {
+          break;
+        }
+        visitedKeys.add(stop.uniqueKey);
+
+        if (!stop.inViewport) {
+          offscreenStops.push(
+            `  - [WCAG 2.2 SC 2.4.3] Tab step ${step} selector="${stop.selector}" rect=(top:${stop.rect.top}, bottom:${stop.rect.bottom}, left:${stop.rect.left}, right:${stop.rect.right}, ${stop.rect.width}x${stop.rect.height}) outside viewport ${stop.viewport.width}x${stop.viewport.height}`
+          );
+        }
+      }
+
+      expect(focusTrapDiagnostic).toBeNull();
+      expect(visitedKeys.size).toBeGreaterThan(0);
+      expect(
+        visitedKeys.size,
+        `[WCAG 2.2 SC 2.4.3] Tab traversal exceeded safety limit (${safetyLimit}) without cycling in state "${state.name}"`
+      ).toBeLessThan(safetyLimit);
+      expect(
+        offscreenStops,
+        `Off-screen keyboard Tab stops detected in state "${state.name}":\n${offscreenStops.join('\n')}`
+      ).toEqual([]);
+    });
+  }
 });

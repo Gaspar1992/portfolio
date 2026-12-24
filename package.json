@@ -50,9 +50,11 @@
   "devDependencies": {
     "@angular-eslint/eslint-plugin": "^22.8.0",
     "@angular-eslint/eslint-plugin-template": "^22.8.0",
+    "@angular-eslint/template-parser": "^22.8.0",
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.2",
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.10",
     "@html-eslint/eslint-plugin": "^0.69.0",
     "@html-eslint/parser": "^0.69.0",

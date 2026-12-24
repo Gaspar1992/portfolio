@@ -32,7 +32,11 @@
 }
 
 .cinema-stage-wrapper {
-  display: contents;
+  display: block;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 .cinema-screen-frame {
