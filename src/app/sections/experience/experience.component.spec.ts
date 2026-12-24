@@ -310,16 +310,36 @@ describe('ExperienceComponent', () => {
       profileService.profile.set(richExperienceProfile);
       fixture.detectChanges();
 
+      const normalizeAccessibleText = (value: string | null | undefined): string =>
+        (value ?? '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
       const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
       const toggleBtn = firstCard.querySelector(
         '[data-testid="experience-skills-toggle"]'
       ) as HTMLButtonElement;
+
+      const initialAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(initialAriaLabel).toBe('Show 16 more technologies for Front End Architect');
+      expect(normalizeAccessibleText(initialAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
 
       toggleBtn.click();
       fixture.detectChanges();
 
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
       expect(toggleBtn.textContent?.trim()).toBe('SHOW LESS');
+      const expandedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(expandedAriaLabel).toBe('Show less technologies for Front End Architect');
+      expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
+      expect(expandedAriaLabel).toContain('Front End Architect');
+      expect(normalizeAccessibleText(expandedAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
       expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(21);
 
       toggleBtn.click();
@@ -327,7 +347,136 @@ describe('ExperienceComponent', () => {
 
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
       expect(toggleBtn.textContent?.trim()).toBe('+16 MORE');
+      const collapsedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(collapsedAriaLabel).toBe('Show 16 more technologies for Front End Architect');
+      expect(normalizeAccessibleText(collapsedAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
       expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(5);
+    });
+
+    it('should preserve the Show less prefix when exp.title contains punctuation', () => {
+      const punctuatedTitle = 'Lead Front-End & UI Architect';
+      profileService.profile.set({
+        ...richExperienceProfile,
+        experience: [
+          {
+            ...richExperienceProfile.experience[0],
+            title: punctuatedTitle,
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      const toggleBtn = fixture.nativeElement.querySelector(
+        '[data-testid="experience-skills-toggle"]'
+      ) as HTMLButtonElement;
+
+      toggleBtn.click();
+      fixture.detectChanges();
+
+      const expandedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(expandedAriaLabel).toBe(`Show less technologies for ${punctuatedTitle}`);
+      expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
+      expect(expandedAriaLabel).toContain(punctuatedTitle);
+    });
+  });
+
+  describe('structured editorial narrative and architectural notes', () => {
+    const editorialProfile: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-editorial',
+          description: 'Raw LinkedIn line 1\nRaw LinkedIn line 2',
+          summary: 'Leading enterprise Angular platform architecture and AI workflows.',
+          highlights: [
+            'Designed modular Nx monorepo libraries for enterprise teams.',
+            'Standardized AI engineering workflows with custom skills and MCPs.',
+          ],
+          scope: 'Enterprise Angular platforms, Nx monorepos, and team mentoring.',
+          impact: 'Accelerated cross-team delivery consistency and reusable standards.',
+        },
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-fallback',
+          description: 'Fallback summary line\n- Fallback bullet 1\n- Fallback bullet 2',
+        },
+      ],
+    };
+
+    it('should prioritize editorial summary and highlights over raw description', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const summaryEl = cards[0].querySelector('[data-testid="experience-summary"]') as HTMLElement;
+      const bullets = Array.from(cards[0].querySelectorAll('.timeline-achievements li')).map((el) =>
+        (el as HTMLElement).textContent?.trim()
+      );
+
+      expect(summaryEl.textContent?.trim()).toBe(
+        'Leading enterprise Angular platform architecture and AI workflows.'
+      );
+      expect(bullets).toEqual([
+        'Designed modular Nx monorepo libraries for enterprise teams.',
+        'Standardized AI engineering workflows with custom skills and MCPs.',
+      ]);
+    });
+
+    it('should render accessible Director’s Cut collapsible notes and toggle Scope and Impact', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const notesBtn = cards[0].querySelector(
+        '[data-testid="experience-notes-toggle"]'
+      ) as HTMLButtonElement | null;
+      const notesPanel = cards[0].querySelector(
+        '[data-testid="experience-notes-panel"]'
+      ) as HTMLElement | null;
+
+      expect(notesBtn).toBeTruthy();
+      expect(notesPanel).toBeTruthy();
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
+      expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+
+      notesBtn?.click();
+      fixture.detectChanges();
+
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(false);
+      expect(cards[0].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
+        'Enterprise Angular platforms, Nx monorepos, and team mentoring.'
+      );
+      expect(cards[0].querySelector('[data-testid="experience-impact"]')?.textContent).toContain(
+        'Accelerated cross-team delivery consistency and reusable standards.'
+      );
+
+      notesBtn?.click();
+      fixture.detectChanges();
+
+      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('should fall back to getFirstParagraph and getAchievements and omit notes when editorial fields are absent', () => {
+      profileService.profile.set(editorialProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const summaryEl = cards[1].querySelector('[data-testid="experience-summary"]') as HTMLElement;
+      const bullets = Array.from(cards[1].querySelectorAll('.timeline-achievements li')).map((el) =>
+        (el as HTMLElement).textContent?.trim()
+      );
+      const notesToggle = cards[1].querySelector('[data-testid="experience-notes-toggle"]');
+
+      expect(summaryEl.textContent?.trim()).toBe('Fallback summary line');
+      expect(bullets).toEqual(['Fallback bullet 1', 'Fallback bullet 2']);
+      expect(notesToggle).toBeNull();
     });
   });
 });

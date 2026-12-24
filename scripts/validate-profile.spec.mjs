@@ -2,7 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_PROFILE_PATH, validateProfileFile } from './validate-profile.mjs';
+import {
+  DEFAULT_EDITORIAL_PATH,
+  DEFAULT_PROFILE_PATH,
+  validateMergedProfile,
+  validateProfileFile,
+} from './validate-profile.mjs';
 
 const tempDirs = [];
 
@@ -26,6 +31,17 @@ describe('validate-profile', () => {
     const profile = validateProfileFile(DEFAULT_PROFILE_PATH);
     expect(profile.fullName).toBe('Gaspar Rodríguez Valero');
     expect(profile._meta.endorsementsCalculatedAt).toBeDefined();
+  });
+
+  it('validates the merged synced + editorial profile with structured experience narratives', () => {
+    const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    expect(merged.experience).toHaveLength(6);
+    for (const exp of merged.experience) {
+      expect(exp.summary).toBeTruthy();
+      expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
+      expect(exp.scope).toBeTruthy();
+      expect(exp.impact).toBeTruthy();
+    }
   });
 
   it('fails when a required field is missing', () => {

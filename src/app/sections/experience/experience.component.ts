@@ -54,20 +54,66 @@ const INITIAL_VISIBLE_SKILLS = 5;
                     </time>
                   </header>
                   
-                  @if (exp.description; as desc) {
-                  <p class="timeline-description">
-                    {{ getFirstParagraph(desc) }}
-                  </p>
+                  @if (getSummary(exp); as summary) {
+                    <p class="timeline-description" data-testid="experience-summary">
+                      {{ summary }}
+                    </p>
+                  }
 
-                  @if (getAchievements(desc); as achievements) {
-                    @if (achievements.length > 0) {
+                  @if (getHighlights(exp); as highlights) {
+                    @if (highlights.length > 0) {
                       <ul class="timeline-achievements" role="list" aria-label="Key achievements">
-                        @for (achievement of achievements; track achievement) {
+                        @for (achievement of highlights; track achievement) {
                           <li>{{ achievement }}</li>
                         }
                       </ul>
                     }
                   }
+
+                  @if (hasArchitecturalNotes(exp)) {
+                    <div class="directors-cut" data-testid="experience-notes">
+                      <button
+                        type="button"
+                        class="directors-cut-toggle"
+                        [id]="'exp-notes-toggle-' + exp.id"
+                        [attr.aria-expanded]="isNotesExpanded(exp.id)"
+                        [attr.aria-controls]="'exp-notes-' + exp.id"
+                        (click)="toggleNotes(exp.id)"
+                        data-testid="experience-notes-toggle">
+                        <span>Director's Cut · Architectural Notes</span>
+                        <svg
+                          class="directors-cut-chevron"
+                          [class.expanded]="isNotesExpanded(exp.id)"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          aria-hidden="true">
+                          <path
+                            fill-rule="evenodd"
+                            clip-rule="evenodd"
+                            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" />
+                        </svg>
+                      </button>
+                      <div
+                        class="directors-cut-panel"
+                        [id]="'exp-notes-' + exp.id"
+                        role="region"
+                        [attr.aria-labelledby]="'exp-notes-toggle-' + exp.id"
+                        [hidden]="!isNotesExpanded(exp.id)"
+                        data-testid="experience-notes-panel">
+                        @if (exp.scope) {
+                          <p class="directors-cut-row" data-testid="experience-scope">
+                            <span class="directors-cut-label">Scope:</span>
+                            <span>{{ exp.scope }}</span>
+                          </p>
+                        }
+                        @if (exp.impact) {
+                          <p class="directors-cut-row" data-testid="experience-impact">
+                            <span class="directors-cut-label">Impact:</span>
+                            <span>{{ exp.impact }}</span>
+                          </p>
+                        }
+                      </div>
+                    </div>
                   }
 
                   @if (exp.skills.length > 0) {
@@ -88,7 +134,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                             [attr.aria-controls]="'exp-skills-' + exp.id"
                             [attr.aria-label]="
                               isExpanded(exp.id)
-                                ? 'Show fewer technologies for ' + exp.title
+                                ? 'Show less technologies for ' + exp.title
                                 : 'Show ' +
                                   getHiddenSkillsCount(exp) +
                                   ' more technologies for ' +
@@ -116,55 +162,14 @@ const INITIAL_VISIBLE_SKILLS = 5;
   `,
   styles: [
     `
-    /* ========== CARRETE DE PELÍCULA 35MM ========== */
-    .film-reel {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.5rem 1rem;
-      background: var(--color-black);
-      border: 2px solid var(--color-gold-dark);
-      border-block-end: 1px solid var(--color-black);
-      margin-block-end: -1px;
-      font-family: var(--font-display);
-      font-size: 0.65rem;
-      letter-spacing: 0.25em;
-      color: var(--color-gold-light);
-      text-transform: uppercase;
-    }
-
-    .reel-label {
-      opacity: 0.7;
-    }
-
-    .film-strip {
-      position: relative;
-      list-style: none;
-      margin: 0;
-      padding: 2rem 3.5rem;
-      background:
-        /* Perforaciones */
-        linear-gradient(to bottom, transparent 0, transparent 0.6rem, var(--color-cream) 0.6rem, var(--color-cream) 1.5rem, transparent 1.5rem, transparent 2.4rem) left / 1.5rem 2.4rem repeat-y,
-        linear-gradient(to bottom, transparent 0, transparent 0.6rem, var(--color-cream) 0.6rem, var(--color-cream) 1.5rem, transparent 1.5rem, transparent 2.4rem) right / 1.5rem 2.4rem repeat-y,
-        var(--color-black);
-      border-inline: 2px solid var(--color-gold-dark);
-      border-block-end: 2px solid var(--color-gold-dark);
-      box-shadow:
-        inset 2.2rem 0 0 rgba(255, 255, 255, 0.03),
-        inset -2.2rem 0 0 rgba(255, 255, 255, 0.03),
-        var(--shadow-lg);
-    }
-
     .timeline-list-item {
       margin-block-end: 1.5rem;
-
       &:last-child { margin-block-end: 0; }
     }
 
     .reel-frame {
       position: relative;
       transition: transform var(--transition-normal);
-
       &:hover { transform: scale(1.01); }
     }
 
@@ -179,17 +184,9 @@ const INITIAL_VISIBLE_SKILLS = 5;
     }
 
     @keyframes filmReveal {
-      0% {
-        opacity: 0;
-        transform: translateY(24px) scale(0.96);
-      }
-      40% {
-        opacity: 0.85;
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+      0% { opacity: 0; transform: translateY(24px) scale(0.96); }
+      40% { opacity: 0.85; }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .frame-slate {
@@ -197,12 +194,10 @@ const INITIAL_VISIBLE_SKILLS = 5;
       justify-content: space-between;
       align-items: center;
       padding: 0.35rem 0.8rem;
-      background: linear-gradient(135deg, var(--color-black) 50%, var(--color-cream) 50%);
-      background-size: 0.6rem 0.6rem;
+      background: linear-gradient(135deg, var(--color-black) 50%, var(--color-cream) 50%) 0 0 / 0.6rem 0.6rem;
       border: 2px solid var(--color-gold);
       border-block-end: none;
-      font-family: var(--font-display);
-      font-size: 0.7rem;
+      font: 0.7rem/1.2 var(--font-display);
       letter-spacing: 0.2em;
       color: var(--color-on-dark);
       text-shadow: 1px 1px 0 var(--color-black);
@@ -220,16 +215,14 @@ const INITIAL_VISIBLE_SKILLS = 5;
       border-block-start: none;
       background: var(--color-cream);
       padding: 1.5rem;
-      box-shadow:
-        inset 0 0 0 4px var(--color-cream-dark),
-        inset 0 0 0 5px var(--color-gold);
+      box-shadow: inset 0 0 0 4px var(--color-cream-dark), inset 0 0 0 5px var(--color-gold);
 
       &::before, &::after {
         content: '';
         position: absolute;
         inset-block-start: 50%;
         width: 0.7rem;
-        aspect-ratio: 1/1;
+        aspect-ratio: 1;
         background: var(--color-gold);
         border: 2px solid var(--color-black);
         transform: translateY(-50%) rotate(45deg);
@@ -246,17 +239,18 @@ const INITIAL_VISIBLE_SKILLS = 5;
       h3 { margin-block-end: 0.25rem; }
     }
 
-    .timeline-company {
+    .timeline-company, .timeline-date {
       display: block;
       font-family: var(--font-display);
+    }
+
+    .timeline-company {
       font-size: 0.9rem;
       color: var(--color-gold-text);
       letter-spacing: 0.1em;
     }
 
     .timeline-date {
-      display: block;
-      font-family: var(--font-display);
       font-size: 0.8rem;
       color: var(--color-bronze);
       margin-block-start: 0.25rem;
@@ -265,7 +259,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
     .timeline-achievements {
       list-style: none;
       margin-block: 1rem;
-      padding-inline-start: 0;
+      padding: 0;
 
       li {
         position: relative;
@@ -284,51 +278,26 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
     .timeline-tags {
       list-style: none;
-      margin: 0;
-      margin-block-start: 1rem;
+      margin: 1rem 0 0;
       padding: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
     }
 
-    .tag-deco--toggle {
-      cursor: pointer;
-      background: var(--color-black);
-      color: var(--color-gold-light);
-      border-color: var(--color-gold);
-
-      &:hover {
-        background: var(--color-gold);
-        color: var(--color-black);
-      }
-    }
-
     @container section-container (max-width: 720px) {
-      .film-strip {
-        padding: 1.5rem 2.2rem;
-        background-size: 1rem 1.8rem, 1rem 1.8rem, auto;
-      }
       .frame-card {
         padding: 1rem;
         &::before, &::after { display: none; }
       }
-      .reel-label { font-size: 0.55rem; }
     }
 
-    /* Reduce motion: sin escalado ni reveal animado */
     @media (prefers-reduced-motion: reduce) {
-      .reel-frame,
-      .reel-frame:hover,
-      .reel-frame.is-visible,
-      .tag-deco--toggle,
-      .tag-deco--toggle:hover {
+      .reel-frame, .reel-frame:hover {
         transform: none;
         transition: none;
         animation: none;
         opacity: 1;
-        clip-path: none;
-        filter: none;
       }
     }
     `,
@@ -338,6 +307,7 @@ export class ExperienceComponent {
   profile = inject(ProfileService).profile;
 
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
+  readonly expandedNotes = signal<ReadonlySet<string>>(new Set());
 
   isExpanded(expId: string): boolean {
     return this.expandedExperiences().has(expId);
@@ -353,6 +323,39 @@ export class ExperienceComponent {
       }
       return next;
     });
+  }
+
+  isNotesExpanded(expId: string): boolean {
+    return this.expandedNotes().has(expId);
+  }
+
+  toggleNotes(expId: string): void {
+    this.expandedNotes.update((current) => {
+      const next = new Set(current);
+      if (next.has(expId)) {
+        next.delete(expId);
+      } else {
+        next.add(expId);
+      }
+      return next;
+    });
+  }
+
+  hasArchitecturalNotes(exp: ProfileExperience): boolean {
+    return Boolean(exp.scope?.trim() || exp.impact?.trim());
+  }
+
+  getSummary(exp: ProfileExperience): string {
+    const curated = exp.summary?.trim();
+    if (curated) return curated;
+    return exp.description ? this.getFirstParagraph(exp.description) : '';
+  }
+
+  getHighlights(exp: ProfileExperience): string[] {
+    if (Array.isArray(exp.highlights)) {
+      return exp.highlights;
+    }
+    return exp.description ? this.getAchievements(exp.description) : [];
   }
 
   getSortedSkills(skills: readonly string[]): string[] {

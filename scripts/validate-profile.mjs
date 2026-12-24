@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -26,17 +27,44 @@ export const DEFAULT_PROFILE_PATH = join(
   'profile.synced.json'
 );
 
+export const DEFAULT_EDITORIAL_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.editorial.json'
+);
+
 export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
   return parseLinkedInProfile(parsed);
 }
 
+export function validateMergedProfile(
+  syncedPath = DEFAULT_PROFILE_PATH,
+  editorialPath = DEFAULT_EDITORIAL_PATH
+) {
+  const synced = JSON.parse(readFileSync(syncedPath, 'utf8'));
+  const editorial = JSON.parse(readFileSync(editorialPath, 'utf8'));
+  return parseLinkedInProfile(mergeProfileData(synced, editorial));
+}
+
 export function main(args = process.argv.slice(2)) {
-  const targetPath = args[0] ? resolve(args[0]) : DEFAULT_PROFILE_PATH;
-  const profile = validateProfileFile(targetPath);
-  console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
-  return profile;
+  if (args[0]) {
+    const targetPath = resolve(args[0]);
+    const profile = validateProfileFile(targetPath);
+    console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
+    return profile;
+  }
+
+  validateProfileFile(DEFAULT_PROFILE_PATH);
+  const mergedProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+  console.log(
+    `Profile schema validation passed (synced + merged editorial): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
+  );
+  return mergedProfile;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
