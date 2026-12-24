@@ -276,6 +276,58 @@
       "endDate": null,
       "url": "https://github.com/Gaspar1992/angular-helpers",
       "images": []
+    },
+    {
+      "id": "proj-005",
+      "name": "Angular & Nx Platform",
+      "featured": true,
+      "badge": "Enterprise Architecture",
+      "category": "Enterprise · Architecture Case Study",
+      "description": "Multi-application Angular platform built on an Nx monorepo with enforced domain boundaries, shared UI libraries, and affected-only CI/CD pipelines.",
+      "narrative": {
+        "challenge": "Scaling multiple enterprise Angular applications across autonomous feature teams without duplicating UI primitives, leaking domain logic, or slowing down CI/CD pipelines.",
+        "architecture": "An Nx monorepo organized by strict domain, feature, UI, and data-access library boundaries, combining standalone Angular architecture, shared design-system packages, and affected-only build and test pipelines.",
+        "impact": "Establishes clear ownership boundaries, accelerates cross-team reuse of UI and state primitives, and keeps builds, lint rules, and architectural constraints consistent across teams."
+      },
+      "preview": {
+        "src": "images/projects/angular-nx-platform-architecture.svg",
+        "alt": "Angular and Nx Platform Architecture Diagram showing Host Applications, Nx Domain and Feature Libraries, and Shared UI and Core Design System",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Enterprise Architecture Case Study",
+      "associatedWith": "Private Enterprise Platform",
+      "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
+      "startDate": "2025-06-01",
+      "endDate": null,
+      "url": null,
+      "images": []
+    },
+    {
+      "id": "proj-006",
+      "name": "AI Systems & MCPs",
+      "featured": true,
+      "badge": "AI Engineering",
+      "category": "AI Workflows · Agentic Systems",
+      "description": "AI-assisted frontend engineering workflows combining reusable domain skills, Model Context Protocol (MCP) tool servers, and specialized subagents.",
+      "narrative": {
+        "challenge": "Integrating AI coding assistants into complex enterprise Angular codebases without losing architectural consistency, type safety, or repeatable review standards.",
+        "architecture": "A structured agentic workflow layer pairing versioned engineering skills, Model Context Protocol (MCP) integrations for repository and design context, and focused subagents for planning, implementation, and verification.",
+        "impact": "Standardizes repeatable engineering tasks—including scaffolding, accessibility audits, and refactoring—while keeping human architectural review and automated test gates in control."
+      },
+      "preview": {
+        "src": "images/projects/ai-systems-mcps-architecture.svg",
+        "alt": "AI Systems and MCPs Architecture Diagram showing Custom Engineering Skills, Model Context Protocol Servers, and Specialized Verification Subagents",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Engineering Workflow Case Study",
+      "associatedWith": "Applied AI Systems",
+      "technologies": ["AI Workflows", "MCPs", "Subagents", "Custom Skills"],
+      "startDate": "2025-01-01",
+      "endDate": null,
+      "url": null,
+      "images": []
     }
   ]
 }

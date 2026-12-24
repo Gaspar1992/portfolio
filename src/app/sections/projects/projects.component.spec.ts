@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, ProfileService, ViewModeService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
@@ -44,6 +44,12 @@ describe('ProjectsComponent', () => {
         technologies: ['Angular', 'Node.js', 'MongoDB', 'Stripe'],
         startDate: '2023-01-01',
         endDate: '2023-06-30',
+        preview: {
+          src: 'images/projects/angular-helpers-architecture.svg',
+          alt: 'E-commerce Architecture Diagram',
+          width: 480,
+          height: 540,
+        },
       },
       {
         id: 'proj2',
@@ -53,6 +59,27 @@ describe('ProjectsComponent', () => {
         technologies: ['React', 'Firebase', 'TypeScript'],
         startDate: '2022-06-01',
         endDate: null,
+      },
+      {
+        id: 'proj3',
+        name: 'AI Systems Workflow',
+        description: 'Agentic engineering workflows with MCPs and subagents.',
+        url: null,
+        associatedWith: 'Applied AI Systems',
+        ctaLabel: 'Workflow Case Study',
+        technologies: ['AI Workflows', 'MCPs', 'Subagents'],
+        startDate: '2021-06-01',
+        endDate: null,
+      },
+      {
+        id: 'arch1',
+        name: 'Retro University Game',
+        featured: false,
+        description: 'University retro game developed in Assembly language.',
+        url: 'https://www.youtube.com/watch?v=123',
+        technologies: ['Assembly', 'Machine Language', 'CPCTelera', 'ExtraTech'],
+        startDate: '2017-01-01',
+        endDate: '2018-01-01',
       },
     ],
     languages: [],
@@ -90,28 +117,83 @@ describe('ProjectsComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display project cards', () => {
+  it('should render featured project tabs and display one active tabpanel at a time', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const projectCards = fixture.nativeElement.querySelectorAll('.project-card');
-    expect(projectCards.length).toBe(2);
+    const tablist = fixture.nativeElement.querySelector('[role="tablist"]');
+    expect(tablist).toBeTruthy();
+
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    expect(tabs.length).toBe(3);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('aria-controls')).toBe('project-panel-proj1');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[2].getAttribute('aria-selected')).toBe('false');
+
+    const projectCards = fixture.nativeElement.querySelectorAll('[role="tabpanel"].project-card');
+    expect(projectCards.length).toBe(1);
+    expect(projectCards[0].getAttribute('aria-labelledby')).toBe('project-tab-proj1');
+    expect(projectCards[0].querySelector('h3').textContent).toContain('E-commerce Platform');
   });
 
-  it('should display project name as heading', () => {
+  it('should switch active project panel on tab click', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const headings = fixture.nativeElement.querySelectorAll('h3');
-    expect(headings[0].textContent).toContain('E-commerce Platform');
-    expect(headings[1].textContent).toContain('Task Management App');
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
+    fixture.detectChanges();
+
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    const activeHeading = fixture.nativeElement.querySelector('.project-card h3');
+    expect(activeHeading.textContent).toContain('Task Management App');
+  });
+
+  it('should support ArrowRight, ArrowLeft, Home, and End keyboard navigation on tabs', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const tabs: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="tab"]')
+    );
+
+    const dispatchKey = (el: HTMLElement, key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      const stopSpy = vi.spyOn(event, 'stopPropagation');
+      el.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(true);
+      expect(stopSpy).toHaveBeenCalled();
+    };
+
+    dispatchKey(tabs[0], 'ArrowRight');
+    expect(component.activeTabIndex()).toBe(1);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+
+    dispatchKey(tabs[1], 'End');
+    expect(component.activeTabIndex()).toBe(2);
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+
+    dispatchKey(tabs[2], 'ArrowRight');
+    expect(component.activeTabIndex()).toBe(0);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+
+    dispatchKey(tabs[0], 'ArrowLeft');
+    expect(component.activeTabIndex()).toBe(2);
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+
+    dispatchKey(tabs[2], 'Home');
+    expect(component.activeTabIndex()).toBe(0);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
   });
 
   it('should display project date range in header without duplicating technologies', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const firstCard = fixture.nativeElement.querySelectorAll('.project-card')[0];
+    const firstCard = fixture.nativeElement.querySelector('.project-card');
     const projectType = firstCard.querySelector('.project-type');
     expect(projectType.textContent).toContain('2023');
     expect(projectType.textContent).not.toContain('Angular');
@@ -120,14 +202,15 @@ describe('ProjectsComponent', () => {
   it('should sort projects newest first by startDate', () => {
     const unsortedProfile = {
       ...mockProfile,
-      projects: [mockProfile.projects[1], mockProfile.projects[0]],
+      projects: [mockProfile.projects[2], mockProfile.projects[1], mockProfile.projects[0]],
     };
     profileService.profile.set(unsortedProfile);
     fixture.detectChanges();
 
-    const headings = fixture.nativeElement.querySelectorAll('h3');
-    expect(headings[0].textContent).toContain('E-commerce Platform');
-    expect(headings[1].textContent).toContain('Task Management App');
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    expect(tabs[0].textContent).toContain('01 · E-commerce Platform');
+    expect(tabs[1].textContent).toContain('02 · Task Management App');
+    expect(tabs[2].textContent).toContain('03 · AI Systems Workflow');
   });
 
   it('should render platform-specific sr-only context for project links without aria-label override', () => {
@@ -144,17 +227,22 @@ describe('ProjectsComponent', () => {
     });
     fixture.detectChanges();
 
-    const links = fixture.nativeElement.querySelectorAll('.project-links a');
-    expect(links[0].getAttribute('aria-label')).toBeNull();
-    expect(links[0].textContent.trim()).toBe('Watch on YouTube: Retro Game');
-    expect(links[0].querySelector('.sr-only')?.textContent).toBe(': Retro Game');
+    const ytLink = fixture.nativeElement.querySelector('.project-links a');
+    expect(ytLink.getAttribute('aria-label')).toBeNull();
+    expect(ytLink.textContent.trim()).toBe('Watch on YouTube: Retro Game');
+    expect(ytLink.querySelector('.sr-only')?.textContent).toBe(': Retro Game');
 
-    expect(links[1].getAttribute('aria-label')).toBeNull();
-    expect(links[1].textContent.trim()).toBe('Explore on GitHub: E-commerce Platform');
-    expect(links[1].querySelector('.sr-only')?.textContent).toBe(': E-commerce Platform');
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
+    fixture.detectChanges();
+
+    const ghLink = fixture.nativeElement.querySelector('.project-links a');
+    expect(ghLink.getAttribute('aria-label')).toBeNull();
+    expect(ghLink.textContent.trim()).toBe('Explore on GitHub: E-commerce Platform');
+    expect(ghLink.querySelector('.sr-only')?.textContent).toBe(': E-commerce Platform');
   });
 
-  it('should display view project link when URL is available', () => {
+  it('should display view project link when URL is available and omit when null', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
@@ -162,15 +250,12 @@ describe('ProjectsComponent', () => {
     expect(projectLinks.length).toBe(1);
     expect(projectLinks[0].getAttribute('href')).toBe('https://github.com/johndoe/ecommerce');
     expect(projectLinks[0].getAttribute('target')).toBe('_blank');
-  });
 
-  it('should not display link when project URL is null', () => {
-    profileService.profile.set(mockProfile);
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
     fixture.detectChanges();
 
-    const cards = fixture.nativeElement.querySelectorAll('.project-card');
-    const secondCardLinks = cards[1].querySelectorAll('.project-links');
-    expect(secondCardLinks.length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.project-links').length).toBe(0);
   });
 
   it('should display project tags with technologies', () => {
@@ -199,30 +284,94 @@ describe('ProjectsComponent', () => {
     expect(section.getAttribute('id')).toBe('projects');
   });
 
-  it('should render playbill production number and platform label', () => {
+  it('should render playbill production number and platform label for active tab', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const cards = fixture.nativeElement.querySelectorAll('.project-card');
-    expect(cards[0].querySelector('.playbill-number').textContent).toContain('PROD. 01');
-    expect(cards[0].querySelector('.playbill-platform').textContent).toContain('GITHUB');
-    expect(cards[1].querySelector('.playbill-number').textContent).toContain('PROD. 02');
-    expect(cards[1].querySelector('.playbill-platform').textContent).toContain('ARCHIVE');
+    let card = fixture.nativeElement.querySelector('.project-card');
+    expect(card.querySelector('.playbill-number').textContent).toContain('PROD. 01');
+    expect(card.querySelector('.playbill-platform').textContent).toContain('GITHUB');
+
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
+    fixture.detectChanges();
+
+    card = fixture.nativeElement.querySelector('.project-card');
+    expect(card.querySelector('.playbill-number').textContent).toContain('PROD. 02');
+    expect(card.querySelector('.playbill-platform').textContent).toContain('ARCHIVE');
   });
 
-  it('should render semantic ul > li > article and ul.project-tags without role="listitem"', () => {
+  it('should open and close native dialog lightbox with showModal and restore focus', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const list = fixture.nativeElement.querySelector('ul[data-testid="projects-grid"]');
-    expect(list).toBeTruthy();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox"]'
+    );
+    const showModalSpy = vi.fn(() => {
+      dialog.setAttribute('open', '');
+    });
+    const closeSpy = vi.fn(() => {
+      dialog.removeAttribute('open');
+    });
+    dialog.showModal = showModalSpy;
+    dialog.close = closeSpy;
 
-    const articles = list.querySelectorAll(':scope > li > article[data-testid="project-card"]');
-    expect(articles.length).toBe(2);
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="inspect-diagram-btn"]'
+    );
+    const focusSpy = vi.spyOn(trigger, 'focus');
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(component.isLightboxOpen()).toBe(true);
+    expect(showModalSpy).toHaveBeenCalledTimes(1);
+    const modalImg: HTMLImageElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox-image"]'
+    );
+    expect(modalImg).toBeTruthy();
+    expect(modalImg?.getAttribute('alt')).toBe('E-commerce Architecture Diagram');
+
+    const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox-close"]'
+    );
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(component.isLightboxOpen()).toBe(false);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(focusSpy).toHaveBeenCalled();
+  });
+
+  it('should keep archive collapsed by default and display date, description, and up to 3 technologies when expanded', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const archiveToggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="projects-archive-toggle"]'
+    );
+    expect(archiveToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="projects-archive-panel"]')
+    ).toBeNull();
+
+    archiveToggle.click();
+    fixture.detectChanges();
+
+    expect(archiveToggle.getAttribute('aria-expanded')).toBe('true');
+    const archiveCard = fixture.nativeElement.querySelector('[data-testid="archive-project-card"]');
+    expect(archiveCard).toBeTruthy();
+    expect(archiveCard.querySelector('[data-testid="archive-project-date"]').textContent).toContain(
+      '2017'
+    );
+    expect(
+      archiveCard.querySelector('[data-testid="archive-project-description"]').textContent
+    ).toContain('University retro game');
+
+    const archiveTags = archiveCard.querySelectorAll('[data-testid="archive-project-tags"] li');
+    expect(archiveTags.length).toBe(3);
     expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
-
-    const tagsLists = fixture.nativeElement.querySelectorAll('ul.project-tags');
-    expect(tagsLists.length).toBe(2);
   });
 
   it('should switch project preview src between Sepia and Film Noir themes', () => {
