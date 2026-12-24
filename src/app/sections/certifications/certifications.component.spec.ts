@@ -164,7 +164,7 @@ describe('CertificationsComponent', () => {
     expect(section.getAttribute('id')).toBe('certifications');
   });
 
-  it('should split certifications into 4 featured and an archive when more than 4 exist', () => {
+  it('should split certifications into 4 featured and lazily mount archived credentials on toggle', () => {
     const sixCerts = Array.from({ length: 6 }, (_, i) => ({
       ...mockProfile.certifications[0],
       id: `cert-${i + 1}`,
@@ -176,12 +176,26 @@ describe('CertificationsComponent', () => {
     const featured = fixture.nativeElement.querySelectorAll(
       '[data-testid="certifications-list"] .cert-item'
     );
-    const archive = fixture.nativeElement.querySelector('[data-testid="certifications-archive"]');
-    const archivedItems = archive.querySelectorAll('.cert-item');
+    const archive = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-archive"]'
+    ) as HTMLDetailsElement;
 
     expect(featured.length).toBe(4);
     expect(archive).toBeTruthy();
-    expect(archive.querySelector('summary').textContent).toContain('2 Additional Credentials');
-    expect(archivedItems.length).toBe(2);
+    expect(archive.querySelector('summary')?.textContent).toContain('2 Additional Credentials');
+    // Archived cards stay unmounted while <details> is closed
+    expect(archive.querySelectorAll('.cert-item').length).toBe(0);
+
+    // Opening <details> mounts all archived cards
+    archive.open = true;
+    archive.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+    expect(archive.querySelectorAll('.cert-item').length).toBe(2);
+
+    // Closing <details> unmounts archived cards again
+    archive.open = false;
+    archive.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+    expect(archive.querySelectorAll('.cert-item').length).toBe(0);
   });
 });

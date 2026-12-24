@@ -11,11 +11,14 @@ export interface Section {
 export class KeyboardNavigationService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly observedSectionIds = new Set<string>();
+  private readonly observedSections = new Map<string, Element>();
   private arrowTimerId: ReturnType<typeof setTimeout> | null = null;
   private tabFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private scrollRafId: number | null = null;
+  private initialHashRafId: number | null = null;
+  private pendingNavSectionId: string | null = null;
+  private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
 
   private readonly sections: Section[] = [
     { id: 'hero', label: 'Home' },
@@ -36,6 +39,7 @@ export class KeyboardNavigationService {
     this.setupKeyboardNavigation();
     this.setupScrollObserver();
     this.setupKeyboardIndicator();
+    this.setupHashNavigation();
   }
 
   private setupKeyboardNavigation(): void {
@@ -120,17 +124,9 @@ export class KeyboardNavigationService {
 
     this.observeAvailableSections(observer);
 
-    if (this.observedSectionIds.size >= this.sections.length) {
-      this.destroyRef.onDestroy(() => observer.disconnect());
-      return;
-    }
-
     const mutationObserver = new MutationObserver(() => {
       this.observeAvailableSections(observer);
-
-      if (this.observedSectionIds.size >= this.sections.length) {
-        mutationObserver.disconnect();
-      }
+      this.realignPendingNavigation();
     });
 
     mutationObserver.observe(this.document.body, {
@@ -141,22 +137,38 @@ export class KeyboardNavigationService {
     this.destroyRef.onDestroy(() => {
       observer.disconnect();
       mutationObserver.disconnect();
+      this.observedSections.clear();
+      if (this.pendingNavTimerId !== null) {
+        clearTimeout(this.pendingNavTimerId);
+        this.pendingNavTimerId = null;
+      }
+      this.pendingNavSectionId = null;
     });
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
     this.sections.forEach((section) => {
-      if (this.observedSectionIds.has(section.id)) {
+      const element = this.document.getElementById(section.id);
+      const previousElement = this.observedSections.get(section.id);
+
+      if (!element) {
+        if (previousElement) {
+          observer.unobserve(previousElement);
+          this.observedSections.delete(section.id);
+        }
         return;
       }
 
-      const element = this.document.getElementById(section.id);
-      if (!element) {
+      if (previousElement === element) {
         return;
+      }
+
+      if (previousElement) {
+        observer.unobserve(previousElement);
       }
 
       observer.observe(element);
-      this.observedSectionIds.add(section.id);
+      this.observedSections.set(section.id, element);
     });
   }
 
@@ -226,6 +238,37 @@ export class KeyboardNavigationService {
     }
   }
 
+  private setupHashNavigation(): void {
+    if (typeof window === 'undefined') return;
+
+    const navigateToCurrentHash = () => {
+      const hash = window.location?.hash?.replace(/^#/, '');
+      if (!hash) return;
+
+      const index = this.sections.findIndex((section) => section.id === hash);
+      if (index !== -1) {
+        this.navigateToSection(index, 'instant');
+      }
+    };
+
+    if (window.location?.hash) {
+      this.initialHashRafId = requestAnimationFrame(() => {
+        this.initialHashRafId = null;
+        navigateToCurrentHash();
+      });
+    }
+
+    window.addEventListener('hashchange', navigateToCurrentHash);
+
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('hashchange', navigateToCurrentHash);
+      if (this.initialHashRafId !== null) {
+        cancelAnimationFrame(this.initialHashRafId);
+        this.initialHashRafId = null;
+      }
+    });
+  }
+
   navigateToNext(): void {
     const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sections.length - 1);
     this.navigateToSection(nextIndex);
@@ -236,29 +279,46 @@ export class KeyboardNavigationService {
     this.navigateToSection(prevIndex);
   }
 
-  navigateToSection(index: number): void {
+  navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
     if (index < 0 || index >= this.sections.length) return;
 
     this.currentSectionIndex.set(index);
     const section = this.sections[index];
-    const element = this.document.getElementById(section.id);
+    this.pendingNavSectionId = section.id;
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+    }
+    this.pendingNavTimerId = setTimeout(() => {
+      this.pendingNavSectionId = null;
+      this.pendingNavTimerId = null;
+    }, 1000);
 
-    if (element) {
-      const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-      if (
-        cinemaViewport?.contains(element) &&
-        typeof getComputedStyle === 'function' &&
-        getComputedStyle(cinemaViewport).display !== 'contents' &&
-        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
-      ) {
-        const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
-        const viewportRect = cinemaViewport.getBoundingClientRect();
-        const slideRect = slide.getBoundingClientRect();
-        const targetScrollTop = cinemaViewport.scrollTop + (slideRect.top - viewportRect.top);
-        cinemaViewport.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-      } else {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+    this.scrollToSectionElement(section.id, behavior);
+  }
+
+  private realignPendingNavigation(): void {
+    if (!this.pendingNavSectionId) return;
+    this.scrollToSectionElement(this.pendingNavSectionId, 'instant');
+  }
+
+  private scrollToSectionElement(sectionId: string, behavior: ScrollBehavior): void {
+    const element = this.document.getElementById(sectionId);
+    if (!element) return;
+
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (
+      cinemaViewport?.contains(element) &&
+      typeof getComputedStyle === 'function' &&
+      getComputedStyle(cinemaViewport).display !== 'contents' &&
+      cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+    ) {
+      const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
+      const viewportRect = cinemaViewport.getBoundingClientRect();
+      const slideRect = slide.getBoundingClientRect();
+      const targetScrollTop = cinemaViewport.scrollTop + (slideRect.top - viewportRect.top);
+      cinemaViewport.scrollTo({ top: targetScrollTop, behavior });
+    } else {
+      element.scrollIntoView({ behavior, block: 'start' });
     }
   }
 

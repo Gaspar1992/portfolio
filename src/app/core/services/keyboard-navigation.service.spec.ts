@@ -282,4 +282,70 @@ describe('KeyboardNavigationService', () => {
       capture: true,
     });
   });
+
+  it('should re-observe section element when a placeholder is replaced by a hydrated section', () => {
+    TestBed.resetTestingModule();
+
+    const observe = vi.fn();
+    const unobserve = vi.fn();
+    const mutationCallbacks: MutationCallback[] = [];
+
+    class TrackingIntersectionObserver {
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal('IntersectionObserver', TrackingIntersectionObserver);
+
+    class TrackingMutationObserver {
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const placeholderEl = document.createElement('section');
+    placeholderEl.id = 'about';
+    const hydratedEl = document.createElement('section');
+    hydratedEl.id = 'about';
+
+    let currentAboutEl: HTMLElement = placeholderEl;
+    vi.spyOn(document, 'getElementById').mockImplementation((id) =>
+      id === 'about' ? currentAboutEl : null
+    );
+
+    TestBed.configureTestingModule({});
+    TestBed.inject(KeyboardNavigationService);
+
+    expect(observe).toHaveBeenCalledWith(placeholderEl);
+
+    // Simulate @defer swapping placeholder for hydrated section element
+    currentAboutEl = hydratedEl;
+    expect(mutationCallbacks.length).toBeGreaterThan(0);
+    mutationCallbacks[0]([], {} as MutationObserver);
+
+    expect(unobserve).toHaveBeenCalledWith(placeholderEl);
+    expect(observe).toHaveBeenCalledWith(hydratedEl);
+  });
+
+  it('should navigate immediately to section on hashchange', () => {
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(null);
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, hash: '#projects' },
+    });
+
+    triggerEvent('hashchange', new Event('hashchange'));
+
+    expect(service.currentSectionIndex()).toBe(5);
+    expect(document.getElementById).toHaveBeenCalledWith('projects');
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+  });
 });
