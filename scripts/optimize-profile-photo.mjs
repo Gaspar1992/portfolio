@@ -64,59 +64,70 @@ async function optimizeImage() {
   );
   console.log('🔄 Generando versiones optimizadas...\n');
 
-  const results = [];
-
-  // Generar versiones en diferentes tamaños
-  for (const [name, config] of Object.entries(CONFIG.sizes)) {
-    try {
-      // JPEG optimizado
-      const jpegBuffer = await sharp(inputBuffer)
-        .resize(config.width, config.height, {
+  // Generar versiones en diferentes tamaños en paralelo reutilizando cada pipeline redimensionado
+  const sizeResults = await Promise.all(
+    Object.entries(CONFIG.sizes).map(async ([name, config]) => {
+      try {
+        const resized = sharp(inputBuffer).resize(config.width, config.height, {
           fit: 'cover',
           position: 'center',
-        })
-        .jpeg({
-          quality: config.quality,
-          progressive: true,
-          mozjpeg: true,
-        })
-        .toBuffer();
+        });
 
-      const jpegPath = `${CONFIG.outputBase}-${name}.jpg`;
-      await writeFile(jpegPath, jpegBuffer);
+        const jpegPath = `${CONFIG.outputBase}-${name}.jpg`;
+        const webpPath = `${CONFIG.outputBase}-${name}.webp`;
 
-      // WebP (más ligero)
-      const webpBuffer = await sharp(inputBuffer)
-        .resize(config.width, config.height, {
-          fit: 'cover',
-          position: 'center',
-        })
-        .webp({
-          quality: config.quality,
-          effort: 6,
-        })
-        .toBuffer();
+        const [jpegBuffer, webpBuffer] = await Promise.all([
+          // JPEG optimizado
+          resized
+            .clone()
+            .jpeg({
+              quality: config.quality,
+              progressive: true,
+              mozjpeg: true,
+            })
+            .toBuffer()
+            .then(async (buffer) => {
+              await writeFile(jpegPath, buffer);
+              return buffer;
+            }),
+          // WebP (más ligero)
+          resized
+            .clone()
+            .webp({
+              quality: config.quality,
+              effort: 6,
+            })
+            .toBuffer()
+            .then(async (buffer) => {
+              await writeFile(webpPath, buffer);
+              return buffer;
+            }),
+        ]);
 
-      const webpPath = `${CONFIG.outputBase}-${name}.webp`;
-      await writeFile(webpPath, webpBuffer);
+        const jpegSize = Math.round(jpegBuffer.length / 1024);
+        const webpSize = Math.round(webpBuffer.length / 1024);
+        const savings = jpegSize > 0 ? Math.round((1 - webpSize / jpegSize) * 100) : 0;
 
-      const jpegSize = Math.round(jpegBuffer.length / 1024);
-      const webpSize = Math.round(webpBuffer.length / 1024);
-      const savings = Math.round((1 - webpSize / jpegSize) * 100);
+        return {
+          name,
+          dimensions: `${config.width}x${config.height}`,
+          jpeg: { path: jpegPath, size: jpegSize },
+          webp: { path: webpPath, size: webpSize },
+          savings,
+        };
+      } catch (error) {
+        console.error(`❌ Error generando ${name}:`, error.message);
+        return null;
+      }
+    })
+  );
 
-      results.push({
-        name,
-        dimensions: `${config.width}x${config.height}`,
-        jpeg: { path: jpegPath, size: jpegSize },
-        webp: { path: webpPath, size: webpSize },
-        savings,
-      });
-
-      console.log(`✅ ${name}: ${config.width}x${config.height}`);
-      console.log(`   JPEG: ${jpegSize}KB | WebP: ${webpSize}KB (${savings}% más ligero)`);
-    } catch (error) {
-      console.error(`❌ Error generando ${name}:`, error.message);
-    }
+  const results = sizeResults.filter(Boolean);
+  for (const result of results) {
+    console.log(`✅ ${result.name}: ${result.dimensions}`);
+    console.log(
+      `   JPEG: ${result.jpeg.size}KB | WebP: ${result.webp.size}KB (${result.savings}% más ligero)`
+    );
   }
 
   // Generar un JSON con la información de las imágenes

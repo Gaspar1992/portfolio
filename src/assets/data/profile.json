@@ -16,8 +16,8 @@
   "profilePictureUrl": "profile-photo-medium.webp",
   "location": {
     "city": "Alicante",
-    "country": "Valencian Community",
-    "countryCode": null
+    "country": "Spain",
+    "countryCode": "ES"
   },
   "summary": "Frontend Engineer specialized in Angular architecture and design patterns. I build scalable systems with clean, maintainable code. Currently expanding into Full-Stack and Software Architecture.",
   "industry": "Strategic Management Services",
