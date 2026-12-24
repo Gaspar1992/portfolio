@@ -392,18 +392,42 @@ export class ProjectsComponent {
     return index.toString().padStart(2, '0');
   }
 
+  private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
+  private static readonly YOUTUBE_HOSTS = new Set([
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+    'youtu.be',
+  ]);
+
+  private getPlatformHost(url: string | null | undefined): 'github' | 'youtube' | null {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return null;
+      }
+      const hostname = parsed.hostname.toLowerCase();
+      if (ProjectsComponent.GITHUB_HOSTS.has(hostname)) return 'github';
+      if (ProjectsComponent.YOUTUBE_HOSTS.has(hostname)) return 'youtube';
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   getProjectPlatform(project: Project): string {
-    const url = project.url ?? '';
-    if (url.includes('github.com')) return 'GITHUB';
-    if (url.includes('youtube.com') || url.includes('youtu.be')) return 'YOUTUBE';
+    const host = this.getPlatformHost(project.url);
+    if (host === 'github') return 'GITHUB';
+    if (host === 'youtube') return 'YOUTUBE';
     return 'ARCHIVE';
   }
 
   getProjectCtaLabel(project: Project): string {
     if (project.ctaLabel) return project.ctaLabel;
-    const url = project.url ?? '';
-    if (url.includes('github.com')) return 'Explore on GitHub';
-    if (url.includes('youtube.com') || url.includes('youtu.be')) return 'Watch on YouTube';
+    const host = this.getPlatformHost(project.url);
+    if (host === 'github') return 'Explore on GitHub';
+    if (host === 'youtube') return 'Watch on YouTube';
     return 'View Project';
   }
 
@@ -413,11 +437,11 @@ export class ProjectsComponent {
   }
 
   getProjectAriaLabel(project: Project): string {
-    const url = project.url ?? '';
-    if (url.includes('github.com')) {
+    const host = this.getPlatformHost(project.url);
+    if (host === 'github') {
       return `View project ${project.name} on GitHub`;
     }
-    if (url.includes('youtube.com') || url.includes('youtu.be')) {
+    if (host === 'youtube') {
       return `Watch project ${project.name} on YouTube`;
     }
     return `View project ${project.name} in a new tab`;

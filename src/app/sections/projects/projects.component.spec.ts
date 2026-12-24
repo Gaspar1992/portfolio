@@ -351,4 +351,74 @@ describe('ProjectsComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="projects-archive-panel"]')
     ).toBeTruthy();
   });
+
+  it('should not misclassify spoofed URLs containing github.com or youtube.com substrings', () => {
+    const spoofedGithubPath = {
+      ...mockProfile.projects[0],
+      url: 'https://evil.example/github.com/repo',
+    };
+    const spoofedGithubHost = {
+      ...mockProfile.projects[0],
+      url: 'https://github.com.evil.example/repo',
+    };
+    const spoofedYoutubePath = {
+      ...mockProfile.projects[0],
+      url: 'https://evil.example/youtube.com/watch?v=1',
+    };
+    const spoofedYoutubeHost = {
+      ...mockProfile.projects[0],
+      url: 'https://youtube.com.evil.example/watch?v=1',
+    };
+    const nonHttpUrl = {
+      ...mockProfile.projects[0],
+      url: 'javascript://github.com/%0aalert(1)',
+    };
+    const invalidUrl = {
+      ...mockProfile.projects[0],
+      url: 'not a valid url github.com',
+    };
+
+    for (const project of [
+      spoofedGithubPath,
+      spoofedGithubHost,
+      spoofedYoutubePath,
+      spoofedYoutubeHost,
+      nonHttpUrl,
+      invalidUrl,
+    ]) {
+      expect(component.getProjectPlatform(project)).toBe('ARCHIVE');
+      expect(component.getProjectCtaLabel(project)).toBe('View Project');
+      expect(component.getProjectAriaLabel(project)).toBe(
+        `View project ${project.name} in a new tab`
+      );
+    }
+  });
+
+  it('should classify valid GitHub and YouTube URLs by exact hostname', () => {
+    const githubUrls = [
+      'https://github.com/Gaspar1992/angular-helpers',
+      'https://www.github.com/Gaspar1992/angular-helpers',
+    ];
+    for (const url of githubUrls) {
+      const project = { ...mockProfile.projects[0], url };
+      expect(component.getProjectPlatform(project)).toBe('GITHUB');
+      expect(component.getProjectCtaLabel(project)).toBe('Explore on GitHub');
+      expect(component.getProjectAriaLabel(project)).toBe(`View project ${project.name} on GitHub`);
+    }
+
+    const youtubeUrls = [
+      'https://youtube.com/watch?v=123',
+      'https://www.youtube.com/watch?v=123',
+      'https://m.youtube.com/watch?v=123',
+      'https://youtu.be/123',
+    ];
+    for (const url of youtubeUrls) {
+      const project = { ...mockProfile.projects[0], url };
+      expect(component.getProjectPlatform(project)).toBe('YOUTUBE');
+      expect(component.getProjectCtaLabel(project)).toBe('Watch on YouTube');
+      expect(component.getProjectAriaLabel(project)).toBe(
+        `Watch project ${project.name} on YouTube`
+      );
+    }
+  });
 });
