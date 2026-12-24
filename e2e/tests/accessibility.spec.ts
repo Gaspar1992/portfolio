@@ -430,4 +430,183 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(theEndSlide).toHaveAttribute('inert', '');
     await expect(indicator).toContainText('CONTACT');
   });
+
+  for (const state of A11Y_STATES.filter(
+    (s) => s.name === 'cinema-sepia-desktop' || s.name === 'cinema-noir-desktop'
+  )) {
+    test(`cinema reel header preserves diamond contrast and wraps cleanly at 200% text size [${state.name}]`, async ({
+      page,
+    }) => {
+      await applyA11yState(page, state);
+
+      const header = page.locator('.cinema-screen-header');
+      await expect(header).toBeVisible();
+
+      // WCAG 2.2 SC 1.4.11: verify inactive .chapter-diamond borders achieve >= 3:1 contrast against #14110e
+      const diamondAudit = await page.evaluate(() => {
+        interface Rgba {
+          r: number;
+          g: number;
+          b: number;
+          a: number;
+        }
+
+        function parseRgba(color: string): Rgba | null {
+          const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+          if (!match) return null;
+          return {
+            r: Number(match[1]),
+            g: Number(match[2]),
+            b: Number(match[3]),
+            a: match[4] === undefined ? 1 : Number(match[4]),
+          };
+        }
+
+        function composite(fg: Rgba, bg: Rgba): Rgba {
+          const alpha = fg.a;
+          return {
+            r: Math.round(fg.r * alpha + bg.r * (1 - alpha)),
+            g: Math.round(fg.g * alpha + bg.g * (1 - alpha)),
+            b: Math.round(fg.b * alpha + bg.b * (1 - alpha)),
+            a: 1,
+          };
+        }
+
+        function relativeLuminance(color: Rgba): number {
+          const toLinear = (channel: number) => {
+            const normalized = channel / 255;
+            return normalized <= 0.04045
+              ? normalized / 12.92
+              : ((normalized + 0.055) / 1.055) ** 2.4;
+          };
+          return (
+            0.2126 * toLinear(color.r) + 0.7152 * toLinear(color.g) + 0.0722 * toLinear(color.b)
+          );
+        }
+
+        function contrastRatio(c1: Rgba, c2: Rgba): number {
+          const l1 = relativeLuminance(c1);
+          const l2 = relativeLuminance(c2);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }
+
+        const headerEl = document.querySelector('.cinema-screen-header');
+        const bg = headerEl ? parseRgba(window.getComputedStyle(headerEl).backgroundColor) : null;
+        const inactiveDiamonds = Array.from(
+          document.querySelectorAll('.screen-chapter-btn:not(.active) .chapter-diamond')
+        );
+
+        const ratios = inactiveDiamonds.map((el) => {
+          const style = window.getComputedStyle(el);
+          const borderRaw = parseRgba(style.borderTopColor);
+          const opacity = Number.parseFloat(style.opacity || '1');
+          if (!bg || !borderRaw) {
+            return { ratio: 0, borderColor: style.borderTopColor, opacity };
+          }
+          const effectiveBorder = composite({ ...borderRaw, a: borderRaw.a * opacity }, bg);
+          return {
+            ratio: Number(contrastRatio(effectiveBorder, bg).toFixed(2)),
+            borderColor: style.borderTopColor,
+            opacity,
+          };
+        });
+
+        return {
+          background: bg ? `rgb(${bg.r}, ${bg.g}, ${bg.b})` : null,
+          count: inactiveDiamonds.length,
+          ratios,
+        };
+      });
+
+      expect(diamondAudit.background).toBe('rgb(20, 17, 14)');
+      expect(diamondAudit.count).toBeGreaterThanOrEqual(7);
+      for (const entry of diamondAudit.ratios) {
+        expect(
+          entry.ratio,
+          `[WCAG 2.2 SC 1.4.11] Inactive .chapter-diamond contrast ${entry.ratio}:1 is below 3:1 (border=${entry.borderColor}, opacity=${entry.opacity}, bg=${diamondAudit.background})`
+        ).toBeGreaterThanOrEqual(3);
+      }
+
+      // WCAG 2.2 SC 1.4.4: verify zero overlap and zero horizontal overflow at 200% root font size
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+
+      for (const width of [state.viewport.width, 1024]) {
+        await page.setViewportSize({ width, height: state.viewport.height });
+
+        const layoutAudit = await page.evaluate(() => {
+          const headerEl = document.querySelector('.cinema-screen-header') as HTMLElement | null;
+          const indicator = headerEl?.querySelector('.screen-indicator') as HTMLElement | null;
+          const chapters = headerEl?.querySelector('.screen-chapters') as HTMLElement | null;
+          const hint = headerEl?.querySelector('.screen-hint') as HTMLElement | null;
+
+          if (!headerEl || !indicator || !chapters || !hint) {
+            return null;
+          }
+
+          const toBox = (el: HTMLElement) => {
+            const r = el.getBoundingClientRect();
+            return {
+              left: r.left,
+              right: r.right,
+              top: r.top,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            };
+          };
+
+          const overlaps = (a: ReturnType<typeof toBox>, b: ReturnType<typeof toBox>): boolean => {
+            const epsilon = 0.5;
+            return (
+              a.left < b.right - epsilon &&
+              a.right > b.left + epsilon &&
+              a.top < b.bottom - epsilon &&
+              a.bottom > b.top + epsilon
+            );
+          };
+
+          const headerBox = toBox(headerEl);
+          const indicatorBox = toBox(indicator);
+          const chaptersBox = toBox(chapters);
+          const hintBox = toBox(hint);
+
+          const pairs: Array<[string, ReturnType<typeof toBox>, string, ReturnType<typeof toBox>]> =
+            [
+              ['.screen-indicator', indicatorBox, '.screen-chapters', chaptersBox],
+              ['.screen-indicator', indicatorBox, '.screen-hint', hintBox],
+              ['.screen-chapters', chaptersBox, '.screen-hint', hintBox],
+            ];
+
+          const overlappingPairs = pairs
+            .filter(([, a, , b]) => overlaps(a, b))
+            .map(([nameA, , nameB]) => `${nameA} overlaps ${nameB}`);
+
+          return {
+            scrollWidth: headerEl.scrollWidth,
+            clientWidth: headerEl.clientWidth,
+            headerBox,
+            indicatorBox,
+            chaptersBox,
+            hintBox,
+            overlappingPairs,
+          };
+        });
+
+        expect(layoutAudit).not.toBeNull();
+        if (!layoutAudit) {
+          throw new Error(`.cinema-screen-header layout audit returned null at ${width}px`);
+        }
+        expect(
+          layoutAudit.scrollWidth,
+          `[WCAG 2.2 SC 1.4.4] .cinema-screen-header overflowed horizontally at ${width}px (scrollWidth=${layoutAudit.scrollWidth}, clientWidth=${layoutAudit.clientWidth})`
+        ).toBeLessThanOrEqual(layoutAudit.clientWidth);
+        expect(
+          layoutAudit.overlappingPairs,
+          `[WCAG 2.2 SC 1.4.4] .cinema-screen-header children overlapped at ${width}px: ${layoutAudit.overlappingPairs.join(', ')}`
+        ).toEqual([]);
+      }
+    });
+  }
 });
