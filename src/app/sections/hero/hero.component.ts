@@ -350,8 +350,8 @@ export class HeroComponent implements AfterViewInit {
     const p = this.profile();
     if (!p) return '';
     if (p.locationDisplay?.trim()) return p.locationDisplay.trim();
-    const parts = [p.location?.city, p.location?.country].filter(
-      (part): part is string => Boolean(part?.trim())
+    const parts = [p.location?.city, p.location?.country].filter((part): part is string =>
+      Boolean(part?.trim())
     );
     return parts.join(', ');
   });
