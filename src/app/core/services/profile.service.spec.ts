@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type LinkedInProfile, ProfileService } from './profile.service';
+import {
+  formatProfileLocation,
+  type LinkedInProfile,
+  mergeProfileWithEditorial,
+  ProfileService,
+} from './profile.service';
 
 describe('ProfileService', () => {
   let service: ProfileService;
@@ -117,5 +122,60 @@ describe('ProfileService', () => {
     service.profile.set(mockProfile);
     const data = await service.loadProfile();
     expect(data).toEqual(mockProfile);
+  });
+
+  it('should merge editorial layer over raw profile.json by default', () => {
+    const profile = service.profile();
+    expect(profile?.headline).toBe('Front End Architect · Angular & AI Systems');
+    expect(profile?.valueProposition).toBe(
+      'Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.'
+    );
+    expect(profile?.locationDisplay).toBe('Alicante, Spain · Remote');
+    expect(profile?.featuredSkills).toEqual([
+      'Architectural Design',
+      'Angular',
+      'TypeScript',
+      'Nx monorepo',
+      'Design Patterns',
+      'AI',
+    ]);
+  });
+
+  it('should preserve editorial overrides even when raw profile fields change', () => {
+    const overwrittenRaw: LinkedInProfile = {
+      ...mockProfile,
+      headline: 'Frontend Engineer',
+      summary: 'Old LinkedIn bio',
+      location: { city: 'Alicante', country: 'Valencian Community', countryCode: null },
+      skills: [
+        { name: 'Front-End Development', expert: true },
+        { name: 'HTML', expert: true },
+      ],
+    };
+
+    const merged = mergeProfileWithEditorial(overwrittenRaw, {
+      headline: 'Front End Architect · Angular & AI Systems',
+      valueProposition: 'Architecting Angular platforms and AI workflows.',
+      locationDisplay: 'Alicante, Spain · Remote',
+      summary: 'Senior Front End Architect biography.',
+      featuredSkills: ['Architectural Design', 'Angular', 'TypeScript'],
+    });
+
+    expect(merged.headline).toBe('Front End Architect · Angular & AI Systems');
+    expect(merged.valueProposition).toBe('Architecting Angular platforms and AI workflows.');
+    expect(merged.locationDisplay).toBe('Alicante, Spain · Remote');
+    expect(merged.summary).toBe('Senior Front End Architect biography.');
+    expect(merged.featuredSkills).toEqual(['Architectural Design', 'Angular', 'TypeScript']);
+  });
+
+  it('should format profile location preferring locationDisplay with city/country fallback', () => {
+    expect(formatProfileLocation(mockProfile)).toBe('Madrid, Spain');
+    expect(
+      formatProfileLocation({
+        ...mockProfile,
+        locationDisplay: 'Alicante, Spain · Remote',
+      })
+    ).toBe('Alicante, Spain · Remote');
+    expect(formatProfileLocation(null)).toBe('');
   });
 });

@@ -48,6 +48,32 @@
       color: var(--surface-inverse);
     }
 
+    &.hero-btn-primary {
+      background: var(--accent-gold);
+      border-color: var(--accent-gold);
+      color: var(--surface-inverse);
+
+      &:hover,
+      &:focus-visible {
+        color: var(--ink-primary);
+      }
+    }
+
+    &.hero-btn-secondary {
+      background: rgba(24, 24, 31, 0.92);
+      color: var(--ink-primary);
+      border-color: var(--accent-gold);
+
+      &::before {
+        background: var(--accent-gold);
+      }
+
+      &:hover,
+      &:focus-visible {
+        color: var(--surface-inverse);
+      }
+    }
+
     &.btn-dark {
       background: var(--surface-subtle);
       color: var(--ink-primary);
@@ -58,6 +84,15 @@
         background: var(--accent-gold);
         color: var(--surface-inverse);
       }
+    }
+  }
+
+  app-hero .hero-tertiary-link {
+    color: var(--ink-secondary);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ink-primary);
     }
   }
 

@@ -1,5 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProfileService } from '@core';
+import { ProfileService, type ProfileSkill } from '@core';
+
+const GENERIC_SKILL_EXCLUSIONS = new Set([
+  'front-end development',
+  'front-end engineering',
+  'html',
+  'css',
+  'cascading style sheets (css)',
+]);
 @Component({
   selector: 'app-about',
   template: `
@@ -191,7 +199,36 @@ export class AboutComponent {
     return parts.slice(1).filter((p) => p.trim() !== '');
   });
 
-  readonly topSkills = computed(() => (this.profile()?.skills || []).slice(0, 6));
+  readonly topSkills = computed<ProfileSkill[]>(() => {
+    const profile = this.profile();
+    if (!profile) return [];
+
+    const rawSkills = profile.skills || [];
+    const skillLookup = new Map(rawSkills.map((skill) => [skill.name.trim().toLowerCase(), skill]));
+
+    const featured = (profile.featuredSkills || []).map((name) => name.trim()).filter(Boolean);
+
+    if (featured.length > 0) {
+      const seen = new Set<string>();
+      const curated: ProfileSkill[] = [];
+      for (const name of featured) {
+        const key = name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const existing = skillLookup.get(key);
+        curated.push(existing ? { ...existing, name } : { name, expert: true });
+        if (curated.length === 6) break;
+      }
+      if (curated.length > 0) {
+        return curated;
+      }
+    }
+
+    const filtered = rawSkills.filter(
+      (skill) => !GENERIC_SKILL_EXCLUSIONS.has(skill.name.trim().toLowerCase())
+    );
+    return (filtered.length > 0 ? filtered : rawSkills).slice(0, 6);
+  });
 
   getInitials(fullName: string | undefined): string {
     if (!fullName) return '';

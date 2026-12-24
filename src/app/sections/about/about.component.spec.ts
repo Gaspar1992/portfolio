@@ -143,4 +143,75 @@ describe('AboutComponent', () => {
     expect(summary).toBeTruthy();
     expect(summary.textContent).toContain('Single concise bio paragraph.');
   });
+
+  it('should render curated featuredSkills when provided', () => {
+    const curatedProfile: LinkedInProfile = {
+      ...mockProfile,
+      skills: [
+        { name: 'Front-End Development', expert: true },
+        { name: 'HTML', expert: true },
+        { name: 'Angular', expert: true },
+        { name: 'TypeScript', expert: true },
+        { name: 'Architectural Design', expert: true },
+        { name: 'Nx monorepo', expert: true },
+        { name: 'Design Patterns', expert: true },
+        { name: 'AI', expert: true },
+      ],
+      featuredSkills: [
+        'Architectural Design',
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Design Patterns',
+        'AI',
+      ],
+    };
+    profileService.profile.set(curatedProfile);
+    fixture.detectChanges();
+
+    const tags = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="about-skill-tag"]'
+      ) as NodeListOf<HTMLElement>
+    ).map((el) => el.textContent?.trim());
+
+    expect(tags).toEqual([
+      'Architectural Design',
+      'Angular',
+      'TypeScript',
+      'Nx monorepo',
+      'Design Patterns',
+      'AI',
+    ]);
+  });
+
+  it('should filter generic skills when featuredSkills is empty', () => {
+    const rawLinkedInProfile: LinkedInProfile = {
+      ...mockProfile,
+      featuredSkills: [],
+      skills: [
+        { name: 'JavaScript', expert: true },
+        { name: 'Front-End Development', expert: true },
+        { name: 'TypeScript', expert: true },
+        { name: 'Front-end Engineering', expert: true },
+        { name: 'HTML', expert: true },
+        { name: 'CSS', expert: true },
+        { name: 'Angular', expert: true },
+        { name: 'Nx monorepo', expert: true },
+        { name: 'Architectural Design', expert: true },
+        { name: 'AI', expert: true },
+      ],
+    };
+    profileService.profile.set(rawLinkedInProfile);
+
+    const topSkillNames = component.getTopSkills().map((skill) => skill.name);
+    expect(topSkillNames).toEqual([
+      'JavaScript',
+      'TypeScript',
+      'Angular',
+      'Nx monorepo',
+      'Architectural Design',
+      'AI',
+    ]);
+  });
 });

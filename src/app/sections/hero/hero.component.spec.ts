@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent } from './hero.component';
 
 describe('HeroComponent', () => {
@@ -103,14 +103,57 @@ describe('HeroComponent', () => {
     expect(section.getAttribute('role')).toBeNull();
   });
 
-  it('should render experience and contact action buttons', () => {
+  it('should render primary and tertiary action controls including View Projects', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('.hero-actions button');
-    expect(buttons.length).toBe(2);
-    expect(buttons[0].textContent).toContain('View Experience');
-    expect(buttons[1].textContent).toContain('Get In Touch');
+    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const projectsButton = fixture.nativeElement.querySelector(
+      '[data-testid="hero-projects-link"]'
+    );
+    const experienceButton = fixture.nativeElement.querySelector(
+      '[data-testid="hero-experience-link"]'
+    );
+    const contactButton = fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]');
+
+    expect(cvLink?.textContent).toContain('Get The Reel (CV)');
+    expect(projectsButton?.textContent).toContain('View Projects');
+    expect(experienceButton?.textContent).toContain('View Experience');
+    expect(contactButton?.textContent).toContain('Get In Touch');
+  });
+
+  it('should navigate to projects section when View Projects is clicked', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const navigateSpy = vi.spyOn(keyboardNav, 'navigateToSection');
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const projectsButton = fixture.nativeElement.querySelector(
+      '[data-testid="hero-projects-link"]'
+    ) as HTMLButtonElement;
+    projectsButton.click();
+
+    const projectsIndex = keyboardNav.getAllSections().findIndex((s) => s.id === 'projects');
+    expect(navigateSpy).toHaveBeenCalledWith(projectsIndex);
+  });
+
+  it('should display value proposition and normalized locationDisplay when provided', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      headline: 'Front End Architect · Angular & AI Systems',
+      valueProposition:
+        'Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.',
+      locationDisplay: 'Alicante, Spain · Remote',
+    });
+    fixture.detectChanges();
+
+    const headline = fixture.nativeElement.querySelector('[data-testid="hero-headline"]');
+    const valueProp = fixture.nativeElement.querySelector('[data-testid="hero-value-proposition"]');
+    const location = fixture.nativeElement.querySelector('[data-testid="hero-location"]');
+
+    expect(headline.textContent).toContain('Front End Architect · Angular & AI Systems');
+    expect(valueProp.textContent).toContain('Designing scalable Angular platforms');
+    expect(location.textContent).toContain('Alicante, Spain · Remote');
   });
 
   it('should handle null profile gracefully', () => {

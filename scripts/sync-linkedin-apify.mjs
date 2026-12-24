@@ -2,7 +2,8 @@
 
 /**
  * Syncs LinkedIn public profile data via Apify into src/assets/data/profile.json.
- * Preserves local curated fields (profilePictureUrl, email, contactInfo, interests, skill.expert)
+ * Preserves local curated fields (profilePictureUrl, email, contactInfo, interests, skill.expert),
+ * leaves src/assets/data/profile-editorial.json untouched (overlaid at runtime by ProfileService),
  * and skips writing if no meaningful profile fields changed.
  *
  * Usage:
@@ -11,7 +12,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -153,7 +154,7 @@ function normalizeLanguages(rawList, fallback) {
   }));
 }
 
-function mapApifyProfile(raw, existing) {
+export function mapApifyProfile(raw, existing) {
   const firstName = raw.firstName ?? existing.firstName;
   const lastName = raw.lastName ?? existing.lastName;
   const fullName = raw.fullName ?? (`${firstName} ${lastName}`.trim() || existing.fullName);
@@ -247,7 +248,12 @@ async function main() {
   console.log(`Updated ${PROFILE_PATH} successfully.`);
 }
 
-main().catch((err) => {
-  console.error('LinkedIn sync failed:', err.message);
-  process.exit(1);
-});
+const isDirectExecution =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectExecution) {
+  main().catch((err) => {
+    console.error('LinkedIn sync failed:', err.message);
+    process.exit(1);
+  });
+}

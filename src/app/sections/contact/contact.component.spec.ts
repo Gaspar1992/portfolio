@@ -185,4 +185,18 @@ describe('ContactComponent', () => {
     expect(copyBtn).toBeTruthy();
     expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
   });
+
+  it('should display editorial headline and normalized locationDisplay in footer when present', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      headline: 'Front End Architect · Angular & AI Systems',
+      locationDisplay: 'Alicante, Spain · Remote',
+    });
+    fixture.detectChanges();
+
+    const tagline = fixture.nativeElement.querySelector('.footer-tagline');
+    const footerLocation = fixture.nativeElement.querySelector('[data-testid="footer-location"]');
+    expect(tagline.textContent).toContain('Front End Architect · Angular & AI Systems');
+    expect(footerLocation.textContent).toContain('Alicante, Spain · Remote');
+  });
 });

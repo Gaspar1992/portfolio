@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ProfileService, UpperCasePipe } from '@core';
+import { formatProfileLocation, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
   selector: 'app-contact',
@@ -109,11 +109,10 @@ import { ProfileService, UpperCasePipe } from '@core';
 
           <div class="footer-year" aria-label="Footer information">
             <span>Est. {{ careerStartYear() }}</span>
-            <span class="footer-divider" aria-hidden="true">|</span>
-            <span
-              >{{ profile()?.location?.city }},
-              {{ profile()?.location?.country }}</span
-            >
+            @if (locationDisplay(); as locationText) {
+              <span class="footer-divider" aria-hidden="true">|</span>
+              <span data-testid="footer-location">{{ locationText }}</span>
+            }
           </div>
         </div>
 
@@ -246,6 +245,9 @@ import { ProfileService, UpperCasePipe } from '@core';
       }
 
       .footer-year {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
         font-family: var(--font-display);
         font-size: 0.8rem;
         letter-spacing: 0.15em;
@@ -285,6 +287,7 @@ import { ProfileService, UpperCasePipe } from '@core';
 export class ContactComponent {
   profile = inject(ProfileService).profile;
   readonly copied = signal(false);
+  readonly locationDisplay = computed(() => formatProfileLocation(this.profile()));
 
   async copyEmail(email: string): Promise<void> {
     if (!email) return;
