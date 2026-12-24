@@ -65,6 +65,13 @@ describe('KeyboardNavigationService', () => {
   let mediaQueryMatches: boolean;
   let mediaQueryListeners: ((e: MediaQueryListEvent) => void)[];
   let removeMediaQueryListenerSpy: ReturnType<typeof vi.fn>;
+  let mockStorage: Record<string, string>;
+  let fakeLocalStorage: {
+    getItem: ReturnType<typeof vi.fn>;
+    setItem: ReturnType<typeof vi.fn>;
+    removeItem: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
+  };
 
   const triggerEvent = (name: string, event: Event | unknown) => {
     listeners[name]?.forEach((fn) => {
@@ -109,9 +116,24 @@ describe('KeyboardNavigationService', () => {
 
     TestBed.configureTestingModule({});
 
+    mockStorage = {};
+    fakeLocalStorage = {
+      getItem: vi.fn((key: string) => mockStorage[key] ?? null),
+      setItem: vi.fn((key: string, value: string) => {
+        mockStorage[key] = value;
+      }),
+      removeItem: vi.fn((key: string) => {
+        delete mockStorage[key];
+      }),
+      clear: vi.fn(() => {
+        mockStorage = {};
+      }),
+    };
+
     listeners = {};
     vi.stubGlobal('window', {
       ...window,
+      localStorage: fakeLocalStorage,
       addEventListener: vi.fn((event: string, handler: (e: Event | unknown) => void) => {
         listeners[event] = listeners[event] || [];
         listeners[event].push(handler);
@@ -646,6 +668,161 @@ describe('KeyboardNavigationService', () => {
     expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
       block: 'start',
+    });
+  });
+
+  describe('single-character shortcuts opt-out', () => {
+    it('should default singleCharShortcutsEnabled to true and persist toggles to localStorage', () => {
+      expect(service.singleCharShortcutsEnabled()).toBe(true);
+
+      service.toggleSingleCharShortcuts();
+      expect(service.singleCharShortcutsEnabled()).toBe(false);
+      expect(fakeLocalStorage.setItem).toHaveBeenCalledWith(
+        'portfolio_single_char_shortcuts_enabled',
+        'false'
+      );
+      expect(mockStorage['portfolio_single_char_shortcuts_enabled']).toBe('false');
+
+      service.toggleSingleCharShortcuts();
+      expect(service.singleCharShortcutsEnabled()).toBe(true);
+      expect(fakeLocalStorage.setItem).toHaveBeenCalledWith(
+        'portfolio_single_char_shortcuts_enabled',
+        'true'
+      );
+      expect(mockStorage['portfolio_single_char_shortcuts_enabled']).toBe('true');
+    });
+
+    it('should restore disabled state from localStorage on initialization', () => {
+      TestBed.resetTestingModule();
+      mockStorage['portfolio_single_char_shortcuts_enabled'] = 'false';
+
+      TestBed.configureTestingModule({});
+      const restoredService = TestBed.inject(KeyboardNavigationService);
+
+      expect(restoredService.singleCharShortcutsEnabled()).toBe(false);
+    });
+
+    it('should handle ?, 1-8, c, t, and p when single-character shortcuts are enabled', () => {
+      const mockElement = { scrollIntoView: vi.fn() };
+      vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+      const toggleModeSpy = vi.spyOn(viewModeService, 'toggleMode');
+      const toggleThemeSpy = vi.spyOn(viewModeService, 'toggleTheme');
+      const toggleEffectsSpy = vi.spyOn(viewModeService, 'toggleEffects');
+
+      const numPrevent = vi.fn();
+      triggerEvent('keydown', { key: '4', target: document.body, preventDefault: numPrevent });
+      expect(numPrevent).toHaveBeenCalled();
+      expect(service.currentSectionIndex()).toBe(3);
+
+      const cPrevent = vi.fn();
+      triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: cPrevent });
+      expect(cPrevent).toHaveBeenCalled();
+      expect(toggleModeSpy).toHaveBeenCalledTimes(1);
+
+      const tPrevent = vi.fn();
+      triggerEvent('keydown', { key: 't', target: document.body, preventDefault: tPrevent });
+      expect(tPrevent).toHaveBeenCalled();
+      expect(toggleThemeSpy).toHaveBeenCalledTimes(1);
+
+      const pPrevent = vi.fn();
+      triggerEvent('keydown', { key: 'p', target: document.body, preventDefault: pPrevent });
+      expect(pPrevent).toHaveBeenCalled();
+      expect(toggleEffectsSpy).toHaveBeenCalledTimes(1);
+
+      const qPrevent = vi.fn();
+      triggerEvent('keydown', { key: '?', target: document.body, preventDefault: qPrevent });
+      expect(qPrevent).toHaveBeenCalled();
+      expect(service.isKeyboardPanelOpen()).toBe(true);
+    });
+
+    it('should ignore ?, 1-8, c, t, and p without preventDefault when disabled', () => {
+      service.setSingleCharShortcutsEnabled(false);
+      service.currentSectionIndex.set(0);
+      service.isKeyboardPanelOpen.set(false);
+
+      const toggleModeSpy = vi.spyOn(viewModeService, 'toggleMode');
+      const toggleThemeSpy = vi.spyOn(viewModeService, 'toggleTheme');
+      const toggleEffectsSpy = vi.spyOn(viewModeService, 'toggleEffects');
+
+      const keys = ['?', '1', '2', '3', '4', '5', '6', '7', '8', 'c', 'C', 't', 'T', 'p', 'P'];
+      for (const key of keys) {
+        const preventDefault = vi.fn();
+        triggerEvent('keydown', {
+          key,
+          target: document.body,
+          preventDefault,
+        });
+        expect(preventDefault).not.toHaveBeenCalled();
+      }
+
+      expect(service.currentSectionIndex()).toBe(0);
+      expect(service.isKeyboardPanelOpen()).toBe(false);
+      expect(toggleModeSpy).not.toHaveBeenCalled();
+      expect(toggleThemeSpy).not.toHaveBeenCalled();
+      expect(toggleEffectsSpy).not.toHaveBeenCalled();
+    });
+
+    it('should keep Tab, ArrowUp, ArrowDown, Home, and End working when single-character shortcuts are disabled', () => {
+      service.setSingleCharShortcutsEnabled(false);
+      service.currentSectionIndex.set(0);
+      const mockElement = { scrollIntoView: vi.fn(), contains: () => false };
+      vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+      const downPrevent = vi.fn();
+      triggerEvent('keydown', {
+        key: 'ArrowDown',
+        target: document.body,
+        preventDefault: downPrevent,
+      });
+      expect(downPrevent).toHaveBeenCalled();
+      expect(service.currentSectionIndex()).toBe(1);
+
+      const upPrevent = vi.fn();
+      triggerEvent('keydown', { key: 'ArrowUp', target: document.body, preventDefault: upPrevent });
+      expect(upPrevent).toHaveBeenCalled();
+      expect(service.currentSectionIndex()).toBe(0);
+
+      const endPrevent = vi.fn();
+      triggerEvent('keydown', { key: 'End', target: document.body, preventDefault: endPrevent });
+      expect(endPrevent).toHaveBeenCalled();
+      expect(service.currentSectionIndex()).toBe(7);
+
+      const homePrevent = vi.fn();
+      triggerEvent('keydown', { key: 'Home', target: document.body, preventDefault: homePrevent });
+      expect(homePrevent).toHaveBeenCalled();
+      expect(service.currentSectionIndex()).toBe(0);
+
+      vi.useFakeTimers();
+      triggerEvent('keydown', { key: 'Tab', target: document.body, preventDefault: vi.fn() });
+      expect(service.isNavigatingWithKeyboard()).toBe(true);
+      vi.runAllTimers();
+      vi.useRealTimers();
+    });
+
+    it('should fall back cleanly to in-memory signal state when localStorage throws', () => {
+      TestBed.resetTestingModule();
+      const throwingStorage = {
+        getItem: vi.fn(() => {
+          throw new Error('SecurityError');
+        }),
+        setItem: vi.fn(() => {
+          throw new Error('QuotaExceededError');
+        }),
+      };
+
+      vi.stubGlobal('window', {
+        ...window,
+        localStorage: throwingStorage,
+      });
+
+      TestBed.configureTestingModule({});
+      const fallbackService = TestBed.inject(KeyboardNavigationService);
+
+      expect(fallbackService.singleCharShortcutsEnabled()).toBe(true);
+      expect(() => fallbackService.setSingleCharShortcutsEnabled(false)).not.toThrow();
+      expect(fallbackService.singleCharShortcutsEnabled()).toBe(false);
+      expect(() => fallbackService.toggleSingleCharShortcuts()).not.toThrow();
+      expect(fallbackService.singleCharShortcutsEnabled()).toBe(true);
     });
   });
 });

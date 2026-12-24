@@ -24,6 +24,7 @@ export class KeyboardNavigationService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewModeService = inject(ViewModeService);
+  private readonly SINGLE_CHAR_SHORTCUTS_STORAGE_KEY = 'portfolio_single_char_shortcuts_enabled';
   private readonly sectionElements = new Map<string, HTMLElement>();
   private readonly observedSections = new Map<string, Element>();
   private readonly intersectionEntries = new Map<string, IntersectionObserverEntry>();
@@ -55,6 +56,9 @@ export class KeyboardNavigationService {
   currentSectionIndex = signal(0);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
+  readonly singleCharShortcutsEnabled = signal<boolean>(
+    this.getInitialSingleCharShortcutsEnabled()
+  );
 
   constructor() {
     this.setupKeyboardNavigation();
@@ -144,6 +148,9 @@ export class KeyboardNavigationService {
 
       // Handle global shortcuts panel toggle
       if (event.key === '?') {
+        if (!this.singleCharShortcutsEnabled()) {
+          return;
+        }
         event.preventDefault();
         this.isKeyboardPanelOpen.update((open) => !open);
         return;
@@ -166,14 +173,6 @@ export class KeyboardNavigationService {
         return;
       }
 
-      // Handle direct section jump keys 1-8
-      if (event.key >= '1' && event.key <= String(this.sections.length)) {
-        const targetIndex = Number(event.key) - 1;
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
-        return;
-      }
-
       // Handle Home / End for first and last section
       if (event.key === 'Home') {
         event.preventDefault();
@@ -184,6 +183,18 @@ export class KeyboardNavigationService {
       if (event.key === 'End') {
         event.preventDefault();
         this.triggerKeyboardNavigation(() => this.navigateToSection(this.sections.length - 1));
+        return;
+      }
+
+      if (!this.singleCharShortcutsEnabled()) {
+        return;
+      }
+
+      // Handle direct section jump keys 1-8
+      if (event.key >= '1' && event.key <= String(this.sections.length)) {
+        const targetIndex = Number(event.key) - 1;
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
         return;
       }
 
@@ -374,8 +385,7 @@ export class KeyboardNavigationService {
     const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
     if (slides.length === 0) return;
 
-    const isCinemaDesktop =
-      this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+    const isCinemaDesktop = this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
     if (!isCinemaDesktop) {
       slides.forEach((slide) => {
         slide.inert = false;
@@ -576,6 +586,48 @@ export class KeyboardNavigationService {
 
   getTotalSections(): number {
     return this.sections.length;
+  }
+
+  setSingleCharShortcutsEnabled(enabled: boolean): void {
+    this.singleCharShortcutsEnabled.set(enabled);
+    this.writeStorage(this.SINGLE_CHAR_SHORTCUTS_STORAGE_KEY, String(enabled));
+  }
+
+  toggleSingleCharShortcuts(): void {
+    this.setSingleCharShortcutsEnabled(!this.singleCharShortcutsEnabled());
+  }
+
+  private getInitialSingleCharShortcutsEnabled(): boolean {
+    return this.readStorage(this.SINGLE_CHAR_SHORTCUTS_STORAGE_KEY) !== 'false';
+  }
+
+  private readStorage(key: string): string | null {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage &&
+        typeof window.localStorage.getItem === 'function'
+      ) {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      // Environments where localStorage is blocked or restricted
+    }
+    return null;
+  }
+
+  private writeStorage(key: string, value: string): void {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage &&
+        typeof window.localStorage.setItem === 'function'
+      ) {
+        window.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Ignore private/restricted storage errors
+    }
   }
 
   updateCurrentSectionFromFocus(): void {

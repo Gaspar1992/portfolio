@@ -15,6 +15,10 @@ describe('KeyboardShortcutsComponent', () => {
     isKeyboardPanelOpen: signal(false),
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
+    singleCharShortcutsEnabled: signal(true),
+    toggleSingleCharShortcuts: vi.fn(() => {
+      mockKeyboardNav.singleCharShortcutsEnabled.update((enabled) => !enabled);
+    }),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -32,6 +36,8 @@ describe('KeyboardShortcutsComponent', () => {
     mockKeyboardNav.isKeyboardPanelOpen.set(false);
     mockKeyboardNav.currentSectionIndex.set(0);
     mockKeyboardNav.isNavigatingWithKeyboard.set(false);
+    mockKeyboardNav.singleCharShortcutsEnabled.set(true);
+    mockKeyboardNav.toggleSingleCharShortcuts.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [KeyboardShortcutsComponent],
@@ -173,5 +179,80 @@ describe('KeyboardShortcutsComponent', () => {
 
     expect(component.isPanelOpen()).toBe(false);
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+  });
+
+  it('should render accessible switch toggle for single-character shortcuts with current state', () => {
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#keyboard-panel button[role="switch"]'
+    ) as HTMLButtonElement;
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    expect(switchBtn.getAttribute('aria-labelledby')).toBe('single-char-shortcuts-label');
+    expect(switchBtn.textContent?.trim()).toBe('On');
+
+    const label = fixture.nativeElement.querySelector('#single-char-shortcuts-label');
+    expect(label?.textContent?.trim()).toBe('Single-key shortcuts');
+  });
+
+  it('should toggle single-character shortcuts and visually mark only single-character bindings as disabled', () => {
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#keyboard-panel button[role="switch"]'
+    ) as HTMLButtonElement;
+    const singleCharItems = Array.from(
+      fixture.nativeElement.querySelectorAll('.shortcut-item[data-single-char-shortcut="true"]')
+    ) as HTMLElement[];
+    const nonPrintableItems = Array.from(
+      fixture.nativeElement.querySelectorAll('.shortcut-item:not([data-single-char-shortcut])')
+    ) as HTMLElement[];
+
+    expect(singleCharItems.length).toBe(5);
+    expect(nonPrintableItems.length).toBe(5);
+    expect(singleCharItems.every((item) => !item.classList.contains('shortcut-disabled'))).toBe(
+      true
+    );
+
+    switchBtn.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.toggleSingleCharShortcuts).toHaveBeenCalledTimes(1);
+    expect(switchBtn.getAttribute('aria-checked')).toBe('false');
+    expect(switchBtn.textContent?.trim()).toBe('Off');
+    expect(singleCharItems.every((item) => item.classList.contains('shortcut-disabled'))).toBe(
+      true
+    );
+    expect(nonPrintableItems.every((item) => !item.classList.contains('shortcut-disabled'))).toBe(
+      true
+    );
+
+    switchBtn.click();
+    fixture.detectChanges();
+
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    expect(switchBtn.textContent?.trim()).toBe('On');
+    expect(singleCharItems.every((item) => !item.classList.contains('shortcut-disabled'))).toBe(
+      true
+    );
+  });
+
+  it('should keep focus trapping between close button and switch inside #keyboard-panel', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#keyboard-panel button[role="switch"]'
+    ) as HTMLButtonElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from first focusable wraps to switch button
+    dialogEl.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })
+    );
+    expect(document.activeElement).toBe(switchBtn);
+
+    // Tab from last focusable wraps back to close button
+    dialogEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
+    expect(document.activeElement).toBe(closeBtn);
   });
 });

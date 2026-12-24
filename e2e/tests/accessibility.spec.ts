@@ -377,4 +377,96 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       ).toEqual([]);
     });
   }
+
+  test('WCAG 2.2 SC 2.1.4: single-character shortcuts opt-out toggle suppresses keys, persists across reload, and remains reachable on narrow viewports', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    const toggleBtn = page.locator('button.keyboard-toggle');
+    await expect(toggleBtn).toBeVisible();
+
+    const screenHint = page.locator('.screen-hint');
+    await expect(screenHint).toContainText('KEYS 1-8 • ?');
+
+    // Open shortcuts panel via floating toggle button
+    await toggleBtn.click();
+    const panel = page.locator('#keyboard-panel');
+    await expect(panel).toBeVisible();
+
+    const switchBtn = panel.locator('button[role="switch"]');
+    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(switchBtn).toContainText('On');
+
+    // Run axe-core WCAG 2.2 A/AA check on open dialog (enabled state)
+    const enabledAxe = await new AxeBuilder({ page })
+      .include('#keyboard-panel')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(enabledAxe.violations).toEqual([]);
+
+    // Disable single-character shortcuts
+    await switchBtn.click();
+    await expect(switchBtn).toHaveAttribute('aria-checked', 'false');
+    await expect(switchBtn).toContainText('Off');
+    await expect(screenHint).toContainText('SHORTCUTS OFF');
+    await expect(screenHint).not.toContainText('KEYS 1-8');
+    await expect(screenHint).not.toContainText('?');
+
+    // Run axe-core WCAG 2.2 A/AA check on open dialog (disabled state)
+    const disabledAxe = await new AxeBuilder({ page })
+      .include('#keyboard-panel')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(disabledAxe.violations).toEqual([]);
+
+    // Escape still closes the dialog and restores focus to toggleBtn
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+    await expect(toggleBtn).toBeFocused();
+
+    // Verify ?, 1-8, c, t, p no longer trigger actions
+    const container = page.locator('.film-container');
+    await expect(container).toHaveAttribute('data-view-mode', 'cinema');
+    await expect(container).toHaveAttribute('data-theme', 'sepia');
+    await expect(container).toHaveAttribute('data-effects-paused', 'false');
+
+    for (const key of ['?', '2', '3', 'c', 't', 'p']) {
+      await page.keyboard.press(key);
+    }
+
+    await expect(panel).not.toBeVisible();
+    await expect(container).toHaveAttribute('data-view-mode', 'cinema');
+    await expect(container).toHaveAttribute('data-theme', 'sepia');
+    await expect(container).toHaveAttribute('data-effects-paused', 'false');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 01');
+
+    // Non-printable ArrowDown / Home still navigate sections
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 02');
+    await page.keyboard.press('Home');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 01');
+
+    // Reload preserves disabled preference in localStorage, header hint, and dialog switch
+    await page.reload();
+    await page.waitForSelector('app-hero');
+    await expect(page.locator('button.keyboard-toggle')).toBeVisible();
+    await expect(page.locator('.screen-hint')).toContainText('SHORTCUTS OFF');
+
+    await page.keyboard.press('t');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'sepia');
+
+    // Narrow viewport (<= 768px) keeps toggle reachable and operable
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileToggle = page.locator('button.keyboard-toggle');
+    await expect(mobileToggle).toBeVisible();
+    await mobileToggle.click();
+    await expect(page.locator('#keyboard-panel')).toBeVisible();
+    await expect(page.locator('#keyboard-panel button[role="switch"]')).toHaveAttribute(
+      'aria-checked',
+      'false'
+    );
+  });
 });

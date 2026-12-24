@@ -53,6 +53,13 @@ export class App {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly sections = this.keyboardNav.getAllSections();
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly singleCharShortcutsEnabled = this.keyboardNav.singleCharShortcutsEnabled;
+  protected readonly screenHint = computed(() => {
+    const themeLabel = this.theme().toUpperCase();
+    return this.singleCharShortcutsEnabled()
+      ? `${themeLabel} • KEYS 1-8 • ?`
+      : `${themeLabel} • SHORTCUTS OFF`;
+  });
   protected readonly totalReelsFormatted = this.formatReelNumber(this.sections.length);
   protected readonly currentReelNumber = computed(() =>
     this.formatReelNumber(this.currentSectionIndex() + 1)
