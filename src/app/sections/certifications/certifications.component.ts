@@ -298,7 +298,9 @@ export class CertificationsComponent {
     return organization.substring(0, 3).toUpperCase();
   }
 
-  formatDate(dateString: string): string {
-    return new Date(dateString).getFullYear().toString();
+  formatDate(dateString: string | null): string {
+    if (!dateString?.trim()) return '';
+    const parsed = new Date(dateString);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.getUTCFullYear().toString();
   }
 }

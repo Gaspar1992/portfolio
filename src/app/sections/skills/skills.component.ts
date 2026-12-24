@@ -41,6 +41,14 @@ function normalizeSkillName(raw: string): string {
   return SKILL_ALIASES[value] ?? value;
 }
 
+function parseValidYear(dateStr: string | null | undefined): number | null {
+  if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
+    return null;
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
+}
+
 function scoreSkill(
   skill: ProfileSkill,
   experiences: ProfileExperience[],
@@ -52,16 +60,22 @@ function scoreSkill(
   );
 
   const count = matching.length;
-  const totalYears = matching.reduce((sum, exp) => {
-    const start = new Date(exp.startDate).getFullYear();
-    const end = exp.endDate ? new Date(exp.endDate).getFullYear() : currentYear;
-    return sum + Math.max(1, end - start);
-  }, 0);
-  const lastYear = matching.length
-    ? Math.max(
-        ...matching.map((exp) => (exp.endDate ? new Date(exp.endDate).getFullYear() : currentYear))
-      )
-    : 0;
+  let totalYears = 0;
+  let lastYear = 0;
+
+  for (const exp of matching) {
+    const start = parseValidYear(exp.startDate);
+    if (start === null) continue;
+
+    const end = exp.endDate?.trim() ? parseValidYear(exp.endDate) : currentYear;
+    if (end === null) continue;
+
+    totalYears += Math.max(1, end - start);
+    if (end > lastYear) {
+      lastYear = end;
+    }
+  }
+
   const isCurrent = matching.some((exp) => exp.isCurrent);
 
   const hasEvidence = matching.length > 0;
