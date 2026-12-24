@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { ApplicationRef, Injectable, inject, signal } from '@angular/core';
+import { KeyboardNavigationService } from './keyboard-navigation.service';
 
 export type ViewMode = 'cinema' | 'standard';
 export type ThemeMode = 'sepia' | 'noir';
@@ -11,6 +12,9 @@ interface ViewTransitionDocument {
   providedIn: 'root',
 })
 export class ViewModeService {
+  private readonly appRef = inject(ApplicationRef);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
+
   private readonly STORAGE_KEY = 'portfolio_view_mode';
   private readonly THEME_STORAGE_KEY = 'portfolio_theme';
   private readonly EFFECTS_STORAGE_KEY = 'portfolio_effects_paused';
@@ -40,9 +44,23 @@ export class ViewModeService {
       return;
     }
 
-    this.runWithViewTransition(() => {
-      this.mode.set(mode);
-    });
+    const activeSectionId = this.keyboardNav.getCurrentSection()?.id ?? 'hero';
+    const targetSectionId =
+      mode === 'standard' && activeSectionId === 'the-end' ? 'contact' : activeSectionId;
+
+    this.runWithViewTransition(
+      () => {
+        this.mode.set(mode);
+      },
+      () => {
+        const targetIndex = this.keyboardNav
+          .getAllSections()
+          .findIndex((section) => section.id === targetSectionId);
+        if (targetIndex !== -1) {
+          this.keyboardNav.navigateToSection(targetIndex, 'instant');
+        }
+      }
+    );
   }
 
   setTheme(theme: ThemeMode): void {
@@ -81,7 +99,13 @@ export class ViewModeService {
     return this.theme() === 'noir';
   }
 
-  private runWithViewTransition(update: () => void): void {
+  private runWithViewTransition(update: () => void, afterRender?: () => void): void {
+    const performUpdate = () => {
+      update();
+      this.appRef.tick();
+      afterRender?.();
+    };
+
     const doc =
       typeof document !== 'undefined' ? (document as unknown as ViewTransitionDocument) : null;
     const prefersReducedMotion =
@@ -90,9 +114,9 @@ export class ViewModeService {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (doc?.startViewTransition && !prefersReducedMotion) {
-      doc.startViewTransition(update);
+      doc.startViewTransition(performUpdate);
     } else {
-      update();
+      performUpdate();
     }
   }
 

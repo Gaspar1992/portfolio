@@ -17,7 +17,7 @@ export class KeyboardNavigationService {
   private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private scrollRafId: number | null = null;
 
-  private readonly sections: Section[] = [
+  private readonly baseSections: Section[] = [
     { id: 'hero', label: 'Home' },
     { id: 'about', label: 'About' },
     { id: 'experience', label: 'Experience' },
@@ -27,6 +27,9 @@ export class KeyboardNavigationService {
     { id: 'certifications', label: 'Certifications' },
     { id: 'contact', label: 'Contact' },
   ];
+
+  private readonly theEndSection: Section = { id: 'the-end', label: 'The End' };
+  private readonly sectionsRevision = signal(0);
 
   currentSectionIndex = signal(0);
   isNavigatingWithKeyboard = signal(false);
@@ -118,9 +121,10 @@ export class KeyboardNavigationService {
       }
     );
 
+    const totalCandidateSections = this.baseSections.length + 1;
     this.observeAvailableSections(observer);
 
-    if (this.observedSectionIds.size >= this.sections.length) {
+    if (this.observedSectionIds.size >= totalCandidateSections) {
       this.destroyRef.onDestroy(() => observer.disconnect());
       return;
     }
@@ -128,7 +132,7 @@ export class KeyboardNavigationService {
     const mutationObserver = new MutationObserver(() => {
       this.observeAvailableSections(observer);
 
-      if (this.observedSectionIds.size >= this.sections.length) {
+      if (this.observedSectionIds.size >= totalCandidateSections) {
         mutationObserver.disconnect();
       }
     });
@@ -145,7 +149,7 @@ export class KeyboardNavigationService {
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
-    this.sections.forEach((section) => {
+    [...this.baseSections, this.theEndSection].forEach((section) => {
       if (this.observedSectionIds.has(section.id)) {
         return;
       }
@@ -186,13 +190,110 @@ export class KeyboardNavigationService {
     });
   }
 
+  private getActiveCinemaViewport(): HTMLElement | null {
+    if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
+      return null;
+    }
+
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (
+      !cinemaViewport ||
+      getComputedStyle(cinemaViewport).display === 'contents' ||
+      cinemaViewport.scrollHeight <= cinemaViewport.clientHeight
+    ) {
+      return null;
+    }
+
+    return cinemaViewport;
+  }
+
+  private isTheEndVisible(): boolean {
+    if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
+      return false;
+    }
+
+    const theEndElement = this.document.getElementById(this.theEndSection.id);
+    if (!theEndElement) {
+      return false;
+    }
+
+    const cinemaViewport = this.getActiveCinemaViewport();
+    if (!cinemaViewport?.contains(theEndElement)) {
+      return false;
+    }
+
+    return getComputedStyle(theEndElement).display !== 'none';
+  }
+
+  private getOffsetTopRelativeTo(element: HTMLElement, container: HTMLElement): number {
+    let offsetTop = 0;
+    let current: HTMLElement | null = element;
+
+    while (current && current !== container) {
+      offsetTop += current.offsetTop;
+      const parent = current.offsetParent as HTMLElement | null;
+      if (!parent || !container.contains(parent)) {
+        break;
+      }
+      current = parent;
+    }
+
+    return offsetTop;
+  }
+
   private updateCurrentSectionFromViewportMiddle(): void {
     if (typeof window === 'undefined') return;
 
+    const sections = this.getAllSections();
+    const cinemaViewport = this.getActiveCinemaViewport();
+
+    if (cinemaViewport) {
+      const viewportMiddle = cinemaViewport.scrollTop + cinemaViewport.clientHeight / 2;
+
+      for (let i = 0; i < sections.length; i++) {
+        const sectionElement = this.document.getElementById(sections[i].id);
+        if (!sectionElement || !cinemaViewport.contains(sectionElement)) continue;
+
+        const slide = sectionElement.closest<HTMLElement>('.cinema-slide') ?? sectionElement;
+        const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+        const slideBottom = slideTop + slide.offsetHeight;
+
+        if (slideTop <= viewportMiddle && slideBottom >= viewportMiddle) {
+          if (i !== this.currentSectionIndex()) {
+            this.currentSectionIndex.set(i);
+          }
+          return;
+        }
+      }
+
+      let closestIndex = this.currentSectionIndex();
+      let minDistance = Number.POSITIVE_INFINITY;
+
+      sections.forEach((section, index) => {
+        const sectionElement = this.document.getElementById(section.id);
+        if (!sectionElement || !cinemaViewport.contains(sectionElement)) return;
+
+        const slide = sectionElement.closest<HTMLElement>('.cinema-slide') ?? sectionElement;
+        const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+        const slideMiddle = slideTop + slide.offsetHeight / 2;
+        const distance = Math.abs(slideMiddle - viewportMiddle);
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestIndex = index;
+        }
+      });
+
+      if (closestIndex !== this.currentSectionIndex()) {
+        this.currentSectionIndex.set(closestIndex);
+      }
+      return;
+    }
+
     const viewportMiddle = window.innerHeight / 2;
 
-    for (let i = 0; i < this.sections.length; i++) {
-      const sectionElement = this.document.getElementById(this.sections[i].id);
+    for (let i = 0; i < sections.length; i++) {
+      const sectionElement = this.document.getElementById(sections[i].id);
       if (!sectionElement) continue;
 
       const rect = sectionElement.getBoundingClientRect();
@@ -207,7 +308,7 @@ export class KeyboardNavigationService {
     let closestIndex = this.currentSectionIndex();
     let minDistance = Number.POSITIVE_INFINITY;
 
-    this.sections.forEach((section, index) => {
+    sections.forEach((section, index) => {
       const sectionElement = this.document.getElementById(section.id);
       if (!sectionElement) return;
 
@@ -227,7 +328,8 @@ export class KeyboardNavigationService {
   }
 
   navigateToNext(): void {
-    const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sections.length - 1);
+    const sections = this.getAllSections();
+    const nextIndex = Math.min(this.currentSectionIndex() + 1, sections.length - 1);
     this.navigateToSection(nextIndex);
   }
 
@@ -236,38 +338,34 @@ export class KeyboardNavigationService {
     this.navigateToSection(prevIndex);
   }
 
-  navigateToSection(index: number): void {
-    if (index < 0 || index >= this.sections.length) return;
+  navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
+    this.sectionsRevision.update((revision) => revision + 1);
+    const sections = this.getAllSections();
+    if (index < 0 || index >= sections.length) return;
 
     this.currentSectionIndex.set(index);
-    const section = this.sections[index];
+    const section = sections[index];
     const element = this.document.getElementById(section.id);
 
     if (element) {
-      const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-      if (
-        cinemaViewport?.contains(element) &&
-        typeof getComputedStyle === 'function' &&
-        getComputedStyle(cinemaViewport).display !== 'contents' &&
-        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
-      ) {
+      const cinemaViewport = this.getActiveCinemaViewport();
+      if (cinemaViewport?.contains(element)) {
         const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
-        const viewportRect = cinemaViewport.getBoundingClientRect();
-        const slideRect = slide.getBoundingClientRect();
-        const targetScrollTop = cinemaViewport.scrollTop + (slideRect.top - viewportRect.top);
-        cinemaViewport.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+        const targetScrollTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+        cinemaViewport.scrollTo({ top: targetScrollTop, behavior });
       } else {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        element.scrollIntoView({ behavior, block: 'start' });
       }
     }
   }
 
   getCurrentSection(): Section | undefined {
-    return this.sections[this.currentSectionIndex()];
+    return this.getAllSections()[this.currentSectionIndex()];
   }
 
   getAllSections(): Section[] {
-    return this.sections;
+    this.sectionsRevision();
+    return this.isTheEndVisible() ? [...this.baseSections, this.theEndSection] : this.baseSections;
   }
 
   getCurrentIndex(): number {
@@ -275,16 +373,17 @@ export class KeyboardNavigationService {
   }
 
   getTotalSections(): number {
-    return this.sections.length;
+    return this.getAllSections().length;
   }
 
   updateCurrentSectionFromFocus(): void {
     const activeElement = this.document.activeElement;
     if (!activeElement) return;
 
+    const sections = this.getAllSections();
     // Find which section contains the focused element
-    for (let i = 0; i < this.sections.length; i++) {
-      const section = this.sections[i];
+    for (let i = 0; i < sections.length; i++) {
+      const section = sections[i];
       const sectionElement = this.document.getElementById(section.id);
       if (sectionElement?.contains(activeElement)) {
         this.currentSectionIndex.set(i);

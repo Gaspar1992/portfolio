@@ -54,6 +54,7 @@ describe('KeyboardNavigationService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -246,21 +247,27 @@ describe('KeyboardNavigationService', () => {
     });
   });
 
-  it('should use cinemaViewport.scrollTo when cinema viewport is an active scroll container', () => {
+  it('should use accumulated offsetTop relative to cinemaViewport instead of 3D-distorted getBoundingClientRect', () => {
+    const mockViewport = {
+      contains: vi.fn().mockReturnValue(true),
+      scrollTo: vi.fn(),
+      scrollHeight: 3000,
+      clientHeight: 700,
+      scrollTop: 100,
+      getBoundingClientRect: () => ({ top: 80 }),
+    } as unknown as HTMLElement;
+    const mockWrapper = {
+      offsetTop: 120,
+      offsetParent: mockViewport,
+    } as unknown as HTMLElement;
     const mockSlide = {
-      getBoundingClientRect: () => ({ top: 500 }),
+      offsetTop: 400,
+      offsetParent: mockWrapper,
+      getBoundingClientRect: () => ({ top: 1200 }),
     };
     const mockElement = {
       scrollIntoView: vi.fn(),
       closest: vi.fn().mockReturnValue(mockSlide),
-    } as unknown as HTMLElement;
-    const mockViewport = {
-      contains: vi.fn().mockReturnValue(true),
-      scrollTo: vi.fn(),
-      scrollHeight: 2000,
-      clientHeight: 700,
-      scrollTop: 100,
-      getBoundingClientRect: () => ({ top: 80 }),
     } as unknown as HTMLElement;
 
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
@@ -274,6 +281,123 @@ describe('KeyboardNavigationService', () => {
 
     expect(mockViewport.scrollTo).toHaveBeenCalledWith({ top: 520, behavior: 'smooth' });
     expect(mockElement.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should evaluate active section from cinemaViewport local metrics on scroll in Cinema Mode', () => {
+    const mockViewport = {
+      contains: vi.fn().mockReturnValue(true),
+      scrollHeight: 4000,
+      clientHeight: 600,
+      scrollTop: 1300,
+    } as unknown as HTMLElement;
+
+    const createSlide = (offsetTop: number, offsetHeight: number, distortedTop: number) => {
+      const slide = {
+        offsetTop,
+        offsetHeight,
+        offsetParent: mockViewport,
+        getBoundingClientRect: () => ({
+          top: distortedTop,
+          bottom: distortedTop + 200,
+          height: 200,
+        }),
+      };
+      return {
+        closest: vi.fn().mockReturnValue(slide),
+        getBoundingClientRect: slide.getBoundingClientRect,
+      } as unknown as HTMLElement;
+    };
+
+    const slidesById: Record<string, HTMLElement> = {
+      hero: createSlide(0, 600, 0),
+      about: createSlide(600, 600, 200),
+      experience: createSlide(1200, 700, -900),
+    };
+
+    vi.spyOn(document, 'querySelector').mockReturnValue(mockViewport);
+    vi.spyOn(document, 'getElementById').mockImplementation((id) => slidesById[id] ?? null);
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block' }) as CSSStyleDeclaration)
+    );
+
+    triggerEvent('scroll', new Event('scroll'));
+
+    // viewportMiddle = 1300 + 600 / 2 = 1600, which falls inside experience [1200, 1900]
+    expect(service.currentSectionIndex()).toBe(2);
+  });
+
+  it('should include #the-end only when visible in Cinema Mode and exclude it when hidden', () => {
+    const mockTheEnd = {
+      offsetTop: 4800,
+      offsetHeight: 600,
+      offsetParent: null as HTMLElement | null,
+      closest: vi.fn(),
+      scrollIntoView: vi.fn(),
+    } as unknown as HTMLElement;
+    (mockTheEnd.closest as ReturnType<typeof vi.fn>).mockReturnValue(mockTheEnd);
+
+    const mockViewport = {
+      contains: vi.fn((el: unknown) => el === mockTheEnd),
+      scrollTo: vi.fn(),
+      scrollHeight: 5400,
+      clientHeight: 600,
+      scrollTop: 0,
+    } as unknown as HTMLElement;
+    (mockTheEnd as unknown as { offsetParent: HTMLElement }).offsetParent = mockViewport;
+
+    vi.spyOn(document, 'querySelector').mockReturnValue(mockViewport);
+    vi.spyOn(document, 'getElementById').mockImplementation((id) =>
+      id === 'the-end' ? mockTheEnd : null
+    );
+
+    // Visible in Cinema Mode
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn((el: Element) =>
+        el === mockTheEnd
+          ? ({ display: 'flex' } as CSSStyleDeclaration)
+          : ({ display: 'block' } as CSSStyleDeclaration)
+      )
+    );
+
+    expect(service.getTotalSections()).toBe(9);
+    expect(service.getAllSections().at(-1)).toEqual({ id: 'the-end', label: 'The End' });
+
+    service.currentSectionIndex.set(7);
+    service.navigateToNext();
+    expect(service.currentSectionIndex()).toBe(8);
+    expect(mockViewport.scrollTo).toHaveBeenCalledWith({ top: 4800, behavior: 'smooth' });
+
+    // Hidden in Classic Mode / mobile (display: none)
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn((el: Element) =>
+        el === mockTheEnd
+          ? ({ display: 'none' } as CSSStyleDeclaration)
+          : ({ display: 'contents' } as CSSStyleDeclaration)
+      )
+    );
+
+    expect(service.getTotalSections()).toBe(8);
+    expect(service.getAllSections().some((s) => s.id === 'the-end')).toBe(false);
+
+    service.currentSectionIndex.set(7);
+    service.navigateToNext();
+    expect(service.currentSectionIndex()).toBe(7);
+  });
+
+  it('should navigate to section with instant behavior when requested', () => {
+    const mockElement = { scrollIntoView: vi.fn() } as unknown as HTMLElement;
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
+
+    service.navigateToSection(5, 'instant');
+
+    expect(service.currentSectionIndex()).toBe(5);
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
   });
 
   it('should remove scroll listener with capture: true on destroy', () => {
