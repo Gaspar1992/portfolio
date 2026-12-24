@@ -32,6 +32,19 @@
       }
     }
 
+    .nav-cv-link,
+    .nav-drawer-cv-link {
+      background: var(--accent-gold-fill);
+      color: var(--surface-inverse);
+      border-color: var(--accent-gold-soft);
+
+      &:hover,
+      &:focus-visible {
+        background: var(--accent-gold-soft);
+        color: var(--surface-inverse);
+      }
+    }
+
     .noir-toggle:hover,
     .noir-toggle:focus-visible,
     .view-mode-toggle:hover,

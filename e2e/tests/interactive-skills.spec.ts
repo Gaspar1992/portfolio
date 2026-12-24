@@ -77,18 +77,19 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
 
     const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
     await expect(reelIndicator).toBeVisible();
-    await expect(reelIndicator.locator('.mobile-reel-text')).toHaveText(/REEL 04 \/ 08 • Skills/i);
+    await expect(reelIndicator.locator('.mobile-reel-text')).toHaveText(/REEL 05 \/ 08 • Skills/i);
 
     // Clicking the reel indicator opens the mobile chapter navigation menu
     await reelIndicator.click();
     await expect(reelIndicator).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#nav-list')).toBeVisible();
+    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toBeVisible();
 
     // Selecting Projects closes the menu and updates the reel indicator
     await page.locator('#nav-list a[href="#projects"]').click();
     await expect(reelIndicator).toHaveAttribute('aria-expanded', 'false');
     await expect(reelIndicator.locator('.mobile-reel-text')).toHaveText(
-      /REEL 06 \/ 08 • Projects/i
+      /REEL 04 \/ 08 • Projects/i
     );
   });
 });
