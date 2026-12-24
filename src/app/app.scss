@@ -13,3 +13,29 @@
 :where(.section-placeholder-footer) {
   min-height: 120px;
 }
+
+.section-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+  padding: 2rem 1.25rem;
+}
+
+.section-error-card {
+  max-width: 32rem;
+  width: 100%;
+  text-align: center;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--color-border, rgba(212, 175, 55, 0.35));
+  background: var(--surface-card, rgba(255, 252, 245, 0.92));
+
+  h2 {
+    margin-block-end: 0.75rem;
+  }
+
+  p {
+    margin-block-end: 1.25rem;
+    line-height: 1.6;
+  }
+}

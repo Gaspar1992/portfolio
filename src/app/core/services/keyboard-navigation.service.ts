@@ -20,6 +20,8 @@ const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'portfolio_single_key_shortcuts_enabled';
 const SCROLL_BOUNDARY_EPSILON = 2;
+const SCROLL_SHIFT_TOLERANCE = 8;
+const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 const BASE_SECTIONS: readonly Section[] = [
@@ -44,6 +46,7 @@ export class KeyboardNavigationService {
   private readonly viewModeService = inject(ViewModeService);
   private readonly sectionElements = new Map<string, HTMLElement>();
   private readonly observedSections = new Map<string, Element>();
+  private readonly observedResizeTargets = new Map<string, Element>();
   private readonly intersectionEntries = new Map<string, IntersectionObserverEntry>();
   private arrowTimerId: ReturnType<typeof setTimeout> | null = null;
   private tabFocusTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -51,6 +54,9 @@ export class KeyboardNavigationService {
   private pendingNavSectionId: string | null = null;
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
+  private focusedSectionResizeUntil = 0;
+  private focusedSectionResizeId: string | null = null;
+  private focusedSectionResizeScrollTop: number | null = null;
 
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
@@ -70,6 +76,8 @@ export class KeyboardNavigationService {
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
+  readonly activeSlideOverflowTop = signal(false);
+  readonly activeSlideOverflowBottom = signal(false);
 
   constructor() {
     this.setupKeyboardNavigation();
@@ -95,6 +103,15 @@ export class KeyboardNavigationService {
       }
     });
 
+    effect(() => {
+      this.viewModeService.cinemaStylesLoaded?.();
+      if (!this.hasRendered()) return;
+      untracked(() => {
+        this.syncCinemaSlideInertState();
+        this.updateActiveSlideOverflow();
+      });
+    });
+
     let previousIsDesktop: boolean | null = null;
     effect((onCleanup) => {
       if (!this.hasRendered()) return;
@@ -103,16 +120,19 @@ export class KeyboardNavigationService {
       const isDesktop = this.isDesktopViewport();
       const activeSections = this.sections();
 
-      const { observer, mutationObserver } = untracked(() => {
-        const maxIndex = Math.max(0, activeSections.length - 1);
-        if (this.currentSectionIndex() > maxIndex) {
-          this.currentSectionIndex.set(maxIndex);
-        }
+      const { observer, mutationObserver, resizeObserver, viewportScrollCleanup } = untracked(
+        () => {
+          const maxIndex = Math.max(0, activeSections.length - 1);
+          if (this.currentSectionIndex() > maxIndex) {
+            this.currentSectionIndex.set(maxIndex);
+          }
 
-        const observers = this.createScrollObserver(mode, isDesktop);
-        this.syncCinemaSlideInertState();
-        return observers;
-      });
+          const observers = this.createScrollObserver(mode, isDesktop);
+          this.syncCinemaSlideInertState();
+          this.updateActiveSlideOverflow();
+          return observers;
+        }
+      );
 
       let breakpointRestoreRafId: number | null = null;
       if (previousIsDesktop !== null && previousIsDesktop !== isDesktop) {
@@ -137,9 +157,14 @@ export class KeyboardNavigationService {
         }
         observer?.disconnect();
         mutationObserver?.disconnect();
+        resizeObserver?.disconnect();
+        viewportScrollCleanup?.();
         this.observedSections.clear();
+        this.observedResizeTargets.clear();
         this.intersectionEntries.clear();
         this.clearPendingNavigation();
+        this.activeSlideOverflowTop.set(false);
+        this.activeSlideOverflowBottom.set(false);
       });
     });
   }
@@ -227,6 +252,7 @@ export class KeyboardNavigationService {
     this.syncCinemaSlideInertState();
     this.setPendingNavigation(activeSection.id);
     this.scrollToSectionElement(activeSection.id, 'instant');
+    this.updateActiveSlideOverflow();
   }
 
   private getInitialDesktopMatch(): boolean {
@@ -456,6 +482,17 @@ export class KeyboardNavigationService {
 
     // 2. Desktop Cinema Mode: check if the active slide extends beyond the visible cinema viewport
     if (this.isActiveCinemaViewport(cinemaViewport) && cinemaViewport.contains(activeElement)) {
+      const targetElement =
+        target && typeof (target as HTMLElement).nodeType === 'number'
+          ? (target as HTMLElement)
+          : null;
+      const isTargetInCinemaViewport = Boolean(
+        target === cinemaViewport || (targetElement && cinemaViewport.contains(targetElement))
+      );
+      if (!isTargetInCinemaViewport) {
+        return false;
+      }
+
       const slide =
         typeof activeElement.closest === 'function'
           ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
@@ -525,9 +562,16 @@ export class KeyboardNavigationService {
   ): {
     observer: IntersectionObserver | null;
     mutationObserver: MutationObserver | null;
+    resizeObserver: ResizeObserver | null;
+    viewportScrollCleanup: (() => void) | null;
   } {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
-      return { observer: null, mutationObserver: null };
+      return {
+        observer: null,
+        mutationObserver: null,
+        resizeObserver: null,
+        viewportScrollCleanup: null,
+      };
     }
 
     const root =
@@ -551,7 +595,10 @@ export class KeyboardNavigationService {
           }
         }
 
-        // Only update if not currently navigating programmatically or with keyboard
+        // Always keep visible slides interactive even during programmatic jumps
+        this.syncCinemaSlideInertState();
+
+        // Only update active index if not currently navigating programmatically or with keyboard
         if (this.isNavigatingWithKeyboard() || this.pendingNavSectionId !== null) return;
 
         this.updateCurrentSectionFromEntries();
@@ -562,15 +609,32 @@ export class KeyboardNavigationService {
       }
     );
 
-    this.observeAvailableSections(observer);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            if (this.pendingNavSectionId !== null) {
+              this.realignPendingNavigation();
+            } else {
+              this.handleActiveSectionResize(entries);
+            }
+            this.updateActiveSlideOverflow();
+          })
+        : null;
+
+    this.observeAvailableSections(observer, resizeObserver);
 
     const mutationRoot =
       this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body;
     const mutationObserver =
       typeof MutationObserver !== 'undefined' && mutationRoot
-        ? new MutationObserver(() => {
-            this.observeAvailableSections(observer);
-            this.realignPendingNavigation();
+        ? new MutationObserver((records) => {
+            this.observeAvailableSections(observer, resizeObserver);
+            if (this.pendingNavSectionId !== null) {
+              this.realignPendingNavigation();
+            } else {
+              this.handleActiveSectionMutation(records);
+            }
+            this.updateActiveSlideOverflow();
           })
         : null;
 
@@ -579,10 +643,24 @@ export class KeyboardNavigationService {
       subtree: true,
     });
 
-    return { observer, mutationObserver };
+    let viewportScrollCleanup: (() => void) | null = null;
+    if (root && typeof root.addEventListener === 'function') {
+      const handleViewportScroll = () => {
+        this.updateActiveSlideOverflow();
+      };
+      root.addEventListener('scroll', handleViewportScroll, { passive: true });
+      viewportScrollCleanup = () => {
+        root.removeEventListener('scroll', handleViewportScroll);
+      };
+    }
+
+    return { observer, mutationObserver, resizeObserver, viewportScrollCleanup };
   }
 
-  private observeAvailableSections(observer: IntersectionObserver): void {
+  private observeAvailableSections(
+    observer: IntersectionObserver,
+    resizeObserver: ResizeObserver | null = null
+  ): void {
     const activeSections = this.sections();
     const activeIds = this.sectionIndexById();
 
@@ -591,6 +669,13 @@ export class KeyboardNavigationService {
         observer.unobserve(observedEl);
         this.observedSections.delete(sectionId);
         this.intersectionEntries.delete(sectionId);
+      }
+    }
+
+    for (const [sectionId, resizeEl] of this.observedResizeTargets) {
+      if (!activeIds.has(sectionId)) {
+        resizeObserver?.unobserve(resizeEl);
+        this.observedResizeTargets.delete(sectionId);
       }
     }
 
@@ -604,22 +689,117 @@ export class KeyboardNavigationService {
           this.observedSections.delete(section.id);
           this.sectionElements.delete(section.id);
         }
+        const previousResizeTarget = this.observedResizeTargets.get(section.id);
+        if (previousResizeTarget) {
+          resizeObserver?.unobserve(previousResizeTarget);
+          this.observedResizeTargets.delete(section.id);
+        }
         return;
       }
 
-      if (previousElement === element) {
-        return;
+      if (previousElement !== element) {
+        if (previousElement) {
+          observer.unobserve(previousElement);
+        }
+
+        observer.observe(element);
+        this.observedSections.set(section.id, element);
+        this.sectionElements.set(section.id, element);
       }
 
-      if (previousElement) {
-        observer.unobserve(previousElement);
+      if (resizeObserver) {
+        const resizeTarget =
+          typeof element.closest === 'function'
+            ? (element.closest<HTMLElement>('.cinema-slide') ?? element)
+            : element;
+        const previousResizeTarget = this.observedResizeTargets.get(section.id);
+        if (previousResizeTarget !== resizeTarget) {
+          if (previousResizeTarget) {
+            resizeObserver.unobserve(previousResizeTarget);
+          }
+          resizeObserver.observe(resizeTarget);
+          this.observedResizeTargets.set(section.id, resizeTarget);
+        }
       }
-
-      observer.observe(element);
-      this.observedSections.set(section.id, element);
-      this.sectionElements.set(section.id, element);
     });
     this.syncCinemaSlideInertState();
+  }
+
+  private getCurrentViewportScrollTop(): number {
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (this.isDesktopCinema() && this.isActiveCinemaViewport(cinemaViewport)) {
+      return cinemaViewport.scrollTop;
+    }
+    return typeof window !== 'undefined' ? (window.scrollY ?? 0) : 0;
+  }
+
+  private recordFocusedSectionResize(sectionId: string): void {
+    this.focusedSectionResizeId = sectionId;
+    this.focusedSectionResizeUntil = Date.now() + FOCUSED_SECTION_RESIZE_GUARD_MS;
+    this.focusedSectionResizeScrollTop = this.getCurrentViewportScrollTop();
+  }
+
+  private isWithinFocusedSectionResizeGuard(sectionId: string): boolean {
+    if (this.focusedSectionResizeId !== sectionId || Date.now() > this.focusedSectionResizeUntil) {
+      return false;
+    }
+    if (this.focusedSectionResizeScrollTop === null) {
+      return true;
+    }
+    const currentScrollTop = this.getCurrentViewportScrollTop();
+    return (
+      Math.abs(currentScrollTop - this.focusedSectionResizeScrollTop) <= SCROLL_SHIFT_TOLERANCE
+    );
+  }
+
+  private handleActiveSectionResize(entries: ResizeObserverEntry[]): void {
+    const activeSection = this.getCurrentSection();
+    if (!activeSection) return;
+    const activeElement = this.getSectionElement(activeSection.id);
+    if (!activeElement) return;
+    const activeSlide =
+      typeof activeElement.closest === 'function'
+        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
+        : activeElement;
+
+    const resizedActive = entries.some(
+      (entry) =>
+        entry.target === activeSlide ||
+        entry.target === activeElement ||
+        (typeof activeSlide.contains === 'function' && activeSlide.contains(entry.target))
+    );
+
+    if (resizedActive) {
+      this.recordFocusedSectionResize(activeSection.id);
+    }
+  }
+
+  private handleActiveSectionMutation(records: MutationRecord[]): void {
+    const activeSection = this.getCurrentSection();
+    if (!activeSection) return;
+    const activeElement = this.getSectionElement(activeSection.id);
+    if (!activeElement) return;
+    const activeSlide =
+      typeof activeElement.closest === 'function'
+        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
+        : activeElement;
+
+    const mutatedActive = records.some(
+      (record) =>
+        record.target === activeSlide ||
+        record.target === activeElement ||
+        (typeof activeSlide.contains === 'function' && activeSlide.contains(record.target))
+    );
+
+    if (mutatedActive) {
+      this.recordFocusedSectionResize(activeSection.id);
+    }
+  }
+
+  private slideContainsElement(slide: HTMLElement | null, target: Element | null): boolean {
+    return Boolean(
+      slide && target && typeof slide.contains === 'function' && slide.contains(target)
+    );
   }
 
   syncCinemaSlideInertState(): void {
@@ -627,7 +807,11 @@ export class KeyboardNavigationService {
     const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
     if (slides.length === 0) return;
 
-    const isCinemaDesktop = this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+    const cinemaStylesLoaded = this.viewModeService.cinemaStylesLoaded
+      ? this.viewModeService.cinemaStylesLoaded()
+      : false;
+    const isCinemaDesktop =
+      this.viewModeService.mode() === 'cinema' && this.isDesktopViewport() && cinemaStylesLoaded;
     if (!isCinemaDesktop) {
       slides.forEach((slide) => {
         slide.inert = false;
@@ -643,10 +827,30 @@ export class KeyboardNavigationService {
         ? activeElement.closest<HTMLElement>('.cinema-slide')
         : null;
 
-    if (!activeSlide) return;
+    const intersectingSlides = new Set<HTMLElement>();
+    for (const [sectionId, entry] of this.intersectionEntries) {
+      if (!entry.isIntersecting) continue;
+      const sectionEl = this.getSectionElement(sectionId) ?? (entry.target as HTMLElement | null);
+      const slide =
+        sectionEl && typeof sectionEl.closest === 'function'
+          ? sectionEl.closest<HTMLElement>('.cinema-slide')
+          : null;
+      if (slide) {
+        intersectingSlides.add(slide);
+      }
+    }
+
+    const focusedElement = this.document.activeElement;
+
+    if (!activeSlide && intersectingSlides.size === 0) return;
 
     slides.forEach((slide) => {
-      if (slide === activeSlide) {
+      const shouldStayInteractive =
+        slide === activeSlide ||
+        intersectingSlides.has(slide) ||
+        this.slideContainsElement(slide, focusedElement);
+
+      if (shouldStayInteractive) {
         slide.inert = false;
         slide.removeAttribute('inert');
       } else {
@@ -656,8 +860,79 @@ export class KeyboardNavigationService {
     });
   }
 
+  updateActiveSlideOverflow(): void {
+    if (!this.isDesktopCinema()) {
+      this.activeSlideOverflowTop.set(false);
+      this.activeSlideOverflowBottom.set(false);
+      return;
+    }
+
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    const activeSection = this.getCurrentSection();
+    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
+
+    if (
+      !activeElement ||
+      !this.isActiveCinemaViewport(cinemaViewport) ||
+      !cinemaViewport.contains(activeElement)
+    ) {
+      this.activeSlideOverflowTop.set(false);
+      this.activeSlideOverflowBottom.set(false);
+      return;
+    }
+
+    const slide =
+      typeof activeElement.closest === 'function'
+        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
+        : activeElement;
+    const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+    const slideHeight = Math.max(slide.offsetHeight || 0, slide.scrollHeight || 0);
+
+    if (slideHeight <= cinemaViewport.clientHeight + SCROLL_BOUNDARY_EPSILON) {
+      this.activeSlideOverflowTop.set(false);
+      this.activeSlideOverflowBottom.set(false);
+      return;
+    }
+
+    const viewportTop = cinemaViewport.scrollTop;
+    const viewportBottom = viewportTop + cinemaViewport.clientHeight;
+    const slideBottom = slideTop + slideHeight;
+
+    this.activeSlideOverflowTop.set(viewportTop > slideTop + SCROLL_BOUNDARY_EPSILON);
+    this.activeSlideOverflowBottom.set(viewportBottom < slideBottom - SCROLL_BOUNDARY_EPSILON);
+  }
+
   private updateCurrentSectionFromEntries(): void {
     if (this.intersectionEntries.size === 0) return;
+
+    const fallbackMidpoint = typeof window !== 'undefined' ? window.innerHeight / 2 : 0;
+
+    // Ignore transient intersection shifts caused by height changes inside the currently focused section
+    const currentSection = this.getCurrentSection();
+    if (currentSection) {
+      const currentEntry = this.intersectionEntries.get(currentSection.id);
+      const currentElement = this.getSectionElement(currentSection.id);
+      const currentSlide =
+        currentElement && typeof currentElement.closest === 'function'
+          ? (currentElement.closest<HTMLElement>('.cinema-slide') ?? currentElement)
+          : currentElement;
+      const focusedElement = this.document.activeElement;
+      const isFocusedInCurrentSection = this.slideContainsElement(currentSlide, focusedElement);
+
+      if (currentEntry?.isIntersecting && isFocusedInCurrentSection) {
+        const rect = currentEntry.boundingClientRect;
+        const rootBounds = currentEntry.rootBounds;
+        const rootMidpoint =
+          rootBounds && rootBounds.height > 0
+            ? rootBounds.top + rootBounds.height / 2
+            : fallbackMidpoint;
+        const straddlesMidpoint = rect.top <= rootMidpoint && rect.bottom >= rootMidpoint;
+
+        if (straddlesMidpoint || this.isWithinFocusedSectionResizeGuard(currentSection.id)) {
+          return;
+        }
+      }
+    }
 
     let midpointCandidateIndex = -1;
     let midpointCandidateTime = -1;
@@ -666,8 +941,6 @@ export class KeyboardNavigationService {
     let ratioCandidateIndex = -1;
     let maxRatio = -1;
     let minDistance = Number.POSITIVE_INFINITY;
-
-    const fallbackMidpoint = typeof window !== 'undefined' ? window.innerHeight / 2 : 0;
 
     const indexMap = this.sectionIndexById();
     for (const [sectionId, entry] of this.intersectionEntries) {
@@ -713,6 +986,7 @@ export class KeyboardNavigationService {
     if (nextIndex !== -1 && nextIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(nextIndex);
       this.syncCinemaSlideInertState();
+      this.updateActiveSlideOverflow();
       const nextSection = this.sections()[nextIndex];
       if (nextSection) {
         this.syncLocationHash(nextSection.id);
@@ -790,12 +1064,30 @@ export class KeyboardNavigationService {
     const activeSections = this.sections();
     if (index < 0 || index >= activeSections.length) return;
 
+    const section = activeSections[index];
+    const targetElement = this.getSectionElement(section.id);
+    const targetSlide =
+      targetElement && typeof targetElement.closest === 'function'
+        ? (targetElement.closest<HTMLElement>('.cinema-slide') ?? targetElement)
+        : targetElement;
+    const focusedElement = this.document.activeElement as HTMLElement | null;
+    if (
+      focusedElement &&
+      typeof focusedElement.blur === 'function' &&
+      typeof focusedElement.closest === 'function'
+    ) {
+      const focusedSlide = focusedElement.closest<HTMLElement>('.cinema-slide');
+      if (focusedSlide && focusedSlide !== targetSlide) {
+        focusedElement.blur();
+      }
+    }
+
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
-    const section = activeSections[index];
     this.syncLocationHash(section.id);
     this.setPendingNavigation(section.id);
     this.scrollToSectionElement(section.id, behavior);
+    this.updateActiveSlideOverflow();
   }
 
   private syncLocationHash(sectionId: string): void {
@@ -826,6 +1118,25 @@ export class KeyboardNavigationService {
 
   private realignPendingNavigation(): void {
     if (!this.pendingNavSectionId) return;
+    const element = this.getSectionElement(this.pendingNavSectionId);
+    if (!element) return;
+
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (
+      this.isDesktopCinema() &&
+      this.isActiveCinemaViewport(cinemaViewport) &&
+      cinemaViewport.contains(element)
+    ) {
+      const slide =
+        typeof element.closest === 'function'
+          ? (element.closest<HTMLElement>('.cinema-slide') ?? element)
+          : element;
+      const targetScrollTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+      if (Math.abs(cinemaViewport.scrollTop - targetScrollTop) <= SCROLL_BOUNDARY_EPSILON) {
+        return;
+      }
+    }
+
     this.scrollToSectionElement(this.pendingNavSectionId, 'instant');
   }
 
@@ -882,6 +1193,7 @@ export class KeyboardNavigationService {
         if (this.currentSectionIndex() !== i) {
           this.currentSectionIndex.set(i);
           this.syncCinemaSlideInertState();
+          this.updateActiveSlideOverflow();
         }
         break;
       }

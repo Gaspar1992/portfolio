@@ -74,6 +74,8 @@ describe('App', () => {
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
     singleKeyShortcutsEnabled: signal(true),
+    activeSlideOverflowTop: signal(false),
+    activeSlideOverflowBottom: signal(false),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -97,6 +99,8 @@ describe('App', () => {
     mockEffectsPaused.set(false);
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
     mockKeyboardNavService.currentSectionIndex.set(0);
+    mockKeyboardNavService.activeSlideOverflowTop.set(false);
+    mockKeyboardNavService.activeSlideOverflowBottom.set(false);
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -363,5 +367,72 @@ describe('App', () => {
     expect(el.querySelectorAll('.screen-chapter-btn').length).toBe(8);
     expect(el.querySelector('.screen-indicator')?.textContent).toContain('REEL 01 / 08');
     expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8');
+  });
+
+  it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+
+    const expectedSections = [
+      { id: 'about', label: 'About', testId: 'about-section' },
+      { id: 'experience', label: 'Experience', testId: 'experience-section' },
+      { id: 'skills', label: 'Skills', testId: 'skills-section' },
+      { id: 'education', label: 'Education', testId: 'education-section' },
+      { id: 'projects', label: 'Projects', testId: 'projects-section' },
+      { id: 'certifications', label: 'Certifications', testId: 'certifications-section' },
+      { id: 'contact', label: 'Contact', testId: 'contact-section' },
+    ];
+
+    for (let i = 0; i < expectedSections.length; i++) {
+      await deferBlocks[i].render(DeferBlockState.Error);
+    }
+
+    for (const expected of expectedSections) {
+      const section = host.querySelector<HTMLElement>(`section#${expected.id}`);
+      expect(section).toBeTruthy();
+      expect(section?.getAttribute('aria-label')).toBe(expected.label);
+      expect(section?.getAttribute('data-testid')).toBe(expected.testId);
+      expect(section?.querySelector('[role="alert"]')?.textContent).toContain(
+        'This section could not be loaded'
+      );
+
+      const reloadBtn = section?.querySelector<HTMLButtonElement>('button.section-error-reload');
+      expect(reloadBtn).toBeTruthy();
+      reloadBtn?.click();
+    }
+
+    expect(reloadSpy).toHaveBeenCalledTimes(expectedSections.length);
+  });
+
+  it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockKeyboardNavService.activeSlideOverflowTop.set(false);
+    mockKeyboardNavService.activeSlideOverflowBottom.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const viewport = host.querySelector<HTMLElement>('.cinema-screen-viewport');
+    const topCue = host.querySelector<HTMLElement>('.cinema-scroll-cue-top');
+    const bottomCue = host.querySelector<HTMLElement>('.cinema-scroll-cue-bottom');
+
+    expect(viewport?.getAttribute('data-overflow-top')).toBeNull();
+    expect(viewport?.getAttribute('data-overflow-bottom')).toBe('true');
+    expect(topCue?.classList.contains('visible')).toBe(false);
+    expect(bottomCue?.classList.contains('visible')).toBe(true);
+
+    mockKeyboardNavService.activeSlideOverflowTop.set(true);
+    mockKeyboardNavService.activeSlideOverflowBottom.set(false);
+    fixture.detectChanges();
+
+    expect(viewport?.getAttribute('data-overflow-top')).toBe('true');
+    expect(viewport?.getAttribute('data-overflow-bottom')).toBeNull();
+    expect(topCue?.classList.contains('visible')).toBe(true);
+    expect(bottomCue?.classList.contains('visible')).toBe(false);
   });
 });

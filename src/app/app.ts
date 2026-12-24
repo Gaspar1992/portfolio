@@ -56,6 +56,12 @@ export class App {
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
+  protected readonly viewportOverflowTop = computed(
+    () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowTop?.() ?? false)
+  );
+  protected readonly viewportOverflowBottom = computed(
+    () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowBottom?.() ?? false)
+  );
   protected readonly screenHint = computed(() => {
     const themeLabel = this.theme().toUpperCase();
     return this.singleKeyShortcutsEnabled()
@@ -100,6 +106,12 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  reloadPage(): void {
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
+    }
   }
 
   private updatePageMetadata(profile: LinkedInProfile): void {

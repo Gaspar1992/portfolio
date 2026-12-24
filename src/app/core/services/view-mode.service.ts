@@ -32,8 +32,7 @@ export class ViewModeService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
-  private cinemaStylesLoaded = false;
-  private cinemaStylesPromise: Promise<void> | null = null;
+  private cinemaStylesPromise: Promise<boolean> | null = null;
   private modeTransitionId = 0;
   private readonly afterModeRenderCallbacks = new Set<(mode: ViewMode) => void>();
 
@@ -41,6 +40,7 @@ export class ViewModeService {
   readonly theme = signal<ThemeMode>(this.getInitialTheme());
   readonly effectsPaused = signal<boolean>(this.getInitialEffectsPaused());
   readonly isDesktop = signal<boolean>(this.getInitialIsDesktop());
+  readonly cinemaStylesLoaded = signal<boolean>(false);
   readonly isDesktopCinema = computed(() => this.mode() === 'cinema' && this.isDesktop());
 
   constructor() {
@@ -51,12 +51,12 @@ export class ViewModeService {
     if (!this.isDesktopCinema()) {
       return Promise.resolve();
     }
-    return this.ensureCinemaStylesLoaded();
+    return this.ensureCinemaStylesLoaded().then(() => undefined);
   }
 
-  ensureCinemaStylesLoaded(): Promise<void> {
-    if (this.cinemaStylesLoaded) {
-      return Promise.resolve();
+  ensureCinemaStylesLoaded(): Promise<boolean> {
+    if (this.cinemaStylesLoaded()) {
+      return Promise.resolve(true);
     }
 
     if (this.cinemaStylesPromise) {
@@ -65,26 +65,29 @@ export class ViewModeService {
 
     const head = this.document?.head;
     if (!head) {
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
 
     const existingLink = head.querySelector<HTMLLinkElement>(CINEMA_STYLESHEET_SELECTOR);
     if (existingLink) {
       if (existingLink.sheet || existingLink.dataset['loaded'] === 'true') {
-        this.cinemaStylesLoaded = true;
-        return Promise.resolve();
+        this.cinemaStylesLoaded.set(true);
+        return Promise.resolve(true);
       }
 
-      this.cinemaStylesPromise = new Promise<void>((resolve) => {
+      this.cinemaStylesPromise = new Promise<boolean>((resolve) => {
         const onLoad = () => {
           existingLink.dataset['loaded'] = 'true';
-          this.cinemaStylesLoaded = true;
-          resolve();
+          this.cinemaStylesLoaded.set(true);
+          this.cinemaStylesPromise = null;
+          resolve(true);
         };
         const onError = () => {
+          this.cinemaStylesLoaded.set(false);
           this.cinemaStylesPromise = null;
           existingLink.remove();
-          resolve();
+          this.fallbackToStandardMode();
+          resolve(false);
         };
         existingLink.addEventListener('load', onLoad, { once: true });
         existingLink.addEventListener('error', onError, { once: true });
@@ -97,16 +100,19 @@ export class ViewModeService {
     link.href = this.resolveCinemaStylesheetUrl();
     link.setAttribute('data-cinema-stage', '');
 
-    this.cinemaStylesPromise = new Promise<void>((resolve) => {
+    this.cinemaStylesPromise = new Promise<boolean>((resolve) => {
       const onLoad = () => {
         link.dataset['loaded'] = 'true';
-        this.cinemaStylesLoaded = true;
-        resolve();
+        this.cinemaStylesLoaded.set(true);
+        this.cinemaStylesPromise = null;
+        resolve(true);
       };
       const onError = () => {
+        this.cinemaStylesLoaded.set(false);
         this.cinemaStylesPromise = null;
         link.remove();
-        resolve();
+        this.fallbackToStandardMode();
+        resolve(false);
       };
       link.addEventListener('load', onLoad, { once: true });
       link.addEventListener('error', onError, { once: true });
@@ -114,6 +120,14 @@ export class ViewModeService {
 
     head.appendChild(link);
     return this.cinemaStylesPromise;
+  }
+
+  private fallbackToStandardMode(): void {
+    if (this.mode() === 'standard') {
+      return;
+    }
+    this.modeTransitionId++;
+    this.mode.set('standard');
   }
 
   private getInitialMode(): ViewMode {
@@ -181,9 +195,8 @@ export class ViewModeService {
   }
 
   setMode(mode: ViewMode): void {
-    this.writeStorage(this.STORAGE_KEY, mode);
-
     if (this.mode() === mode) {
+      this.writeStorage(this.STORAGE_KEY, mode);
       return;
     }
 
@@ -194,11 +207,16 @@ export class ViewModeService {
       }
     };
 
-    if (mode === 'cinema' && this.isDesktop() && !this.cinemaStylesLoaded) {
-      void this.ensureCinemaStylesLoaded().then(() => {
+    if (mode === 'cinema' && this.isDesktop() && !this.cinemaStylesLoaded()) {
+      void this.ensureCinemaStylesLoaded().then((loaded) => {
         if (this.modeTransitionId !== transitionId) {
           return;
         }
+        if (!loaded) {
+          this.fallbackToStandardMode();
+          return;
+        }
+        this.writeStorage(this.STORAGE_KEY, mode);
         this.runWithViewTransition(() => {
           this.mode.set(mode);
         }, runAfterModeRender);
@@ -206,6 +224,7 @@ export class ViewModeService {
       return;
     }
 
+    this.writeStorage(this.STORAGE_KEY, mode);
     this.runWithViewTransition(() => {
       this.mode.set(mode);
     }, runAfterModeRender);
