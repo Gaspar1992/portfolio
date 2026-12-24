@@ -4,6 +4,8 @@
  * writing src/assets/data/profile.synced.json.
  */
 
+import { isSafeHttpUrl, isSafeImageUrlOrAssetPath } from './url-validation.mjs';
+
 const PRIVATE_TOP_LEVEL_KEYS = [
   'Email Address',
   'emailAddress',
@@ -28,19 +30,34 @@ const PRIVATE_TOP_LEVEL_KEYS = [
 const PUBLIC_CONTACT_KEYS = new Set(['website', 'github', 'twitter']);
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 
+function sanitizeExternalUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return isSafeHttpUrl(trimmed) ? trimmed : null;
+}
+
+function sanitizeImageAssetUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return isSafeImageUrlOrAssetPath(trimmed) ? trimmed : null;
+}
+
 function sanitizePublicContactValue(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (/^mailto:/i.test(trimmed)) return null;
   if (EMAIL_PATTERN.test(trimmed)) return null;
+  if (!isSafeHttpUrl(trimmed)) return null;
   return trimmed;
 }
 
 /**
  * Returns a deep-cloned, privacy-sanitized copy of a synced LinkedIn profile.
- * Always enforces `email: null` and `contactInfo.email: null`, and removes
- * non-public contact or export fields.
+ * Always enforces `email: null` and `contactInfo.email: null`, removes
+ * non-public contact or export fields, and strips unsafe URL schemes.
  */
 export function sanitizeSyncedProfile(profile) {
   const sanitized = structuredClone(profile ?? {});
@@ -50,6 +67,47 @@ export function sanitizeSyncedProfile(profile) {
   }
 
   sanitized.email = null;
+
+  if ('linkedInUrl' in sanitized) {
+    sanitized.linkedInUrl = sanitizeExternalUrl(sanitized.linkedInUrl);
+  }
+
+  if ('profilePictureUrl' in sanitized) {
+    sanitized.profilePictureUrl = sanitizeImageAssetUrl(sanitized.profilePictureUrl);
+  }
+
+  if (Array.isArray(sanitized.experience)) {
+    sanitized.experience = sanitized.experience.map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      if ('companyLogoUrl' in entry) {
+        entry.companyLogoUrl = sanitizeExternalUrl(entry.companyLogoUrl);
+      }
+      return entry;
+    });
+  }
+
+  if (Array.isArray(sanitized.certifications)) {
+    sanitized.certifications = sanitized.certifications.map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      if ('credentialUrl' in entry) {
+        entry.credentialUrl = sanitizeExternalUrl(entry.credentialUrl);
+      }
+      return entry;
+    });
+  }
+
+  if (Array.isArray(sanitized.projects)) {
+    sanitized.projects = sanitized.projects.map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      if ('url' in entry) {
+        entry.url = sanitizeExternalUrl(entry.url);
+      }
+      if (Array.isArray(entry.images)) {
+        entry.images = entry.images.map(sanitizeExternalUrl).filter((url) => url !== null);
+      }
+      return entry;
+    });
+  }
 
   const rawContactInfo =
     sanitized.contactInfo && typeof sanitized.contactInfo === 'object' ? sanitized.contactInfo : {};
