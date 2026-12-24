@@ -271,9 +271,12 @@ test.describe('Accessibility E2E Tests', () => {
     await expect(rewindButton).toHaveCSS('outline-offset', '3px');
 
     // 4. Certifications archive summary.certs-archive-toggle receives 3px solid focus ring
+    await page
+      .locator('#certifications')
+      .evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
     const summaryToggle = page.locator('summary.certs-archive-toggle');
-    await summaryToggle.scrollIntoViewIfNeeded();
     await expect(summaryToggle).toBeVisible();
+    await summaryToggle.scrollIntoViewIfNeeded();
     await summaryToggle.evaluate((el) =>
       (el as HTMLElement).focus({ focusVisible: true } as FocusOptions)
     );
@@ -289,6 +292,12 @@ test.describe('Accessibility E2E Tests', () => {
     await page.emulateMedia({ contrast: 'more' });
     await page.goto('/');
     await page.waitForSelector('app-hero');
+
+    // Hydrate deferred certifications section so summary.certs-archive-toggle is rendered
+    await page
+      .locator('#certifications')
+      .evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    await expect(page.locator('summary.certs-archive-toggle')).toBeVisible();
 
     const selectors = [
       '.nav-link',
