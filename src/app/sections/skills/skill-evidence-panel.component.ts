@@ -307,13 +307,24 @@ export class SkillEvidencePanelComponent {
   readonly projectSelect = output<string>();
   readonly viewAllProjects = output<void>();
 
+  private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
+  private static readonly YOUTUBE_HOSTS = new Set([
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+    'youtu.be',
+  ]);
+
   getProjectSubtitle(project: ProfileProject): string {
     if (project.category) return project.category;
     if (project.url) {
       try {
-        const host = new URL(project.url).hostname.toLowerCase();
-        if (host.includes('github.com')) return 'GitHub · Open Source';
-        if (host.includes('youtube.com') || host.includes('youtu.be')) return 'YouTube';
+        const parsed = new URL(project.url);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          const host = parsed.hostname.toLowerCase();
+          if (SkillEvidencePanelComponent.GITHUB_HOSTS.has(host)) return 'GitHub · Open Source';
+          if (SkillEvidencePanelComponent.YOUTUBE_HOSTS.has(host)) return 'YouTube';
+        }
       } catch {
         // Ignore malformed URLs
       }

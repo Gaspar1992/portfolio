@@ -8,6 +8,7 @@ import {
 } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import profileJson from '../../../assets/data/profile.synced.json';
+import { SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 import { SkillsComponent } from './skills.component';
 
 describe('SkillsComponent', () => {
@@ -917,6 +918,69 @@ describe('SkillsComponent', () => {
       expect(
         fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
       ).toBeNull();
+    });
+  });
+
+  describe('SkillEvidencePanelComponent.getProjectSubtitle', () => {
+    const createProject = (overrides: Partial<LinkedInProfile['projects'][number]> = {}) => ({
+      id: 'proj-test',
+      name: 'Test Project',
+      description: null,
+      startDate: null,
+      endDate: null,
+      url: null,
+      technologies: [],
+      associatedWith: null,
+      ...overrides,
+    });
+
+    it('should recognize exact GitHub and YouTube hosts over http(s)', () => {
+      const panelFixture = TestBed.createComponent(SkillEvidencePanelComponent);
+      const panel = panelFixture.componentInstance;
+
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://github.com/Gaspar1992/portfolio' }))
+      ).toBe('GitHub · Open Source');
+      expect(
+        panel.getProjectSubtitle(
+          createProject({ url: 'https://www.github.com/Gaspar1992/portfolio' })
+        )
+      ).toBe('GitHub · Open Source');
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://www.youtube.com/watch?v=123' }))
+      ).toBe('YouTube');
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://m.youtube.com/watch?v=123' }))
+      ).toBe('YouTube');
+      expect(panel.getProjectSubtitle(createProject({ url: 'https://youtu.be/abc123' }))).toBe(
+        'YouTube'
+      );
+    });
+
+    it('should reject spoofed or non-http(s) URLs containing github.com or youtube.com substrings', () => {
+      const panelFixture = TestBed.createComponent(SkillEvidencePanelComponent);
+      const panel = panelFixture.componentInstance;
+
+      expect(panel.getProjectSubtitle(createProject({ url: 'https://evil-github.com/repo' }))).toBe(
+        'Featured Production'
+      );
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://github.com.evil.com/repo' }))
+      ).toBe('Featured Production');
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://evil-youtube.com/watch?v=1' }))
+      ).toBe('Featured Production');
+      expect(
+        panel.getProjectSubtitle(createProject({ url: 'https://youtube.com.evil.com/watch?v=1' }))
+      ).toBe('Featured Production');
+      expect(panel.getProjectSubtitle(createProject({ url: 'https://evil-youtu.be/abc' }))).toBe(
+        'Featured Production'
+      );
+      expect(
+        panel.getProjectSubtitle(
+          createProject({ url: 'ftp://github.com/repo', associatedWith: 'Archive' })
+        )
+      ).toBe('Archive');
     });
   });
 });
