@@ -243,8 +243,8 @@ import { ProfileService } from '@core';
       }
 
       &:hover {
-        background: var(--color-gold);
-        color: var(--color-white);
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
       }
     }
 

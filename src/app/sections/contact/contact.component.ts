@@ -168,10 +168,10 @@ import { ProfileService, UpperCasePipe } from '@core';
         align-items: center;
         gap: 1rem;
         padding: 1rem;
-        border: 1px solid var(--color-cream-dark);
+        border: 1px solid var(--border-control);
         text-decoration: none;
         color: var(--color-text);
-        border-block-end: 1px solid var(--color-cream-dark);
+        border-block-end: 1px solid var(--border-control);
         transition: border-color 0.25s ease, background-color 0.25s ease;
 
         &:hover {
@@ -182,8 +182,8 @@ import { ProfileService, UpperCasePipe } from '@core';
 
       .contact-copy-btn {
         background: transparent;
-        border: 1px solid var(--color-cream-dark);
-        color: var(--color-gold);
+        border: 1px solid var(--border-control);
+        color: var(--color-gold-text);
         cursor: pointer;
         padding: 0 1rem;
         display: flex;

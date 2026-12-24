@@ -128,7 +128,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         font-family: var(--font-display);
         font-size: 0.9rem;
         letter-spacing: 0.3em;
-        color: var(--color-gold);
+        color: var(--color-gold-text);
         border: 1px solid var(--color-gold);
         padding: 0.3rem 1rem;
       }

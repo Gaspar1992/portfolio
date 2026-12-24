@@ -141,7 +141,7 @@ import { DateRangePipe, ProfileService } from '@core';
       font-family: var(--font-display);
       font-size: 0.75rem;
       letter-spacing: 0.2em;
-      color: var(--color-gold);
+      color: var(--color-gold-text);
       margin-bottom: 0.75rem;
     }
 
@@ -188,7 +188,7 @@ import { DateRangePipe, ProfileService } from '@core';
       letter-spacing: 0.15em;
       padding: 0.3rem 0.9rem;
       border: 1px solid var(--color-gold);
-      color: var(--color-gold);
+      color: var(--color-gold-text);
       text-transform: uppercase;
     }
 

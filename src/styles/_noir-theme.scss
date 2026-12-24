@@ -6,6 +6,50 @@
 
 [data-theme="noir"] {
   color-scheme: dark;
+
+  // Explicit dark-mode tokens so Cinema Noir never falls back to light-scheme values
+  --surface-page: #111114;
+  --surface-subtle: #1c1c22;
+  --surface-elevated: #18181f;
+  --surface-card: #16161c;
+  --surface-inverse: #0a0a0c;
+  --surface-overlay-frame: rgba(18, 19, 24, 0.9);
+
+  --ink-primary: #f0e8d8;
+  --ink-secondary: #d6cbb8;
+  --ink-muted: #a9a295;
+  --ink-accent: #e0c684;
+  --ink-bronze: #b8a88a;
+  --ink-on-accent: #0a0a0c;
+
+  --accent-gold: #c9a962;
+  --accent-gold-fill: #c9a962;
+  --accent-gold-strong: #d8bc78;
+  --accent-gold-soft: #e7d29e;
+
+  --border-control: #706b61;
+
+  // Re-bind compatibility aliases inside [data-theme="noir"]
+  --color-cream: var(--surface-page);
+  --color-cream-dark: var(--surface-subtle);
+  --color-cream-light: var(--surface-elevated);
+  --color-white: var(--surface-card);
+  --color-black: var(--surface-inverse);
+  --color-black-soft: var(--ink-secondary);
+
+  --color-gold: var(--accent-gold);
+  --color-gold-dark: var(--accent-gold-strong);
+  --color-gold-text: var(--ink-accent);
+  --color-gold-light: var(--accent-gold-soft);
+  --color-bronze: var(--ink-bronze);
+
+  --color-accent: var(--accent-gold);
+  --color-text: var(--ink-primary);
+  --color-text-light: var(--ink-secondary);
+  --color-text-muted: var(--ink-muted);
+  --color-bg: var(--surface-page);
+  --color-card: var(--surface-card);
+
   color: var(--ink-primary);
   scrollbar-color: var(--accent-gold) var(--surface-subtle);
 
@@ -43,9 +87,12 @@
     color: var(--ink-primary);
 
     &:hover,
-    &:focus-visible,
     &.btn-gold {
-      color: var(--surface-inverse);
+      color: var(--ink-on-accent);
+    }
+
+    &.btn-gold:hover {
+      color: var(--color-gold-light);
     }
 
     &.btn-dark {
@@ -56,7 +103,7 @@
       &:hover,
       &:focus-visible {
         background: var(--accent-gold);
-        color: var(--surface-inverse);
+        color: var(--ink-on-accent);
       }
     }
   }
@@ -65,6 +112,11 @@
     background: var(--surface-subtle);
     color: var(--ink-primary);
     border-color: rgba(201, 169, 98, 0.45);
+
+    &:hover {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+    }
   }
 
   .project-type,
@@ -139,6 +191,10 @@
         rgba(22, 23, 30, 0.98) 0%,
         rgba(10, 11, 15, 0.98) 100%
       );
+
+      .the-end-frame {
+        background: rgba(18, 19, 24, 0.9);
+      }
     }
   }
 }

@@ -127,7 +127,7 @@
     font-weight: 500;
 
     &:hover {
-      color: var(--color-gold);
+      color: var(--ink-accent);
       border-block-end-color: var(--color-gold-dark);
     }
   }
@@ -159,23 +159,23 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: var(--color-gold);
+      background: var(--accent-gold-fill);
       transform: translateX(-100%);
       transition: transform 0.3s ease;
       z-index: -1;
     }
 
     &:hover {
-      color: var(--color-white);
+      color: var(--ink-on-accent);
       &::before {
         transform: translateX(0);
       }
     }
 
     &.btn-gold {
-      background: var(--color-gold);
-      border-color: var(--color-gold);
-      color: var(--color-cream-light);
+      background: var(--accent-gold-fill);
+      border-color: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
 
       &::before {
         background: var(--color-black);
@@ -603,8 +603,8 @@
       radial-gradient(circle at 100% 50%, transparent 6px, black 6px);
 
     &:hover {
-      background: var(--color-gold);
-      color: var(--color-white);
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
       transform: translateY(-2px);
       box-shadow: 0 4px 12px rgba(180, 140, 60, 0.3);
     }
@@ -616,8 +616,8 @@
     inset-block-start: 1rem;
     inset-inline-start: 50%;
     transform: translate(-50%, -200%);
-    background: var(--color-gold);
-    color: var(--color-white);
+    background: var(--accent-gold-fill);
+    color: var(--ink-on-accent);
     padding: 1rem 2rem;
     font-family: var(--font-display);
     font-weight: 600;
@@ -652,11 +652,13 @@
    (prefers-reduced-motion ya está gestionado en styles/_animations.scss) */
   @media (prefers-contrast: more) {
     :root {
-      --color-gold: #7a5f00;
-      --color-gold-dark: #5a4500;
-      --color-black: #000000;
-      --color-text: #000000;
-      --color-text-muted: #333333;
+      --accent-gold: light-dark(#7a5f00, #e0c684);
+      --accent-gold-fill: light-dark(#5a4500, #e0c684);
+      --accent-gold-strong: light-dark(#5a4500, #f0dc9c);
+      --ink-accent: light-dark(#5a4500, #f0dc9c);
+      --ink-primary: light-dark(#000000, #ffffff);
+      --ink-muted: light-dark(#333333, #d0c9bc);
+      --border-control: light-dark(#5a4500, #a9a295);
     }
 
     a:focus-visible,
