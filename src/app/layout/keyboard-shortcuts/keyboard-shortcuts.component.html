@@ -1,5 +1,6 @@
 <!-- Toggle button - hidden when panel is open -->
 <button
+  #keyboardToggle
   type="button"
   class="keyboard-toggle"
   [class.hidden]="isPanelOpen()"
@@ -12,16 +13,23 @@
 </button>
 
 <!-- Keyboard shortcuts panel -->
-<aside
+<dialog
+  #keyboardPanel
   id="keyboard-panel"
   class="keyboard-shortcuts"
   [class.visible]="isVisible()"
-  [class.hidden]="!isPanelOpen()"
-  aria-label="Keyboard shortcuts"
+  aria-labelledby="keyboard-shortcuts-title"
+  [appOverlayFocus]="isPanelOpen"
+  [overlayTrigger]="keyboardToggle"
+  [overlayInitialFocus]="closeBtn"
+  (overlayEscape)="closePanel()"
+  (cancel)="onDialogCancel($event)"
+  (close)="onDialogClose()"
 >
   <div class="shortcuts-header">
-    <span class="shortcuts-title">Keyboard</span>
+    <span id="keyboard-shortcuts-title" class="shortcuts-title">Keyboard</span>
     <button
+      #closeBtn
       type="button"
       class="close-btn"
       (click)="closePanel()"
@@ -66,4 +74,4 @@
     <span class="current-section">{{ currentSectionLabel() }}</span>
     <span class="section-progress">{{ currentIndex() + 1 }} / {{ totalSections() }}</span>
   </div>
-</aside>
+</dialog>

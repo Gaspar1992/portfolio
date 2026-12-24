@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent } from './hero.component';
 
 describe('HeroComponent', () => {
@@ -101,6 +101,13 @@ describe('HeroComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('aria-label')).toBe('Main presentation');
     expect(section.getAttribute('role')).toBeNull();
+
+    const location = fixture.nativeElement.querySelector('.hero-location');
+    expect(location.getAttribute('aria-label')).toBeNull();
+
+    const actions = fixture.nativeElement.querySelector('.hero-actions');
+    expect(actions.getAttribute('role')).toBeNull();
+    expect(actions.getAttribute('aria-label')).toBeNull();
   });
 
   it('should render experience and contact action buttons', () => {
@@ -113,11 +120,97 @@ describe('HeroComponent', () => {
     expect(buttons[1].textContent).toContain('Get In Touch');
   });
 
+  it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const expBtn = fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]');
+    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const contactBtn = fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]');
+
+    expect(expBtn.getAttribute('aria-label')).toBeNull();
+    expect(cvLink.getAttribute('aria-label')).toBeNull();
+    expect(contactBtn.getAttribute('aria-label')).toBeNull();
+
+    expect(cvLink.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('✦');
+    expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(Download PDF)');
+    expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toContain(
+      'Get The Reel (CV) (Download PDF)'
+    );
+  });
+
   it('should handle null profile gracefully', () => {
     profileService.profile.set(null);
     fixture.detectChanges();
 
     const componentElement = fixture.nativeElement;
     expect(componentElement.querySelector('.hero-section')).toBeTruthy();
+  });
+
+  describe('off-screen animation gating', () => {
+    const originalIntersectionObserver = globalThis.IntersectionObserver;
+
+    afterEach(() => {
+      globalThis.IntersectionObserver = originalIntersectionObserver;
+    });
+
+    it('should toggle hero-offscreen class based on IntersectionObserver visibility', () => {
+      const observers: Array<{ cb: IntersectionObserverCallback; targets: Element[] }> = [];
+      const observeSpy = vi.fn();
+      const disconnectSpy = vi.fn();
+
+      class SpyIntersectionObserver {
+        private readonly record: { cb: IntersectionObserverCallback; targets: Element[] };
+        constructor(cb: IntersectionObserverCallback) {
+          this.record = { cb, targets: [] };
+          observers.push(this.record);
+        }
+        observe = (target: Element) => {
+          this.record.targets.push(target);
+          observeSpy(target);
+        };
+        unobserve = vi.fn();
+        disconnect = disconnectSpy;
+        takeRecords = vi.fn(() => []);
+      }
+
+      globalThis.IntersectionObserver =
+        SpyIntersectionObserver as unknown as typeof IntersectionObserver;
+
+      const localFixture = TestBed.createComponent(HeroComponent);
+      localFixture.detectChanges();
+
+      const section: HTMLElement = localFixture.nativeElement.querySelector('.hero-section');
+      expect(observeSpy).toHaveBeenCalledWith(section);
+      expect(section.classList.contains('hero-offscreen')).toBe(false);
+
+      const heroObserver = observers.find((obs) => obs.targets.includes(section));
+      heroObserver?.cb(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      );
+      localFixture.detectChanges();
+      expect(section.classList.contains('hero-offscreen')).toBe(true);
+
+      heroObserver?.cb(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      );
+      localFixture.detectChanges();
+      expect(section.classList.contains('hero-offscreen')).toBe(false);
+
+      localFixture.destroy();
+      expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fall back cleanly when IntersectionObserver is unavailable', () => {
+      globalThis.IntersectionObserver = undefined as unknown as typeof IntersectionObserver;
+
+      const localFixture = TestBed.createComponent(HeroComponent);
+      expect(() => localFixture.detectChanges()).not.toThrow();
+
+      const section: HTMLElement = localFixture.nativeElement.querySelector('.hero-section');
+      expect(section.classList.contains('hero-offscreen')).toBe(false);
+    });
   });
 });

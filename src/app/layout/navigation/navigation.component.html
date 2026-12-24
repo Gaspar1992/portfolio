@@ -1,6 +1,15 @@
-<nav class="main-nav" [class.mobile-open]="mobileMenuOpen()" aria-label="Main navigation">
+<nav
+  class="main-nav"
+  [class.mobile-open]="mobileMenuOpen()"
+  aria-label="Main navigation"
+  [appOverlayFocus]="mobileMenuOpen"
+  [overlayTrigger]="mobileMenuToggle"
+  [overlayRestoreFocusOnClose]="false"
+  (overlayEscape)="closeMobileMenu()"
+>
   <!-- Mobile menu toggle button -->
   <button
+    #mobileMenuToggle
     class="mobile-menu-toggle"
     type="button"
     (click)="toggleMobileMenu()"
@@ -78,40 +87,38 @@
 
   <!-- Cinema / Classic View Mode Switcher -->
   <div class="nav-view-mode">
-    @if (isCinemaMode()) {
     <button
       class="effects-toggle"
       type="button"
       (click)="toggleEffects()"
-      [attr.aria-label]="effectsPaused() ? 'Play ambient effects' : 'Pause ambient effects'"
-      [attr.title]="effectsPaused() ? 'Play ambient effects' : 'Pause ambient effects'"
+      [attr.aria-pressed]="effectsPaused()"
+      aria-label="Pause ambient effects"
+      title="Pause ambient effects"
     >
       <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
     </button>
-    }
     <button
       class="noir-toggle"
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.aria-label]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
       [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">Noir</span>
+      <span class="view-mode-label">Noir<span class="sr-only"> theme</span></span>
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
-      [attr.aria-label]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
+      [attr.aria-pressed]="isCinemaMode()"
       [attr.title]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>
-      <span class="view-mode-label">{{ isCinemaMode() ? 'Cinema Mode' : 'Classic Mode' }}</span>
+      <span class="view-mode-label">Cinema Mode</span>
     </button>
   </div>
 </nav>

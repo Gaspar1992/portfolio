@@ -25,51 +25,52 @@ import { DateRangePipe, ProfileService } from '@core';
           <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
         </div>
 
-        <div class="film-strip timeline" role="list" aria-label="Work experience" data-testid="experience-timeline">
+        <ul class="film-strip timeline" role="list" aria-label="Work experience" data-testid="experience-timeline">
           @for (exp of profile()?.experience; track exp.id; let i = $index) {
-            <article 
-              class="reel-frame timeline-item" 
-              role="listitem" 
-              [attr.aria-label]="exp.title + ' at ' + exp.company" 
-              data-testid="experience-item">
-              <div class="frame-slate" aria-hidden="true">
-                <span class="slate-take">TAKE {{ formatFrameNumber(i + 1) }}</span>
-                <span class="slate-scene">SCENE {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
-              </div>
-              <div class="card-deco frame-card timeline-card">
-                <header class="timeline-header">
-                  <h3 data-testid="experience-title">{{ exp.title }}</h3>
-                  <span class="timeline-company" data-testid="experience-company">{{ exp.company }}</span>
-                  <time class="timeline-date" [attr.datetime]="exp.startDate" data-testid="experience-date">
-                    {{ exp.startDate | dateRange:exp.endDate:exp.isCurrent }}
-                  </time>
-                </header>
-                
-                @if (exp.description; as desc) {
-                <p class="timeline-description">
-                  {{ getFirstParagraph(desc) }}
-                </p>
+            <li class="timeline-list-item">
+              <article 
+                class="reel-frame timeline-item" 
+                [attr.aria-label]="exp.title + ' at ' + exp.company" 
+                data-testid="experience-item">
+                <div class="frame-slate" aria-hidden="true">
+                  <span class="slate-take">TAKE {{ formatFrameNumber(i + 1) }}</span>
+                  <span class="slate-scene">SCENE {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
+                </div>
+                <div class="card-deco frame-card timeline-card">
+                  <header class="timeline-header">
+                    <h3 data-testid="experience-title">{{ exp.title }}</h3>
+                    <span class="timeline-company" data-testid="experience-company">{{ exp.company }}</span>
+                    <time class="timeline-date" [attr.datetime]="exp.startDate" data-testid="experience-date">
+                      {{ exp.startDate | dateRange:exp.endDate:exp.isCurrent }}
+                    </time>
+                  </header>
+                  
+                  @if (exp.description; as desc) {
+                  <p class="timeline-description">
+                    {{ getFirstParagraph(desc) }}
+                  </p>
 
-                @if (getAchievements(desc); as achievements) {
-                  @if (achievements.length > 0) {
-                    <ul class="timeline-achievements" role="list" aria-label="Key achievements">
-                      @for (achievement of achievements; track achievement) {
-                        <li role="listitem">{{ achievement }}</li>
-                      }
-                    </ul>
+                  @if (getAchievements(desc); as achievements) {
+                    @if (achievements.length > 0) {
+                      <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                        @for (achievement of achievements; track achievement) {
+                          <li>{{ achievement }}</li>
+                        }
+                      </ul>
+                    }
                   }
-                }
-                
-                <div class="timeline-tags" role="list" aria-label="Technologies used">
-                  @for (skill of exp.skills.slice(0, 5); track skill) {
-                    <span class="tag-deco" role="listitem">{{ skill }}</span>
+                  
+                  <ul class="timeline-tags" role="list" aria-label="Technologies used">
+                    @for (skill of exp.skills.slice(0, 5); track skill) {
+                      <li class="tag-deco">{{ skill }}</li>
+                    }
+                  </ul>
                   }
                 </div>
-                }
-              </div>
-            </article>
+              </article>
+            </li>
           }
-        </div>
+        </ul>
       </div>
     </section>
   `,
@@ -98,6 +99,8 @@ import { DateRangePipe, ProfileService } from '@core';
 
     .film-strip {
       position: relative;
+      list-style: none;
+      margin: 0;
       padding: 2rem 3.5rem;
       background:
         /* Perforaciones */
@@ -112,12 +115,16 @@ import { DateRangePipe, ProfileService } from '@core';
         var(--shadow-lg);
     }
 
-    .reel-frame {
-      position: relative;
+    .timeline-list-item {
       margin-block-end: 1.5rem;
-      transition: transform var(--transition-normal);
 
       &:last-child { margin-block-end: 0; }
+    }
+
+    .reel-frame {
+      position: relative;
+      transition: transform var(--transition-normal);
+
       &:hover { transform: scale(1.01); }
     }
 
@@ -135,7 +142,6 @@ import { DateRangePipe, ProfileService } from '@core';
       0% {
         opacity: 0;
         transform: translateY(24px) scale(0.96);
-        clip-path: inset(0 0 100% 0);
       }
       40% {
         opacity: 0.85;
@@ -143,7 +149,6 @@ import { DateRangePipe, ProfileService } from '@core';
       100% {
         opacity: 1;
         transform: translateY(0) scale(1);
-        clip-path: inset(0 0 0 0);
       }
     }
 
@@ -237,7 +242,12 @@ import { DateRangePipe, ProfileService } from '@core';
       }
     }
 
-    .timeline-tags { margin-block-start: 1rem; }
+    .timeline-tags {
+      list-style: none;
+      margin: 0;
+      margin-block-start: 1rem;
+      padding: 0;
+    }
 
     @container section-container (max-width: 720px) {
       .film-strip {

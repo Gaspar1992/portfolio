@@ -20,71 +20,71 @@ import { DateRangePipe, type ProfileCertification, ProfileService } from '@core'
             <span aria-hidden="true">🎓</span>
           </div>
         </div>
-
-        <div
-          class="grid grid-2"
-          role="list"
-          aria-label="Academic education"
-          data-testid="education-grid"
-        >
-          @for (edu of profile()?.education; track edu.id) {
-            <article
-              class="diploma"
-              role="listitem"
-              [attr.aria-labelledby]="'edu-' + edu.id"
-              data-testid="education-card"
-            >
-              <!-- Sello central decorativo -->
-              <div class="diploma-seal" aria-hidden="true">
-                <span class="seal-inner">✦</span>
-              </div>
-
-              <div class="diploma-body">
-                <p class="diploma-presents">This certifies that</p>
-                <time
-                  class="diploma-year"
-                  [attr.datetime]="edu.startDate"
-                  data-testid="education-year"
+        @if ((profile()?.education?.length ?? 0) === 0) {
+          <p class="text-center" role="status" data-testid="education-empty">
+            No education information available.
+          </p>
+        } @else {
+          <ul
+            class="grid grid-2 education-list"
+            role="list"
+            aria-label="Academic education"
+            data-testid="education-grid"
+          >
+            @for (edu of profile()?.education; track edu.id) {
+              <li class="education-list-item">
+                <article
+                  class="diploma"
+                  [attr.aria-labelledby]="'edu-' + edu.id"
+                  data-testid="education-card"
                 >
-                  {{ edu.startDate | dateRange: edu.endDate }}
-                </time>
-                <h3
-                  class="diploma-degree"
-                  [id]="'edu-' + edu.id"
-                  data-testid="education-degree"
-                >
-                  {{ edu.degree }}
-                </h3>
-                <div class="diploma-rule" aria-hidden="true"></div>
-                <p
-                  class="diploma-school"
-                  role="doc-subtitle"
-                  data-testid="education-school"
-                >
-                  {{ edu.school }}
-                </p>
-                <p class="diploma-field">{{ edu.fieldOfStudy }}</p>
-                @if (edu.grade) {
-                  <span
-                    class="diploma-grade"
-                    [attr.aria-label]="'Grade: ' + edu.grade"
-                    >{{ edu.grade }}</span
-                  >
-                }
-              </div>
+                  <!-- Sello central decorativo -->
+                  <div class="diploma-seal" aria-hidden="true">
+                    <span class="seal-inner">✦</span>
+                  </div>
 
-              <!-- Ornamentos de esquina -->
-              <span class="diploma-corner diploma-corner--tl" aria-hidden="true">◆</span>
-              <span class="diploma-corner diploma-corner--tr" aria-hidden="true">◆</span>
-              <span class="diploma-corner diploma-corner--bl" aria-hidden="true">◆</span>
-              <span class="diploma-corner diploma-corner--br" aria-hidden="true">◆</span>
-            </article>
-          } @empty {
-            <p class="text-center" role="status" data-testid="education-empty">
-              No education information available.
-            </p>
-          }
-        </div>
+                  <div class="diploma-body">
+                    <p class="diploma-presents">This certifies that</p>
+                    <time
+                      class="diploma-year"
+                      [attr.datetime]="edu.startDate"
+                      data-testid="education-year"
+                    >
+                      {{ edu.startDate | dateRange: edu.endDate }}
+                    </time>
+                    <h3
+                      class="diploma-degree"
+                      [id]="'edu-' + edu.id"
+                      data-testid="education-degree"
+                    >
+                      {{ edu.degree }}
+                    </h3>
+                    <div class="diploma-rule" aria-hidden="true"></div>
+                    <p
+                      class="diploma-school"
+                      role="doc-subtitle"
+                      data-testid="education-school"
+                    >
+                      {{ edu.school }}
+                    </p>
+                    <p class="diploma-field">{{ edu.fieldOfStudy }}</p>
+                    @if (edu.grade) {
+                      <span class="diploma-grade"
+                        ><span class="sr-only">Grade: </span>{{ edu.grade }}</span
+                      >
+                    }
+                  </div>
+
+                  <!-- Ornamentos de esquina -->
+                  <span class="diploma-corner diploma-corner--tl" aria-hidden="true">◆</span>
+                  <span class="diploma-corner diploma-corner--tr" aria-hidden="true">◆</span>
+                  <span class="diploma-corner diploma-corner--bl" aria-hidden="true">◆</span>
+                  <span class="diploma-corner diploma-corner--br" aria-hidden="true">◆</span>
+                </article>
+              </li>
+            }
+          </ul>
+        }
 
         @if (additionalCourses().length > 0) {
           <details
@@ -125,14 +125,16 @@ import { DateRangePipe, type ProfileCertification, ProfileService } from '@core'
                         data-testid="education-course-org"
                         >{{ course.issuingOrganization }}</span
                       >
-                      <span class="training-sep" aria-hidden="true">·</span>
-                      <time
-                        class="training-year"
-                        [attr.datetime]="course.issueDate"
-                        data-testid="education-course-year"
-                      >
-                        {{ formatYear(course.issueDate) }}
-                      </time>
+                      @if (course.issueDate) {
+                        <span class="training-sep" aria-hidden="true">·</span>
+                        <time
+                          class="training-year"
+                          [attr.datetime]="course.issueDate"
+                          data-testid="education-course-year"
+                        >
+                          {{ formatYear(course.issueDate) }}
+                        </time>
+                      }
                       @if (course.expirationDate) {
                         <span class="training-sep" aria-hidden="true">—</span>
                         <time
@@ -167,6 +169,20 @@ import { DateRangePipe, type ProfileCertification, ProfileService } from '@core'
   `,
   styles: [
     `
+    .education-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .education-list-item {
+      display: flex;
+    }
+
+    .education-list-item > .diploma {
+      width: 100%;
+    }
+
     /* ===== DIPLOMA FRAME ===== */
     .diploma {
       position: relative;
@@ -251,7 +267,7 @@ import { DateRangePipe, type ProfileCertification, ProfileService } from '@core'
       font-family: var(--font-display);
       font-size: 0.75rem;
       letter-spacing: 0.2em;
-      color: var(--color-gold);
+      color: var(--color-gold-text);
       margin-bottom: 0.75rem;
     }
 
@@ -298,7 +314,7 @@ import { DateRangePipe, type ProfileCertification, ProfileService } from '@core'
       letter-spacing: 0.15em;
       padding: 0.3rem 0.9rem;
       border: 1px solid var(--color-gold);
-      color: var(--color-gold);
+      color: var(--color-gold-text);
       text-transform: uppercase;
     }
 
@@ -439,7 +455,10 @@ export class EducationComponent {
     });
   });
 
-  formatYear(dateString: string): string {
+  formatYear(dateString: string | null): string {
+    if (!dateString) {
+      return '';
+    }
     const year = new Date(dateString).getFullYear();
     return Number.isNaN(year) ? dateString : year.toString();
   }
@@ -454,7 +473,10 @@ export class EducationComponent {
     return 2;
   }
 
-  private getTimestamp(dateString: string): number {
+  private getTimestamp(dateString: string | null): number {
+    if (!dateString) {
+      return 0;
+    }
     const time = new Date(dateString).getTime();
     return Number.isNaN(time) ? 0 : time;
   }

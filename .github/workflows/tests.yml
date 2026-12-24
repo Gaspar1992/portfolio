@@ -32,6 +32,9 @@ jobs:
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
 
+      - name: Validate profile schema
+        run: pnpm run validate:profile
+
       - name: Run unit tests
         run: pnpm test
 

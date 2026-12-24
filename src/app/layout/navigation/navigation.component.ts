@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { KeyboardNavigationService, ViewModeService } from '@core';
+import { KeyboardNavigationService, OverlayFocusDirective, ViewModeService } from '@core';
 
 @Component({
   selector: 'app-navigation',
+  imports: [OverlayFocusDirective],
   templateUrl: './navigation.component.html',
   styleUrl: './navigation.component.scss',
 })
@@ -30,6 +31,10 @@ export class NavigationComponent {
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update((open) => !open);
+  }
+
+  closeMobileMenu(): void {
+    this.mobileMenuOpen.set(false);
   }
 
   navigateToSection(sectionId: string, event?: Event): void {
