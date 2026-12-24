@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
 export type ViewMode = 'cinema' | 'standard';
 export type ThemeMode = 'sepia' | 'noir';
@@ -6,6 +6,10 @@ export type ThemeMode = 'sepia' | 'noir';
 interface ViewTransitionDocument {
   startViewTransition?: (callback: () => void) => unknown;
 }
+
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const CINEMA_STYLESHEET_FILE = 'cinema-stage.css';
+const CINEMA_STYLESHEET_SELECTOR = 'link[data-cinema-stage]';
 
 @Injectable({
   providedIn: 'root',
@@ -15,9 +19,91 @@ export class ViewModeService {
   private readonly THEME_STORAGE_KEY = 'portfolio_theme';
   private readonly EFFECTS_STORAGE_KEY = 'portfolio_effects_paused';
 
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private cinemaStylesLoaded = false;
+  private cinemaStylesPromise: Promise<void> | null = null;
+  private modeTransitionId = 0;
+
   readonly mode = signal<ViewMode>(this.getInitialMode());
   readonly theme = signal<ThemeMode>(this.getInitialTheme());
   readonly effectsPaused = signal<boolean>(this.getInitialEffectsPaused());
+  readonly isDesktop = signal<boolean>(this.getInitialIsDesktop());
+  readonly isDesktopCinema = computed(() => this.mode() === 'cinema' && this.isDesktop());
+
+  constructor() {
+    this.setupDesktopMediaListener();
+  }
+
+  initializeCinemaStyles(): Promise<void> {
+    if (!this.isDesktopCinema()) {
+      return Promise.resolve();
+    }
+    return this.ensureCinemaStylesLoaded();
+  }
+
+  ensureCinemaStylesLoaded(): Promise<void> {
+    if (this.cinemaStylesLoaded) {
+      return Promise.resolve();
+    }
+
+    if (this.cinemaStylesPromise) {
+      return this.cinemaStylesPromise;
+    }
+
+    const head = this.document?.head;
+    if (!head) {
+      return Promise.resolve();
+    }
+
+    const existingLink = head.querySelector<HTMLLinkElement>(CINEMA_STYLESHEET_SELECTOR);
+    if (existingLink) {
+      if (existingLink.sheet || existingLink.dataset['loaded'] === 'true') {
+        this.cinemaStylesLoaded = true;
+        return Promise.resolve();
+      }
+
+      this.cinemaStylesPromise = new Promise<void>((resolve) => {
+        const onLoad = () => {
+          existingLink.dataset['loaded'] = 'true';
+          this.cinemaStylesLoaded = true;
+          resolve();
+        };
+        const onError = () => {
+          this.cinemaStylesPromise = null;
+          existingLink.remove();
+          resolve();
+        };
+        existingLink.addEventListener('load', onLoad, { once: true });
+        existingLink.addEventListener('error', onError, { once: true });
+      });
+      return this.cinemaStylesPromise;
+    }
+
+    const link = this.document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = this.resolveCinemaStylesheetUrl();
+    link.setAttribute('data-cinema-stage', '');
+
+    this.cinemaStylesPromise = new Promise<void>((resolve) => {
+      const onLoad = () => {
+        link.dataset['loaded'] = 'true';
+        this.cinemaStylesLoaded = true;
+        resolve();
+      };
+      const onError = () => {
+        this.cinemaStylesPromise = null;
+        link.remove();
+        resolve();
+      };
+      link.addEventListener('load', onLoad, { once: true });
+      link.addEventListener('error', onError, { once: true });
+    });
+
+    head.appendChild(link);
+    return this.cinemaStylesPromise;
+  }
 
   private getInitialMode(): ViewMode {
     const stored = this.readStorage(this.STORAGE_KEY);
@@ -33,10 +119,67 @@ export class ViewModeService {
     return this.readStorage(this.EFFECTS_STORAGE_KEY) === 'true';
   }
 
+  private getInitialIsDesktop(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return Boolean(window.matchMedia(DESKTOP_MEDIA_QUERY)?.matches);
+  }
+
+  private setupDesktopMediaListener(): void {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    if (!mediaQuery || typeof mediaQuery.addEventListener !== 'function') {
+      return;
+    }
+
+    const onMediaChange = (event: MediaQueryListEvent) => {
+      this.isDesktop.set(event.matches);
+      if (this.isDesktopCinema()) {
+        void this.ensureCinemaStylesLoaded();
+      }
+    };
+
+    mediaQuery.addEventListener('change', onMediaChange);
+    this.destroyRef.onDestroy(() => {
+      if (typeof mediaQuery.removeEventListener === 'function') {
+        mediaQuery.removeEventListener('change', onMediaChange);
+      }
+    });
+  }
+
+  private resolveCinemaStylesheetUrl(): string {
+    try {
+      if (this.document?.baseURI) {
+        return new URL(CINEMA_STYLESHEET_FILE, this.document.baseURI).href;
+      }
+    } catch {
+      // Fallback for non-hierarchical baseURI (e.g., about:blank in unit tests)
+    }
+    return CINEMA_STYLESHEET_FILE;
+  }
+
   setMode(mode: ViewMode): void {
     this.writeStorage(this.STORAGE_KEY, mode);
 
     if (this.mode() === mode) {
+      return;
+    }
+
+    const transitionId = ++this.modeTransitionId;
+
+    if (mode === 'cinema' && this.isDesktop() && !this.cinemaStylesLoaded) {
+      void this.ensureCinemaStylesLoaded().then(() => {
+        if (this.modeTransitionId !== transitionId) {
+          return;
+        }
+        this.runWithViewTransition(() => {
+          this.mode.set(mode);
+        });
+      });
       return;
     }
 
