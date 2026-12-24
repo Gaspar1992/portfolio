@@ -226,7 +226,8 @@ export function mergeProfileData(synced, editorial = {}) {
       typeof overrides.headline === 'string' && overrides.headline.trim().length > 0
         ? overrides.headline
         : (base.headline ?? null),
-    ...(typeof overrides.valueProposition === 'string' && overrides.valueProposition.trim().length > 0
+    ...(typeof overrides.valueProposition === 'string' &&
+    overrides.valueProposition.trim().length > 0
       ? { valueProposition: overrides.valueProposition }
       : {}),
     ...(typeof overrides.locationDisplay === 'string' && overrides.locationDisplay.trim().length > 0

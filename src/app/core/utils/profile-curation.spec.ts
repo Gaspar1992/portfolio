@@ -7,6 +7,7 @@ const profileData = mergeProfileData(
   syncedProfileData as unknown as Parameters<typeof mergeProfileData>[0],
   editorialProfileData as ProfileEditorialOverrides
 );
+
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
