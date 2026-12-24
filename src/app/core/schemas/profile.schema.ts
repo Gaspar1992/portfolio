@@ -1,0 +1,167 @@
+import type { infer as ZodInfer } from 'zod/mini';
+import {
+  array,
+  boolean,
+  int,
+  iso,
+  minLength,
+  nonnegative,
+  nullable,
+  number,
+  optional,
+  strictObject,
+  string,
+} from 'zod/mini';
+
+const nonEmptyString = string().check(minLength(1));
+const isoDateSchema = iso.date();
+const isoDateTimeSchema = iso.datetime();
+
+export const profileMetaSchema = strictObject({
+  source: nonEmptyString,
+  syncedAt: isoDateTimeSchema,
+  profileId: nonEmptyString,
+  note: optional(string()),
+  endorsementsCalculatedAt: optional(isoDateTimeSchema),
+});
+
+export const profileLocationSchema = strictObject({
+  city: nullable(string()),
+  country: nullable(string()),
+  countryCode: nullable(string()),
+});
+
+export const profileExperienceSchema = strictObject({
+  id: nonEmptyString,
+  title: string(),
+  company: nullable(string()),
+  companyLogoUrl: nullable(string()),
+  location: nullable(string()),
+  employmentType: nullable(string()),
+  startDate: isoDateSchema,
+  endDate: nullable(isoDateSchema),
+  isCurrent: boolean(),
+  description: nullable(string()),
+  skills: array(string()),
+});
+
+export const profileEducationSchema = strictObject({
+  id: nonEmptyString,
+  school: string(),
+  degree: nullable(string()),
+  fieldOfStudy: nullable(string()),
+  startDate: isoDateSchema,
+  endDate: nullable(isoDateSchema),
+  grade: nullable(string()),
+  activities: nullable(string()),
+});
+
+export const profileSkillSchema = strictObject({
+  name: nonEmptyString,
+  expert: boolean(),
+  endorsements: optional(number().check(int(), nonnegative())),
+});
+
+export const profileCertificationSchema = strictObject({
+  id: nonEmptyString,
+  name: string(),
+  issuingOrganization: string(),
+  issueDate: isoDateSchema,
+  expirationDate: nullable(isoDateSchema),
+  credentialUrl: nullable(string()),
+});
+
+export const profileProjectSchema = strictObject({
+  id: nonEmptyString,
+  name: string(),
+  description: nullable(string()),
+  url: nullable(string()),
+  technologies: array(string()),
+  startDate: isoDateSchema,
+  endDate: nullable(isoDateSchema),
+  associatedWith: optional(nullable(string())),
+  images: optional(array(string())),
+});
+
+export const profileLanguageSchema = strictObject({
+  language: string(),
+  proficiency: string(),
+});
+
+export const profileContactInfoSchema = strictObject({
+  email: nullable(string()),
+  website: nullable(string()),
+  github: nullable(string()),
+  twitter: nullable(string()),
+});
+
+export const profileHonorSchema = strictObject({
+  title: string(),
+  description: string(),
+});
+
+export const linkedInProfileSchema = strictObject({
+  _meta: profileMetaSchema,
+  firstName: string(),
+  lastName: string(),
+  fullName: string(),
+  headline: nullable(string()),
+  email: nullable(string()),
+  linkedInUrl: nullable(string()),
+  vanityName: nullable(string()),
+  profilePictureUrl: nullable(string()),
+  location: profileLocationSchema,
+  summary: nullable(string()),
+  industry: nullable(string()),
+  experience: array(profileExperienceSchema),
+  education: array(profileEducationSchema),
+  skills: array(profileSkillSchema),
+  certifications: array(profileCertificationSchema),
+  projects: array(profileProjectSchema),
+  languages: array(profileLanguageSchema),
+  contactInfo: profileContactInfoSchema,
+  interests: array(string()),
+  honors: array(profileHonorSchema),
+});
+
+export type ProfileMeta = ZodInfer<typeof profileMetaSchema>;
+export type ProfileLocation = ZodInfer<typeof profileLocationSchema>;
+export type ProfileExperience = ZodInfer<typeof profileExperienceSchema>;
+export type ProfileEducation = ZodInfer<typeof profileEducationSchema>;
+export type ProfileSkill = ZodInfer<typeof profileSkillSchema>;
+export type ProfileCertification = ZodInfer<typeof profileCertificationSchema>;
+export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
+export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
+export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
+export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
+export type LinkedInProfile = ZodInfer<typeof linkedInProfileSchema>;
+
+interface ValidationIssue {
+  code?: string;
+  keys?: ReadonlyArray<string>;
+  path: ReadonlyArray<PropertyKey>;
+  message: string;
+}
+
+export function formatProfileValidationIssues(issues: ReadonlyArray<ValidationIssue>): string {
+  return issues
+    .map((issue) => {
+      const path = issue.path.length > 0 ? issue.path.map(String).join('.') : '<root>';
+      const detail =
+        issue.code === 'unrecognized_keys' && Array.isArray(issue.keys) && issue.keys.length > 0
+          ? `Unrecognized key(s): ${issue.keys.join(', ')}`
+          : issue.message;
+      return `  - ${path}: ${detail}`;
+    })
+    .join('\n');
+}
+
+export function parseLinkedInProfile(data: unknown): LinkedInProfile {
+  const result = linkedInProfileSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(
+      `Invalid LinkedIn profile data:\n${formatProfileValidationIssues(result.error.issues)}`
+    );
+  }
+  return result.data;
+}
