@@ -43,7 +43,9 @@ describe('validate-profile', () => {
 
     const badData = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
     badData.experience[0].startDate = 'not-a-date';
-    expect(() => validateProfileFile(writeTempProfile(badData))).toThrow(/experience\.0\.startDate/);
+    expect(() => validateProfileFile(writeTempProfile(badData))).toThrow(
+      /experience\.0\.startDate/
+    );
   });
 
   it('fails when skill.expert is omitted', () => {
