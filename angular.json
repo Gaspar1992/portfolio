@@ -30,7 +30,14 @@
                 "ignore": ["profile-photo-original.jpg"]
               }
             ],
-            "styles": ["src/styles.scss"],
+            "styles": [
+              "src/styles.scss",
+              {
+                "input": "src/styles/cinema-stage.scss",
+                "bundleName": "cinema-stage",
+                "inject": false
+              }
+            ],
             "security": {
               "allowedHosts": []
             }

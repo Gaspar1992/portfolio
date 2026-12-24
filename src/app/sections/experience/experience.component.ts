@@ -135,7 +135,6 @@ import { DateRangePipe, ProfileService } from '@core';
       0% {
         opacity: 0;
         transform: translateY(24px) scale(0.96);
-        clip-path: inset(0 0 100% 0);
       }
       40% {
         opacity: 0.85;
@@ -143,7 +142,6 @@ import { DateRangePipe, ProfileService } from '@core';
       100% {
         opacity: 1;
         transform: translateY(0) scale(1);
-        clip-path: inset(0 0 0 0);
       }
     }
 
