@@ -162,4 +162,172 @@ describe('ExperienceComponent', () => {
     const tagsLists = fixture.nativeElement.querySelectorAll('ul.timeline-tags');
     expect(tagsLists.length).toBe(2);
   });
+
+  it('should render skill tags when experience description is null', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-null-desc',
+          description: null,
+          skills: ['TypeScript', 'Angular'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const description = fixture.nativeElement.querySelector('.timeline-description');
+    const tagsContainer = fixture.nativeElement.querySelector('.timeline-tags');
+    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+
+    expect(description).toBeNull();
+    expect(tagsContainer).toBeTruthy();
+    expect(tags).toEqual(['Angular', 'TypeScript']);
+  });
+
+  it('should render skill tags when experience description is empty', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-empty-desc',
+          description: '',
+          skills: ['RxJS', 'Vitest'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const description = fixture.nativeElement.querySelector('.timeline-description');
+    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+
+    expect(description).toBeNull();
+    expect(tags).toEqual(['RxJS', 'Vitest']);
+  });
+
+  it('should omit skill tags container when experience skills list is empty', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-no-skills',
+          skills: [],
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-no-desc-no-skills',
+          description: null,
+          skills: [],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const tagsContainers = fixture.nativeElement.querySelectorAll('.timeline-tags');
+    expect(tagsContainers.length).toBe(0);
+  });
+
+  describe('prioritized skills and progressive expansion', () => {
+    const richExperienceProfile: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          id: 'exp-rich',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'Spain · Remote',
+          employmentType: 'Full-time',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Front-End Architecture Solutions\nAI configuration',
+          skills: [
+            'Design Patterns',
+            'Front-end Engineering',
+            'PrimeNG',
+            'HTML',
+            'Git',
+            'Team Management',
+            'Angular',
+            'Jenkins',
+            'Tailwind CSS',
+            'Angular Material',
+            'Front-End Development',
+            'Webpack',
+            'Mentoring',
+            'Nx monorepo',
+            'Architectural Design',
+            'Formly',
+            'JavaScript',
+            'Cascading Style Sheets (CSS)',
+            'TypeScript',
+            'IA',
+            'Esbuild',
+          ],
+        },
+        mockProfile.experience[0],
+      ],
+    };
+
+    it('should display the top 5 prioritized skills initially and render +16 MORE toggle', () => {
+      profileService.profile.set(richExperienceProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const firstCardTags = Array.from(cards[0].querySelectorAll('li.tag-deco')).map((el) =>
+        (el as HTMLElement).textContent?.trim()
+      );
+
+      expect(firstCardTags).toEqual([
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Architectural Design',
+        'Design Patterns',
+      ]);
+
+      const toggleBtn = cards[0].querySelector(
+        '[data-testid="experience-skills-toggle"]'
+      ) as HTMLButtonElement | null;
+      expect(toggleBtn).toBeTruthy();
+      expect(toggleBtn?.textContent?.trim()).toBe('+16 MORE');
+      expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+
+      // Second card has only 3 skills -> no toggle button
+      const secondCardToggle = cards[1].querySelector('[data-testid="experience-skills-toggle"]');
+      expect(secondCardToggle).toBeNull();
+    });
+
+    it('should expand all 21 skills and collapse back to 5 when clicking the toggle button', () => {
+      profileService.profile.set(richExperienceProfile);
+      fixture.detectChanges();
+
+      const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
+      const toggleBtn = firstCard.querySelector(
+        '[data-testid="experience-skills-toggle"]'
+      ) as HTMLButtonElement;
+
+      toggleBtn.click();
+      fixture.detectChanges();
+
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(toggleBtn.textContent?.trim()).toBe('SHOW LESS');
+      expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(21);
+
+      toggleBtn.click();
+      fixture.detectChanges();
+
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(toggleBtn.textContent?.trim()).toBe('+16 MORE');
+      expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(5);
+    });
+  });
 });

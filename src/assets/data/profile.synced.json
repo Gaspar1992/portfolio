@@ -10,16 +10,16 @@
   "lastName": "Rodríguez Valero",
   "fullName": "Gaspar Rodríguez Valero",
   "headline": "Frontend Engineer",
-  "email": "gaspar.rodriguez1992@gmail.com",
+  "email": null,
   "linkedInUrl": "https://linkedin.com/in/grodriguez1992",
   "vanityName": "grodriguez1992",
-  "profilePictureUrl": "profile-photo-medium.webp",
+  "profilePictureUrl": null,
   "location": {
     "city": "Alicante",
     "country": "Spain",
     "countryCode": "ES"
   },
-  "summary": "Frontend Engineer specialized in Angular architecture and design patterns. I build scalable systems with clean, maintainable code. Currently expanding into Full-Stack and Software Architecture.",
+  "summary": null,
   "industry": "Strategic Management Services",
   "experience": [
     {
@@ -33,29 +33,7 @@
       "endDate": null,
       "isCurrent": true,
       "description": "Front-End Architecture Solutions\nAI configuration (skills, MCPs, Subagents, Context saving protocol,...)",
-      "skills": [
-        "Design Patterns",
-        "Front-end Engineering",
-        "PrimeNG",
-        "HTML",
-        "Git",
-        "Team Management",
-        "Angular",
-        "Jenkins",
-        "Tailwind CSS",
-        "Angular Material",
-        "Front-End Development",
-        "Webpack",
-        "Mentoring",
-        "Nx monorepo",
-        "Architectural Design",
-        "Formly",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)",
-        "TypeScript",
-        "IA",
-        "Esbuild"
-      ]
+      "skills": []
     },
     {
       "id": "exp-002",
@@ -68,19 +46,7 @@
       "endDate": "2022-07-01",
       "isCurrent": false,
       "description": "Front-End Architect\nWeb & Mobile Development\nNx Monorepo\nNGRX (REDUX)",
-      "skills": [
-        "Design Patterns",
-        "Front-end Engineering",
-        "HTML",
-        "Git",
-        "Angular",
-        "Angular Material",
-        "Front-End Development",
-        "Architectural Design",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)",
-        "TypeScript"
-      ]
+      "skills": []
     },
     {
       "id": "exp-003",
@@ -93,18 +59,7 @@
       "endDate": "2021-11-01",
       "isCurrent": false,
       "description": "Angular 2+ Projects\nDevelopments with Nx Monorepo",
-      "skills": [
-        "Front-end Engineering",
-        "HTML",
-        "Git",
-        "Angular",
-        "Angular Material",
-        "Front-End Development",
-        "Nx monorepo",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)",
-        "TypeScript"
-      ]
+      "skills": []
     },
     {
       "id": "exp-004",
@@ -117,18 +72,7 @@
       "endDate": "2020-12-01",
       "isCurrent": false,
       "description": "Developing WebApps (Angular 2+)\nDeveloping MobileApps (Ionic and Cordova)",
-      "skills": [
-        "Front-end Engineering",
-        "HTML",
-        "Git",
-        "Angular",
-        "Ionic Framework",
-        "Angular Material",
-        "Front-End Development",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)",
-        "TypeScript"
-      ]
+      "skills": []
     },
     {
       "id": "exp-005",
@@ -141,21 +85,7 @@
       "endDate": "2019-06-01",
       "isCurrent": false,
       "description": "Zend PHP, JavaEE, Jquery, Git, GNU/Linux, Mongodb, SSI, MySQL y Prestashop",
-      "skills": [
-        "Front-end Engineering",
-        "Java",
-        "PHP",
-        "HTML",
-        "Git",
-        "JavaServer Pages (JSP)",
-        "Jenkins",
-        "Angular Material",
-        "Front-End Development",
-        "MySQL",
-        "jQuery",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)"
-      ]
+      "skills": []
     },
     {
       "id": "exp-006",
@@ -168,16 +98,7 @@
       "endDate": "2017-06-01",
       "isCurrent": false,
       "description": "Learning about web projects. PHP, Javascript, HTML5, CSS3, Symfony, Magento, wordpress and more...",
-      "skills": [
-        "Front-end Engineering",
-        "Java",
-        "PHP",
-        "HTML",
-        "Git",
-        "Front-End Development",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)"
-      ]
+      "skills": []
     }
   ],
   "education": [
@@ -203,138 +124,39 @@
     }
   ],
   "skills": [
-    {
-      "name": "JavaScript",
-      "expert": true
-    },
-    {
-      "name": "TypeScript",
-      "expert": true
-    },
-    {
-      "name": "Front-End Development",
-      "expert": true
-    },
-    {
-      "name": "Angular",
-      "expert": true
-    },
-    {
-      "name": "Front-end Engineering",
-      "expert": true
-    },
-    {
-      "name": "HTML",
-      "expert": true
-    },
-    {
-      "name": "CSS",
-      "expert": true
-    },
-    {
-      "name": "Git",
-      "expert": true
-    },
-    {
-      "name": "Angular Material",
-      "expert": true
-    },
-    {
-      "name": "Node.js",
-      "expert": true
-    },
-    {
-      "name": "Team Management",
-      "expert": true
-    },
-    {
-      "name": "Jenkins",
-      "expert": true
-    },
-    {
-      "name": "PHP",
-      "expert": true
-    },
-    {
-      "name": "Java",
-      "expert": true
-    },
-    {
-      "name": "Nx monorepo",
-      "expert": true
-    },
-    {
-      "name": "Architectural Design",
-      "expert": true
-    },
-    {
-      "name": "Design Patterns",
-      "expert": true
-    },
-    {
-      "name": "AI",
-      "expert": true
-    },
-    {
-      "name": "Esbuild",
-      "expert": true
-    },
-    {
-      "name": "Web Workers",
-      "expert": true
-    },
-    {
-      "name": "Formly",
-      "expert": true
-    },
-    {
-      "name": "PrimeNG",
-      "expert": true
-    },
-    {
-      "name": "Tailwind CSS",
-      "expert": true
-    },
-    {
-      "name": "Mentoring",
-      "expert": true
-    },
-    {
-      "name": "Webpack",
-      "expert": true
-    },
-    {
-      "name": "Ionic Framework",
-      "expert": false
-    },
-    {
-      "name": "RxJS",
-      "expert": false
-    },
-    {
-      "name": "MySQL",
-      "expert": false
-    },
-    {
-      "name": "jQuery",
-      "expert": false
-    },
-    {
-      "name": "JavaServer Pages (JSP)",
-      "expert": false
-    },
-    {
-      "name": "Playwright",
-      "expert": false
-    },
-    {
-      "name": "Browser APIs",
-      "expert": false
-    },
-    {
-      "name": "Application Security",
-      "expert": false
-    }
+    { "name": "JavaScript", "expert": false },
+    { "name": "TypeScript", "expert": false },
+    { "name": "Front-End Development", "expert": false },
+    { "name": "Angular", "expert": false },
+    { "name": "Front-end Engineering", "expert": false },
+    { "name": "HTML", "expert": false },
+    { "name": "CSS", "expert": false },
+    { "name": "Git", "expert": false },
+    { "name": "Angular Material", "expert": false },
+    { "name": "Node.js", "expert": false },
+    { "name": "Team Management", "expert": false },
+    { "name": "Jenkins", "expert": false },
+    { "name": "PHP", "expert": false },
+    { "name": "Java", "expert": false },
+    { "name": "Nx monorepo", "expert": false },
+    { "name": "Architectural Design", "expert": false },
+    { "name": "Design Patterns", "expert": false },
+    { "name": "AI", "expert": false },
+    { "name": "Esbuild", "expert": false },
+    { "name": "Web Workers", "expert": false },
+    { "name": "Formly", "expert": false },
+    { "name": "PrimeNG", "expert": false },
+    { "name": "Tailwind CSS", "expert": false },
+    { "name": "Mentoring", "expert": false },
+    { "name": "Webpack", "expert": false },
+    { "name": "Ionic Framework", "expert": false },
+    { "name": "RxJS", "expert": false },
+    { "name": "MySQL", "expert": false },
+    { "name": "jQuery", "expert": false },
+    { "name": "JavaServer Pages (JSP)", "expert": false },
+    { "name": "Playwright", "expert": false },
+    { "name": "Browser APIs", "expert": false },
+    { "name": "Application Security", "expert": false }
   ],
   "certifications": [
     {
@@ -431,42 +253,28 @@
       "id": "proj-001",
       "name": "Tradams - RetroGame",
       "description": "Video game project for Amstrad CPC 464. Genre: Roguelike, Dungeon Crawl, Shooter, Action-Adventure. Developed in Assembly language and Machine language using CPCTelera game engine.",
-      "technologies": ["Assembly language", "Machine language", "CPCTelera"],
+      "technologies": [],
       "startDate": "2017-01-01",
       "endDate": "2018-01-01",
-      "url": "https://www.youtube.com/watch?v=Xv-AejgvziU",
-      "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
+      "url": "https://www.youtube.com/watch?v=Xv-AejgvziU"
     },
     {
       "id": "proj-002",
       "name": "Vesper",
       "description": "Third-person video game where the protagonist rescues his friends from monsters. University project demonstrating Game Programming knowledge using C++ and OpenGL.",
-      "technologies": ["C++", "OpenGL"],
+      "technologies": [],
       "startDate": "2016-09-01",
       "endDate": "2017-06-01",
-      "url": null,
-      "associatedWith": "Universitat d'Alacant",
-      "images": []
+      "url": null
     },
     {
       "id": "proj-003",
       "name": "Dangerous Dave",
       "description": "First Video Game project at University. Recreation of the original Dangerous Dave game, implementing the first two levels and part of the third level.",
-      "technologies": ["C++", "SFML"],
+      "technologies": [],
       "startDate": "2016-06-01",
       "endDate": "2016-07-01",
-      "url": "https://www.youtube.com/watch?v=ovoS_6A6TxA&index=4",
-      "images": []
-    },
-    {
-      "id": "proj-004",
-      "name": "Angular-helpers",
-      "description": "Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling.",
-      "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
-      "startDate": "2026-03-22",
-      "endDate": null,
-      "url": "https://github.com/Gaspar1992/angular-helpers",
-      "images": []
+      "url": "https://www.youtube.com/watch?v=ovoS_6A6TxA&index=4"
     }
   ],
   "languages": [
@@ -484,9 +292,9 @@
     }
   ],
   "contactInfo": {
-    "email": "gaspar.rodriguez1992@gmail.com",
+    "email": null,
     "website": null,
-    "github": "https://github.com/Gaspar1992",
+    "github": null,
     "twitter": null
   },
   "interests": [],

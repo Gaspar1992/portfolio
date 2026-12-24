@@ -1,0 +1,51 @@
+import type { LinkedInProfile, ProfileProject } from '../services/profile.service';
+
+export interface ExperienceMatchKey {
+  company?: string | null;
+  title?: string | null;
+  startDate?: string | null;
+}
+
+export interface ExperienceEnrichment {
+  match: ExperienceMatchKey;
+  skills: string[];
+}
+
+export interface ProjectMatchKey {
+  name: string;
+}
+
+export interface ProjectEnrichment {
+  match: ProjectMatchKey;
+  technologies?: string[];
+  images?: string[];
+  associatedWith?: string | null;
+  url?: string | null;
+  description?: string | null;
+}
+
+export interface ProfileEditorialOverrides {
+  email?: string | null;
+  profilePictureUrl?: string | null;
+  summary?: string | null;
+  contactInfo?: {
+    email?: string | null;
+    website?: string | null;
+    github?: string | null;
+    twitter?: string | null;
+  };
+  skills?: Record<string, boolean> | Array<{ name: string; expert: boolean }>;
+  experienceEnrichments?: ExperienceEnrichment[];
+  projectEnrichments?: ProjectEnrichment[];
+  projects?: ProfileProject[];
+  interests?: string[];
+  honors?: LinkedInProfile['honors'];
+}
+
+export function normalizeKeyPart(value: string | null | undefined): string;
+export function buildExperienceKey(exp: ExperienceMatchKey | null | undefined): string;
+export function buildProjectKey(project: { name?: string | null } | null | undefined): string;
+export function mergeProfileData(
+  synced: LinkedInProfile,
+  editorial?: ProfileEditorialOverrides
+): LinkedInProfile;

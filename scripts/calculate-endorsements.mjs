@@ -11,7 +11,7 @@ import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts'
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const PROFILE_FILE = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
+const PROFILE_FILE = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 
 export function calculateSkillEndorsements(profileData) {
   const { experience, certifications, education, skills } = profileData;

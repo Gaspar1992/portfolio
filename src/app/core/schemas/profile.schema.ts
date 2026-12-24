@@ -72,6 +72,19 @@ export const profileCertificationSchema = strictObject({
   credentialUrl: nullable(string()),
 });
 
+export const profileProjectNarrativeSchema = strictObject({
+  challenge: string(),
+  architecture: string(),
+  impact: string(),
+});
+
+export const profileProjectPreviewSchema = strictObject({
+  src: nonEmptyString,
+  alt: nonEmptyString,
+  width: number().check(int(), nonnegative()),
+  height: number().check(int(), nonnegative()),
+});
+
 export const profileProjectSchema = strictObject({
   id: nonEmptyString,
   name: string(),
@@ -82,6 +95,12 @@ export const profileProjectSchema = strictObject({
   endDate: nullable(isoDateSchema),
   associatedWith: optional(nullable(string())),
   images: optional(array(string())),
+  featured: optional(boolean()),
+  badge: optional(nullable(string())),
+  category: optional(nullable(string())),
+  ctaLabel: optional(nullable(string())),
+  narrative: optional(nullable(profileProjectNarrativeSchema)),
+  preview: optional(nullable(profileProjectPreviewSchema)),
 });
 
 export const profileLanguageSchema = strictObject({
@@ -107,6 +126,9 @@ export const linkedInProfileSchema = strictObject({
   lastName: string(),
   fullName: string(),
   headline: nullable(string()),
+  valueProposition: optional(nullable(string())),
+  locationDisplay: optional(nullable(string())),
+  featuredSkills: optional(array(string())),
   email: nullable(string()),
   linkedInUrl: nullable(string()),
   vanityName: nullable(string()),

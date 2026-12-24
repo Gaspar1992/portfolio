@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import {
   DEFAULT_MAX_PROFILE_AGE_DAYS,
   evaluateProfileFreshness,
@@ -54,7 +55,7 @@ export function mapApifyProfile(raw, existing, options = {}) {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
+const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
 function parseMaxAgeDays(rawValue) {
@@ -212,7 +213,7 @@ async function main() {
   }
 
   if (result.hasChanges) {
-    const validated = parseLinkedInProfile(result.profile);
+    const validated = parseLinkedInProfile(sanitizeSyncedProfile(result.profile));
     writeFileSync(profilePath, `${JSON.stringify(validated, null, 2)}\n`, 'utf8');
     console.log(`Updated ${profilePath} successfully.`);
   } else {

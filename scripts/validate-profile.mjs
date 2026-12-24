@@ -17,7 +17,14 @@ import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts'
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-export const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
+export const DEFAULT_PROFILE_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.synced.json'
+);
 
 export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   const raw = readFileSync(filePath, 'utf8');

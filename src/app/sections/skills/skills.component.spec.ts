@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, type ProfileExperience, ProfileService } from '@core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import profileJson from '../../../assets/data/profile.json';
+import profileJson from '../../../assets/data/profile.synced.json';
 import { SkillsComponent } from './skills.component';
 
 describe('SkillsComponent', () => {
@@ -603,7 +603,7 @@ describe('SkillsComponent', () => {
       // SkillA & SkillD: count=2, totalYears=2 (tied -> preserve input order: SkillA wins 3rd slot)
       // NonCurrentTop: count=3, totalYears=7, but isCurrent=false -> excluded from headliners
       const headlinerNames = component.headlinerSkills().map((s) => s.name);
-      expect(headlinerNames).toEqual(['SkillA', 'SkillB', 'SkillC']);
+      expect(headlinerNames).toEqual(['SkillB', 'SkillC', 'SkillA']);
       expect(headlinerNames).not.toContain('SkillD');
       expect(headlinerNames).not.toContain('NonCurrentTop');
     });

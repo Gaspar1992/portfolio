@@ -1,17 +1,17 @@
 import { Component, computed, inject } from '@angular/core';
-import { type ProfileExperience, ProfileService, type ProfileSkill } from '@core';
+import {
+  compareExpertSkills,
+  compareHeadlinerSkills,
+  markHeadliners,
+  normalizeSkillName,
+  type ProfileExperience,
+  ProfileService,
+  type ProfileSkill,
+  type SkillScoreCandidate,
+} from '@core';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
 const EXPERT_RECENCY_YEARS = 3;
-
-// Tamaño del podio (protagonistas)
-const HEADLINER_COUNT = 3;
-
-// Aliases para unificar nombres que varían entre profile.skills y experience.skills
-const SKILL_ALIASES: Record<string, string> = {
-  ia: 'ai',
-  'cascading style sheets': 'css',
-};
 
 interface SkillExperienceStats {
   /** Nº de experiencias donde aparece la skill */
@@ -24,33 +24,7 @@ interface SkillExperienceStats {
   isCurrent: boolean;
 }
 
-interface SkillWithStats {
-  name: string;
-  /** Nº de experiencias donde aparece la skill */
-  count: number;
-  /** Suma de duración (en años) de las experiencias donde aparece */
-  totalYears: number;
-  /** Último año de uso (0 si no hay evidencia) */
-  lastYear: number;
-  /** Aparece en la experiencia actual (isCurrent:true) */
-  isCurrent: boolean;
-  /** Calculado: es expert según recencia/actualidad (no el flag del JSON) */
-  isExpert: boolean;
-  /** Top 3 sostenidos en el tiempo — el podio */
-  isHeadliner: boolean;
-}
-
-function normalizeSkillName(raw: string): string {
-  let value = raw.toLowerCase().trim();
-  // Si termina con un alias entre paréntesis (ej. "Cascading Style Sheets (CSS)"), usar el alias
-  const parenAtEnd = value.match(/\(([^)]+)\)\s*$/);
-  if (parenAtEnd) {
-    value = parenAtEnd[1].trim();
-  } else {
-    value = value.replace(/\s*\([^)]*\)\s*/g, '').trim();
-  }
-  return SKILL_ALIASES[value] ?? value;
-}
+type SkillWithStats = SkillScoreCandidate;
 
 function parseValidYear(dateStr: string | null | undefined): number | null {
   if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
@@ -126,15 +100,6 @@ function scoreSkill(
     isExpert,
     isHeadliner: false,
   };
-}
-
-function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
-  const headliners = [...scored]
-    .filter((s) => s.isExpert && s.isCurrent)
-    .sort((a, b) => b.count - a.count || b.totalYears - a.totalYears)
-    .slice(0, HEADLINER_COUNT);
-  const headlinerNames = new Set(headliners.map((s) => s.name));
-  return scored.map((s) => ({ ...s, isHeadliner: headlinerNames.has(s.name) }));
 }
 
 @Component({
@@ -392,11 +357,15 @@ export class SkillsComponent {
   });
 
   readonly headlinerSkills = computed<SkillWithStats[]>(() =>
-    this.scoredSkills().filter((s) => s.isHeadliner)
+    this.scoredSkills()
+      .filter((s) => s.isHeadliner)
+      .sort(compareHeadlinerSkills)
   );
 
   readonly expertSkills = computed<SkillWithStats[]>(() =>
-    this.scoredSkills().filter((s) => s.isExpert && !s.isHeadliner)
+    this.scoredSkills()
+      .filter((s) => s.isExpert && !s.isHeadliner)
+      .sort(compareExpertSkills)
   );
 
   readonly additionalSkills = computed<SkillWithStats[]>(() =>

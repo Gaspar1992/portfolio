@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   sync-profile:
-    name: Sync profile.json via Apify
+    name: Sync profile.synced.json via Apify
     runs-on: ubuntu-latest
     env:
       SYNC_REPORT_PATH: /tmp/linkedin-sync-report.json
@@ -62,7 +62,7 @@ jobs:
       - name: Check for profile changes
         id: diff
         run: |
-          if git diff --quiet src/assets/data/profile.json; then
+          if git diff --quiet src/assets/data/profile.synced.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -121,7 +121,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/sync-linkedin-profile
-          git add src/assets/data/profile.json public/cv-gaspar-rodriguez.pdf
+          git add src/assets/data/profile.synced.json public/cv-gaspar-rodriguez.pdf
           git commit -m "chore(profile): sync LinkedIn profile and regenerate CV PDF"
           git push --force-with-lease origin chore/sync-linkedin-profile
 
@@ -132,7 +132,7 @@ jobs:
           **Changed fields:** ${CHANGED_FIELDS}
 
           ### Updated files
-          - \`src/assets/data/profile.json\`
+          - \`src/assets/data/profile.synced.json\`
           - \`public/cv-gaspar-rodriguez.pdf\`
 
           ### Verification

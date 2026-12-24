@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import rawProfileData from '../../../assets/data/profile.json';
+import rawProfileData from '../../../assets/data/profile.synced.json';
 import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
 import { type LinkedInProfile, ProfileService } from './profile.service';
 
@@ -121,7 +121,18 @@ describe('ProfileService', () => {
     expect(data).toEqual(mockProfile);
   });
 
-  it('should validate the real src/assets/data/profile.json against the shared Zod schema', () => {
+  it('should compose synced and editorial data without personal email', () => {
+    const data = service.profile();
+    expect(data).not.toBeNull();
+    expect(data?.email).toBeNull();
+    expect(data?.contactInfo.email).toBeNull();
+    expect(data?.contactInfo.github).toBe('https://github.com/Gaspar1992');
+    expect(data?.profilePictureUrl).toBe('profile-photo-medium.webp');
+    expect(data?.experience[0].skills.length).toBeGreaterThan(0);
+    expect(data?.projects.some((p) => p.id === 'proj-004')).toBe(true);
+  });
+
+  it('should validate the real src/assets/data/profile.synced.json against the shared Zod schema', () => {
     const result = linkedInProfileSchema.safeParse(rawProfileData);
     expect(result.success).toBe(true);
 

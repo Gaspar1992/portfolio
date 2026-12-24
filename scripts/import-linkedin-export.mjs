@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,7 +26,7 @@ const __dirname = dirname(__filename);
 // Rutas
 const EXPORT_DIR = join(__dirname, 'linkedin-export');
 const OUTPUT_DIR = join(__dirname, '..', 'src', 'assets', 'data');
-const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.json');
+const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.synced.json');
 const DEFAULT_REQUIRED_DATE = '1970-01-01';
 
 /**
@@ -535,7 +536,7 @@ export async function main() {
 
     // Transformar y validar datos
     const profileData = transformLinkedInExport({ exportDir: EXPORT_DIR, existingProfile });
-    const validatedProfile = parseLinkedInProfile(profileData);
+    const validatedProfile = parseLinkedInProfile(sanitizeSyncedProfile(profileData));
 
     // Crear directorio de salida si no existe
     if (!existsSync(OUTPUT_DIR)) {

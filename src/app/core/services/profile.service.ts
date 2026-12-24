@@ -1,11 +1,13 @@
 /**
  * Servicio para consumir los datos del perfil sincronizados desde LinkedIn.
- * Los datos se cargan desde un JSON estático generado durante el build.
+ * Los datos se cargan desde JSON estáticos (synced + editorial) y se validan en runtime.
  */
 
 import { computed, Injectable, signal } from '@angular/core';
-import profileData from '../../../assets/data/profile.json';
+import editorialProfileData from '../../../assets/data/profile.editorial.json';
+import syncedProfileData from '../../../assets/data/profile.synced.json';
 import { type LinkedInProfile, parseLinkedInProfile } from '../schemas/profile.schema';
+import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 
 export type {
   LinkedInProfile,
@@ -21,13 +23,18 @@ export type {
   ProfileSkill,
 } from '../schemas/profile.schema';
 
-const VALIDATED_PROFILE: LinkedInProfile = parseLinkedInProfile(profileData);
+const mergedProfileData: LinkedInProfile = parseLinkedInProfile(
+  mergeProfileData(
+    syncedProfileData as unknown as LinkedInProfile,
+    editorialProfileData as ProfileEditorialOverrides
+  )
+);
 
 @Injectable({
   providedIn: 'root',
 })
 export class ProfileService {
-  readonly profile = signal<LinkedInProfile | null>(VALIDATED_PROFILE);
+  readonly profile = signal<LinkedInProfile | null>(mergedProfileData);
   readonly isLoading = computed(() => false);
   readonly error = computed(() => undefined);
 
@@ -35,7 +42,7 @@ export class ProfileService {
    * Carga los datos del perfil desde el JSON estático (compatibilidad de API)
    */
   async loadProfile(): Promise<LinkedInProfile> {
-    return this.profile() ?? VALIDATED_PROFILE;
+    return this.profile() ?? mergedProfileData;
   }
 
   /**

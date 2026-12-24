@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+import editorialProfileData from '../../../assets/data/profile.editorial.json';
+import syncedProfileData from '../../../assets/data/profile.synced.json';
+import { mergeProfileData, type ProfileEditorialOverrides } from './profile-merge.mjs';
+
+const profileData = mergeProfileData(
+  syncedProfileData as unknown as Parameters<typeof mergeProfileData>[0],
+  editorialProfileData as ProfileEditorialOverrides
+);
+import {
+  compareExpertSkills,
+  compareHeadlinerSkills,
+  getAchievements,
+  getFirstParagraph,
+  getSkillPriority,
+  isGenericSkill,
+  markHeadliners,
+  normalizeSkillName,
+  type SkillScoreCandidate,
+  sortSkillsByPriority,
+} from './profile-curation.mjs';
+
+describe('profile-curation', () => {
+  describe('normalizeSkillName', () => {
+    it('normalizes casing, whitespace, parenthetical aliases, and SKILL_ALIASES', () => {
+      expect(normalizeSkillName('  Angular  ')).toBe('angular');
+      expect(normalizeSkillName('Cascading Style Sheets (CSS)')).toBe('css');
+      expect(normalizeSkillName('IA')).toBe('ai');
+      expect(normalizeSkillName('AI')).toBe('ai');
+      expect(normalizeSkillName('Nx monorepo')).toBe('nx monorepo');
+      expect(normalizeSkillName('')).toBe('');
+    });
+  });
+
+  describe('isGenericSkill & getSkillPriority', () => {
+    it('identifies generic LinkedIn tags excluded from the podium', () => {
+      expect(isGenericSkill('Front-End Development')).toBe(true);
+      expect(isGenericSkill('Front-end Engineering')).toBe(true);
+      expect(isGenericSkill('HTML')).toBe(true);
+      expect(isGenericSkill('CSS')).toBe(true);
+      expect(isGenericSkill('Cascading Style Sheets (CSS)')).toBe(true);
+      expect(isGenericSkill('Git')).toBe(true);
+
+      expect(isGenericSkill('Angular')).toBe(false);
+      expect(isGenericSkill('TypeScript')).toBe(false);
+      expect(isGenericSkill('Nx monorepo')).toBe(false);
+    });
+
+    it('assigns higher priority weights to differentiating architecture skills', () => {
+      expect(getSkillPriority('Angular')).toBeGreaterThan(getSkillPriority('TypeScript'));
+      expect(getSkillPriority('TypeScript')).toBeGreaterThan(getSkillPriority('Nx monorepo'));
+      expect(getSkillPriority('Nx monorepo')).toBeGreaterThan(
+        getSkillPriority('Architectural Design')
+      );
+      expect(getSkillPriority('Architectural Design')).toBeGreaterThan(
+        getSkillPriority('Design Patterns')
+      );
+      expect(getSkillPriority('Design Patterns')).toBeGreaterThan(getSkillPriority('AI'));
+      expect(getSkillPriority('IA')).toBe(getSkillPriority('AI'));
+      expect(getSkillPriority('AI')).toBeGreaterThan(getSkillPriority('JavaScript'));
+      expect(getSkillPriority('JavaScript')).toBeGreaterThan(getSkillPriority('HTML'));
+    });
+  });
+
+  describe('sortSkillsByPriority', () => {
+    it('prioritizes Angular, TypeScript, Nx monorepo, Architectural Design, and Design Patterns for exp-001', () => {
+      const exp001 = profileData.experience[0];
+      const originalSnapshot = [...exp001.skills];
+      const sorted = sortSkillsByPriority(exp001.skills);
+
+      expect(sorted.slice(0, 5)).toEqual([
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Architectural Design',
+        'Design Patterns',
+      ]);
+      expect(sorted[5]).toBe('IA');
+      expect(sorted.length).toBe(exp001.skills.length);
+      // Does not mutate input array
+      expect(exp001.skills).toEqual(originalSnapshot);
+    });
+
+    it('places generic tags after regular tags while preserving relative order among ties', () => {
+      const sorted = sortSkillsByPriority(['HTML', 'PrimeNG', 'Git', 'Tailwind CSS', 'Angular']);
+      expect(sorted).toEqual(['Angular', 'PrimeNG', 'Tailwind CSS', 'HTML', 'Git']);
+    });
+  });
+
+  describe('markHeadliners & comparators', () => {
+    it('excludes generic skills from LEADING ROLES and prioritizes Angular, TypeScript, Nx monorepo', () => {
+      const candidates: SkillScoreCandidate[] = [
+        {
+          name: 'JavaScript',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Front-End Development',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Front-end Engineering',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'HTML',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'CSS',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Git',
+          count: 6,
+          totalYears: 10,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'TypeScript',
+          count: 4,
+          totalYears: 7,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Angular',
+          count: 4,
+          totalYears: 7,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Nx monorepo',
+          count: 2,
+          totalYears: 5,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+        {
+          name: 'Architectural Design',
+          count: 2,
+          totalYears: 5,
+          lastYear: 2026,
+          isCurrent: true,
+          isExpert: true,
+          isHeadliner: false,
+        },
+      ];
+
+      const marked = markHeadliners(candidates);
+      const headliners = marked
+        .filter((s) => s.isHeadliner)
+        .sort(compareHeadlinerSkills)
+        .map((s) => s.name);
+
+      expect(headliners).toEqual(['Angular', 'TypeScript', 'Nx monorepo']);
+
+      const starring = marked
+        .filter((s) => s.isExpert && !s.isHeadliner)
+        .sort(compareExpertSkills)
+        .map((s) => s.name);
+
+      expect(starring[0]).toBe('Architectural Design');
+      expect(starring[1]).toBe('JavaScript');
+    });
+  });
+
+  describe('getFirstParagraph & getAchievements', () => {
+    it('extracts summary and achievements from double-newline bullet descriptions', () => {
+      const desc = 'Summary line.\n\n- Built architecture\n- Mentored team';
+      expect(getFirstParagraph(desc)).toBe('Summary line.');
+      expect(getAchievements(desc)).toEqual(['Built architecture', 'Mentored team']);
+    });
+
+    it('extracts single-newline achievements from profile.json exp-001 through exp-004', () => {
+      const [exp001, exp002, exp003, exp004, exp005] = profileData.experience;
+
+      expect(getFirstParagraph(exp001.description)).toBe('Front-End Architecture Solutions');
+      expect(getAchievements(exp001.description)).toEqual([
+        'AI configuration (skills, MCPs, Subagents, Context saving protocol,...)',
+      ]);
+
+      expect(getFirstParagraph(exp002.description)).toBe('Front-End Architect');
+      expect(getAchievements(exp002.description)).toEqual([
+        'Web & Mobile Development',
+        'Nx Monorepo',
+        'NGRX (REDUX)',
+      ]);
+
+      expect(getFirstParagraph(exp003.description)).toBe('Angular 2+ Projects');
+      expect(getAchievements(exp003.description)).toEqual(['Developments with Nx Monorepo']);
+
+      expect(getFirstParagraph(exp004.description)).toBe('Developing WebApps (Angular 2+)');
+      expect(getAchievements(exp004.description)).toEqual([
+        'Developing MobileApps (Ionic and Cordova)',
+      ]);
+
+      expect(getAchievements(exp005.description)).toEqual([]);
+    });
+
+    it('handles CRLF line endings and empty values safely', () => {
+      expect(getFirstParagraph('Summary\r\n- Item A\r\n• Item B')).toBe('Summary');
+      expect(getAchievements('Summary\r\n- Item A\r\n• Item B')).toEqual(['Item A', 'Item B']);
+      expect(getFirstParagraph(null)).toBe('');
+      expect(getAchievements(undefined)).toEqual([]);
+    });
+  });
+});

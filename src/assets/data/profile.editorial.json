@@ -1,0 +1,203 @@
+{
+  "profilePictureUrl": "profile-photo-medium.webp",
+  "summary": "Frontend Engineer specialized in Angular architecture and design patterns. I build scalable systems with clean, maintainable code. Currently expanding into Full-Stack and Software Architecture.",
+  "contactInfo": {
+    "website": null,
+    "github": "https://github.com/Gaspar1992",
+    "twitter": null
+  },
+  "skills": {
+    "JavaScript": true,
+    "TypeScript": true,
+    "Front-End Development": true,
+    "Angular": true,
+    "Front-end Engineering": true,
+    "HTML": true,
+    "CSS": true,
+    "Git": true,
+    "Angular Material": true,
+    "Node.js": true,
+    "Team Management": true,
+    "Jenkins": true,
+    "PHP": true,
+    "Java": true,
+    "Nx monorepo": true,
+    "Architectural Design": true,
+    "Design Patterns": true,
+    "AI": true,
+    "Esbuild": true,
+    "Web Workers": true,
+    "Formly": true,
+    "PrimeNG": true,
+    "Tailwind CSS": true,
+    "Mentoring": true,
+    "Webpack": true,
+    "Ionic Framework": false,
+    "RxJS": false,
+    "MySQL": false,
+    "jQuery": false,
+    "JavaServer Pages (JSP)": false,
+    "Playwright": false,
+    "Browser APIs": false,
+    "Application Security": false
+  },
+  "experienceEnrichments": [
+    {
+      "match": {
+        "company": "knowmad mood",
+        "startDate": "2022-07-01"
+      },
+      "skills": [
+        "Design Patterns",
+        "Front-end Engineering",
+        "PrimeNG",
+        "HTML",
+        "Git",
+        "Team Management",
+        "Angular",
+        "Jenkins",
+        "Tailwind CSS",
+        "Angular Material",
+        "Front-End Development",
+        "Webpack",
+        "Mentoring",
+        "Nx monorepo",
+        "Architectural Design",
+        "Formly",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)",
+        "TypeScript",
+        "IA",
+        "Esbuild"
+      ]
+    },
+    {
+      "match": {
+        "company": "Tasafy",
+        "startDate": "2021-11-01"
+      },
+      "skills": [
+        "Design Patterns",
+        "Front-end Engineering",
+        "HTML",
+        "Git",
+        "Angular",
+        "Angular Material",
+        "Front-End Development",
+        "Architectural Design",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Accenture España",
+        "startDate": "2020-12-01"
+      },
+      "skills": [
+        "Front-end Engineering",
+        "HTML",
+        "Git",
+        "Angular",
+        "Angular Material",
+        "Front-End Development",
+        "Nx monorepo",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Teralco (CONVOTIS Iberia)",
+        "startDate": "2019-07-01"
+      },
+      "skills": [
+        "Front-end Engineering",
+        "HTML",
+        "Git",
+        "Angular",
+        "Ionic Framework",
+        "Angular Material",
+        "Front-End Development",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Recursos en la Red",
+        "startDate": "2017-08-01"
+      },
+      "skills": [
+        "Front-end Engineering",
+        "Java",
+        "PHP",
+        "HTML",
+        "Git",
+        "JavaServer Pages (JSP)",
+        "Jenkins",
+        "Angular Material",
+        "Front-End Development",
+        "MySQL",
+        "jQuery",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)"
+      ]
+    },
+    {
+      "match": {
+        "company": "Grupo Enfoca",
+        "startDate": "2016-08-01"
+      },
+      "skills": [
+        "Front-end Engineering",
+        "Java",
+        "PHP",
+        "HTML",
+        "Git",
+        "Front-End Development",
+        "JavaScript",
+        "Cascading Style Sheets (CSS)"
+      ]
+    }
+  ],
+  "projectEnrichments": [
+    {
+      "match": {
+        "name": "Tradams - RetroGame"
+      },
+      "technologies": ["Assembly language", "Machine language", "CPCTelera"],
+      "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
+    },
+    {
+      "match": {
+        "name": "Vesper"
+      },
+      "technologies": ["C++", "OpenGL"],
+      "associatedWith": "Universitat d'Alacant",
+      "images": []
+    },
+    {
+      "match": {
+        "name": "Dangerous Dave"
+      },
+      "technologies": ["C++", "SFML"],
+      "images": []
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-004",
+      "name": "Angular-helpers",
+      "description": "Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling.",
+      "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
+      "startDate": "2026-03-22",
+      "endDate": null,
+      "url": "https://github.com/Gaspar1992/angular-helpers",
+      "images": []
+    }
+  ]
+}
