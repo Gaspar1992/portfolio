@@ -243,8 +243,10 @@ const INITIAL_VISIBLE_SKILLS = 5;
       &::before, &::after {
         content: '';
         position: absolute;
+        inset: auto;
         inset-block-start: 50%;
         width: 0.7rem;
+        height: 0.7rem;
         aspect-ratio: 1;
         background: var(--color-gold);
         border: 2px solid var(--color-black);

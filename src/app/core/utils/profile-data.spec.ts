@@ -313,6 +313,67 @@ describe('profile-merge and profile-sanitizer', () => {
       expect('instantMessengers' in clean).toBe(false);
       expect(EMAIL_REGEX.test(JSON.stringify(clean))).toBe(false);
     });
+
+    it('strips non-HTTP(S) schemes from contactInfo and synced profile URL fields while preserving valid URLs and relative asset paths', () => {
+      const dirty = {
+        linkedInUrl: 'javascript:alert(1)',
+        profilePictureUrl: 'profile-photo-medium.webp',
+        experience: [
+          { id: 'exp-1', companyLogoUrl: 'https://cdn.example.com/logo.png' },
+          { id: 'exp-2', companyLogoUrl: 'data:image/svg+xml,<svg/>' },
+        ],
+        certifications: [
+          { id: 'cert-1', credentialUrl: 'https://www.udemy.com/certificate/UC-123' },
+          { id: 'cert-2', credentialUrl: 'file:///etc/passwd' },
+        ],
+        projects: [
+          {
+            id: 'proj-1',
+            url: 'invalid-scheme:inert-marker',
+            images: [
+              'https://example.com/preview.png',
+              'javascript:alert(1)',
+              'data:text/plain,inert-marker',
+              'file:///tmp/img.png',
+            ],
+          },
+        ],
+        contactInfo: {
+          website: 'invalid-scheme:inert-marker',
+          github: 'data:text/plain,inert-marker',
+          twitter: 'https://twitter.com/example',
+        },
+      };
+
+      const clean = sanitizeSyncedProfile(dirty);
+
+      expect(clean.linkedInUrl).toBeNull();
+      expect(clean.profilePictureUrl).toBe('profile-photo-medium.webp');
+      expect(clean.experience[0].companyLogoUrl).toBe('https://cdn.example.com/logo.png');
+      expect(clean.experience[1].companyLogoUrl).toBeNull();
+      expect(clean.certifications[0].credentialUrl).toBe(
+        'https://www.udemy.com/certificate/UC-123'
+      );
+      expect(clean.certifications[1].credentialUrl).toBeNull();
+      expect(clean.projects[0].url).toBeNull();
+      expect(clean.projects[0].images).toEqual(['https://example.com/preview.png']);
+      expect(clean.contactInfo).toEqual({
+        email: null,
+        website: null,
+        github: null,
+        twitter: 'https://twitter.com/example',
+      });
+
+      const unsafePicture = sanitizeSyncedProfile({
+        profilePictureUrl: '../secret-photo.webp',
+      });
+      expect(unsafePicture.profilePictureUrl).toBeNull();
+
+      const jsPicture = sanitizeSyncedProfile({
+        profilePictureUrl: 'javascript:alert(1)',
+      });
+      expect(jsPicture.profilePictureUrl).toBeNull();
+    });
   });
 
   describe('committed profile data files privacy & completeness', () => {
