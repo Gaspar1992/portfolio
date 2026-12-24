@@ -101,6 +101,8 @@ test.describe('Accessibility E2E Tests', () => {
       const previousFocus = await focusedElement.evaluate((el) => el.outerHTML);
       await page.keyboard.press('Tab');
 
+      if ((await focusedElement.count()) === 0) break; // Reached end of document tab order
+
       const currentFocus = await focusedElement.evaluate((el) => el.outerHTML);
       if (previousFocus === currentFocus) break; // We've cycled through
 
@@ -173,5 +175,187 @@ test.describe('Accessibility E2E Tests', () => {
     // Focus outline should not be "0px none" or similar
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
+  });
+
+  test('should display skip-link immediately inside viewport on focus and move focus to main/hero', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('section#hero');
+
+    // Cinema Mode: focus .skip-link immediately renders with top >= 0
+    const skipLink = page.locator('.skip-link');
+    await skipLink.focus();
+    const cinemaBox = await skipLink.boundingBox();
+    expect(cinemaBox).not.toBeNull();
+    expect(cinemaBox?.y).toBeGreaterThanOrEqual(0);
+
+    // Activate skip-link with Enter -> focus moves to #main-content or #hero (not body)
+    await page.keyboard.press('Enter');
+    const activeIdCinema = await page.evaluate(() => document.activeElement?.id ?? '');
+    expect(['main-content', 'hero']).toContain(activeIdCinema);
+
+    // Standard Mode: focus .skip-link immediately renders with top >= 0 and moves focus on Enter
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    await skipLink.focus();
+    const standardBox = await skipLink.boundingBox();
+    expect(standardBox).not.toBeNull();
+    expect(standardBox?.y).toBeGreaterThanOrEqual(0);
+
+    await page.keyboard.press('Enter');
+    const activeIdStandard = await page.evaluate(() => document.activeElement?.id ?? '');
+    expect(['main-content', 'hero']).toContain(activeIdStandard);
+  });
+
+  test('should keep all Tab stops inside main within the active visible Cinema slide', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('section#contact');
+
+    // Verify inactive slides are marked inert in Cinema Mode
+    const inertState = await page.evaluate(() => {
+      const slides = Array.from(document.querySelectorAll<HTMLElement>('.cinema-slide'));
+      return slides.map((s) => ({
+        tag: s.tagName.toLowerCase(),
+        id: s.id || s.querySelector('section')?.id || '',
+        inert: s.hasAttribute('inert'),
+      }));
+    });
+    expect(inertState.find((s) => s.id === 'hero')?.inert).toBe(false);
+    expect(inertState.filter((s) => s.id !== 'hero').every((s) => s.inert)).toBe(true);
+
+    // Tab through the entire document and ensure every Tab stop inside <main> is inside .cinema-screen-viewport
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Tab');
+      const check = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el) return { inMain: false };
+        const main = document.querySelector('main#main-content');
+        const viewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+        if (!main || !viewport || !main.contains(el)) {
+          return { inMain: false };
+        }
+        if (el === viewport) {
+          return { inMain: true, isViewport: true, inBounds: true, inActiveSlide: true };
+        }
+        const vpRect = viewport.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const slide = el.closest<HTMLElement>('.cinema-slide');
+        const inActiveSlide = Boolean(slide && !slide.hasAttribute('inert'));
+        const inBounds =
+          elRect.bottom >= vpRect.top - 2 &&
+          elRect.top <= vpRect.bottom + 2 &&
+          elRect.right >= vpRect.left - 2 &&
+          elRect.left <= vpRect.right + 2;
+        return { inMain: true, isViewport: false, inBounds, inActiveSlide };
+      });
+
+      if (check.inMain) {
+        expect(check.inActiveSlide).toBe(true);
+        expect(check.inBounds).toBe(true);
+      }
+    }
+  });
+
+  test('should move focus on nav links, Hero CTAs, and Rewind, scroll tall slides on ArrowDown, and reach #the-end', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('section#the-end');
+
+    // Hero CTA moves focus to #experience
+    await page.locator('[data-testid="hero-experience-link"]').click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('experience');
+
+    // Nav link moves focus to #projects (a tall slide)
+    await page.locator('a[href="#projects"]:not(.skip-link)').first().click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('projects');
+
+    // Wait for smooth scroll to settle on #projects
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const vp = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+          const slide = document.querySelector<HTMLElement>('app-projects.cinema-slide');
+          if (!vp || !slide) return false;
+          return Math.abs(vp.scrollTop - slide.offsetTop) <= 4;
+        })
+      )
+      .toBe(true);
+
+    // Pressing ArrowDown inside tall Projects slide should scroll vertically before advancing
+    const scrollBefore = await page.evaluate(
+      () => document.querySelector<HTMLElement>('.cinema-screen-viewport')?.scrollTop ?? 0
+    );
+    const projectsFitsInViewport = await page.evaluate(() => {
+      const vp = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+      const slide = document.querySelector<HTMLElement>('app-projects.cinema-slide');
+      if (!vp || !slide) return true;
+      return slide.getBoundingClientRect().bottom <= vp.getBoundingClientRect().bottom + 4;
+    });
+
+    if (!projectsFitsInViewport) {
+      await page.keyboard.press('ArrowDown');
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.querySelector<HTMLElement>('.cinema-screen-viewport')?.scrollTop ?? 0
+          )
+        )
+        .toBeGreaterThan(scrollBefore);
+      const stillOnProjects = await page.evaluate(() => {
+        const slide = document.querySelector<HTMLElement>('app-projects.cinema-slide');
+        return Boolean(slide && !slide.hasAttribute('inert'));
+      });
+      expect(stillOnProjects).toBe(true);
+    }
+
+    // Navigate to Contact, then press PageDown to reach #the-end and activate Rewind by keyboard
+    await page.locator('a[href="#contact"]:not(.skip-link)').first().click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('contact');
+
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('the-end');
+
+    const rewindButton = page.locator('#the-end .btn-rewind');
+    await rewindButton.focus();
+    await expect(rewindButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('hero');
+  });
+
+  test('should clear inert from all cinema slides when switching to Standard Mode or resizing below 1024px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('section#contact');
+
+    // Switch to Standard Mode -> zero inert slides
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    const standardInertCount = await page.evaluate(
+      () => document.querySelectorAll('.cinema-slide[inert]').length
+    );
+    expect(standardInertCount).toBe(0);
+
+    // Switch back to Cinema Mode -> inactive slides are inert again
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+    await expect
+      .poll(() => page.evaluate(() => document.querySelectorAll('.cinema-slide[inert]').length))
+      .toBeGreaterThan(0);
+
+    // Resize below 1024px -> zero inert slides
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect
+      .poll(() => page.evaluate(() => document.querySelectorAll('.cinema-slide[inert]').length))
+      .toBe(0);
   });
 });

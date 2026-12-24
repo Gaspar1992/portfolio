@@ -623,10 +623,10 @@
     font-weight: 600;
     text-decoration: none;
     z-index: var(--z-skip-link);
-    transition: transform 0.25s ease;
     border-radius: 0;
 
-    &:focus {
+    &:focus,
+    &:focus-visible {
       transform: translate(-50%, 0);
       outline: 3px solid var(--color-black);
       outline-offset: 2px;

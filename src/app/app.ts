@@ -60,6 +60,11 @@ export class App {
     });
   }
 
+  skipToMainContent(event: Event): void {
+    event.preventDefault();
+    this.keyboardNav.navigateToSection(0);
+  }
+
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
   }

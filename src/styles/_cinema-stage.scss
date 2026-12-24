@@ -746,11 +746,16 @@
     overflow-x: hidden;
     scroll-snap-type: y proximity;
     scroll-behavior: smooth;
-    scroll-padding-top: 0;
+    scroll-padding-top: 1.5rem;
     position: relative;
     background: var(--color-cream);
     scrollbar-width: thin;
     scrollbar-color: var(--color-gold) #1c1814;
+
+    &:focus,
+    &:focus-within {
+      scroll-snap-type: none;
+    }
 
     &::-webkit-scrollbar {
       width: 7px;

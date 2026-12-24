@@ -89,4 +89,30 @@ describe('App', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
   });
+
+  it('should delegate skipToMainContent to KeyboardNavigationService', () => {
+    mockKeyboardNavService.navigateToSection.mockClear();
+    const event = { preventDefault: vi.fn() } as unknown as Event;
+
+    component.skipToMainContent(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should render accessible skip-link, main-content landmark, and cinema viewport region', () => {
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const skipLink = el.querySelector<HTMLAnchorElement>('.skip-link');
+    expect(skipLink?.getAttribute('href')).toBe('#main-content');
+
+    const main = el.querySelector<HTMLElement>('main#main-content');
+    expect(main?.getAttribute('tabindex')).toBe('-1');
+
+    const viewport = el.querySelector<HTMLElement>('.cinema-screen-viewport');
+    expect(viewport?.getAttribute('tabindex')).toBe('0');
+    expect(viewport?.getAttribute('role')).toBe('region');
+    expect(viewport?.getAttribute('aria-label')).toBeTruthy();
+  });
 });
