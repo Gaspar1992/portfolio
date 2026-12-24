@@ -70,6 +70,7 @@ describe('App', () => {
 
   const mockKeyboardNavService = {
     currentSectionIndex: signal(0),
+    isFinaleSlideActive: signal(false),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
     getTotalSections: vi.fn().mockReturnValue(8),
@@ -93,6 +94,8 @@ describe('App', () => {
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
     mockEffectsPaused.set(false);
+    mockKeyboardNavService.currentSectionIndex.set(0);
+    mockKeyboardNavService.isFinaleSlideActive.set(false);
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -274,5 +277,26 @@ describe('App', () => {
     expect(viewport?.getAttribute('tabindex')).toBe('0');
     expect(viewport?.getAttribute('role')).toBe('region');
     expect(viewport?.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('should display THE END in screen indicator when finale slide is active while keeping 8 reel chapters', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockKeyboardNavService.currentSectionIndex.set(7);
+    mockKeyboardNavService.isFinaleSlideActive.set(true);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const indicator = el.querySelector<HTMLElement>('.screen-indicator');
+    const chapters = el.querySelectorAll('.screen-chapter-btn');
+
+    expect(chapters.length).toBe(8);
+    expect(indicator?.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 08 / 08 • THE END');
+
+    mockKeyboardNavService.isFinaleSlideActive.set(false);
+    fixture.detectChanges();
+
+    expect(indicator?.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 08 / 08 • CONTACT');
   });
 });
