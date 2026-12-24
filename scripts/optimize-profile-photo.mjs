@@ -160,7 +160,7 @@ async function optimizeImage() {
 
   await writeFile(
     join(PUBLIC_DIR, 'profile-photo-manifest.json'),
-    JSON.stringify(manifest, null, 2)
+    `${JSON.stringify(manifest, null, 2)}\n`
   );
 
   console.log('\n📄 Manifest generado: profile-photo-manifest.json');
