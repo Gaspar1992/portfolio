@@ -6,6 +6,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import profileData from '../../../assets/data/profile.json';
 import editorialData from '../../../assets/data/profile-editorial.json';
+import { type LinkedInProfile, parseLinkedInProfile } from '../schemas/profile.schema';
 
 export interface ProfileEditorial {
   headline?: string;
@@ -15,111 +16,21 @@ export interface ProfileEditorial {
   featuredSkills?: string[];
 }
 
-export interface ProfileMeta {
-  source: string;
-  syncedAt: string;
-  profileId: string;
-  note?: string;
-}
+export type {
+  LinkedInProfile,
+  ProfileCertification,
+  ProfileContactInfo,
+  ProfileEducation,
+  ProfileExperience,
+  ProfileHonor,
+  ProfileLanguage,
+  ProfileLocation,
+  ProfileMeta,
+  ProfileProject,
+  ProfileSkill,
+} from '../schemas/profile.schema';
 
-export interface ProfileLocation {
-  city: string | null;
-  country: string | null;
-  countryCode: string | null;
-}
-
-export interface ProfileExperience {
-  id: string;
-  title: string;
-  company: string | null;
-  companyLogoUrl: string | null;
-  location: string | null;
-  employmentType: string | null;
-  startDate: string;
-  endDate: string | null;
-  isCurrent: boolean;
-  description: string | null;
-  skills: string[];
-}
-
-export interface ProfileEducation {
-  id: string;
-  school: string;
-  degree: string | null;
-  fieldOfStudy: string | null;
-  startDate: string;
-  endDate: string | null;
-  grade: string | null;
-  activities: string | null;
-}
-
-export interface ProfileSkill {
-  name: string;
-  expert: boolean;
-}
-
-export interface ProfileCertification {
-  id: string;
-  name: string;
-  issuingOrganization: string;
-  issueDate: string;
-  expirationDate: string | null;
-  credentialUrl: string | null;
-}
-
-export interface ProfileProject {
-  id: string;
-  name: string;
-  description: string | null;
-  url: string | null;
-  technologies: string[];
-  startDate: string;
-  endDate: string | null;
-}
-
-export interface ProfileLanguage {
-  language: string;
-  proficiency: string;
-}
-
-export interface ProfileContactInfo {
-  email: string | null;
-  website: string | null;
-  github: string | null;
-  twitter: string | null;
-}
-
-export interface ProfileHonor {
-  title: string;
-  description: string;
-}
-
-export interface LinkedInProfile {
-  _meta: ProfileMeta;
-  firstName: string;
-  lastName: string;
-  fullName: string;
-  headline: string | null;
-  valueProposition?: string | null;
-  locationDisplay?: string | null;
-  featuredSkills?: string[];
-  email: string | null;
-  linkedInUrl: string | null;
-  vanityName: string | null;
-  profilePictureUrl: string | null;
-  location: ProfileLocation;
-  summary: string | null;
-  industry: string | null;
-  experience: ProfileExperience[];
-  education: ProfileEducation[];
-  skills: ProfileSkill[];
-  certifications: ProfileCertification[];
-  projects: ProfileProject[];
-  languages: ProfileLanguage[];
-  contactInfo: ProfileContactInfo;
-  interests: string[];
-  honors: ProfileHonor[];
-}
+const VALIDATED_PROFILE: LinkedInProfile = parseLinkedInProfile(profileData);
 
 export function mergeProfileWithEditorial(
   raw: LinkedInProfile,
@@ -159,7 +70,7 @@ export function formatProfileLocation(profile: LinkedInProfile | null | undefine
 }
 
 const DEFAULT_PROFILE: LinkedInProfile = mergeProfileWithEditorial(
-  profileData as LinkedInProfile,
+  VALIDATED_PROFILE,
   editorialData as ProfileEditorial
 );
 

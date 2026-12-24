@@ -308,13 +308,21 @@ export class ContactComponent {
       return '2017'; // fallback to original hardcoded value
     }
 
-    // Find the earliest start date from all experiences
-    const earliestYear = Math.min(
-      ...profileData.experience
-        .map((exp) => new Date(exp.startDate).getFullYear())
-        .filter((year) => Number.isNaN(year) === false)
-    );
+    // Find the earliest valid start date from all experiences
+    const validYears = profileData.experience
+      .map((exp) => {
+        if (!exp.startDate || typeof exp.startDate !== 'string' || !exp.startDate.trim()) {
+          return null;
+        }
+        const parsed = new Date(exp.startDate);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
+      })
+      .filter((year): year is number => year !== null);
 
-    return earliestYear.toString();
+    if (validYears.length === 0) {
+      return '2017';
+    }
+
+    return Math.min(...validYears).toString();
   });
 }
