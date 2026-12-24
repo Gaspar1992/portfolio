@@ -463,6 +463,11 @@ function scoreSkill(
         color: var(--color-gold-text);
         font-size: 0.9rem;
         letter-spacing: 0.45em;
+
+        .subtitle-text {
+          text-align: center;
+          padding-inline-start: 0.45em;
+        }
       }
 
       .subtitle-line {
@@ -484,7 +489,7 @@ function scoreSkill(
       }
 
       .skill-marquee.headliner {
-        padding-block-end: 2rem;
+        padding-block-end: 2.4rem;
 
         &.is-selected {
           border-block-start: 4px solid var(--color-gold-light);
@@ -499,6 +504,17 @@ function scoreSkill(
         color: var(--color-bronze-on-dark);
         margin-block-start: 0.35rem;
         z-index: 1;
+      }
+    }
+
+    @container section-container (max-width: 480px) {
+      .skills-subtitle,
+      .skills-group-headliners .skills-subtitle {
+        letter-spacing: 0.22em;
+
+        .subtitle-text {
+          padding-inline-start: 0.22em;
+        }
       }
     }
 
