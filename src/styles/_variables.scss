@@ -1,4 +1,4 @@
-@layer reset, tokens, base, components, stage, theme;
+@layer reset, tokens, base, components, stage, theme, focus;
 
 // Paleta de colores años 30 - Estilo Art Deco (Sepia / Film Noir)
 @layer tokens {
@@ -21,6 +21,10 @@
     --accent-gold: light-dark(#9a7b2d, #c9a962);
     --accent-gold-strong: light-dark(#7a5f1d, #d8bc78);
     --accent-gold-soft: light-dark(#c9a962, #e7d29e);
+
+    --focus-ring-color: var(--accent-gold-strong);
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 3px;
 
     // Tier 2: Alias de compatibilidad
     --color-cream: var(--surface-page);

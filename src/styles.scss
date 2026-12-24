@@ -633,14 +633,6 @@
     }
   }
 
-  /* Estados de foco mejorados */
-  a:focus-visible,
-  button:focus-visible,
-  [tabindex]:focus-visible {
-    outline: 3px solid var(--color-gold);
-    outline-offset: 3px;
-  }
-
   /* Transiciones suaves para secciones */
   section {
     transition:
@@ -657,13 +649,8 @@
       --color-black: #000000;
       --color-text: #000000;
       --color-text-muted: #333333;
-    }
-
-    a:focus-visible,
-    button:focus-visible,
-    [tabindex]:focus-visible {
-      outline: 4px solid var(--color-gold);
-      outline-offset: 4px;
+      --focus-ring-width: 4px;
+      --focus-ring-offset: 4px;
     }
 
     .btn-deco {
@@ -689,5 +676,16 @@
     .container {
       padding-inline: 1rem;
     }
+  }
+}
+
+/* Estados de foco mejorados en capa dedicada de máxima prioridad */
+@layer focus {
+  a:not(.skip-link):focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 }

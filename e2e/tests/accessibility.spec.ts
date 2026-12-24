@@ -174,4 +174,139 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should display 3px focus ring on .mobile-menu-toggle at 375px in Sepia and Film Noir themes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await page.waitForSelector('.mobile-menu-toggle');
+
+    const toggle = page.locator('.mobile-menu-toggle');
+    await expect(toggle).toBeVisible();
+
+    // Tab until .mobile-menu-toggle receives keyboard focus
+    let focusedToggle = false;
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press('Tab');
+      if (await toggle.evaluate((el) => el === document.activeElement)) {
+        focusedToggle = true;
+        break;
+      }
+    }
+    expect(focusedToggle).toBe(true);
+
+    await expect(toggle).toHaveCSS('outline-width', '3px');
+    await expect(toggle).toHaveCSS('outline-style', 'solid');
+    await expect(toggle).toHaveCSS('outline-color', 'rgb(122, 95, 29)');
+    await expect(toggle).toHaveCSS('outline-offset', '3px');
+
+    // Switch to Film Noir theme and re-verify keyboard focus ring
+    await page.locator('[data-testid="noir-toggle"]').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+
+    // Move focus back to .mobile-menu-toggle via keyboard
+    await page.keyboard.press('Shift+Tab');
+    if (!(await toggle.evaluate((el) => el === document.activeElement))) {
+      await toggle.evaluate((el) => (el as HTMLElement).blur());
+      await page.keyboard.press('Tab');
+      for (let i = 0; i < 10; i++) {
+        if (await toggle.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+    }
+    expect(await toggle.evaluate((el) => el === document.activeElement)).toBe(true);
+
+    await expect(toggle).toHaveCSS('outline-width', '3px');
+    await expect(toggle).toHaveCSS('outline-style', 'solid');
+    await expect(toggle).toHaveCSS('outline-color', 'rgb(216, 188, 120)');
+    await expect(toggle).toHaveCSS('outline-offset', '3px');
+  });
+
+  test('should display 3px focus ring on .nav-link, summary.certs-archive-toggle, and button.btn-rewind', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    // 1. Skip link retains its dedicated black outline
+    await page.keyboard.press('Tab');
+    const skipLink = page.locator('.skip-link');
+    expect(await skipLink.evaluate((el) => el === document.activeElement)).toBe(true);
+    await expect(skipLink).toHaveCSS('outline-width', '3px');
+    await expect(skipLink).toHaveCSS('outline-style', 'solid');
+    await expect(skipLink).toHaveCSS('outline-color', 'rgb(10, 10, 12)');
+    await expect(skipLink).toHaveCSS('outline-offset', '2px');
+
+    // 2. Nav link receives shared 3px focus ring on Tab (Cinema Mode header uses color-scheme: dark),
+    // and no :focus-visible ring on mouse click
+    await page.keyboard.press('Tab');
+    const firstNavLink = page.locator('.nav-link').first();
+    expect(await firstNavLink.evaluate((el) => el === document.activeElement)).toBe(true);
+    await expect(firstNavLink).toHaveCSS('outline-width', '3px');
+    await expect(firstNavLink).toHaveCSS('outline-style', 'solid');
+    await expect(firstNavLink).toHaveCSS('outline-color', 'rgb(216, 188, 120)');
+    await expect(firstNavLink).toHaveCSS('outline-offset', '3px');
+
+    // Mouse click on another nav link should not trigger :focus-visible outline
+    const secondNavLink = page.locator('.nav-link').nth(1);
+    await secondNavLink.click();
+    const navMouseFocusVisible = await secondNavLink.evaluate((el) => el.matches(':focus-visible'));
+    expect(navMouseFocusVisible).toBe(false);
+    await expect(secondNavLink).toHaveCSS('outline-style', 'none');
+
+    // 3. Cinema Mode finale button.btn-rewind receives 3px solid focus ring
+    const rewindButton = page.locator('button.btn-rewind');
+    await rewindButton.scrollIntoViewIfNeeded();
+    await expect(rewindButton).toBeVisible();
+    await rewindButton.evaluate((el) =>
+      (el as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+    );
+    expect(await rewindButton.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect(rewindButton).toHaveCSS('outline-width', '3px');
+    await expect(rewindButton).toHaveCSS('outline-style', 'solid');
+    await expect(rewindButton).toHaveCSS('outline-color', 'rgb(122, 95, 29)');
+    await expect(rewindButton).toHaveCSS('outline-offset', '3px');
+
+    // 4. Certifications archive summary.certs-archive-toggle receives 3px solid focus ring
+    const summaryToggle = page.locator('summary.certs-archive-toggle');
+    await summaryToggle.scrollIntoViewIfNeeded();
+    await expect(summaryToggle).toBeVisible();
+    await summaryToggle.evaluate((el) =>
+      (el as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+    );
+    expect(await summaryToggle.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect(summaryToggle).toHaveCSS('outline-width', '3px');
+    await expect(summaryToggle).toHaveCSS('outline-style', 'solid');
+    await expect(summaryToggle).toHaveCSS('outline-color', 'rgb(122, 95, 29)');
+    await expect(summaryToggle).toHaveCSS('outline-offset', '3px');
+  });
+
+  test('should scale focus ring to 4px under prefers-contrast: more', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ contrast: 'more' });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    const selectors = [
+      '.nav-link',
+      'button.btn-rewind',
+      'summary.certs-archive-toggle',
+      '[tabindex]:not([tabindex="-1"])',
+    ];
+
+    for (const selector of selectors) {
+      const locator = page.locator(selector).first();
+      if ((await locator.count()) === 0) continue;
+      await locator.scrollIntoViewIfNeeded();
+      await locator.evaluate((el) =>
+        (el as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+      );
+      expect(await locator.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      await expect(locator).toHaveCSS('outline-width', '4px');
+      await expect(locator).toHaveCSS('outline-style', 'solid');
+      await expect(locator).toHaveCSS('outline-offset', '4px');
+    }
+  });
 });
