@@ -374,8 +374,7 @@ export class KeyboardNavigationService {
     const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
     if (slides.length === 0) return;
 
-    const isCinemaDesktop =
-      this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+    const isCinemaDesktop = this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
     if (!isCinemaDesktop) {
       slides.forEach((slide) => {
         slide.inert = false;
