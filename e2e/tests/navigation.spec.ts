@@ -157,4 +157,121 @@ test.describe('Portfolio E2E Tests', () => {
     const decoElements = page.locator('.card-deco, .divider-deco, .corner-deco');
     await expect(decoElements.first()).toBeVisible();
   });
+
+  test('should unlock section#the-end in Desktop Cinema Mode and rewind to hero via Rewind Reel', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Header should reflect 9 active reels in Desktop Cinema Mode
+    await expect(page.locator('.screen-chapter-btn')).toHaveCount(9);
+    await expect(page.locator('.screen-hint')).toContainText('KEYS 1-9');
+
+    // Jump to THE END (9th reel) via chapter button
+    await page.locator('.screen-chapter-btn').nth(8).click();
+
+    const theEndSlide = page.locator('section#the-end');
+    await expect(theEndSlide).toBeVisible();
+    await expect(theEndSlide).not.toHaveAttribute('inert');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 09 / 09');
+
+    // Focus and activate Rewind Reel button to return to hero
+    const rewindBtn = page.locator('section#the-end button.btn-rewind');
+    await rewindBtn.focus();
+    await expect(rewindBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 01 / 09');
+  });
+
+  test('should allow disabling single-character shortcuts in Keyboard panel with reload persistence', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.keyboard-toggle');
+
+    // Open Keyboard panel via visible toggle button
+    await page.locator('.keyboard-toggle').click();
+    const panel = page.locator('#keyboard-panel');
+    await expect(panel).toBeVisible();
+
+    // Toggle single-character shortcuts OFF
+    const shortcutsSwitch = panel.locator('button.shortcuts-switch');
+    await expect(shortcutsSwitch).toHaveAttribute('aria-pressed', 'true');
+    await shortcutsSwitch.click();
+    await expect(shortcutsSwitch).toHaveAttribute('aria-pressed', 'false');
+
+    // Close panel via Escape
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+
+    // Pressing single-character shortcuts (?, 5, c, t, p) should not trigger global actions
+    const initialMode = await page.locator('.film-container').getAttribute('data-view-mode');
+    const initialTheme = await page.locator('.film-container').getAttribute('data-theme');
+    const initialEffects = await page
+      .locator('.film-container')
+      .getAttribute('data-effects-paused');
+
+    await page.keyboard.press('?');
+    await expect(panel).not.toBeVisible();
+    await page.keyboard.press('5');
+    await page.keyboard.press('c');
+    await page.keyboard.press('t');
+    await page.keyboard.press('p');
+
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 01 / 09');
+    await expect(page.locator('.film-container')).toHaveAttribute(
+      'data-view-mode',
+      initialMode ?? 'cinema'
+    );
+    await expect(page.locator('.film-container')).toHaveAttribute(
+      'data-theme',
+      initialTheme ?? 'sepia'
+    );
+    await expect(page.locator('.film-container')).toHaveAttribute(
+      'data-effects-paused',
+      initialEffects ?? 'false'
+    );
+
+    // Reload page and confirm preference persisted
+    await page.reload();
+    await page.waitForSelector('.keyboard-toggle');
+    await page.locator('.keyboard-toggle').click();
+    await expect(page.locator('#keyboard-panel button.shortcuts-switch')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
+
+  test('should preserve active section across Cinema/Classic toggle and fall back from the-end to contact', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Navigate to Projects (reel 6) in Cinema Mode
+    await page.locator('.screen-chapter-btn').nth(5).click();
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 06 / 09');
+
+    // Switch to Classic Mode -> Projects remains in viewport
+    const toggle = page.locator('.view-mode-toggle');
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await expect(page.locator('section#projects')).toBeInViewport();
+
+    // Switch back to Cinema Mode -> navigate to THE END (reel 9)
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+    await page.locator('.screen-chapter-btn').nth(8).click();
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 09 / 09');
+
+    // Switch to Classic Mode from THE END -> safely falls back to Contact
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await expect(page.locator('section#contact')).toBeInViewport();
+  });
 });

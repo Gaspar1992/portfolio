@@ -44,6 +44,10 @@ export const profileExperienceSchema = strictObject({
   isCurrent: boolean(),
   description: nullable(string()),
   skills: array(string()),
+  summary: optional(nullable(string())),
+  highlights: optional(array(nonEmptyString)),
+  scope: optional(nullable(string())),
+  impact: optional(nullable(string())),
 });
 
 export const profileEducationSchema = strictObject({
@@ -80,6 +84,7 @@ export const profileProjectNarrativeSchema = strictObject({
 
 export const profileProjectPreviewSchema = strictObject({
   src: nonEmptyString,
+  srcNoir: optional(nonEmptyString),
   alt: nonEmptyString,
   width: number().check(int(), nonnegative()),
   height: number().check(int(), nonnegative()),

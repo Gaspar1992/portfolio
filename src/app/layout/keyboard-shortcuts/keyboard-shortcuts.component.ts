@@ -27,8 +27,10 @@ export class KeyboardShortcutsComponent {
 
   currentIndex = this.keyboardNav.currentSectionIndex;
   isNavigating = this.keyboardNav.isNavigatingWithKeyboard;
-  singleCharShortcutsEnabled = this.keyboardNav.singleCharShortcutsEnabled;
   totalSections = computed(() => this.keyboardNav.getTotalSections());
+  singleKeyShortcutsEnabled = computed(
+    () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
+  );
 
   isVisible = computed(() => this.isPanelOpen());
 
@@ -76,7 +78,7 @@ export class KeyboardShortcutsComponent {
     this.keyboardNav.isKeyboardPanelOpen.set(false);
   }
 
-  toggleSingleCharShortcuts(): void {
-    this.keyboardNav.toggleSingleCharShortcuts();
+  toggleSingleKeyShortcuts(): void {
+    this.keyboardNav.toggleSingleKeyShortcuts?.();
   }
 }

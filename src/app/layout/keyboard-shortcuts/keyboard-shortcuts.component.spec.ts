@@ -15,9 +15,9 @@ describe('KeyboardShortcutsComponent', () => {
     isKeyboardPanelOpen: signal(false),
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
-    singleCharShortcutsEnabled: signal(true),
-    toggleSingleCharShortcuts: vi.fn(() => {
-      mockKeyboardNav.singleCharShortcutsEnabled.update((enabled) => !enabled);
+    singleKeyShortcutsEnabled: signal(true),
+    toggleSingleKeyShortcuts: vi.fn(() => {
+      mockKeyboardNav.singleKeyShortcutsEnabled.update((enabled) => !enabled);
     }),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
@@ -36,8 +36,8 @@ describe('KeyboardShortcutsComponent', () => {
     mockKeyboardNav.isKeyboardPanelOpen.set(false);
     mockKeyboardNav.currentSectionIndex.set(0);
     mockKeyboardNav.isNavigatingWithKeyboard.set(false);
-    mockKeyboardNav.singleCharShortcutsEnabled.set(true);
-    mockKeyboardNav.toggleSingleCharShortcuts.mockClear();
+    mockKeyboardNav.singleKeyShortcutsEnabled.set(true);
+    mockKeyboardNav.toggleSingleKeyShortcuts.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [KeyboardShortcutsComponent],
@@ -181,22 +181,25 @@ describe('KeyboardShortcutsComponent', () => {
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
   });
 
-  it('should render accessible switch toggle for single-character shortcuts with current state', () => {
+  it('should render accessible single-key shortcuts switch and toggle preference on click', () => {
     const switchBtn = fixture.nativeElement.querySelector(
-      '#keyboard-panel button[role="switch"]'
-    ) as HTMLButtonElement;
+      'button.shortcuts-switch'
+    ) as HTMLButtonElement | null;
     expect(switchBtn).toBeTruthy();
-    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
-    expect(switchBtn.getAttribute('aria-labelledby')).toBe('single-char-shortcuts-label');
-    expect(switchBtn.textContent?.trim()).toBe('On');
+    expect(switchBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(switchBtn?.textContent?.trim()).toBe('ON');
 
-    const label = fixture.nativeElement.querySelector('#single-char-shortcuts-label');
-    expect(label?.textContent?.trim()).toBe('Single-key shortcuts');
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.toggleSingleKeyShortcuts).toHaveBeenCalledTimes(1);
+    expect(switchBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(switchBtn?.textContent?.trim()).toBe('OFF');
   });
 
   it('should toggle single-character shortcuts and visually mark only single-character bindings as disabled', () => {
     const switchBtn = fixture.nativeElement.querySelector(
-      '#keyboard-panel button[role="switch"]'
+      '#keyboard-panel button.shortcuts-switch'
     ) as HTMLButtonElement;
     const singleCharItems = Array.from(
       fixture.nativeElement.querySelectorAll('.shortcut-item[data-single-char-shortcut="true"]')
@@ -214,9 +217,9 @@ describe('KeyboardShortcutsComponent', () => {
     switchBtn.click();
     fixture.detectChanges();
 
-    expect(mockKeyboardNav.toggleSingleCharShortcuts).toHaveBeenCalledTimes(1);
-    expect(switchBtn.getAttribute('aria-checked')).toBe('false');
-    expect(switchBtn.textContent?.trim()).toBe('Off');
+    expect(mockKeyboardNav.toggleSingleKeyShortcuts).toHaveBeenCalledTimes(1);
+    expect(switchBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(switchBtn.textContent?.trim()).toBe('OFF');
     expect(singleCharItems.every((item) => item.classList.contains('shortcut-disabled'))).toBe(
       true
     );
@@ -227,8 +230,8 @@ describe('KeyboardShortcutsComponent', () => {
     switchBtn.click();
     fixture.detectChanges();
 
-    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
-    expect(switchBtn.textContent?.trim()).toBe('On');
+    expect(switchBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(switchBtn.textContent?.trim()).toBe('ON');
     expect(singleCharItems.every((item) => !item.classList.contains('shortcut-disabled'))).toBe(
       true
     );
@@ -238,7 +241,7 @@ describe('KeyboardShortcutsComponent', () => {
     const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
     const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
     const switchBtn = fixture.nativeElement.querySelector(
-      '#keyboard-panel button[role="switch"]'
+      '#keyboard-panel button.shortcuts-switch'
     ) as HTMLButtonElement;
 
     toggleBtn.click();

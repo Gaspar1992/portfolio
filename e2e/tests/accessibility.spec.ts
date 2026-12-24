@@ -207,6 +207,59 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     });
   }
 
+  test('axe-core WCAG 2.2 expanded Experience toggles have zero label-content-name-mismatch violations', async ({
+    page,
+  }) => {
+    const classicSepiaState = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepiaState).toBeDefined();
+    if (!classicSepiaState) return;
+
+    await applyA11yState(page, classicSepiaState);
+
+    const experienceSection = page.locator('#experience');
+    await experienceSection.scrollIntoViewIfNeeded();
+    await expect(experienceSection).toBeVisible();
+
+    const toggles = experienceSection.locator('[data-testid="experience-skills-toggle"]');
+    await expect(toggles.first()).toBeVisible();
+    const toggleCount = await toggles.count();
+    expect(toggleCount).toBeGreaterThan(0);
+
+    for (let i = 0; i < toggleCount; i++) {
+      const toggle = toggles.nth(i);
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveText('SHOW LESS');
+    }
+
+    const results = await new AxeBuilder({ page })
+      .include('#experience')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+
+    const labelMismatchDiagnostics: AxeViolationNodeDiagnostic[] = results.violations
+      .filter((violation) => violation.id === 'label-content-name-mismatch')
+      .flatMap((violation) =>
+        violation.nodes.map((node) => {
+          const rawSelector = node.target.map((part) => String(part)).join(' ');
+          return {
+            ruleId: violation.id,
+            impact: violation.impact ?? 'unknown',
+            wcagTags: violation.tags.filter((tag) => tag.startsWith('wcag')),
+            selector: rawSelector,
+            normalizedSelector: normalizeSelector(rawSelector),
+            failureSummary: (node.failureSummary ?? violation.help).replace(/\s+/g, ' ').trim(),
+          };
+        })
+      );
+
+    expect(
+      labelMismatchDiagnostics,
+      formatAxeViolationDiagnostics(classicSepiaState.name, labelMismatchDiagnostics)
+    ).toEqual([]);
+  });
+
   for (const state of A11Y_STATES.filter(
     (s) => s.name === 'cinema-sepia-desktop' || s.name === 'classic-sepia-desktop'
   )) {
@@ -389,16 +442,16 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(toggleBtn).toBeVisible();
 
     const screenHint = page.locator('.screen-hint');
-    await expect(screenHint).toContainText('KEYS 1-8 • ?');
+    await expect(screenHint).toContainText('KEYS 1-9 • ?');
 
     // Open shortcuts panel via floating toggle button
     await toggleBtn.click();
     const panel = page.locator('#keyboard-panel');
     await expect(panel).toBeVisible();
 
-    const switchBtn = panel.locator('button[role="switch"]');
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
-    await expect(switchBtn).toContainText('On');
+    const switchBtn = panel.locator('button.shortcuts-switch');
+    await expect(switchBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(switchBtn).toContainText('ON');
 
     // Run axe-core WCAG 2.2 A/AA check on open dialog (enabled state)
     const enabledAxe = await new AxeBuilder({ page })
@@ -409,10 +462,10 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
 
     // Disable single-character shortcuts
     await switchBtn.click();
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'false');
-    await expect(switchBtn).toContainText('Off');
+    await expect(switchBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(switchBtn).toContainText('OFF');
     await expect(screenHint).toContainText('SHORTCUTS OFF');
-    await expect(screenHint).not.toContainText('KEYS 1-8');
+    await expect(screenHint).not.toContainText('KEYS 1-9');
     await expect(screenHint).not.toContainText('?');
 
     // Run axe-core WCAG 2.2 A/AA check on open dialog (disabled state)
@@ -427,7 +480,7 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(panel).not.toBeVisible();
     await expect(toggleBtn).toBeFocused();
 
-    // Verify ?, 1-8, c, t, p no longer trigger actions
+    // Verify ?, 1-9, c, t, p no longer trigger actions
     const container = page.locator('.film-container');
     await expect(container).toHaveAttribute('data-view-mode', 'cinema');
     await expect(container).toHaveAttribute('data-theme', 'sepia');
@@ -443,9 +496,11 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(container).toHaveAttribute('data-effects-paused', 'false');
     await expect(page.locator('.screen-indicator')).toContainText('REEL 01');
 
-    // Non-printable ArrowDown / Home still navigate sections
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('.screen-indicator')).toContainText('REEL 02');
+    // Non-printable End / ArrowUp / Home still navigate sections
+    await page.keyboard.press('End');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 09');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 08');
     await page.keyboard.press('Home');
     await expect(page.locator('.screen-indicator')).toContainText('REEL 01');
 
@@ -464,10 +519,64 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(mobileToggle).toBeVisible();
     await mobileToggle.click();
     await expect(page.locator('#keyboard-panel')).toBeVisible();
-    await expect(page.locator('#keyboard-panel button[role="switch"]')).toHaveAttribute(
-      'aria-checked',
+    await expect(page.locator('#keyboard-panel button.shortcuts-switch')).toHaveAttribute(
+      'aria-pressed',
       'false'
     );
+  });
+
+  test('cinema finale slide #the-end drops inert when active and allows keyboard focus and activation of .btn-rewind', async ({
+    page,
+  }) => {
+    const desktopCinemaState = A11Y_STATES.find((s) => s.name === 'cinema-sepia-desktop');
+    expect(desktopCinemaState).toBeDefined();
+    if (!desktopCinemaState) return;
+
+    await applyA11yState(page, {
+      ...desktopCinemaState,
+      viewport: { width: 1440, height: 900 },
+    });
+
+    const theEndSlide = page.locator('#the-end');
+    const rewindBtn = page.locator('#the-end .btn-rewind');
+    const indicator = page.locator('.screen-indicator');
+
+    await expect(theEndSlide).toHaveCount(1);
+    await expect(theEndSlide).toHaveAttribute('inert', '');
+
+    // Scroll to the bottom of the cinema viewport so #the-end becomes active via IntersectionObserver
+    await page.locator('.cinema-screen-viewport').evaluate((el) => {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+    });
+
+    await expect(theEndSlide).not.toHaveAttribute('inert', '');
+    await expect(indicator).toContainText('THE END');
+    await expect(rewindBtn).toBeVisible();
+
+    // Verify .btn-rewind accepts keyboard focus and activation
+    await rewindBtn.focus();
+    await expect(rewindBtn).toBeFocused();
+
+    await page.keyboard.press('Enter');
+
+    await expect(theEndSlide).toHaveAttribute('inert', '');
+    await expect(indicator).toContainText('REEL 01 / 09');
+    await expect(indicator).toContainText('HOME');
+
+    // Verify keyboard ArrowDown from Contact reaches #the-end and ArrowUp returns to Contact
+    await page.keyboard.press('8');
+    await expect(indicator).toContainText('REEL 08 / 09');
+    await expect(indicator).toContainText('CONTACT');
+    await expect(theEndSlide).toHaveAttribute('inert', '');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(theEndSlide).not.toHaveAttribute('inert', '');
+    await expect(indicator).toContainText('REEL 09 / 09');
+    await expect(indicator).toContainText('THE END');
+
+    await page.keyboard.press('ArrowUp');
+    await expect(theEndSlide).toHaveAttribute('inert', '');
+    await expect(indicator).toContainText('CONTACT');
   });
 
   for (const state of A11Y_STATES.filter(

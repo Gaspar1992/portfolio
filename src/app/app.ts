@@ -51,21 +51,25 @@ export class App {
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
-  protected readonly sections = this.keyboardNav.getAllSections();
+  protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
-  protected readonly singleCharShortcutsEnabled = this.keyboardNav.singleCharShortcutsEnabled;
+  protected readonly singleKeyShortcutsEnabled = computed(
+    () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
+  );
   protected readonly screenHint = computed(() => {
     const themeLabel = this.theme().toUpperCase();
-    return this.singleCharShortcutsEnabled()
-      ? `${themeLabel} • KEYS 1-8 • ?`
+    return this.singleKeyShortcutsEnabled()
+      ? `${themeLabel} • KEYS 1-${this.sections().length} • ?`
       : `${themeLabel} • SHORTCUTS OFF`;
   });
-  protected readonly totalReelsFormatted = this.formatReelNumber(this.sections.length);
+  protected readonly totalReelsFormatted = computed(() =>
+    this.formatReelNumber(this.sections().length)
+  );
   protected readonly currentReelNumber = computed(() =>
     this.formatReelNumber(this.currentSectionIndex() + 1)
   );
   protected readonly currentSectionLabel = computed(
-    () => this.sections[this.currentSectionIndex()]?.label ?? this.sections[0]?.label ?? ''
+    () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
   );
   private titleService = inject(Title);
   private metaService = inject(Meta);
@@ -100,13 +104,17 @@ export class App {
 
   private updatePageMetadata(profile: LinkedInProfile): void {
     const name = profile.fullName;
-    const headline = profile.headline || 'Developer';
+    const headline = profile.headline?.trim() || 'Developer';
+    const title = `${name} | ${headline}`;
+    const description =
+      profile.valueProposition?.trim() || profile.summary?.trim() || `${name} — ${headline}`;
 
-    // Update title
-    this.titleService.setTitle(`${name} | ${headline}`);
+    this.titleService.setTitle(title);
 
-    // Update meta description
-    const description = `Portfolio of ${name} - ${headline} with a passion for building exceptional digital experiences`;
     this.metaService.updateTag({ name: 'description', content: description });
+    this.metaService.updateTag({ property: 'og:title', content: title });
+    this.metaService.updateTag({ property: 'og:description', content: description });
+    this.metaService.updateTag({ name: 'twitter:title', content: title });
+    this.metaService.updateTag({ name: 'twitter:description', content: description });
   }
 }

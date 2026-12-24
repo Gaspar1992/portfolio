@@ -85,12 +85,12 @@
       </div>
       <div class="cinema-screen-header">
         <span class="screen-indicator" role="status" aria-live="polite" aria-atomic="true">
-          REEL {{ currentReelNumber() }} / {{ totalReelsFormatted }} •
+          REEL {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
           {{ currentSectionLabel() | uppercase }}
         </span>
 
         <nav class="screen-chapters" aria-label="Film reel chapters">
-          @for (section of sections; track section.id; let i = $index) {
+          @for (section of sections(); track section.id; let i = $index) {
           <button
             type="button"
             class="screen-chapter-btn"

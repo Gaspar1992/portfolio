@@ -40,21 +40,25 @@
   </div>
 
   <div class="shortcuts-preference">
-    <span id="single-char-shortcuts-label" class="preference-label">Single-key shortcuts</span>
+    <div class="shortcuts-preference-copy">
+      <span id="single-key-shortcuts-label" class="shortcuts-preference-label">
+        Single-key shortcuts
+      </span>
+      <span id="single-key-shortcuts-desc" class="shortcuts-preference-desc">
+        Enable 1–{{ totalSections() }}, C, T, P, ?
+      </span>
+    </div>
     <button
       type="button"
-      role="switch"
-      aria-checked="true"
-      class="shortcut-switch"
-      [class.is-enabled]="singleCharShortcutsEnabled()"
-      [attr.aria-checked]="singleCharShortcutsEnabled()"
-      aria-labelledby="single-char-shortcuts-label"
-      (click)="toggleSingleCharShortcuts()"
+      class="shortcuts-switch"
+      [attr.aria-pressed]="singleKeyShortcutsEnabled()"
+      aria-labelledby="single-key-shortcuts-label single-key-shortcuts-state"
+      aria-describedby="single-key-shortcuts-desc"
+      (click)="toggleSingleKeyShortcuts()"
     >
-      <span class="switch-track" aria-hidden="true">
-        <span class="switch-thumb"></span>
+      <span id="single-key-shortcuts-state" class="shortcuts-switch-state">
+        {{ singleKeyShortcutsEnabled() ? 'ON' : 'OFF' }}
       </span>
-      <span class="switch-state">{{ singleCharShortcutsEnabled() ? 'On' : 'Off' }}</span>
     </button>
   </div>
 
@@ -72,13 +76,13 @@
 
       <div
         class="shortcut-item"
-        [class.shortcut-disabled]="!singleCharShortcutsEnabled()"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
         data-single-char-shortcut="true"
       >
         <div class="shortcut-keys">
           <kbd>1</kbd>
           <span class="key-separator" aria-hidden="true">–</span>
-          <kbd>8</kbd>
+          <kbd>{{ totalSections() }}</kbd>
         </div>
         <span class="shortcut-desc">Jump to reel</span>
       </div>
@@ -111,7 +115,7 @@
 
       <div
         class="shortcut-item"
-        [class.shortcut-disabled]="!singleCharShortcutsEnabled()"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
         data-single-char-shortcut="true"
       >
         <div class="shortcut-keys">
@@ -122,7 +126,7 @@
 
       <div
         class="shortcut-item"
-        [class.shortcut-disabled]="!singleCharShortcutsEnabled()"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
         data-single-char-shortcut="true"
       >
         <div class="shortcut-keys">
@@ -133,7 +137,7 @@
 
       <div
         class="shortcut-item"
-        [class.shortcut-disabled]="!singleCharShortcutsEnabled()"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
         data-single-char-shortcut="true"
       >
         <div class="shortcut-keys">
@@ -144,7 +148,7 @@
 
       <div
         class="shortcut-item"
-        [class.shortcut-disabled]="!singleCharShortcutsEnabled()"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
         data-single-char-shortcut="true"
       >
         <div class="shortcut-keys">
