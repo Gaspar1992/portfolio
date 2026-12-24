@@ -135,7 +135,7 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
         <!-- Core Expertise -->
         @if (expertSkills().length > 0) {
           <div class="skills-group skills-group-expert">
-            <h3 class="skills-subtitle" aria-label="Core expertise">
+            <h3 class="skills-subtitle">
               <span class="subtitle-line"></span>
               <span class="subtitle-text">STARRING</span>
               <span class="subtitle-line"></span>
@@ -156,7 +156,7 @@ function markHeadliners(scored: SkillWithStats[]): SkillWithStats[] {
         <!-- Additional Capabilities -->
         @if (additionalSkills().length > 0) {
           <div class="skills-group skills-group-additional">
-            <h3 class="skills-subtitle" aria-label="Additional capabilities">
+            <h3 class="skills-subtitle">
               <span class="subtitle-line"></span>
               <span class="subtitle-text">ALSO FEATURING</span>
               <span class="subtitle-line"></span>

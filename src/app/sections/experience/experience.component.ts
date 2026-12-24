@@ -25,11 +25,10 @@ import { DateRangePipe, ProfileService } from '@core';
           <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
         </div>
 
-        <div class="film-strip timeline" role="list" aria-label="Work experience" data-testid="experience-timeline">
+        <div class="film-strip timeline" data-testid="experience-timeline">
           @for (exp of profile()?.experience; track exp.id; let i = $index) {
             <article 
               class="reel-frame timeline-item" 
-              role="listitem" 
               [attr.aria-label]="exp.title + ' at ' + exp.company" 
               data-testid="experience-item">
               <div class="frame-slate" aria-hidden="true">
@@ -52,9 +51,9 @@ import { DateRangePipe, ProfileService } from '@core';
 
                 @if (getAchievements(desc); as achievements) {
                   @if (achievements.length > 0) {
-                    <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                    <ul class="timeline-achievements" aria-label="Key achievements">
                       @for (achievement of achievements; track achievement) {
-                        <li role="listitem">{{ achievement }}</li>
+                        <li>{{ achievement }}</li>
                       }
                     </ul>
                   }

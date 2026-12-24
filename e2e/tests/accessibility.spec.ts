@@ -174,4 +174,177 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should satisfy WCAG 2.5.3 Label in Name across interactive controls and headings', async ({
+    page,
+  }) => {
+    // Hero CTA buttons & CV link
+    const expBtn = page.locator('[data-testid="hero-experience-link"]');
+    await expect(expBtn).toHaveText(/View Experience/);
+    expect(await expBtn.getAttribute('aria-label')).toBeNull();
+
+    const cvLink = page.locator('[data-testid="hero-cv-link"]');
+    await expect(cvLink).toHaveAttribute('aria-label', /^Get The Reel \(CV\)/);
+
+    const contactBtn = page.locator('[data-testid="hero-contact-link"]');
+    await expect(contactBtn).toHaveText(/Get In Touch/);
+    expect(await contactBtn.getAttribute('aria-label')).toBeNull();
+
+    // Navigation theme and view mode toggles
+    const noirToggle = page.locator('[data-testid="noir-toggle"]');
+    await expect(noirToggle).toHaveAttribute('aria-label', /^Noir/);
+
+    const viewToggle = page.locator('.view-mode-toggle');
+    if (await viewToggle.isVisible().catch(() => false)) {
+      const visibleLabel = (await viewToggle.locator('.view-mode-label').textContent())?.trim();
+      const ariaLabel = await viewToggle.getAttribute('aria-label');
+      expect(visibleLabel).toBeTruthy();
+      expect(ariaLabel?.startsWith(visibleLabel ?? '')).toBe(true);
+    }
+
+    // Rewind Reel button
+    const rewindBtn = page.locator('.btn-rewind');
+    if ((await rewindBtn.count()) > 0) {
+      await expect(rewindBtn).toHaveAttribute('aria-label', /^Rewind Reel/);
+    }
+
+    // Project links
+    const projectLinks = await page.locator('[data-testid="project-link"]').all();
+    expect(projectLinks.length).toBeGreaterThan(0);
+    for (const link of projectLinks) {
+      await expect(link).toHaveAttribute('aria-label', /^View Project/);
+    }
+
+    // Contact links
+    const emailLink = page.locator('[data-testid="contact-email"]');
+    if ((await emailLink.count()) > 0) {
+      await expect(emailLink).toHaveAttribute('aria-label', /^Email/);
+    }
+    const linkedinLink = page.locator('[data-testid="contact-linkedin"]');
+    if ((await linkedinLink.count()) > 0) {
+      await expect(linkedinLink).toHaveAttribute('aria-label', /^LinkedIn/);
+    }
+    const githubLink = page.locator('[data-testid="contact-github"]');
+    if ((await githubLink.count()) > 0) {
+      await expect(githubLink).toHaveAttribute('aria-label', /^GitHub/);
+    }
+
+    // Skills h3 headings should not override visible STARRING / ALSO FEATURING text
+    const starringHeading = page.locator('#skills h3', { hasText: 'STARRING' });
+    if ((await starringHeading.count()) > 0) {
+      expect(await starringHeading.first().getAttribute('aria-label')).toBeNull();
+    }
+    const featuringHeading = page.locator('#skills h3', { hasText: 'ALSO FEATURING' });
+    if ((await featuringHeading.count()) > 0) {
+      expect(await featuringHeading.first().getAttribute('aria-label')).toBeNull();
+    }
+  });
+
+  test('should avoid invalid article role="listitem" and hero role="navigation"', async ({
+    page,
+  }) => {
+    await expect(page.locator('article[role="listitem"]')).toHaveCount(0);
+    await expect(page.locator('#hero [role="navigation"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="hero-actions"]')).toHaveAttribute('role', 'group');
+
+    await expect(page.locator('#experience ul.timeline-achievements[role="list"]')).toHaveCount(0);
+    await expect(
+      page.locator('#experience ul.timeline-achievements li[role="listitem"]')
+    ).toHaveCount(0);
+  });
+
+  test('should render visible focus-visible outline on mobile menu toggle and rewind button', async ({
+    page,
+  }) => {
+    // 1. Mobile menu toggle focus-visible
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/');
+    await page.waitForSelector('.mobile-menu-toggle');
+
+    // Enter keyboard modality and focus the mobile menu toggle
+    await page.keyboard.press('Tab');
+    const mobileToggle = page.locator('.mobile-menu-toggle');
+    await mobileToggle.focus();
+    const mobileOutline = await mobileToggle.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return {
+        outlineStyle: style.outlineStyle,
+        outlineWidth: style.outlineWidth,
+        matchesFocusVisible: el.matches(':focus-visible'),
+      };
+    });
+    expect(mobileOutline.matchesFocusVisible).toBe(true);
+    expect(mobileOutline.outlineStyle).not.toBe('none');
+    expect(mobileOutline.outlineWidth).not.toBe('0px');
+
+    // 2. Cinema mode .btn-rewind focus-visible
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.btn-rewind');
+
+    const rewindBtn = page.locator('.btn-rewind');
+    await rewindBtn.scrollIntoViewIfNeeded();
+    await page.keyboard.press('Tab');
+    await rewindBtn.focus();
+    const rewindOutline = await rewindBtn.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return {
+        outlineStyle: style.outlineStyle,
+        outlineWidth: style.outlineWidth,
+        matchesFocusVisible: el.matches(':focus-visible'),
+      };
+    });
+    expect(rewindOutline.matchesFocusVisible).toBe(true);
+    expect(rewindOutline.outlineStyle).not.toBe('none');
+    expect(rewindOutline.outlineWidth).not.toBe('0px');
+  });
+
+  test('should allow ArrowDown scrolling inside tall #experience section without prematurely jumping', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('#experience');
+
+    // Navigate to Experience section
+    const expNavLink = page.locator('a[href="#experience"]:not(.skip-link)').first();
+    await expNavLink.click();
+    await page.waitForTimeout(400);
+
+    // Ensure #experience is taller than viewport
+    const expHeight = await page
+      .locator('#experience')
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(expHeight).toBeGreaterThan(800);
+
+    // Press ArrowDown: should NOT jump straight to #skills
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(300);
+
+    await expect(expNavLink).toHaveAttribute('aria-current', 'location');
+    const skillsNavLink = page.locator('a[href="#skills"]:not(.skip-link)').first();
+    await expect(skillsNavLink).not.toHaveAttribute('aria-current', 'location');
+  });
+
+  test('should enforce scroll-behavior: auto under prefers-reduced-motion: reduce', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-viewport');
+
+    const scrollBehaviors = await page.evaluate(() => {
+      const htmlStyle = window.getComputedStyle(document.documentElement).scrollBehavior;
+      const snapEl = document.querySelector('.snap-container');
+      const snapStyle = snapEl ? window.getComputedStyle(snapEl).scrollBehavior : null;
+      const cinemaEl = document.querySelector('.cinema-screen-viewport');
+      const cinemaStyle = cinemaEl ? window.getComputedStyle(cinemaEl).scrollBehavior : null;
+      return { htmlStyle, snapStyle, cinemaStyle };
+    });
+
+    expect(scrollBehaviors.htmlStyle).toBe('auto');
+    expect(scrollBehaviors.snapStyle).toBe('auto');
+    expect(scrollBehaviors.cinemaStyle).toBe('auto');
+  });
 });

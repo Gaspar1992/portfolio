@@ -20,9 +20,9 @@ import { DateRangePipe, ProfileService } from '@core';
           </div>
         </div>
         
-        <div class="grid grid-2" role="list" aria-label="Academic education" data-testid="education-grid">
+        <div class="grid grid-2" data-testid="education-grid">
           @for (edu of profile()?.education; track edu.id) {
-            <article class="diploma" role="listitem" [attr.aria-labelledby]="'edu-' + edu.id" data-testid="education-card">
+            <article class="diploma" [attr.aria-labelledby]="'edu-' + edu.id" data-testid="education-card">
               <!-- Sello central decorativo -->
               <div class="diploma-seal" aria-hidden="true">
                 <span class="seal-inner">✦</span>

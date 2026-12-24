@@ -40,7 +40,7 @@ import { ProfileService, UpperCasePipe } from '@core';
                     [href]="'mailto:' + profile()?.contactInfo?.email"
                     class="contact-link"
                     [attr.aria-label]="
-                      'Send email to ' + profile()?.contactInfo?.email
+                      'Email: ' + profile()?.contactInfo?.email
                     "
                     data-testid="contact-email"
                   >
@@ -67,7 +67,7 @@ import { ProfileService, UpperCasePipe } from '@core';
                     target="_blank"
                     rel="noopener noreferrer"
                     class="contact-link"
-                    aria-label="View LinkedIn profile"
+                    aria-label="LinkedIn profile"
                     data-testid="contact-linkedin"
                   >
                     <span class="contact-icon" aria-hidden="true">in</span>
@@ -83,7 +83,7 @@ import { ProfileService, UpperCasePipe } from '@core';
                     target="_blank"
                     rel="noopener noreferrer"
                     class="contact-link"
-                    aria-label="View GitHub profile"
+                    aria-label="GitHub profile"
                     data-testid="contact-github"
                   >
                     <span class="contact-icon" aria-hidden="true">gh</span>

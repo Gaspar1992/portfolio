@@ -21,9 +21,9 @@ import { ProfileService } from '@core';
         @if ((profile()?.certifications?.length ?? 0) === 0) {
           <p class="text-center" role="status" data-testid="certifications-empty">No certifications available.</p>
         } @else {
-          <div class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
+          <div class="certs-list" data-testid="certifications-list">
             @for (cert of featuredCertifications(); track cert.id) {
-              <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+              <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                 <div class="cert-medallion" aria-hidden="true">
                   <div class="star-shape"></div>
                   <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
@@ -61,9 +61,9 @@ import { ProfileService } from '@core';
               <summary class="certs-archive-toggle">
                 Archive · {{ archivedCertifications().length }} Additional Credentials
               </summary>
-              <div class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
+              <div class="certs-list certs-list-archive">
                 @for (cert of archivedCertifications(); track cert.id) {
-                  <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                  <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                     <div class="cert-medallion" aria-hidden="true">
                       <div class="star-shape"></div>
                       <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>

@@ -104,8 +104,8 @@
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.aria-label]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
-      [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
+      [attr.aria-label]="isNoir() ? 'Noir — Switch to Sepia theme' : 'Noir — Switch to Film Noir theme'"
+      [attr.title]="isNoir() ? 'Noir — Switch to Sepia theme' : 'Noir — Switch to Film Noir theme'"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
@@ -116,8 +116,8 @@
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
-      [attr.aria-label]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
-      [attr.title]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
+      [attr.aria-label]="isCinemaMode() ? 'Cinema Mode — Switch to classic view' : 'Classic Mode — Switch to cinema view'"
+      [attr.title]="isCinemaMode() ? 'Cinema Mode — Switch to classic view' : 'Classic Mode — Switch to cinema view'"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>

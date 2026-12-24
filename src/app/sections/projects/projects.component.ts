@@ -22,9 +22,9 @@ type Project = LinkedInProfile['projects'][number];
           </div>
         </div>
         
-        <div class="grid grid-2" role="list" aria-label="Featured projects" data-testid="projects-grid">
+        <div class="grid grid-2" data-testid="projects-grid">
           @for (project of sortedProjects(); track project.id; let i = $index) {
-            <article class="card-deco project-card" role="listitem" [attr.aria-labelledby]="'project-' + project.id" data-testid="project-card">
+            <article class="card-deco project-card" [attr.aria-labelledby]="'project-' + project.id" data-testid="project-card">
               <div class="project-playbill" aria-hidden="true">
                 <span class="playbill-number">PROD. {{ formatProdNumber(i + 1) }}</span>
                 <span class="playbill-platform">{{ getProjectPlatform(project) }}</span>
@@ -140,11 +140,11 @@ export class ProjectsComponent {
   getProjectAriaLabel(project: Project): string {
     const url = project.url ?? '';
     if (url.includes('github.com')) {
-      return `View project ${project.name} on GitHub`;
+      return `View Project ${project.name} on GitHub`;
     }
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
-      return `Watch project ${project.name} on YouTube`;
+      return `View Project ${project.name} on YouTube`;
     }
-    return `View project ${project.name} in a new tab`;
+    return `View Project ${project.name} in a new tab`;
   }
 }

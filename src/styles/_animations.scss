@@ -85,7 +85,10 @@
 // PREFIERE REDUCIR MOVIMIENTO (Accesibilidad)
 // ============================================
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html,
+  .snap-container,
+  .film-container.snap-container,
+  [data-view-mode="cinema"] .cinema-screen-viewport {
     scroll-behavior: auto;
   }
 }

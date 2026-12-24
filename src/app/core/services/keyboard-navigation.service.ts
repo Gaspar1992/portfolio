@@ -5,6 +5,8 @@ export interface Section {
   label: string;
 }
 
+const SECTION_EDGE_TOLERANCE_PX = 8;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -50,11 +52,16 @@ export class KeyboardNavigationService {
           return;
         }
 
+        const direction = event.key === 'ArrowDown' ? 'down' : 'up';
+        if (this.shouldAllowIntraSectionScroll(direction)) {
+          return;
+        }
+
         event.preventDefault();
 
         this.isNavigatingWithKeyboard.set(true);
 
-        if (event.key === 'ArrowDown') {
+        if (direction === 'down') {
           this.navigateToNext();
         } else {
           this.navigateToPrevious();
@@ -244,22 +251,96 @@ export class KeyboardNavigationService {
     const element = this.document.getElementById(section.id);
 
     if (element) {
-      const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-      if (
-        cinemaViewport?.contains(element) &&
-        typeof getComputedStyle === 'function' &&
-        getComputedStyle(cinemaViewport).display !== 'contents' &&
-        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
-      ) {
+      const behavior = this.getScrollBehavior();
+      const cinemaViewport = this.getActiveCinemaViewport(element);
+      if (cinemaViewport) {
         const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
         const viewportRect = cinemaViewport.getBoundingClientRect();
         const slideRect = slide.getBoundingClientRect();
         const targetScrollTop = cinemaViewport.scrollTop + (slideRect.top - viewportRect.top);
-        cinemaViewport.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+        cinemaViewport.scrollTo({ top: targetScrollTop, behavior });
       } else {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        element.scrollIntoView({ behavior, block: 'start' });
       }
     }
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  private getScrollBehavior(): ScrollBehavior {
+    return this.prefersReducedMotion() ? 'auto' : 'smooth';
+  }
+
+  private getActiveCinemaViewport(element: HTMLElement): HTMLElement | null {
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (
+      cinemaViewport?.contains(element) &&
+      typeof getComputedStyle === 'function' &&
+      getComputedStyle(cinemaViewport).display !== 'contents' &&
+      cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+    ) {
+      return cinemaViewport;
+    }
+    return null;
+  }
+
+  private getActiveSnapContainer(element: HTMLElement): HTMLElement | null {
+    const snapContainer = this.document.querySelector<HTMLElement>('.snap-container');
+    if (
+      snapContainer?.contains(element) &&
+      typeof getComputedStyle === 'function' &&
+      getComputedStyle(snapContainer).display !== 'contents' &&
+      snapContainer.scrollHeight > snapContainer.clientHeight
+    ) {
+      return snapContainer;
+    }
+    return null;
+  }
+
+  private shouldAllowIntraSectionScroll(direction: 'up' | 'down'): boolean {
+    const currentSection = this.sections[this.currentSectionIndex()];
+    const currentElement = currentSection ? this.document.getElementById(currentSection.id) : null;
+    if (!currentElement || typeof currentElement.getBoundingClientRect !== 'function') {
+      return false;
+    }
+
+    const rect = currentElement.getBoundingClientRect();
+    if (rect.height <= 0) {
+      return false;
+    }
+
+    const scrollContainer =
+      this.getActiveCinemaViewport(currentElement) ?? this.getActiveSnapContainer(currentElement);
+
+    let viewportTop = 0;
+    let viewportBottom = window.innerHeight;
+
+    if (scrollContainer && typeof scrollContainer.getBoundingClientRect === 'function') {
+      const containerRect = scrollContainer.getBoundingClientRect();
+      viewportTop = containerRect.top;
+      viewportBottom = containerRect.bottom;
+
+      const canScrollContainer =
+        direction === 'down'
+          ? scrollContainer.scrollTop + scrollContainer.clientHeight <
+            scrollContainer.scrollHeight - SECTION_EDGE_TOLERANCE_PX
+          : scrollContainer.scrollTop > SECTION_EDGE_TOLERANCE_PX;
+
+      if (!canScrollContainer) {
+        return false;
+      }
+    }
+
+    if (direction === 'down') {
+      return rect.bottom > viewportBottom + SECTION_EDGE_TOLERANCE_PX;
+    }
+    return rect.top < viewportTop - SECTION_EDGE_TOLERANCE_PX;
   }
 
   getCurrentSection(): Section | undefined {

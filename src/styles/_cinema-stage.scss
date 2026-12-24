@@ -747,6 +747,10 @@
     scroll-snap-type: y proximity;
     scroll-behavior: smooth;
     scroll-padding-top: 0;
+
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
     position: relative;
     background: var(--color-cream);
     scrollbar-width: thin;
@@ -1195,7 +1199,11 @@
         background: var(--color-gold);
         color: var(--color-on-dark);
         box-shadow: 0 0 15px rgba(212, 175, 55, 0.5);
-        outline: none;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--color-gold);
+        outline-offset: 2px;
       }
     }
   }

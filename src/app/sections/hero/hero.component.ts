@@ -55,14 +55,13 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 
           <div
             class="hero-actions mt-4"
-            role="navigation"
+            role="group"
             aria-label="Main actions"
             data-testid="hero-actions"
           >
             <button
               (click)="navigateToSection('experience')"
               class="btn-deco"
-              aria-label="View my work experience"
               data-testid="hero-experience-link"
             >
               <span>View Experience</span>
@@ -71,15 +70,14 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               href="cv-gaspar-rodriguez.pdf"
               download
               class="btn-deco btn-gold"
-              aria-label="Download CV as PDF"
+              aria-label="Get The Reel (CV) — Download PDF"
               data-testid="hero-cv-link"
             >
-              <span>✦ Get The Reel (CV)</span>
+              <span><span aria-hidden="true">✦ </span>Get The Reel (CV)</span>
             </a>
             <button
               (click)="navigateToSection('contact')"
               class="btn-deco btn-dark"
-              aria-label="Get in touch with me"
               data-testid="hero-contact-link"
             >
               <span>Get In Touch</span>
