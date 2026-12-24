@@ -1,9 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
-import { buildCvHtml, resolveCvEmail } from './generate-cv-pdf.mjs';
+import {
+  buildCvHtml,
+  buildCvManifest,
+  computeCvContentHash,
+  resolveCvEmail,
+  verifyCvFreshness,
+} from './generate-cv-pdf.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -127,6 +134,8 @@ describe('generate-cv-pdf', () => {
 
     expect(html).toContain('<h2>Selected Productions</h2>');
     expect(html).toContain('Angular-helpers');
+    expect(html).toContain('Angular &amp; Nx Platform');
+    expect(html).toContain('AI Systems &amp; MCPs');
     expect(html).toContain('<dt>Challenge</dt>');
     expect(html).toContain(editorialProfile.projects[0].narrative.challenge);
     expect(html).toContain('<dt>Architecture</dt>');
@@ -193,5 +202,43 @@ describe('generate-cv-pdf', () => {
     expect(html).not.toContain('<h2>Languages</h2>');
     expect(html).not.toContain('<h2>Selected Productions</h2>');
     expect(html).not.toContain('github.com/');
+  });
+
+  it('verifies CV freshness against committed PDF and manifest and detects drift', () => {
+    const repoCheck = verifyCvFreshness();
+    expect(repoCheck.ok).toBe(true);
+    expect(repoCheck.errors).toEqual([]);
+    expect(repoCheck.expectedManifest.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Angular & Nx Platform',
+      'AI Systems & MCPs',
+    ]);
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'cv-check-'));
+    try {
+      const pdfPath = join(tempDir, 'cv.pdf');
+      const manifestPath = join(tempDir, 'cv-manifest.json');
+      writeFileSync(pdfPath, '%PDF-1.4\n%%EOF\n', 'utf8');
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({ contentHash: 'stale-hash', featuredProjects: [] }),
+        'utf8'
+      );
+
+      const staleCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(staleCheck.ok).toBe(false);
+      expect(staleCheck.errors.some((err) => err.includes('content hash mismatch'))).toBe(true);
+
+      const merged = mergeProfileData(syncedProfile, editorialProfile);
+      const html = buildCvHtml(merged);
+      const freshManifest = buildCvManifest(merged, html);
+      expect(freshManifest.contentHash).toBe(computeCvContentHash(html));
+      writeFileSync(manifestPath, JSON.stringify(freshManifest), 'utf8');
+
+      const freshCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(freshCheck.ok).toBe(true);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

@@ -12,9 +12,9 @@ describe('NavigationComponent', () => {
       { id: 'hero', label: 'Home' },
       { id: 'about', label: 'About' },
       { id: 'experience', label: 'Experience' },
+      { id: 'projects', label: 'Projects' },
       { id: 'skills', label: 'Skills' },
       { id: 'education', label: 'Education' },
-      { id: 'projects', label: 'Projects' },
       { id: 'certifications', label: 'Certifications' },
       { id: 'contact', label: 'Contact' },
     ]),
@@ -218,5 +218,42 @@ describe('NavigationComponent', () => {
 
     expect(component.mobileMenuOpen()).toBe(true);
     expect(indicator?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('should include Home link first, place Projects after Experience, and render persistent Download CV links', () => {
+    const sectionLinks = Array.from(
+      fixture.nativeElement.querySelectorAll('#nav-list a.nav-link:not(.nav-drawer-cv-link)')
+    ) as HTMLAnchorElement[];
+    const hrefs = sectionLinks.map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '#hero',
+      '#about',
+      '#experience',
+      '#projects',
+      '#skills',
+      '#education',
+      '#certifications',
+      '#contact',
+    ]);
+
+    const homeLink = sectionLinks[0];
+    expect(homeLink.textContent?.trim()).toBe('Home');
+    expect(homeLink.getAttribute('aria-current')).toBe('location');
+    homeLink.click();
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(0);
+
+    const desktopCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-cv-link"]'
+    ) as HTMLAnchorElement | null;
+    expect(desktopCv).toBeTruthy();
+    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(desktopCv?.hasAttribute('download')).toBe(true);
+
+    const drawerCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-drawer-cv-link"]'
+    ) as HTMLAnchorElement | null;
+    expect(drawerCv).toBeTruthy();
+    expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(drawerCv?.hasAttribute('download')).toBe(true);
   });
 });

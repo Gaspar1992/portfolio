@@ -119,6 +119,18 @@ function escapeHtmlText(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
+const JSON_HTML_ESCAPE_MAP = {
+  '<': '\\u003c',
+  '>': '\\u003e',
+  '&': '\\u0026',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
+function escapeJsonForHtml(json) {
+  return json.replace(/[<>&\u2028\u2029]/g, (ch) => JSON_HTML_ESCAPE_MAP[ch]);
+}
+
 function replaceMetaContent(html, attrName, attrValue, newContent) {
   const escapedKey = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(
@@ -128,7 +140,10 @@ function replaceMetaContent(html, attrName, attrValue, newContent) {
   if (!pattern.test(html)) {
     throw new Error(`Could not find <meta ${attrName}="${attrValue}"> in index.html`);
   }
-  return html.replace(pattern, `$1${escapeHtmlAttr(newContent)}$3`);
+  return html.replace(
+    pattern,
+    (_match, open, _old, close) => `${open}${escapeHtmlAttr(newContent)}${close}`
+  );
 }
 
 function extractMetaContent(html, attrName, attrValue) {
@@ -167,14 +182,14 @@ function updateJsonLdBlock(html, expected) {
 
   website.description = expected.websiteDescription;
 
-  const formattedJson = JSON.stringify(parsed, null, 2)
+  const formattedJson = escapeJsonForHtml(JSON.stringify(parsed, null, 2))
     .split('\n')
     .map((line) => `      ${line}`)
     .join('\n');
 
   return html.replace(
     jsonLdPattern,
-    `<script type="application/ld+json">\n${formattedJson}\n    </script>`
+    () => `<script type="application/ld+json">\n${formattedJson}\n    </script>`
   );
 }
 
@@ -185,7 +200,10 @@ export function syncIndexHtml(html, expected) {
   if (!titlePattern.test(updated)) {
     throw new Error('Could not find <title> in index.html');
   }
-  updated = updated.replace(titlePattern, `$1${escapeHtmlText(expected.title)}$3`);
+  updated = updated.replace(
+    titlePattern,
+    (_match, open, _old, close) => `${open}${escapeHtmlText(expected.title)}${close}`
+  );
 
   updated = replaceMetaContent(updated, 'name', 'description', expected.description);
   updated = replaceMetaContent(updated, 'name', 'keywords', expected.keywords);

@@ -152,6 +152,20 @@
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
+        <!-- Projects -->
+        @defer (on viewport; prefetch on idle) {
+        <app-projects class="cinema-slide"></app-projects>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="projects"
+          aria-label="Projects"
+          data-testid="projects-section"
+        ></section>
+        }
+
+        <div class="film-strip-separator" aria-hidden="true"></div>
+
         <!-- Skills -->
         @defer (on viewport; prefetch on idle) {
         <app-skills class="cinema-slide"></app-skills>
@@ -175,20 +189,6 @@
           id="education"
           aria-label="Education"
           data-testid="education-section"
-        ></section>
-        }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
-
-        <!-- Projects -->
-        @defer (on viewport; prefetch on idle) {
-        <app-projects class="cinema-slide"></app-projects>
-        } @placeholder {
-        <section
-          class="cinema-slide section-placeholder"
-          id="projects"
-          aria-label="Projects"
-          data-testid="projects-section"
         ></section>
         }
 

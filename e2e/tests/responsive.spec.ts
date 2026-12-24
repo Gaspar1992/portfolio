@@ -201,28 +201,29 @@ test.describe('Responsive Design E2E Tests', () => {
     }
   });
 
-  test('hero scroll indicator should not overlap Get In Touch button on 390x844 mobile', async ({
+  test('hero scroll indicator should not overlap Explore Projects button on 390x844 mobile', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await page.waitForSelector('[data-testid="hero-contact-link"]');
+    await page.waitForSelector('[data-testid="hero-projects-link"]');
 
-    const contactBtn = page.locator('[data-testid="hero-contact-link"]');
+    await expect(page.locator('[data-testid="hero-actions"] > *')).toHaveCount(2);
+    const projectsBtn = page.locator('[data-testid="hero-projects-link"]');
     const scrollIndicator = page.locator('.scroll-indicator');
 
-    await expect(contactBtn).toBeVisible();
+    await expect(projectsBtn).toBeVisible();
     await expect(scrollIndicator).toBeVisible();
 
     const position = await scrollIndicator.evaluate((el) => window.getComputedStyle(el).position);
     expect(position).toBe('static');
 
-    const contactBox = await contactBtn.boundingBox();
+    const projectsBox = await projectsBtn.boundingBox();
     const indicatorBox = await scrollIndicator.boundingBox();
-    expect(contactBox).not.toBeNull();
+    expect(projectsBox).not.toBeNull();
     expect(indicatorBox).not.toBeNull();
-    if (contactBox && indicatorBox) {
-      expect(indicatorBox.y).toBeGreaterThanOrEqual(contactBox.y + contactBox.height);
+    if (projectsBox && indicatorBox) {
+      expect(indicatorBox.y).toBeGreaterThanOrEqual(projectsBox.y + projectsBox.height);
     }
   });
 

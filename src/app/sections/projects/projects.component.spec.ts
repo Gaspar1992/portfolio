@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService, ViewModeService } from '@core';
+import {
+  KeyboardNavigationService,
+  type LinkedInProfile,
+  ProfileService,
+  ViewModeService,
+} from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
@@ -242,7 +247,10 @@ describe('ProjectsComponent', () => {
     expect(ghLink.querySelector('.sr-only')?.textContent).toBe(': E-commerce Platform');
   });
 
-  it('should display view project link when URL is available and omit when null', () => {
+  it('should display external link when URL is available and Discuss This Architecture button when null', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const navSpy = vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
@@ -255,7 +263,16 @@ describe('ProjectsComponent', () => {
     tabs[1].click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.project-links').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.project-links a').length).toBe(0);
+    const discussBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-discuss-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(discussBtn).toBeTruthy();
+    expect(discussBtn?.textContent).toContain('Discuss This Architecture');
+    expect(fixture.nativeElement.querySelector('.project-archive-meta')).toBeNull();
+
+    discussBtn?.click();
+    expect(navSpy).toHaveBeenCalledWith('contact');
   });
 
   it('should display project tags with technologies', () => {

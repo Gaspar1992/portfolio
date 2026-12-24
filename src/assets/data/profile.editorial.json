@@ -357,7 +357,7 @@
       "name": "Angular & Nx Platform",
       "featured": true,
       "badge": "Enterprise Architecture",
-      "category": "Enterprise · Architecture Case Study",
+      "category": "Nx Monorepo · Platform Scale",
       "description": "Multi-application Angular platform built on an Nx monorepo with enforced domain boundaries, shared UI libraries, and affected-only CI/CD pipelines.",
       "narrative": {
         "challenge": "Scaling multiple enterprise Angular applications across autonomous feature teams without duplicating UI primitives, leaking domain logic, or slowing down CI/CD pipelines.",
@@ -370,7 +370,7 @@
         "width": 480,
         "height": 540
       },
-      "ctaLabel": "Enterprise Architecture Case Study",
+      "ctaLabel": "Platform Case Study",
       "associatedWith": "Private Enterprise Platform",
       "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
       "startDate": "2025-06-01",

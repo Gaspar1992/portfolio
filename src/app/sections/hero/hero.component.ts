@@ -71,41 +71,21 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
           }
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
-            <button
-              type="button"
-              (click)="navigateToSection('experience')"
-              class="btn-deco"
-              data-testid="hero-experience-link"
-            >
-              <span>View Experience</span>
-            </button>
-            <button
-              type="button"
-              (click)="navigateToSection('projects')"
-              class="btn-deco"
-              data-testid="hero-projects-link"
-            >
-              <span>View Projects</span>
-            </button>
             <a
               href="cv-gaspar-rodriguez.pdf"
               download
               class="btn-deco btn-gold"
               data-testid="hero-cv-link"
             >
-              <span>
-                <span aria-hidden="true">✦ </span>Get The Reel (CV)<span class="sr-only">
-                  (Download PDF)</span
-                >
-              </span>
+              <span>Download CV<span class="sr-only"> (PDF)</span></span>
             </a>
             <button
               type="button"
-              (click)="navigateToSection('contact')"
-              class="btn-deco btn-dark"
-              data-testid="hero-contact-link"
+              (click)="navigateToSection('projects')"
+              class="btn-deco"
+              data-testid="hero-projects-link"
             >
-              <span>Get In Touch</span>
+              <span>Explore Projects</span>
             </button>
           </div>
         </div>
