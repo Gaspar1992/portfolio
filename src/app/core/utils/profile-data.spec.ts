@@ -3,6 +3,7 @@ import editorialProfileData from '../../../assets/data/profile.editorial.json';
 import syncedProfileData from '../../../assets/data/profile.synced.json';
 import type { LinkedInProfile } from '../services/profile.service';
 import {
+  buildCertificationKey,
   buildExperienceKey,
   buildProjectKey,
   mergeProfileData,
@@ -31,6 +32,12 @@ describe('profile-merge and profile-sanitizer', () => {
 
     it('builds normalized project keys from project name', () => {
       expect(buildProjectKey({ name: '  Tradams -  RetroGame ' })).toBe('tradams - retrogame');
+    });
+
+    it('builds normalized certification keys from certification name', () => {
+      expect(buildCertificationKey({ name: '  Node:  De Cero a Experto ' })).toBe(
+        'node: de cero a experto'
+      );
     });
   });
 
@@ -264,6 +271,103 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(fromTopLevel.contactInfo.email).toBe('top@example.com');
     });
 
+    it('normalizes and deduplicates raw experience skills during merge', () => {
+      const syncedWithRawSkills: LinkedInProfile = {
+        ...baseSynced,
+        experience: [
+          {
+            ...baseSynced.experience[0],
+            skills: ['IA', 'Cascading Style Sheets (CSS)', 'Front-end Engineering'],
+          },
+          {
+            ...baseSynced.experience[1],
+            skills: ['Angular', 'Front-End Development', 'Front-end Engineering'],
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithRawSkills, {
+        experienceEnrichments: [
+          {
+            match: { company: 'knowmad mood', startDate: '2022-07-01' },
+            skills: ['IA', 'Cascading Style Sheets (CSS)', 'CSS', 'Front-end Engineering'],
+          },
+        ],
+      });
+
+      expect(merged.experience[0].skills).toEqual(['AI', 'CSS', 'Front-End Development']);
+      expect(merged.experience[1].skills).toEqual([
+        'Angular',
+        'Front-End Development',
+        'AI',
+        'CSS',
+      ]);
+    });
+
+    it('curates certifications with English titles, featured flags, and deterministic ordering', () => {
+      const syncedWithCerts: LinkedInProfile = {
+        ...baseSynced,
+        certifications: [
+          {
+            id: 'cert-001',
+            name: 'Curso Antiguo en Español',
+            issuingOrganization: 'Udemy',
+            issueDate: '2020-03-01',
+            expirationDate: null,
+            credentialUrl: null,
+          },
+          {
+            id: 'cert-002',
+            name: 'REDUX en Angular con NGRX',
+            issuingOrganization: 'Udemy',
+            issueDate: '2019-09-01',
+            expirationDate: null,
+            credentialUrl: null,
+          },
+          {
+            id: 'cert-003',
+            name: 'Angular Avanzado',
+            issuingOrganization: 'Udemy',
+            issueDate: '2019-07-01',
+            expirationDate: null,
+            credentialUrl: null,
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithCerts, {
+        certificationEnrichments: [
+          {
+            match: { name: 'Angular Avanzado' },
+            name: 'Advanced Angular Architecture',
+            featured: true,
+            order: 1,
+          },
+          {
+            match: { name: 'REDUX en Angular con NGRX' },
+            name: 'Redux in Angular with NgRx',
+            featured: true,
+            order: 2,
+          },
+          {
+            match: { id: 'cert-001' },
+            name: 'Legacy Course in English',
+            featured: false,
+            order: 5,
+          },
+        ],
+      });
+
+      expect(merged.certifications.map((c) => c.id)).toEqual(['cert-003', 'cert-002', 'cert-001']);
+      expect(merged.certifications.map((c) => c.name)).toEqual([
+        'Advanced Angular Architecture',
+        'Redux in Angular with NgRx',
+        'Legacy Course in English',
+      ]);
+      expect(merged.certifications.map((c) => c.featured)).toEqual([true, true, false]);
+      expect(merged.certifications.map((c) => c.order)).toEqual([1, 2, 5]);
+    });
+
     it('does not mutate input objects', () => {
       const syncedSnapshot = structuredClone(baseSynced);
       const editorialSnapshot = structuredClone(editorial);
@@ -337,9 +441,16 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
       expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
       expect(merged.summary).toContain('Front End Architect leading scalable Angular platforms');
+      expect(merged.locationDisplay).toContain('CET');
       expect(merged.experience.length).toBe(6);
       for (const exp of merged.experience) {
         expect(exp.skills.length).toBeGreaterThan(0);
+        expect(exp.skills).not.toContain('IA');
+        expect(exp.skills).not.toContain('Cascading Style Sheets (CSS)');
+        expect(exp.skills).not.toContain('Front-end Engineering');
+        expect(exp.skills.filter((s) => s === 'Front-End Development').length).toBeLessThanOrEqual(
+          1
+        );
         expect(typeof exp.summary).toBe('string');
         expect(exp.summary?.length).toBeGreaterThan(0);
         expect(Array.isArray(exp.highlights)).toBe(true);
@@ -349,6 +460,20 @@ describe('profile-merge and profile-sanitizer', () => {
         expect(typeof exp.impact).toBe('string');
         expect(exp.impact?.length).toBeGreaterThan(0);
       }
+      expect(merged.experience[0].skills).toContain('AI');
+      expect(merged.experience[0].skills).toContain('CSS');
+
+      const featuredCerts = merged.certifications.filter((c) => c.featured === true);
+      expect(featuredCerts.length).toBe(4);
+      expect(featuredCerts.map((c) => c.name)).toEqual([
+        'Advanced Angular Architecture (MEAN Stack)',
+        'Redux State Management in Angular with NgRx',
+        'Angular: Building Applications from Zero to Expert',
+        'Scrum, Lean & Kanban: Agile Project Management',
+      ]);
+      expect(
+        merged.certifications.some((c) => /De cero a experto|Metodologías ágiles/i.test(c.name))
+      ).toBe(false);
       expect(merged.projects.find((p) => p.id === 'proj-004')).toBeTruthy();
       expect(merged.projects.find((p) => p.name === 'Vesper')?.associatedWith).toBe(
         "Universitat d'Alacant"

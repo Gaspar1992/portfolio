@@ -111,8 +111,13 @@ export function buildCvHtml(profile) {
     )
     .join('');
 
-  const certsHtml = (profile.certifications || [])
-    .slice(0, 8)
+  const allCerts = profile.certifications || [];
+  const hasFeaturedCerts = allCerts.some((c) => c?.featured === true);
+  const selectedCerts = hasFeaturedCerts
+    ? allCerts.filter((c) => c?.featured === true)
+    : allCerts.slice(0, 8);
+
+  const certsHtml = selectedCerts
     .map(
       (c) => `
       <li>

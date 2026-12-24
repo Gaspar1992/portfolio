@@ -133,6 +133,16 @@ describe('generate-cv-pdf', () => {
     expect(html).toContain(editorialProfile.projects[0].narrative.architecture);
     expect(html).toContain('<dt>Impact</dt>');
     expect(html).toContain(editorialProfile.projects[0].narrative.impact);
+
+    expect(html).toContain('<h2>Credentials</h2>');
+    expect(html).toContain('Advanced Angular Architecture (MEAN Stack)');
+    expect(html).toContain('Redux State Management in Angular with NgRx');
+    expect(html).toContain('Angular: Building Applications from Zero to Expert');
+    expect(html).toContain('Scrum, Lean &amp; Kanban: Agile Project Management');
+    expect(html).not.toContain('Node: De Cero a Experto');
+    expect(html).not.toContain('Angular Avanzado');
+    expect(html).not.toContain('<span>IA</span>');
+    expect(html).toContain('<span>AI</span>');
   });
 
   it('resolves CV email with priority CV_CONTACT_EMAIL > CV_EMAIL > contactInfo.email > email', () => {

@@ -10,10 +10,12 @@ export interface SkillScoreCandidate {
 
 export declare const HEADLINER_COUNT: number;
 export declare const SKILL_ALIASES: Readonly<Record<string, string>>;
+export declare const CANONICAL_SKILL_LABELS: Readonly<Record<string, string>>;
 export declare const GENERIC_PODIUM_SKILLS: ReadonlySet<string>;
 export declare const SKILL_PRIORITY_WEIGHTS: Readonly<Record<string, number>>;
 
 export declare function normalizeSkillName(raw: string): string;
+export declare function normalizeSkillDisplayLabel(raw: string): string;
 export declare function isGenericSkill(name: string): boolean;
 export declare function getSkillPriority(name: string): number;
 export declare function sortSkillsByPriority(skills: readonly string[]): string[];

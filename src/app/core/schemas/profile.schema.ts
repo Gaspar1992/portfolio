@@ -74,6 +74,8 @@ export const profileCertificationSchema = strictObject({
   issueDate: nullable(isoDateSchema),
   expirationDate: nullable(isoDateSchema),
   credentialUrl: nullable(string()),
+  featured: optional(boolean()),
+  order: optional(number().check(int(), nonnegative())),
 });
 
 export const profileProjectNarrativeSchema = strictObject({

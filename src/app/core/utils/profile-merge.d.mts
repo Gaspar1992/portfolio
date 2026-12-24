@@ -34,6 +34,18 @@ export interface ProjectEnrichment {
   preview?: ProfileProject['preview'];
 }
 
+export interface CertificationMatchKey {
+  id?: string | null;
+  name?: string | null;
+}
+
+export interface CertificationEnrichment {
+  match: CertificationMatchKey;
+  name?: string | null;
+  featured?: boolean;
+  order?: number;
+}
+
 export interface ProfileEditorialOverrides {
   email?: string | null;
   profilePictureUrl?: string | null;
@@ -50,6 +62,7 @@ export interface ProfileEditorialOverrides {
   };
   skills?: Record<string, boolean> | Array<{ name: string; expert: boolean }>;
   experienceEnrichments?: ExperienceEnrichment[];
+  certificationEnrichments?: CertificationEnrichment[];
   projectEnrichments?: ProjectEnrichment[];
   projects?: ProfileProject[];
   interests?: string[];
@@ -59,6 +72,7 @@ export interface ProfileEditorialOverrides {
 export function normalizeKeyPart(value: string | null | undefined): string;
 export function buildExperienceKey(exp: ExperienceMatchKey | null | undefined): string;
 export function buildProjectKey(project: { name?: string | null } | null | undefined): string;
+export function buildCertificationKey(cert: { name?: string | null } | null | undefined): string;
 export function mergeProfileData(
   synced: LinkedInProfile,
   editorial?: ProfileEditorialOverrides
