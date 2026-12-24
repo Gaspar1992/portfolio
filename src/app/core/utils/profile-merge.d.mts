@@ -8,7 +8,11 @@ export interface ExperienceMatchKey {
 
 export interface ExperienceEnrichment {
   match: ExperienceMatchKey;
-  skills: string[];
+  skills?: string[];
+  summary?: string | null;
+  highlights?: string[];
+  scope?: string | null;
+  impact?: string | null;
 }
 
 export interface ProjectMatchKey {

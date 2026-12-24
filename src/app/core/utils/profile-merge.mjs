@@ -95,10 +95,38 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
       return { ...cloned, skills: [...baseSkills] };
     }
 
-    return {
+    const merged = {
       ...cloned,
       skills: mergeUniqueStrings(baseSkills, enrichment.skills),
     };
+
+    if (enrichment.summary !== undefined) {
+      merged.summary =
+        typeof enrichment.summary === 'string'
+          ? enrichment.summary.trim() || null
+          : enrichment.summary;
+    }
+
+    if (Array.isArray(enrichment.highlights)) {
+      merged.highlights = enrichment.highlights
+        .filter((item) => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0);
+    }
+
+    if (enrichment.scope !== undefined) {
+      merged.scope =
+        typeof enrichment.scope === 'string' ? enrichment.scope.trim() || null : enrichment.scope;
+    }
+
+    if (enrichment.impact !== undefined) {
+      merged.impact =
+        typeof enrichment.impact === 'string'
+          ? enrichment.impact.trim() || null
+          : enrichment.impact;
+    }
+
+    return merged;
   });
 }
 
@@ -217,10 +245,17 @@ export function mergeProfileData(synced, editorial = {}) {
 
   const baseContact = base.contactInfo ?? {};
   const editorialContact = overrides.contactInfo ?? {};
+  const normalizeEmail = (value) =>
+    typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+  const resolvedEmail =
+    normalizeEmail(editorialContact.email) ??
+    normalizeEmail(overrides.email) ??
+    normalizeEmail(baseContact.email) ??
+    normalizeEmail(base.email);
 
   return {
     ...base,
-    email: overrides.email ?? base.email ?? null,
+    email: resolvedEmail,
     profilePictureUrl: overrides.profilePictureUrl ?? base.profilePictureUrl ?? null,
     headline:
       typeof overrides.headline === 'string' && overrides.headline.trim().length > 0
@@ -244,7 +279,7 @@ export function mergeProfileData(synced, editorial = {}) {
     skills: mergedSkills,
     projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
     contactInfo: {
-      email: editorialContact.email ?? baseContact.email ?? null,
+      email: resolvedEmail,
       website: editorialContact.website ?? baseContact.website ?? null,
       github: editorialContact.github ?? baseContact.github ?? null,
       twitter: editorialContact.twitter ?? baseContact.twitter ?? null,

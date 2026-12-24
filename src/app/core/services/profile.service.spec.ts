@@ -106,7 +106,7 @@ describe('ProfileService', () => {
 
     const syncedAt = service.getLastSyncedAt();
     expect(syncedAt).toContain('2024');
-    expect(syncedAt).toContain('enero'); // Spanish locale
+    expect(syncedAt).toContain('January'); // English (en-US) locale
   });
 
   it('should load profile from JSON on first call', async () => {
@@ -179,5 +179,30 @@ describe('ProfileService', () => {
       unexpectedField: 'should-fail',
     };
     expect(() => parseLinkedInProfile(unmodeledKey)).toThrow(/unexpectedField|Unrecognized key/i);
+
+    const validExperienceNarrative = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          summary: 'Curated executive summary.',
+          highlights: ['Highlight one', 'Highlight two'],
+          scope: 'Enterprise Angular platforms.',
+          impact: 'Improved cross-team consistency.',
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(validExperienceNarrative)).not.toThrow();
+
+    const emptyHighlightEntry = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          highlights: [''],
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(emptyHighlightEntry)).toThrow(/experience\.0\.highlights/);
   });
 });

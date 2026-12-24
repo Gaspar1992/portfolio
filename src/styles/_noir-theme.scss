@@ -99,8 +99,8 @@
     border-color: rgba(201, 169, 98, 0.55);
   }
 
-  .spotlight-diagram,
-  .lightbox-diagram {
+  .spotlight-diagram.diagram-auto-noir,
+  .lightbox-diagram.diagram-auto-noir {
     filter: invert(0.9) hue-rotate(180deg) sepia(0.18) brightness(0.95) contrast(1.06);
   }
 

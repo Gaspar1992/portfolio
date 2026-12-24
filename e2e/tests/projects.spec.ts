@@ -163,17 +163,24 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(page.locator('[data-testid="projects-section"]')).toBeVisible();
     await expect(page.locator('[data-testid="project-tab"]')).toHaveCount(3);
     await expect(page.locator('[data-testid="project-card"]')).toHaveCount(1);
+    const previewImg = page.locator('[data-testid="project-preview"] img');
+    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture\.svg$/);
 
     // Switch to Film Noir in Cinema mode and verify lightbox opens cleanly
     const noirToggle = page.locator('.noir-toggle');
     await noirToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture-noir\.svg$/);
     await expect(page.locator('[data-testid="projects-archive-toggle"]')).toHaveAttribute(
       'aria-expanded',
       'false'
     );
     await page.locator('[data-testid="inspect-diagram-btn"]').click();
     await expect(page.locator('[data-testid="diagram-lightbox"]')).toBeVisible();
+    await expect(page.locator('[data-testid="diagram-lightbox-image"]')).toHaveAttribute(
+      'src',
+      /angular-helpers-architecture-noir\.svg$/
+    );
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="diagram-lightbox"]')).not.toBeVisible();
 
@@ -182,11 +189,13 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await viewToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
     await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
-    await expect(page.locator('[data-testid="project-preview"] img')).toBeVisible();
+    await expect(previewImg).toBeVisible();
+    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture-noir\.svg$/);
 
     // Switch back to Sepia in Classic mode
     await noirToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'sepia');
+    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture\.svg$/);
     await expect(page.locator('[data-testid="projects-archive-toggle"]')).toBeVisible();
   });
 });

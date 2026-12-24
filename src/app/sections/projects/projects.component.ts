@@ -8,7 +8,13 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { DateRangePipe, type LinkedInProfile, OverlayFocusDirective, ProfileService } from '@core';
+import {
+  DateRangePipe,
+  type LinkedInProfile,
+  OverlayFocusDirective,
+  ProfileService,
+  ViewModeService,
+} from '@core';
 
 type Project = LinkedInProfile['projects'][number];
 
@@ -83,13 +89,14 @@ type Project = LinkedInProfile['projects'][number];
                           (click)="openLightbox(project, $event.currentTarget)"
                           data-testid="inspect-diagram-btn">
                           <img
-                            [src]="project.preview.src"
+                            [src]="getPreviewSrc(project.preview)"
                             [alt]="project.preview.alt"
                             [attr.width]="project.preview.width"
                             [attr.height]="project.preview.height"
                             loading="lazy"
                             decoding="async"
-                            class="spotlight-diagram" />
+                            class="spotlight-diagram"
+                            [class.diagram-auto-noir]="!project.preview.srcNoir" />
                           <span class="inspect-diagram-chip" aria-hidden="true">
                             <svg
                               viewBox="0 0 24 24"
@@ -278,11 +285,12 @@ type Project = LinkedInProfile['projects'][number];
             @if (modalProject.preview) {
               <div class="lightbox-media">
                 <img
-                  [src]="modalProject.preview.src"
+                  [src]="getPreviewSrc(modalProject.preview)"
                   [alt]="modalProject.preview.alt"
                   [attr.width]="modalProject.preview.width"
                   [attr.height]="modalProject.preview.height"
                   class="lightbox-diagram"
+                  [class.diagram-auto-noir]="!modalProject.preview.srcNoir"
                   data-testid="diagram-lightbox-image" />
               </div>
               <p id="diagram-lightbox-caption" class="lightbox-caption">
@@ -622,6 +630,7 @@ type Project = LinkedInProfile['projects'][number];
   ],
 })
 export class ProjectsComponent {
+  private readonly viewModeService = inject(ViewModeService);
   profile = inject(ProfileService).profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
@@ -762,6 +771,10 @@ export class ProjectsComponent {
 
   formatProdNumber(index: number): string {
     return index.toString().padStart(2, '0');
+  }
+
+  getPreviewSrc(preview: NonNullable<Project['preview']>): string {
+    return this.viewModeService.isNoir() ? (preview.srcNoir ?? preview.src) : preview.src;
   }
 
   private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);

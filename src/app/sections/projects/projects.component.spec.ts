@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { type LinkedInProfile, ProfileService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
@@ -8,6 +8,7 @@ describe('ProjectsComponent', () => {
   let component: ProjectsComponent;
   let fixture: ComponentFixture<ProjectsComponent>;
   let profileService: ProfileService;
+  let viewModeService: ViewModeService;
 
   const mockProfile: LinkedInProfile = {
     _meta: {
@@ -108,6 +109,8 @@ describe('ProjectsComponent', () => {
     fixture = TestBed.createComponent(ProjectsComponent);
     component = fixture.componentInstance;
     profileService = TestBed.inject(ProfileService);
+    viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.theme.set('sepia');
   });
 
   it('should create', () => {
@@ -369,5 +372,67 @@ describe('ProjectsComponent', () => {
     const archiveTags = archiveCard.querySelectorAll('[data-testid="archive-project-tags"] li');
     expect(archiveTags.length).toBe(3);
     expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
+  });
+
+  it('should switch project preview src between Sepia and Film Noir themes', () => {
+    const profileWithNoirPreview: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          preview: {
+            src: 'images/projects/angular-helpers-architecture.svg',
+            srcNoir: 'images/projects/angular-helpers-architecture-noir.svg',
+            alt: 'Architecture diagram',
+            width: 480,
+            height: 540,
+          },
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithNoirPreview);
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector(
+      '[data-testid="project-preview"] img'
+    ) as HTMLImageElement;
+    expect(img).toBeTruthy();
+    expect(img.getAttribute('src')).toBe('images/projects/angular-helpers-architecture.svg');
+
+    viewModeService.theme.set('noir');
+    fixture.detectChanges();
+    expect(img.getAttribute('src')).toBe('images/projects/angular-helpers-architecture-noir.svg');
+
+    viewModeService.theme.set('sepia');
+    fixture.detectChanges();
+    expect(img.getAttribute('src')).toBe('images/projects/angular-helpers-architecture.svg');
+  });
+
+  it('should fall back to preview.src in Film Noir when srcNoir is not defined', () => {
+    const profileWithoutNoirPreview: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          preview: {
+            src: 'images/projects/fallback-diagram.svg',
+            alt: 'Fallback diagram',
+            width: 480,
+            height: 540,
+          },
+        },
+      ],
+    };
+
+    viewModeService.theme.set('noir');
+    profileService.profile.set(profileWithoutNoirPreview);
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector(
+      '[data-testid="project-preview"] img'
+    ) as HTMLImageElement;
+    expect(img).toBeTruthy();
+    expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
   });
 });
