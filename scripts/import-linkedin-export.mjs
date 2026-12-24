@@ -14,8 +14,9 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -23,96 +24,7 @@ const __dirname = dirname(__filename);
 // Rutas
 const EXPORT_DIR = join(__dirname, 'linkedin-export');
 const OUTPUT_DIR = join(__dirname, '..', 'src', 'assets', 'data');
-const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.json');
-
-/**
- * Calcula endorsements para skills basado en experiencia, certificaciones y educación
- */
-function calculateSkillEndorsements(profileData) {
-  const { experience, certifications, education, skills } = profileData;
-  const skillScores = new Map();
-
-  // Inicializar todas las skills con score 0
-  skills.forEach((skill) => {
-    skillScores.set(skill.name, 0);
-  });
-
-  // Sumar puntos por experiencia (1 punto por año, max 5 por trabajo)
-  experience.forEach((exp) => {
-    const startDate = exp.startDate ? new Date(exp.startDate) : new Date();
-    const endDate = exp.endDate ? new Date(exp.endDate) : new Date();
-    const years = Math.max(0, (endDate - startDate) / (1000 * 60 * 60 * 24 * 365));
-    const yearsCapped = Math.min(Math.round(years), 5);
-
-    (exp.skills || []).forEach((skillName) => {
-      const current = skillScores.get(skillName) || 0;
-      skillScores.set(skillName, current + yearsCapped);
-    });
-  });
-
-  // Sumar puntos por certificaciones relacionadas
-  const certSkillMap = {
-    angular: [
-      'Angular',
-      'TypeScript',
-      'JavaScript',
-      'Front-End Development',
-      'Front-end Engineering',
-    ],
-    node: ['Node.js', 'JavaScript', 'TypeScript'],
-    ionic: ['Ionic Framework', 'Angular', 'TypeScript', 'JavaScript'],
-    flutter: ['Flutter', 'Dart'],
-    spring: ['Java', 'Spring', 'Back-End Development'],
-    redux: ['RxJS', 'Angular', 'TypeScript', 'JavaScript'],
-    pwa: ['PWA', 'JavaScript', 'TypeScript', 'Service Workers'],
-    javascript: ['JavaScript', 'TypeScript', 'Node.js'],
-    scrum: ['SCRUM', 'Agile', 'Team Management', 'Project Management'],
-    mongodb: ['MongoDB', 'NoSQL', 'Database'],
-    mysql: ['MySQL', 'SQL', 'Database'],
-  };
-
-  certifications.forEach((cert) => {
-    const certName = cert.name.toLowerCase();
-    Object.entries(certSkillMap).forEach(([keyword, relatedSkills]) => {
-      if (certName.includes(keyword)) {
-        relatedSkills.forEach((skillName) => {
-          if (skillScores.has(skillName)) {
-            const current = skillScores.get(skillName);
-            skillScores.set(skillName, current + 2); // +2 por certificación
-          }
-        });
-      }
-    });
-  });
-
-  // Bonus por educación relacionada
-  education.forEach((edu) => {
-    const field = (edu.fieldOfStudy || '').toLowerCase();
-    const activities = (edu.activities || '').toLowerCase();
-
-    const eduSkills = [];
-    if (field.includes('web') || activities.includes('web')) {
-      eduSkills.push('HTML', 'CSS', 'JavaScript', 'Front-End Development');
-    }
-    if (field.includes('programming') || field.includes('desarrollo')) {
-      eduSkills.push('JavaScript', 'TypeScript', 'Angular', 'Java');
-    }
-
-    eduSkills.forEach((skillName) => {
-      if (skillScores.has(skillName)) {
-        const current = skillScores.get(skillName);
-        skillScores.set(skillName, current + 1);
-      }
-    });
-  });
-
-  // Convertir scores a endorsements (multiplicador para hacerlos más visibles)
-  const multiplier = 3;
-  return skills.map((skill) => ({
-    name: skill.name,
-    endorsements: Math.round((skillScores.get(skill.name) || 0) * multiplier),
-  }));
-}
+const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.synced.json');
 
 /**
  * Parsea un archivo CSV manejando campos entre comillas
@@ -164,8 +76,8 @@ function parseCSV(content) {
 /**
  * Lee un archivo CSV del export de LinkedIn
  */
-function readLinkedInCSV(filename) {
-  const filePath = join(EXPORT_DIR, filename);
+function readLinkedInCSV(exportDir, filename) {
+  const filePath = join(exportDir, filename);
 
   if (!existsSync(filePath)) {
     console.warn(`   ⚠️  No encontrado: ${filename}`);
@@ -184,8 +96,8 @@ function readLinkedInCSV(filename) {
 /**
  * Lee y parsea un archivo JSON del export de LinkedIn
  */
-function readLinkedInJSON(filename) {
-  const filePath = join(EXPORT_DIR, filename);
+function readLinkedInJSON(exportDir, filename) {
+  const filePath = join(exportDir, filename);
 
   if (!existsSync(filePath)) {
     console.warn(`   ⚠️  No encontrado: ${filename}`);
@@ -204,20 +116,20 @@ function readLinkedInJSON(filename) {
 /**
  * Transforma datos del export de LinkedIn al formato del portfolio
  */
-function transformLinkedInExport() {
+export function transformLinkedInExport(exportDir = EXPORT_DIR) {
   console.log('📁 Leyendo archivos exportados de LinkedIn...\n');
 
   // Intentar leer CSV primero (formato básico)
-  const profileCSV = readLinkedInCSV('Profile.csv');
+  const profileCSV = readLinkedInCSV(exportDir, 'Profile.csv');
 
   // Intentar leer JSON (formato completo si está disponible)
-  const profileJSON = readLinkedInJSON('Profile.json');
-  const positions = readLinkedInJSON('Positions.json');
-  const educations = readLinkedInJSON('Education.json');
-  const skills = readLinkedInJSON('Skills.json');
-  const certifications = readLinkedInJSON('Certifications.json');
-  const projects = readLinkedInJSON('Projects.json');
-  const languages = readLinkedInJSON('Languages.json');
+  const profileJSON = readLinkedInJSON(exportDir, 'Profile.json');
+  const positions = readLinkedInJSON(exportDir, 'Positions.json');
+  const educations = readLinkedInJSON(exportDir, 'Education.json');
+  const skills = readLinkedInJSON(exportDir, 'Skills.json');
+  const certifications = readLinkedInJSON(exportDir, 'Certifications.json');
+  const projects = readLinkedInJSON(exportDir, 'Projects.json');
+  const languages = readLinkedInJSON(exportDir, 'Languages.json');
 
   // Usar datos disponibles (CSV o JSON)
   const profile = profileJSON || profileCSV;
@@ -324,12 +236,8 @@ function transformLinkedInExport() {
   // Transformar skills
   const skillsList = (skills || [])
     .map((skill) => ({
-      name: skill.Name || skill.name || skill.Habilidad || '',
-      endorsements:
-        parseInt(
-          skill['Endorsement Count'] || skill.endorsements || skill['Número de validaciones'],
-          10
-        ) || 0,
+      name: (skill.Name || skill.name || skill.Habilidad || '').trim(),
+      expert: false,
     }))
     .filter((s) => s.name);
 
@@ -403,35 +311,31 @@ function transformLinkedInExport() {
     projects: projectsList,
     languages: languagesList,
     contactInfo: {
-      email: profile['Email Address'] || profile.email || null,
+      email: null, // Excluido por privacidad (no exponer Email Address en archivos públicos)
       website: profile.Websites?.[0]?.url || null,
       github: null,
-      twitter: profile['Twitter Handles'] || null,
+      twitter: null,
     },
     interests: [],
     honors: [],
   };
 
-  // Añadir skills de experiencias al objeto para cálculo
+  // Añadir skills de experiencias al objeto si vienen en el export
   baseProfile.experience = baseProfile.experience.map((exp, index) => {
     const originalPos = positions?.[index];
     const skillsFromPos = originalPos?.Skills || originalPos?.skills || '';
-    const skillsArray = skillsFromPos
-      ? skillsFromPos
-          .split(/[,;]/)
-          .map((s) => s.trim())
-          .filter((s) => s)
-      : [];
+    const skillsArray = Array.isArray(skillsFromPos)
+      ? skillsFromPos.map((s) => String(s).trim()).filter(Boolean)
+      : skillsFromPos
+        ? String(skillsFromPos)
+            .split(/[,;]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
     return { ...exp, skills: skillsArray };
   });
 
-  // Calcular endorsements basados en experiencia, certificaciones y educación
-  const calculatedSkills = calculateSkillEndorsements(baseProfile);
-
-  return {
-    ...baseProfile,
-    skills: calculatedSkills,
-  };
+  return sanitizeSyncedProfile(baseProfile);
 }
 
 /**
@@ -506,7 +410,7 @@ async function main() {
     }
 
     // Guardar archivo
-    writeFileSync(OUTPUT_FILE, JSON.stringify(profileData, null, 2));
+    writeFileSync(OUTPUT_FILE, `${JSON.stringify(profileData, null, 2)}\n`);
 
     console.log('\n✅ Importación completada exitosamente');
     console.log(`📄 Archivo guardado: ${OUTPUT_FILE}`);
@@ -529,4 +433,9 @@ async function main() {
   }
 }
 
-main();
+const isDirectExecution =
+  Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
+
+if (isDirectExecution) {
+  main();
+}

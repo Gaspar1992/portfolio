@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Syncs LinkedIn public profile data via Apify into src/assets/data/profile.json.
- * Preserves local curated fields (profilePictureUrl, email, contactInfo, interests, skill.expert)
+ * Syncs LinkedIn public profile data via Apify into src/assets/data/profile.synced.json.
+ * Never modifies src/assets/data/profile.editorial.json, sanitizes private contact fields,
  * and skips writing if no meaningful profile fields changed.
  *
  * Usage:
@@ -10,13 +10,14 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
+const PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
 function toIsoDate(value) {
@@ -153,12 +154,12 @@ function normalizeLanguages(rawList, fallback) {
   }));
 }
 
-function mapApifyProfile(raw, existing) {
+export function mapApifyProfile(raw, existing) {
   const firstName = raw.firstName ?? existing.firstName;
   const lastName = raw.lastName ?? existing.lastName;
   const fullName = raw.fullName ?? (`${firstName} ${lastName}`.trim() || existing.fullName);
 
-  return {
+  return sanitizeSyncedProfile({
     ...existing,
     _meta: {
       ...existing._meta,
@@ -170,6 +171,8 @@ function mapApifyProfile(raw, existing) {
     lastName,
     fullName,
     headline: raw.headline ?? raw.jobTitle ?? existing.headline,
+    email: null,
+    profilePictureUrl: null,
     summary: raw.summary ?? raw.about ?? existing.summary,
     industry: raw.industry ?? raw.industryName ?? existing.industry,
     location: normalizeLocation(raw.location ?? raw.geoLocation, existing.location),
@@ -185,11 +188,17 @@ function mapApifyProfile(raw, existing) {
     ),
     projects: normalizeProjects(raw.projects, existing.projects),
     languages: normalizeLanguages(raw.languages, existing.languages),
+    contactInfo: {
+      email: null,
+      website: existing.contactInfo?.website ?? null,
+      github: null,
+      twitter: existing.contactInfo?.twitter ?? null,
+    },
     honors: Array.isArray(raw.honors) && raw.honors.length > 0 ? raw.honors : existing.honors,
-  };
+  });
 }
 
-function stripSyncTimestamp(profile) {
+export function stripSyncTimestamp(profile) {
   const clone = structuredClone(profile);
   if (clone._meta) {
     delete clone._meta.syncedAt;
@@ -211,7 +220,7 @@ async function main() {
   const profileUrl = process.env.LINKEDIN_PROFILE_URL?.trim() || existing.linkedInUrl;
 
   if (!profileUrl) {
-    console.error('Missing LINKEDIN_PROFILE_URL and existing linkedInUrl in profile.json.');
+    console.error('Missing LINKEDIN_PROFILE_URL and existing linkedInUrl in profile.synced.json.');
     process.exit(1);
   }
 
@@ -239,7 +248,7 @@ async function main() {
   const nextComparable = JSON.stringify(stripSyncTimestamp(merged));
 
   if (prevComparable === nextComparable) {
-    console.log('No profile changes detected. Skipping profile.json update.');
+    console.log('No profile changes detected. Skipping profile.synced.json update.');
     return;
   }
 
@@ -247,7 +256,12 @@ async function main() {
   console.log(`Updated ${PROFILE_PATH} successfully.`);
 }
 
-main().catch((err) => {
-  console.error('LinkedIn sync failed:', err.message);
-  process.exit(1);
-});
+const isDirectExecution =
+  Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
+
+if (isDirectExecution) {
+  main().catch((err) => {
+    console.error('LinkedIn sync failed:', err.message);
+    process.exit(1);
+  });
+}

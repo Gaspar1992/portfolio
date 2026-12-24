@@ -118,4 +118,15 @@ describe('ProfileService', () => {
     const data = await service.loadProfile();
     expect(data).toEqual(mockProfile);
   });
+
+  it('should compose synced and editorial data without personal email', () => {
+    const data = service.profile();
+    expect(data).not.toBeNull();
+    expect(data?.email).toBeNull();
+    expect(data?.contactInfo.email).toBeNull();
+    expect(data?.contactInfo.github).toBe('https://github.com/Gaspar1992');
+    expect(data?.profilePictureUrl).toBe('profile-photo-medium.webp');
+    expect(data?.experience[0].skills.length).toBeGreaterThan(0);
+    expect(data?.projects.some((p) => p.id === 'proj-004')).toBe(true);
+  });
 });

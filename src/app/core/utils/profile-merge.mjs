@@ -1,0 +1,219 @@
+/**
+ * Shared deterministic merge utility for composing LinkedIn-synced career data
+ * (profile.synced.json) with author-curated editorial overrides (profile.editorial.json).
+ *
+ * Consumed statically by Angular's ProfileService and directly by Node scripts
+ * such as scripts/generate-cv-pdf.mjs.
+ */
+
+export function normalizeKeyPart(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeStartDateKey(startDate) {
+  if (typeof startDate !== 'string') return '';
+  const trimmed = startDate.trim();
+  const ymMatch = trimmed.match(/^(\d{4}-\d{2})/);
+  if (ymMatch) return ymMatch[1];
+  const yMatch = trimmed.match(/^(\d{4})/);
+  if (yMatch) return yMatch[1];
+  return trimmed.toLowerCase();
+}
+
+export function buildExperienceKey(exp) {
+  const primary = normalizeKeyPart(exp?.company) || normalizeKeyPart(exp?.title);
+  const datePart = normalizeStartDateKey(exp?.startDate);
+  return `${primary}::${datePart}`;
+}
+
+export function buildProjectKey(project) {
+  return normalizeKeyPart(project?.name);
+}
+
+function mergeUniqueStrings(primaryList, enrichmentList) {
+  const result = [];
+  const seen = new Set();
+
+  for (const item of [...(primaryList ?? []), ...(enrichmentList ?? [])]) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = normalizeKeyPart(trimmed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+
+  return result;
+}
+
+function buildSkillExpertMap(editorialSkills) {
+  const map = new Map();
+  if (!editorialSkills) return map;
+
+  if (Array.isArray(editorialSkills)) {
+    for (const item of editorialSkills) {
+      if (!item || typeof item.name !== 'string') continue;
+      const key = normalizeKeyPart(item.name);
+      if (key) {
+        map.set(key, Boolean(item.expert));
+      }
+    }
+    return map;
+  }
+
+  if (typeof editorialSkills === 'object') {
+    for (const [name, value] of Object.entries(editorialSkills)) {
+      const key = normalizeKeyPart(name);
+      if (!key) continue;
+      const expert = typeof value === 'boolean' ? value : Boolean(value?.expert);
+      map.set(key, expert);
+    }
+  }
+
+  return map;
+}
+
+function mergeExperience(syncedExperience, experienceEnrichments) {
+  const enrichmentMap = new Map();
+
+  for (const entry of experienceEnrichments ?? []) {
+    const key = buildExperienceKey(entry?.match ?? entry);
+    if (key && key !== '::') {
+      enrichmentMap.set(key, entry);
+    }
+  }
+
+  return (syncedExperience ?? []).map((exp) => {
+    const cloned = structuredClone(exp);
+    const key = buildExperienceKey(cloned);
+    const enrichment = enrichmentMap.get(key);
+    const baseSkills = Array.isArray(cloned.skills) ? cloned.skills : [];
+
+    if (!enrichment) {
+      return { ...cloned, skills: [...baseSkills] };
+    }
+
+    return {
+      ...cloned,
+      skills: mergeUniqueStrings(baseSkills, enrichment.skills),
+    };
+  });
+}
+
+function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
+  const enrichmentMap = new Map();
+  for (const entry of projectEnrichments ?? []) {
+    const key = buildProjectKey(entry?.match ?? entry);
+    if (key) {
+      enrichmentMap.set(key, entry);
+    }
+  }
+
+  const editorialProjectMap = new Map();
+  for (const proj of editorialProjects ?? []) {
+    const key = buildProjectKey(proj);
+    if (key) {
+      editorialProjectMap.set(key, proj);
+    }
+  }
+
+  const seenProjectKeys = new Set();
+
+  const mergedSynced = (syncedProjects ?? []).map((proj) => {
+    const cloned = structuredClone(proj);
+    const key = buildProjectKey(cloned);
+    if (key) {
+      seenProjectKeys.add(key);
+    }
+
+    const enrichment = enrichmentMap.get(key) ?? editorialProjectMap.get(key);
+    const baseTech = Array.isArray(cloned.technologies) ? cloned.technologies : [];
+
+    if (!enrichment) {
+      return { ...cloned, technologies: [...baseTech] };
+    }
+
+    const merged = {
+      ...cloned,
+      technologies: mergeUniqueStrings(baseTech, enrichment.technologies),
+    };
+
+    if (Array.isArray(enrichment.images)) {
+      merged.images = [...enrichment.images];
+    }
+
+    if (enrichment.associatedWith !== undefined) {
+      merged.associatedWith = enrichment.associatedWith;
+    }
+
+    if (enrichment.url !== undefined && !merged.url) {
+      merged.url = enrichment.url;
+    }
+
+    if (enrichment.description !== undefined && !merged.description) {
+      merged.description = enrichment.description;
+    }
+
+    return merged;
+  });
+
+  const appendedEditorial = [];
+  for (const proj of editorialProjects ?? []) {
+    const key = buildProjectKey(proj);
+    if (key && seenProjectKeys.has(key)) continue;
+    if (key) seenProjectKeys.add(key);
+
+    const cloned = structuredClone(proj);
+    cloned.technologies = Array.isArray(cloned.technologies) ? [...cloned.technologies] : [];
+    appendedEditorial.push(cloned);
+  }
+
+  return [...mergedSynced, ...appendedEditorial];
+}
+
+/**
+ * Deterministically merges synced LinkedIn data and curated editorial overrides
+ * into the LinkedInProfile structure consumed by Angular and CV generation.
+ */
+export function mergeProfileData(synced, editorial = {}) {
+  const base = structuredClone(synced ?? {});
+  const overrides = editorial ?? {};
+
+  const skillExpertMap = buildSkillExpertMap(overrides.skills);
+  const mergedSkills = (base.skills ?? []).map((skill) => {
+    const key = normalizeKeyPart(skill.name);
+    const expert = skillExpertMap.has(key) ? skillExpertMap.get(key) : Boolean(skill.expert);
+    return {
+      name: skill.name,
+      expert,
+    };
+  });
+
+  const baseContact = base.contactInfo ?? {};
+  const editorialContact = overrides.contactInfo ?? {};
+
+  return {
+    ...base,
+    email: overrides.email ?? base.email ?? null,
+    profilePictureUrl: overrides.profilePictureUrl ?? base.profilePictureUrl ?? null,
+    summary:
+      typeof overrides.summary === 'string' && overrides.summary.trim().length > 0
+        ? overrides.summary
+        : (base.summary ?? null),
+    experience: mergeExperience(base.experience, overrides.experienceEnrichments),
+    skills: mergedSkills,
+    projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
+    contactInfo: {
+      email: editorialContact.email ?? baseContact.email ?? null,
+      website: editorialContact.website ?? baseContact.website ?? null,
+      github: editorialContact.github ?? baseContact.github ?? null,
+      twitter: editorialContact.twitter ?? baseContact.twitter ?? null,
+    },
+    interests: Array.isArray(overrides.interests)
+      ? [...overrides.interests]
+      : (base.interests ?? []),
+    honors: Array.isArray(overrides.honors) ? [...overrides.honors] : (base.honors ?? []),
+  };
+}

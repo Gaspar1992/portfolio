@@ -4,7 +4,9 @@
  */
 
 import { computed, Injectable, signal } from '@angular/core';
-import profileData from '../../../assets/data/profile.json';
+import editorialProfileData from '../../../assets/data/profile.editorial.json';
+import syncedProfileData from '../../../assets/data/profile.synced.json';
+import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 
 export interface ProfileMeta {
   source: string;
@@ -66,6 +68,8 @@ export interface ProfileProject {
   technologies: string[];
   startDate: string;
   endDate: string | null;
+  images?: string[];
+  associatedWith?: string | null;
 }
 
 export interface ProfileLanguage {
@@ -109,11 +113,16 @@ export interface LinkedInProfile {
   honors: ProfileHonor[];
 }
 
+const mergedProfileData: LinkedInProfile = mergeProfileData(
+  syncedProfileData as LinkedInProfile,
+  editorialProfileData as ProfileEditorialOverrides
+);
+
 @Injectable({
   providedIn: 'root',
 })
 export class ProfileService {
-  readonly profile = signal<LinkedInProfile | null>(profileData as LinkedInProfile);
+  readonly profile = signal<LinkedInProfile | null>(mergedProfileData);
   readonly isLoading = computed(() => false);
   readonly error = computed(() => undefined);
 
@@ -121,7 +130,7 @@ export class ProfileService {
    * Carga los datos del perfil desde el JSON estático (compatibilidad de API)
    */
   async loadProfile(): Promise<LinkedInProfile> {
-    return this.profile() ?? (profileData as LinkedInProfile);
+    return this.profile() ?? mergedProfileData;
   }
 
   /**

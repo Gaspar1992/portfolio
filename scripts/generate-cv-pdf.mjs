@@ -1,26 +1,33 @@
 #!/usr/bin/env node
 /**
- * Genera el CV en PDF a partir de src/assets/data/profile.json.
+ * Genera el CV en PDF a partir de profile.synced.json + profile.editorial.json.
  * Usa Playwright (Chromium headless) para renderizar HTML y exportar A4.
  * Output: public/cv-gaspar-rodriguez.pdf
  *
  * Uso:
- *   npm run cv
+ *   pnpm run cv
+ *   CV_CONTACT_EMAIL=you@example.com pnpm run cv
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
-const PROFILE_PATH = join(ROOT, 'src/assets/data/profile.json');
+const SYNCED_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.synced.json');
+const EDITORIAL_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.editorial.json');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
 
 // ========================================================================
-// 1. Cargar datos
+// 1. Cargar y combinar datos
 // ========================================================================
-const profile = JSON.parse(readFileSync(PROFILE_PATH, 'utf-8'));
+const syncedProfile = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf-8'));
+const editorialProfile = JSON.parse(readFileSync(EDITORIAL_PROFILE_PATH, 'utf-8'));
+const profile = mergeProfileData(syncedProfile, editorialProfile);
+const cvEmail =
+  process.env.CV_CONTACT_EMAIL?.trim() || process.env.CV_EMAIL?.trim() || profile.email || null;
 
 // ========================================================================
 // 2. Helpers
@@ -276,7 +283,7 @@ const html = /* html */ `
       </h1>
       <div class="headline">${escapeHtml(profile.headline || '')}</div>
       <div class="contact">
-        ${profile.email ? `<span>${escapeHtml(profile.email)}</span>` : ''}
+        ${cvEmail ? `<span>${escapeHtml(cvEmail)}</span>` : ''}
         ${profile.location?.city ? `<span>${escapeHtml(profile.location.city)}, ${escapeHtml(profile.location.country || '')}</span>` : ''}
         ${profile.linkedInUrl ? `<span>linkedin.com/in/${escapeHtml(profile.vanityName || '')}</span>` : ''}
       </div>

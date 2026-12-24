@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   sync-profile:
-    name: Sync profile.json via Apify
+    name: Sync profile.synced.json via Apify
     runs-on: ubuntu-latest
     steps:
       - name: Check APIFY_TOKEN secret
@@ -58,7 +58,7 @@ jobs:
         if: steps.check_token.outputs.has_token == 'true'
         id: diff
         run: |
-          if git diff --quiet src/assets/data/profile.json; then
+          if git diff --quiet src/assets/data/profile.synced.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -79,7 +79,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/sync-linkedin-profile
-          git add src/assets/data/profile.json
+          git add src/assets/data/profile.synced.json
           git commit -m "chore(profile): sync LinkedIn profile via Apify"
           git push --force-with-lease origin chore/sync-linkedin-profile
 
@@ -89,5 +89,5 @@ jobs:
               --base main \
               --head chore/sync-linkedin-profile \
               --title "chore(profile): monthly LinkedIn profile sync" \
-              --body "Automated monthly LinkedIn profile sync via Apify. Review the diff in \`src/assets/data/profile.json\` and merge to deploy."
+              --body "Automated monthly LinkedIn profile sync via Apify. Review the diff in \`src/assets/data/profile.synced.json\` and merge to deploy."
           fi
