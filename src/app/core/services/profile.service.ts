@@ -51,7 +51,7 @@ export class ProfileService {
   getLastSyncedAt(): string | null {
     const data = this.profile();
     if (!data?._meta?.syncedAt) return null;
-    return new Date(data._meta.syncedAt).toLocaleDateString('es-ES', {
+    return new Date(data._meta.syncedAt).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',

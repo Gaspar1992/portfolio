@@ -66,6 +66,13 @@ import { ProfileService } from '@core';
               </a>
             </div>
 
+            @if (!profile()?.contactInfo?.email) {
+              <p class="contact-email-fallback" data-testid="contact-email-fallback">
+                Direct email is shared upon request. Reach out directly via LinkedIn or GitHub
+                below.
+              </p>
+            }
+
             <ul
               class="contact-methods"
               aria-label="Contact methods"
@@ -235,6 +242,17 @@ import { ProfileService } from '@core';
         flex-shrink: 0;
       }
 
+      .contact-email-fallback {
+        margin-block: 1rem 0;
+        padding: 0.75rem 1rem;
+        border: 1px dashed var(--border-control);
+        background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
+        text-align: center;
+        font-size: 0.85rem;
+        line-height: 1.45;
+        color: var(--ink-muted);
+      }
+
       .contact-methods {
         display: flex;
         flex-direction: column;
@@ -388,27 +406,4 @@ export class ContactComponent {
       this.copyResetTimeoutId = null;
     }
   }
-  careerStartYear = computed(() => {
-    const profileData = this.profile();
-    if (!profileData?.experience || profileData.experience.length === 0) {
-      return '2017'; // fallback to original hardcoded value
-    }
-
-    // Find the earliest valid start date from all experiences
-    const validYears = profileData.experience
-      .map((exp) => {
-        if (!exp.startDate || typeof exp.startDate !== 'string' || !exp.startDate.trim()) {
-          return null;
-        }
-        const parsed = new Date(exp.startDate);
-        return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
-      })
-      .filter((year): year is number => year !== null);
-
-    if (validYears.length === 0) {
-      return '2017';
-    }
-
-    return Math.min(...validYears).toString();
-  });
 }

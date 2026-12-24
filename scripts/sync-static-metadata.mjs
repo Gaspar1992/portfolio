@@ -1,0 +1,361 @@
+#!/usr/bin/env node
+/**
+ * Synchronizes or verifies static SEO metadata (src/index.html) and PWA manifest
+ * (public/manifest.json) from profile.synced.json + profile.editorial.json
+ * merged via mergeProfileData and public/profile-photo-manifest.json.
+ *
+ * Usage:
+ *   pnpm run sync:metadata
+ *   pnpm run check:metadata
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+export const ROOT_DIR = resolve(__dirname, '..');
+
+export const DEFAULT_PATHS = {
+  syncedProfile: join(ROOT_DIR, 'src/assets/data/profile.synced.json'),
+  editorialProfile: join(ROOT_DIR, 'src/assets/data/profile.editorial.json'),
+  photoManifest: join(ROOT_DIR, 'public/profile-photo-manifest.json'),
+  indexHtml: join(ROOT_DIR, 'src/index.html'),
+  manifestJson: join(ROOT_DIR, 'public/manifest.json'),
+};
+
+function uniqueStrings(values) {
+  const result = [];
+  const seen = new Set();
+  for (const raw of values) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+export function parseImageDimensions(sizeText) {
+  const match = typeof sizeText === 'string' ? sizeText.trim().match(/^(\d+)x(\d+)$/i) : null;
+  if (!match) {
+    throw new Error(`Invalid photo dimensions in profile-photo-manifest.json: "${sizeText}"`);
+  }
+  return {
+    width: match[1],
+    height: match[2],
+  };
+}
+
+export function buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest) {
+  const profile = mergeProfileData(syncedProfile, editorialProfile);
+  const fullName = profile.fullName?.trim() || 'Gaspar Rodríguez Valero';
+  const headline = profile.headline?.trim() || 'Front End Architect';
+  const description =
+    profile.valueProposition?.trim() || profile.summary?.trim() || `${fullName} — ${headline}`;
+  const title = `${fullName} | ${headline}`;
+  const { width, height } = parseImageDimensions(photoManifest?.versions?.large?.size);
+
+  const keywords = uniqueStrings([
+    fullName,
+    headline,
+    ...(profile.featuredSkills ?? []),
+    'AI Systems',
+    'Software Architecture',
+    'Portfolio',
+    profile.location?.city,
+    profile.location?.country,
+  ]).join(', ');
+
+  const knowsAbout = uniqueStrings([
+    ...(profile.featuredSkills ?? []),
+    'AI Systems',
+    'Software Architecture',
+    'Frontend Engineering',
+    'Clean Architecture',
+    'Hexagonal Architecture',
+  ]);
+
+  const sameAs = uniqueStrings([profile.linkedInUrl, profile.contactInfo?.github]);
+  const imageAlt = `Portrait of ${fullName}, ${headline}`;
+  const websiteDescription = `${headline} — ${description}`;
+
+  return {
+    fullName,
+    firstName: profile.firstName?.trim() || '',
+    lastName: profile.lastName?.trim() || '',
+    headline,
+    description,
+    title,
+    keywords,
+    ogTitle: title,
+    ogDescription: description,
+    ogImageWidth: width,
+    ogImageHeight: height,
+    ogImageAlt: imageAlt,
+    twitterTitle: title,
+    twitterDescription: description,
+    twitterImageAlt: imageAlt,
+    sameAs,
+    knowsAbout,
+    websiteDescription,
+    manifestDescription: websiteDescription,
+  };
+}
+
+function escapeHtmlAttr(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function escapeHtmlText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function replaceMetaContent(html, attrName, attrValue, newContent) {
+  const escapedKey = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(
+    `(<meta\\s+[^>]*${attrName}="${escapedKey}"[^>]*content=")([^"]*)("[^>]*>)`,
+    'i'
+  );
+  if (!pattern.test(html)) {
+    throw new Error(`Could not find <meta ${attrName}="${attrValue}"> in index.html`);
+  }
+  return html.replace(pattern, `$1${escapeHtmlAttr(newContent)}$3`);
+}
+
+function extractMetaContent(html, attrName, attrValue) {
+  const escapedKey = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(
+    `<meta\\s+[^>]*${attrName}="${escapedKey}"[^>]*content="([^"]*)"[^>]*>`,
+    'i'
+  );
+  const match = html.match(pattern);
+  return match ? match[1] : null;
+}
+
+function updateJsonLdBlock(html, expected) {
+  const jsonLdPattern = /(<script type="application\/ld\+json">\s*)([\s\S]*?)(\s*<\/script>)/i;
+  const match = html.match(jsonLdPattern);
+  if (!match) {
+    throw new Error('Could not find JSON-LD script block in index.html');
+  }
+
+  const parsed = JSON.parse(match[2]);
+  const graph = Array.isArray(parsed['@graph']) ? parsed['@graph'] : [];
+  const person = graph.find((node) => node['@type'] === 'Person');
+  const website = graph.find((node) => node['@type'] === 'WebSite');
+
+  if (!person || !website) {
+    throw new Error('Expected Person and WebSite nodes in JSON-LD @graph');
+  }
+
+  person.name = expected.fullName;
+  person.givenName = expected.firstName;
+  person.familyName = expected.lastName;
+  person.jobTitle = expected.headline;
+  person.description = expected.description;
+  person.sameAs = expected.sameAs;
+  person.knowsAbout = expected.knowsAbout;
+
+  website.description = expected.websiteDescription;
+
+  const formattedJson = JSON.stringify(parsed, null, 2)
+    .split('\n')
+    .map((line) => `      ${line}`)
+    .join('\n');
+
+  return html.replace(
+    jsonLdPattern,
+    `<script type="application/ld+json">\n${formattedJson}\n    </script>`
+  );
+}
+
+export function syncIndexHtml(html, expected) {
+  let updated = html;
+
+  const titlePattern = /(<title>)([\s\S]*?)(<\/title>)/i;
+  if (!titlePattern.test(updated)) {
+    throw new Error('Could not find <title> in index.html');
+  }
+  updated = updated.replace(titlePattern, `$1${escapeHtmlText(expected.title)}$3`);
+
+  updated = replaceMetaContent(updated, 'name', 'description', expected.description);
+  updated = replaceMetaContent(updated, 'name', 'keywords', expected.keywords);
+  updated = replaceMetaContent(updated, 'property', 'og:title', expected.ogTitle);
+  updated = replaceMetaContent(updated, 'property', 'og:description', expected.ogDescription);
+  updated = replaceMetaContent(updated, 'property', 'og:image:width', expected.ogImageWidth);
+  updated = replaceMetaContent(updated, 'property', 'og:image:height', expected.ogImageHeight);
+  updated = replaceMetaContent(updated, 'property', 'og:image:alt', expected.ogImageAlt);
+  updated = replaceMetaContent(updated, 'name', 'twitter:title', expected.twitterTitle);
+  updated = replaceMetaContent(updated, 'name', 'twitter:description', expected.twitterDescription);
+  updated = replaceMetaContent(updated, 'name', 'twitter:image:alt', expected.twitterImageAlt);
+  updated = updateJsonLdBlock(updated, expected);
+
+  return updated;
+}
+
+export function syncManifestJson(manifestRaw, expected) {
+  const manifest = JSON.parse(manifestRaw);
+  manifest.description = expected.manifestDescription;
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+export function verifyStaticMetadata({
+  indexHtml,
+  manifestRaw,
+  syncedProfile,
+  editorialProfile,
+  photoManifest,
+}) {
+  const expected = buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest);
+  const errors = [];
+
+  const titleMatch = indexHtml.match(/<title>([\s\S]*?)<\/title>/i);
+  const actualTitle = titleMatch ? titleMatch[1].trim() : null;
+  if (actualTitle !== escapeHtmlText(expected.title)) {
+    errors.push(`index.html <title> mismatch: expected "${expected.title}", got "${actualTitle}"`);
+  }
+
+  const metaChecks = [
+    ['name', 'description', expected.description],
+    ['name', 'keywords', expected.keywords],
+    ['property', 'og:title', expected.ogTitle],
+    ['property', 'og:description', expected.ogDescription],
+    ['property', 'og:image:width', expected.ogImageWidth],
+    ['property', 'og:image:height', expected.ogImageHeight],
+    ['property', 'og:image:alt', expected.ogImageAlt],
+    ['name', 'twitter:title', expected.twitterTitle],
+    ['name', 'twitter:description', expected.twitterDescription],
+    ['name', 'twitter:image:alt', expected.twitterImageAlt],
+  ];
+
+  for (const [attr, key, expectedVal] of metaChecks) {
+    const actualVal = extractMetaContent(indexHtml, attr, key);
+    if (actualVal !== escapeHtmlAttr(expectedVal)) {
+      errors.push(
+        `index.html <meta ${attr}="${key}"> mismatch: expected "${expectedVal}", got "${actualVal}"`
+      );
+    }
+  }
+
+  const jsonLdMatch = indexHtml.match(
+    /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/i
+  );
+  if (!jsonLdMatch) {
+    errors.push('index.html missing JSON-LD script block');
+  } else {
+    const parsed = JSON.parse(jsonLdMatch[1]);
+    const graph = Array.isArray(parsed['@graph']) ? parsed['@graph'] : [];
+    const person = graph.find((node) => node['@type'] === 'Person');
+    const website = graph.find((node) => node['@type'] === 'WebSite');
+
+    if (!person) {
+      errors.push('index.html JSON-LD missing Person node');
+    } else {
+      if (person.jobTitle !== expected.headline) {
+        errors.push(
+          `index.html JSON-LD Person.jobTitle mismatch: expected "${expected.headline}", got "${person.jobTitle}"`
+        );
+      }
+      if (person.description !== expected.description) {
+        errors.push(
+          `index.html JSON-LD Person.description mismatch: expected "${expected.description}", got "${person.description}"`
+        );
+      }
+      if (JSON.stringify(person.sameAs) !== JSON.stringify(expected.sameAs)) {
+        errors.push(
+          `index.html JSON-LD Person.sameAs mismatch: expected ${JSON.stringify(expected.sameAs)}, got ${JSON.stringify(person.sameAs)}`
+        );
+      }
+      if (JSON.stringify(person.knowsAbout) !== JSON.stringify(expected.knowsAbout)) {
+        errors.push(
+          `index.html JSON-LD Person.knowsAbout mismatch: expected ${JSON.stringify(expected.knowsAbout)}, got ${JSON.stringify(person.knowsAbout)}`
+        );
+      }
+    }
+
+    if (!website) {
+      errors.push('index.html JSON-LD missing WebSite node');
+    } else if (website.description !== expected.websiteDescription) {
+      errors.push(
+        `index.html JSON-LD WebSite.description mismatch: expected "${expected.websiteDescription}", got "${website.description}"`
+      );
+    }
+  }
+
+  const manifest = JSON.parse(manifestRaw);
+  if (manifest.description !== expected.manifestDescription) {
+    errors.push(
+      `public/manifest.json description mismatch: expected "${expected.manifestDescription}", got "${manifest.description}"`
+    );
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    expected,
+  };
+}
+
+export function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS } = {}) {
+  const syncedProfile = JSON.parse(readFileSync(paths.syncedProfile, 'utf8'));
+  const editorialProfile = JSON.parse(readFileSync(paths.editorialProfile, 'utf8'));
+  const photoManifest = JSON.parse(readFileSync(paths.photoManifest, 'utf8'));
+  const indexHtml = readFileSync(paths.indexHtml, 'utf8');
+  const manifestRaw = readFileSync(paths.manifestJson, 'utf8');
+
+  if (checkOnly) {
+    return verifyStaticMetadata({
+      indexHtml,
+      manifestRaw,
+      syncedProfile,
+      editorialProfile,
+      photoManifest,
+    });
+  }
+
+  const expected = buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest);
+  const nextIndexHtml = syncIndexHtml(indexHtml, expected);
+  const nextManifestJson = syncManifestJson(manifestRaw, expected);
+
+  writeFileSync(paths.indexHtml, nextIndexHtml, 'utf8');
+  writeFileSync(paths.manifestJson, nextManifestJson, 'utf8');
+
+  return {
+    ok: true,
+    errors: [],
+    expected,
+  };
+}
+
+const isMainModule = Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
+
+if (isMainModule) {
+  const checkOnly = process.argv.includes('--check');
+  const result = runSyncMetadata({ checkOnly });
+
+  if (!result.ok) {
+    console.error('Static metadata is out of sync with profile.editorial.json:');
+    for (const err of result.errors) {
+      console.error(`  - ${err}`);
+    }
+    console.error(
+      'Run `pnpm run sync:metadata` to synchronize src/index.html and public/manifest.json.'
+    );
+    process.exit(1);
+  }
+
+  console.log(
+    checkOnly
+      ? 'Static metadata check passed: src/index.html and public/manifest.json are in sync.'
+      : 'Synchronized src/index.html and public/manifest.json from merged profile metadata.'
+  );
+}
