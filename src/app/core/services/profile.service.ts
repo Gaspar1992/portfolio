@@ -6,71 +6,29 @@
 import { computed, Injectable, signal } from '@angular/core';
 import profileData from '../../../assets/data/profile.json';
 import projectsEditorialData from '../../../assets/data/projects-editorial.json';
+import {
+  type LinkedInProfile,
+  type ProfileProject,
+  type ProjectNarrative,
+  type ProjectPreview,
+  parseLinkedInProfile,
+} from '../schemas/profile.schema';
 
-export interface ProfileMeta {
-  source: string;
-  syncedAt: string;
-  profileId: string;
-  note?: string;
-}
-
-export interface ProfileLocation {
-  city: string | null;
-  country: string | null;
-  countryCode: string | null;
-}
-
-export interface ProfileExperience {
-  id: string;
-  title: string;
-  company: string | null;
-  companyLogoUrl: string | null;
-  location: string | null;
-  employmentType: string | null;
-  startDate: string;
-  endDate: string | null;
-  isCurrent: boolean;
-  description: string | null;
-  skills: string[];
-}
-
-export interface ProfileEducation {
-  id: string;
-  school: string;
-  degree: string | null;
-  fieldOfStudy: string | null;
-  startDate: string;
-  endDate: string | null;
-  grade: string | null;
-  activities: string | null;
-}
-
-export interface ProfileSkill {
-  name: string;
-  expert: boolean;
-}
-
-export interface ProfileCertification {
-  id: string;
-  name: string;
-  issuingOrganization: string;
-  issueDate: string;
-  expirationDate: string | null;
-  credentialUrl: string | null;
-}
-
-export interface ProjectNarrative {
-  challenge: string;
-  architecture: string;
-  impact: string;
-}
-
-export interface ProjectPreview {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
-}
+export type {
+  LinkedInProfile,
+  ProfileCertification,
+  ProfileContactInfo,
+  ProfileEducation,
+  ProfileExperience,
+  ProfileHonor,
+  ProfileLanguage,
+  ProfileLocation,
+  ProfileMeta,
+  ProfileProject,
+  ProfileSkill,
+  ProjectNarrative,
+  ProjectPreview,
+} from '../schemas/profile.schema';
 
 export interface ProjectEditorialEntry {
   id?: string;
@@ -85,64 +43,7 @@ export interface ProjectEditorialEntry {
   technologies?: string[];
 }
 
-export interface ProfileProject {
-  id: string;
-  name: string;
-  description: string | null;
-  url: string | null;
-  technologies: string[];
-  startDate: string;
-  endDate: string | null;
-  images?: string[];
-  associatedWith?: string | null;
-  featured?: boolean;
-  badge?: string | null;
-  category?: string | null;
-  narrative?: ProjectNarrative | null;
-  preview?: ProjectPreview | null;
-  ctaLabel?: string | null;
-}
-
-export interface ProfileLanguage {
-  language: string;
-  proficiency: string;
-}
-
-export interface ProfileContactInfo {
-  email: string | null;
-  website: string | null;
-  github: string | null;
-  twitter: string | null;
-}
-
-export interface ProfileHonor {
-  title: string;
-  description: string;
-}
-
-export interface LinkedInProfile {
-  _meta: ProfileMeta;
-  firstName: string;
-  lastName: string;
-  fullName: string;
-  headline: string | null;
-  email: string | null;
-  linkedInUrl: string | null;
-  vanityName: string | null;
-  profilePictureUrl: string | null;
-  location: ProfileLocation;
-  summary: string | null;
-  industry: string | null;
-  experience: ProfileExperience[];
-  education: ProfileEducation[];
-  skills: ProfileSkill[];
-  certifications: ProfileCertification[];
-  projects: ProfileProject[];
-  languages: ProfileLanguage[];
-  contactInfo: ProfileContactInfo;
-  interests: string[];
-  honors: ProfileHonor[];
-}
+const VALIDATED_PROFILE: LinkedInProfile = parseLinkedInProfile(profileData);
 
 export function normalizeProjectKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -190,13 +91,12 @@ export function mergeProjectsWithEditorial(
 }
 
 function buildInitialProfile(): LinkedInProfile {
-  const baseProfile = profileData as LinkedInProfile;
   const editorialProjects =
     (projectsEditorialData as { projects?: ProjectEditorialEntry[] }).projects ?? [];
 
   return {
-    ...baseProfile,
-    projects: mergeProjectsWithEditorial(baseProfile.projects ?? [], editorialProjects),
+    ...VALIDATED_PROFILE,
+    projects: mergeProjectsWithEditorial(VALIDATED_PROFILE.projects ?? [], editorialProjects),
   };
 }
 

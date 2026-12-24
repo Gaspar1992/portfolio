@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import rawProfileData from '../../../assets/data/profile.json';
+import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
 import {
   type LinkedInProfile,
   mergeProjectsWithEditorial,
@@ -171,5 +173,54 @@ describe('ProfileService', () => {
     expect(merged[0].featured).toBe(true);
     expect(merged[0].ctaLabel).toBe('Explore on GitHub');
     expect(merged[0].technologies).toEqual(['Angular', 'TypeScript']);
+  });
+
+  it('should validate the real src/assets/data/profile.json against the shared Zod schema', () => {
+    const result = linkedInProfileSchema.safeParse(rawProfileData);
+    expect(result.success).toBe(true);
+
+    const loaded = service.profile();
+    expect(loaded).not.toBeNull();
+    expect(loaded?._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(loaded?.skills.length).toBeGreaterThan(0);
+    expect(loaded?.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
+    expect(loaded?.projects.some((proj) => Array.isArray(proj.images))).toBe(true);
+    expect(loaded?.projects.some((proj) => Boolean(proj.associatedWith))).toBe(true);
+  });
+
+  it('should reject invalid profile payloads via parseLinkedInProfile', () => {
+    const missingExpert = {
+      ...structuredClone(mockProfile),
+      skills: [{ name: 'Angular' }],
+    };
+    expect(() => parseLinkedInProfile(missingExpert)).toThrow(/skills\.0\.expert/);
+
+    const nullStartDate = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          startDate: null,
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(nullStartDate)).not.toThrow();
+
+    const invalidStartDate = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          startDate: 'not-a-date',
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(invalidStartDate)).toThrow(/experience\.0\.startDate/);
+
+    const unmodeledKey = {
+      ...structuredClone(mockProfile),
+      unexpectedField: 'should-fail',
+    };
+    expect(() => parseLinkedInProfile(unmodeledKey)).toThrow(/unexpectedField|Unrecognized key/i);
   });
 });
