@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
+import { ViewModeService } from './view-mode.service';
 
 describe('KeyboardNavigationService', () => {
   let service: KeyboardNavigationService;
@@ -54,6 +55,7 @@ describe('KeyboardNavigationService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -281,5 +283,144 @@ describe('KeyboardNavigationService', () => {
     expect(window.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function), {
       capture: true,
     });
+  });
+
+  it('should jump directly to sections 1-8 on digit keydown events', () => {
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+    const preventDefault = vi.fn();
+    triggerEvent('keydown', {
+      key: '3',
+      target: document.body,
+      preventDefault,
+    });
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(2);
+    expect(document.getElementById).toHaveBeenCalledWith('experience');
+
+    triggerEvent('keydown', {
+      key: '6',
+      target: document.body,
+      preventDefault: vi.fn(),
+    });
+
+    expect(service.currentSectionIndex()).toBe(5);
+    expect(document.getElementById).toHaveBeenCalledWith('projects');
+  });
+
+  it('should navigate to first and last section on Home and End keys', () => {
+    service.currentSectionIndex.set(3);
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+    const preventHome = vi.fn();
+    triggerEvent('keydown', {
+      key: 'Home',
+      target: document.body,
+      preventDefault: preventHome,
+    });
+    expect(preventHome).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(0);
+
+    const preventEnd = vi.fn();
+    triggerEvent('keydown', {
+      key: 'End',
+      target: document.body,
+      preventDefault: preventEnd,
+    });
+    expect(preventEnd).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(7);
+  });
+
+  it('should toggle mode, theme, effects, and shortcuts panel on C, T, P, and ?', () => {
+    const viewModeService = TestBed.inject(ViewModeService);
+    const modeSpy = vi.spyOn(viewModeService, 'toggleMode');
+    const themeSpy = vi.spyOn(viewModeService, 'toggleTheme');
+    const effectsSpy = vi.spyOn(viewModeService, 'toggleEffects');
+
+    triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: vi.fn() });
+    expect(modeSpy).toHaveBeenCalledTimes(1);
+
+    triggerEvent('keydown', { key: 'T', target: document.body, preventDefault: vi.fn() });
+    expect(themeSpy).toHaveBeenCalledTimes(1);
+
+    triggerEvent('keydown', { key: 'p', target: document.body, preventDefault: vi.fn() });
+    expect(effectsSpy).toHaveBeenCalledTimes(1);
+
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+    triggerEvent('keydown', {
+      key: '?',
+      shiftKey: true,
+      target: document.body,
+      preventDefault: vi.fn(),
+    });
+    expect(service.isKeyboardPanelOpen()).toBe(true);
+
+    triggerEvent('keydown', {
+      key: '?',
+      shiftKey: true,
+      target: document.body,
+      preventDefault: vi.fn(),
+    });
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+  });
+
+  it('should ignore shortcuts when focused on SELECT or contentEditable or with modifier keys', () => {
+    const viewModeService = TestBed.inject(ViewModeService);
+    const modeSpy = vi.spyOn(viewModeService, 'toggleMode');
+    const preventDefault = vi.fn();
+
+    const selectTarget = document.createElement('select');
+    triggerEvent('keydown', { key: '3', target: selectTarget, preventDefault });
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(preventDefault).not.toHaveBeenCalled();
+
+    const editableTarget = document.createElement('div');
+    editableTarget.setAttribute('contenteditable', 'true');
+    triggerEvent('keydown', { key: 'c', target: editableTarget, preventDefault });
+    expect(modeSpy).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+
+    triggerEvent('keydown', {
+      key: 'c',
+      ctrlKey: true,
+      target: document.body,
+      preventDefault,
+    });
+    triggerEvent('keydown', {
+      key: '3',
+      metaKey: true,
+      target: document.body,
+      preventDefault,
+    });
+    triggerEvent('keydown', {
+      key: 'p',
+      altKey: true,
+      target: document.body,
+      preventDefault,
+    });
+    expect(modeSpy).not.toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('should use instant scroll behavior when effectsPaused or prefers-reduced-motion is active', () => {
+    const viewModeService = TestBed.inject(ViewModeService);
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+    viewModeService.effectsPaused.set(true);
+    service.navigateToSection(2);
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+
+    viewModeService.effectsPaused.set(false);
+    vi.stubGlobal('window', {
+      ...window,
+      matchMedia: vi.fn().mockReturnValue({ matches: true }),
+    });
+    service.navigateToSection(3);
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
   });
 });

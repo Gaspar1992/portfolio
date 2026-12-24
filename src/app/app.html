@@ -75,9 +75,29 @@
         <div class="cinema-beam-ridge"></div>
         <div class="cinema-beam-dust"></div>
       </div>
-      <div class="cinema-screen-header" aria-hidden="true">
-        <span class="screen-indicator">THEATER SCREEN • REEL 01</span>
-        <span class="screen-hint">SCROLL / ARROWS TO CHANGE SLIDE</span>
+      <div class="cinema-screen-header">
+        <span class="screen-indicator" role="status" aria-live="polite" aria-atomic="true">
+          REEL {{ currentReelNumber() }} / {{ totalReelsFormatted }} •
+          {{ currentSectionLabel() | uppercase }}
+        </span>
+
+        <nav class="screen-chapters" aria-label="Film reel chapters">
+          @for (section of sections; track section.id; let i = $index) {
+          <button
+            type="button"
+            class="screen-chapter-btn"
+            [class.active]="currentSectionIndex() === i"
+            [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
+            [attr.aria-label]="'Go to Reel ' + formatReelNumber(i + 1) + ': ' + section.label"
+            [attr.title]="formatReelNumber(i + 1) + ' • ' + section.label"
+            (click)="navigateToSection(i)"
+          >
+            <span class="chapter-diamond" aria-hidden="true"></span>
+          </button>
+          }
+        </nav>
+
+        <span class="screen-hint">{{ theme() | uppercase }} • KEYS 1-8 • ?</span>
       </div>
 
       <div class="cinema-screen-viewport">

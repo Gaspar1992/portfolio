@@ -1,7 +1,12 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
+import {
+  KeyboardNavigationService,
+  type LinkedInProfile,
+  ProfileService,
+  ViewModeService,
+} from '@core';
 import { vi } from 'vitest';
 import { App } from './app';
 
@@ -88,5 +93,44 @@ describe('App', () => {
   it('should delegate rewindToStart to KeyboardNavigationService', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should render reactive reel header, aria-live status, and 8 clickable chapter markers', () => {
+    mockKeyboardNavService.currentSectionIndex.set(0);
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector('.cinema-screen-header') as HTMLElement;
+    expect(header).toBeTruthy();
+    expect(header.getAttribute('aria-hidden')).toBeNull();
+
+    const indicator = header.querySelector('.screen-indicator') as HTMLElement;
+    expect(indicator.getAttribute('aria-live')).toBe('polite');
+    expect(indicator.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 01 / 08 • HOME');
+
+    const chapters = header.querySelectorAll<HTMLButtonElement>('.screen-chapter-btn');
+    expect(chapters.length).toBe(8);
+    expect(chapters[0].getAttribute('aria-current')).toBe('step');
+    expect(chapters[2].getAttribute('aria-current')).toBeNull();
+
+    chapters[2].click();
+    expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(2);
+
+    mockKeyboardNavService.currentSectionIndex.set(2);
+    fixture.detectChanges();
+    expect(indicator.textContent?.replace(/\s+/g, ' ').trim()).toBe('REEL 03 / 08 • EXPERIENCE');
+    expect(chapters[2].getAttribute('aria-current')).toBe('step');
+    expect(chapters[0].getAttribute('aria-current')).toBeNull();
+  });
+
+  it('should reflect active theme in the cinema screen header hint', () => {
+    const viewModeService = TestBed.inject(ViewModeService);
+    fixture.detectChanges();
+    const hint = fixture.nativeElement.querySelector('.screen-hint') as HTMLElement;
+    expect(hint.textContent?.trim()).toBe('SEPIA • KEYS 1-8 • ?');
+
+    viewModeService.setTheme('noir');
+    fixture.detectChanges();
+    expect(hint.textContent?.trim()).toBe('NOIR • KEYS 1-8 • ?');
+    viewModeService.setTheme('sepia');
   });
 });

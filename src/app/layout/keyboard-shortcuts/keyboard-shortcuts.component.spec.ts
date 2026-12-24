@@ -87,4 +87,17 @@ describe('KeyboardShortcutsComponent', () => {
 
     expect(component.isPanelOpen()).toBe(false);
   });
+
+  it('should document Navigation and Projection shortcut groups', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const groupTitles = Array.from(el.querySelectorAll('.shortcut-group-title')).map((node) =>
+      node.textContent?.trim()
+    );
+    expect(groupTitles).toEqual(['Navigation', 'Projection']);
+
+    const keys = Array.from(el.querySelectorAll('kbd')).map((node) => node.textContent?.trim());
+    expect(keys).toEqual(
+      expect.arrayContaining(['↑', '↓', '1', '8', 'Home', 'End', 'C', 'T', 'P', '?', 'Esc'])
+    );
+  });
 });
