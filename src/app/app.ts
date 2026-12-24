@@ -51,14 +51,16 @@ export class App {
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
-  protected readonly sections = this.keyboardNav.getAllSections();
+  protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
-  protected readonly totalReelsFormatted = this.formatReelNumber(this.sections.length);
+  protected readonly totalReelsFormatted = computed(() =>
+    this.formatReelNumber(this.sections().length)
+  );
   protected readonly currentReelNumber = computed(() =>
     this.formatReelNumber(this.currentSectionIndex() + 1)
   );
   protected readonly currentSectionLabel = computed(
-    () => this.sections[this.currentSectionIndex()]?.label ?? this.sections[0]?.label ?? ''
+    () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
   );
   private titleService = inject(Title);
   private metaService = inject(Meta);

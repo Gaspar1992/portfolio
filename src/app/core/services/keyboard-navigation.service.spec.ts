@@ -63,8 +63,10 @@ describe('KeyboardNavigationService', () => {
   let listeners: Record<string, ((e: Event | unknown) => void)[]>;
   let observerInstances: MockIntersectionObserverInstance[];
   let mediaQueryMatches: boolean;
+  let reducedMotionMatches: boolean;
   let mediaQueryListeners: ((e: MediaQueryListEvent) => void)[];
   let removeMediaQueryListenerSpy: ReturnType<typeof vi.fn>;
+  let mockStorage: Record<string, string>;
 
   const triggerEvent = (name: string, event: Event | unknown) => {
     listeners[name]?.forEach((fn) => {
@@ -87,8 +89,23 @@ describe('KeyboardNavigationService', () => {
   beforeEach(() => {
     observerInstances = [];
     mediaQueryMatches = true;
+    reducedMotionMatches = false;
     mediaQueryListeners = [];
     removeMediaQueryListenerSpy = vi.fn();
+    mockStorage = {};
+
+    const fakeLocalStorage = {
+      getItem: vi.fn((key: string) => mockStorage[key] ?? null),
+      setItem: vi.fn((key: string, value: string) => {
+        mockStorage[key] = value;
+      }),
+      removeItem: vi.fn((key: string) => {
+        delete mockStorage[key];
+      }),
+      clear: vi.fn(() => {
+        mockStorage = {};
+      }),
+    };
 
     class MockIntersectionObserver {
       observed: Element[] = [];
@@ -112,16 +129,24 @@ describe('KeyboardNavigationService', () => {
     listeners = {};
     vi.stubGlobal('window', {
       ...window,
+      localStorage: fakeLocalStorage,
       addEventListener: vi.fn((event: string, handler: (e: Event | unknown) => void) => {
         listeners[event] = listeners[event] || [];
         listeners[event].push(handler);
       }),
       removeEventListener: vi.fn(),
       matchMedia: vi.fn((query: string) => ({
-        matches: query === '(min-width: 1024px)' ? mediaQueryMatches : false,
+        matches:
+          query === '(min-width: 1024px)'
+            ? mediaQueryMatches
+            : query === '(prefers-reduced-motion: reduce)'
+              ? reducedMotionMatches
+              : false,
         media: query,
         addEventListener: vi.fn((_event: string, handler: (e: MediaQueryListEvent) => void) => {
-          mediaQueryListeners.push(handler);
+          if (query === '(min-width: 1024px)') {
+            mediaQueryListeners.push(handler);
+          }
         }),
         removeEventListener: removeMediaQueryListenerSpy,
       })),
@@ -143,10 +168,20 @@ describe('KeyboardNavigationService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should return all sections', () => {
-    const sections = service.getAllSections();
-    expect(sections.length).toBe(8);
-    expect(sections[0].id).toBe('hero');
+  it('should return all sections including the-end in Desktop Cinema Mode and exclude it in Standard or mobile', () => {
+    const cinemaSections = service.getAllSections();
+    expect(cinemaSections.length).toBe(9);
+    expect(cinemaSections[0].id).toBe('hero');
+    expect(cinemaSections[8].id).toBe('the-end');
+
+    viewModeService.mode.set('standard');
+    expect(service.getAllSections().length).toBe(8);
+    expect(service.getAllSections()[7].id).toBe('contact');
+
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(false);
+    expect(service.getAllSections().length).toBe(8);
+    expect(service.getAllSections()[7].id).toBe('contact');
   });
 
   it('should return current section', () => {
@@ -184,12 +219,20 @@ describe('KeyboardNavigationService', () => {
     service.navigateToPrevious();
     expect(service.currentSectionIndex()).toBe(0);
 
-    service.currentSectionIndex.set(7);
+    service.currentSectionIndex.set(8);
+    service.navigateToNext();
+    expect(service.currentSectionIndex()).toBe(8);
+
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+    expect(service.currentSectionIndex()).toBe(7);
     service.navigateToNext();
     expect(service.currentSectionIndex()).toBe(7);
   });
 
-  it('should get total sections', () => {
+  it('should get total sections dynamically per mode', () => {
+    expect(service.getTotalSections()).toBe(9);
+    viewModeService.mode.set('standard');
     expect(service.getTotalSections()).toBe(8);
   });
 
@@ -644,6 +687,243 @@ describe('KeyboardNavigationService', () => {
     expect(service.currentSectionIndex()).toBe(5);
     expect(document.getElementById).toHaveBeenCalledWith('projects');
     expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+  });
+
+  it('should remove inert from section#the-end when active in Desktop Cinema Mode', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const theEndSlide = document.createElement('section');
+    theEndSlide.className = 'cinema-slide cinema-the-end-slide';
+    theEndSlide.id = 'the-end';
+    const rewindBtn = document.createElement('button');
+    rewindBtn.className = 'btn-rewind';
+    theEndSlide.appendChild(rewindBtn);
+
+    viewport.appendChild(heroSlide);
+    viewport.appendChild(theEndSlide);
+    document.body.appendChild(viewport);
+
+    flushRenderAndEffects();
+
+    // Initially hero is active -> the-end is inert
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+    // Navigate to the-end (index 8) -> the-end loses inert, hero becomes inert
+    service.navigateToSection(8);
+    expect(service.currentSectionIndex()).toBe(8);
+    expect(theEndSlide.inert).toBe(false);
+    expect(theEndSlide.hasAttribute('inert')).toBe(false);
+    expect(heroSlide.inert).toBe(true);
+    expect(heroSlide.hasAttribute('inert')).toBe(true);
+  });
+
+  it('should disable single-character shortcuts (?, 1-9, c, t, p) when toggled off and persist preference', () => {
+    const toggleModeSpy = vi.spyOn(viewModeService, 'toggleMode');
+    const toggleThemeSpy = vi.spyOn(viewModeService, 'toggleTheme');
+    const toggleEffectsSpy = vi.spyOn(viewModeService, 'toggleEffects');
+
+    expect(service.singleKeyShortcutsEnabled()).toBe(true);
+
+    // Turn off single-character shortcuts
+    service.setSingleKeyShortcutsEnabled(false);
+    expect(service.singleKeyShortcutsEnabled()).toBe(false);
+    expect(mockStorage['portfolio_single_key_shortcuts_enabled']).toBe('false');
+
+    for (const key of ['?', '1', '5', '9', 'c', 't', 'p']) {
+      const preventDefault = vi.fn();
+      triggerEvent('keydown', { key, target: document.body, preventDefault });
+      expect(preventDefault).not.toHaveBeenCalled();
+    }
+
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(toggleModeSpy).not.toHaveBeenCalled();
+    expect(toggleThemeSpy).not.toHaveBeenCalled();
+    expect(toggleEffectsSpy).not.toHaveBeenCalled();
+
+    // Tab and Home/End remain available even when single-character shortcuts are disabled
+    const endPreventDefault = vi.fn();
+    triggerEvent('keydown', {
+      key: 'End',
+      target: document.body,
+      preventDefault: endPreventDefault,
+    });
+    expect(endPreventDefault).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(8);
+
+    // Re-instantiate service to verify localStorage persistence across reloads
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const reloadedService = TestBed.inject(KeyboardNavigationService);
+    expect(reloadedService.singleKeyShortcutsEnabled()).toBe(false);
+  });
+
+  it('should allow native ArrowDown and ArrowUp scrolling when active cinema slide is taller than viewport', () => {
+    const mockViewport = {
+      contains: vi.fn().mockReturnValue(true),
+      scrollTo: vi.fn(),
+      scrollHeight: 3000,
+      clientHeight: 600,
+      scrollTop: 500,
+    } as unknown as HTMLElement;
+
+    const mockSlide = {
+      offsetTop: 500,
+      offsetParent: mockViewport,
+      offsetHeight: 1400,
+      scrollHeight: 1400,
+    };
+
+    const mockElement = {
+      scrollIntoView: vi.fn(),
+      closest: vi.fn().mockReturnValue(mockSlide),
+    } as unknown as HTMLElement;
+
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(mockViewport);
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    service.currentSectionIndex.set(2);
+
+    // At top of tall slide (scrollTop=500, viewportBottom=1100 < slideBottom=1900): ArrowDown scrolls natively
+    const downPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'ArrowDown',
+      target: mockViewport,
+      preventDefault: downPrevent,
+    });
+    expect(downPrevent).not.toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(2);
+
+    // At top of tall slide (scrollTop=500 === slideTop=500): ArrowUp navigates to previous section
+    const upAtTopPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'ArrowUp',
+      target: mockViewport,
+      preventDefault: upAtTopPrevent,
+    });
+    expect(upAtTopPrevent).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(1);
+
+    // Scrolled partway down tall slide (scrollTop=900 > slideTop=500): ArrowUp scrolls natively
+    service.currentSectionIndex.set(2);
+    (mockViewport as { scrollTop: number }).scrollTop = 900;
+    const upMidPrevent = vi.fn();
+    triggerEvent('keydown', { key: 'ArrowUp', target: mockViewport, preventDefault: upMidPrevent });
+    expect(upMidPrevent).not.toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(2);
+
+    // At bottom of tall slide (scrollTop=1300, viewportBottom=1900 === slideBottom=1900): ArrowDown navigates to next section
+    (mockViewport as { scrollTop: number }).scrollTop = 1300;
+    const downAtBottomPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'ArrowDown',
+      target: mockViewport,
+      preventDefault: downAtBottomPrevent,
+    });
+    expect(downAtBottomPrevent).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(3);
+  });
+
+  it('should use instant scroll behavior when prefers-reduced-motion: reduce is active', () => {
+    reducedMotionMatches = true;
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+    service.navigateToSection(3);
+
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+  });
+
+  it('should disconnect previous MutationObserver on every mode toggle and breakpoint change without leaking', () => {
+    const mutationObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        mutationObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const hero = document.createElement('section');
+    hero.id = 'hero';
+    viewport.appendChild(hero);
+    document.body.appendChild(viewport);
+
+    flushRenderAndEffects();
+    expect(mutationObservers.length).toBe(1);
+
+    for (let i = 0; i < 10; i++) {
+      viewModeService.mode.set(i % 2 === 0 ? 'standard' : 'cinema');
+      TestBed.flushEffects();
+    }
+
+    // Crossing 1024px breakpoint
+    triggerMediaQueryChange(false);
+    TestBed.flushEffects();
+    triggerMediaQueryChange(true);
+    TestBed.flushEffects();
+
+    // Every previous MutationObserver must have been disconnected exactly once; only the latest remains active
+    for (let i = 0; i < mutationObservers.length - 1; i++) {
+      expect(mutationObservers[i].disconnect).toHaveBeenCalledTimes(1);
+    }
+    expect(mutationObservers[mutationObservers.length - 1].disconnect).not.toHaveBeenCalled();
+  });
+
+  it('should preserve active section on mode switch and clamp the-end to contact when leaving Desktop Cinema', () => {
+    const projectsEl = document.createElement('section');
+    projectsEl.id = 'projects';
+    projectsEl.scrollIntoView = vi.fn();
+    const contactEl = document.createElement('section');
+    contactEl.id = 'contact';
+    contactEl.scrollIntoView = vi.fn();
+    document.body.appendChild(projectsEl);
+    document.body.appendChild(contactEl);
+
+    flushRenderAndEffects();
+
+    // Switch from Cinema to Standard while on 'projects' (index 5)
+    service.currentSectionIndex.set(5);
+    viewModeService.setMode('standard');
+
+    expect(service.currentSectionIndex()).toBe(5);
+    expect(projectsEl.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+
+    // Switch back to Cinema, navigate to 'the-end' (index 8), then switch to Standard -> falls back to 'contact' (index 7)
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    service.currentSectionIndex.set(8);
+    viewModeService.setMode('standard');
+
+    expect(service.currentSectionIndex()).toBe(7);
+    expect(service.getCurrentSection()?.id).toBe('contact');
+    expect(contactEl.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
       block: 'start',
     });

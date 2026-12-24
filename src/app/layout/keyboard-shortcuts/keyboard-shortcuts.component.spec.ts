@@ -15,6 +15,10 @@ describe('KeyboardShortcutsComponent', () => {
     isKeyboardPanelOpen: signal(false),
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
+    singleKeyShortcutsEnabled: signal(true),
+    toggleSingleKeyShortcuts: vi.fn(() => {
+      mockKeyboardNav.singleKeyShortcutsEnabled.update((enabled) => !enabled);
+    }),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -32,6 +36,8 @@ describe('KeyboardShortcutsComponent', () => {
     mockKeyboardNav.isKeyboardPanelOpen.set(false);
     mockKeyboardNav.currentSectionIndex.set(0);
     mockKeyboardNav.isNavigatingWithKeyboard.set(false);
+    mockKeyboardNav.singleKeyShortcutsEnabled.set(true);
+    mockKeyboardNav.toggleSingleKeyShortcuts.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [KeyboardShortcutsComponent],
@@ -173,5 +179,21 @@ describe('KeyboardShortcutsComponent', () => {
 
     expect(component.isPanelOpen()).toBe(false);
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+  });
+
+  it('should render accessible single-key shortcuts switch and toggle preference on click', () => {
+    const switchBtn = fixture.nativeElement.querySelector(
+      'button.shortcuts-switch'
+    ) as HTMLButtonElement | null;
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(switchBtn?.textContent?.trim()).toBe('ON');
+
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.toggleSingleKeyShortcuts).toHaveBeenCalledTimes(1);
+    expect(switchBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(switchBtn?.textContent?.trim()).toBe('OFF');
   });
 });

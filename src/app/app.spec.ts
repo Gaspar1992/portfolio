@@ -275,4 +275,16 @@ describe('App', () => {
     expect(viewport?.getAttribute('role')).toBe('region');
     expect(viewport?.getAttribute('aria-label')).toBeTruthy();
   });
+
+  it('should render active reel count and KEYS hint in Desktop Cinema Mode', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('.screen-chapter-btn').length).toBe(8);
+    expect(el.querySelector('.screen-indicator')?.textContent).toContain('REEL 01 / 08');
+    expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8');
+  });
 });
