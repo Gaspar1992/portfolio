@@ -29,6 +29,43 @@ import { ProfileService } from '@core';
               engineering.
             </p>
 
+            <div class="contact-meta-strip" data-testid="contact-meta-strip">
+              <p class="contact-availability" data-testid="contact-availability">
+                {{ profile()?.locationDisplay || 'Alicante, Spain · CET · Remote / Hybrid' }}
+              </p>
+              @if (formattedLanguages()) {
+                <p class="contact-languages" data-testid="contact-languages">
+                  Languages: {{ formattedLanguages() }}
+                </p>
+              }
+            </div>
+
+            <div class="contact-cv-wrapper">
+              <a
+                href="cv-gaspar-rodriguez.pdf"
+                download
+                class="btn-deco btn-gold contact-cv-btn"
+                data-testid="contact-cv-download"
+              >
+                <svg
+                  class="contact-cv-icon"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" x2="12" y1="18" y2="12"></line>
+                  <polyline points="9 15 12 18 15 15"></polyline>
+                </svg>
+                <span>Download CV<span class="sr-only"> (PDF)</span></span>
+              </a>
+            </div>
+
             <ul
               class="contact-methods"
               aria-label="Contact methods"
@@ -145,6 +182,59 @@ import { ProfileService } from '@core';
         color: var(--color-black-soft);
       }
 
+      .contact-meta-strip {
+        margin-block: 1.15rem;
+        padding-block: 0.7rem;
+        border-block: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+
+      .contact-availability,
+      .contact-languages {
+        margin-block-end: 0;
+        line-height: 1.4;
+      }
+
+      .contact-availability {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+      }
+
+      .contact-languages {
+        font-size: 0.8rem;
+        color: var(--ink-muted);
+      }
+
+      .contact-cv-wrapper {
+        margin-block-end: 1rem;
+      }
+
+      .contact-cv-btn {
+        width: 100%;
+        gap: 0.6rem;
+        padding: 0.8rem 1.25rem;
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        justify-content: center;
+        isolation: isolate;
+
+        svg,
+        span {
+          position: relative;
+          z-index: 1;
+        }
+      }
+
+      .contact-cv-icon {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+      }
+
       .contact-methods {
         display: flex;
         flex-direction: column;
@@ -228,6 +318,15 @@ export class ContactComponent {
 
   profile = inject(ProfileService).profile;
   readonly copied = signal(false);
+  readonly formattedLanguages = computed(() => {
+    const languages = this.profile()?.languages ?? [];
+    if (languages.length === 0) return '';
+    return languages
+      .map((item) =>
+        /native/i.test(item.proficiency) ? `${item.language} (Native)` : item.language
+      )
+      .join(' · ');
+  });
   readonly copyStatusMessage = signal('');
 
   constructor() {

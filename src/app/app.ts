@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
@@ -51,6 +51,15 @@ export class App {
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  protected readonly sections = this.keyboardNav.getAllSections();
+  protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly totalReelsFormatted = this.formatReelNumber(this.sections.length);
+  protected readonly currentReelNumber = computed(() =>
+    this.formatReelNumber(this.currentSectionIndex() + 1)
+  );
+  protected readonly currentSectionLabel = computed(
+    () => this.sections[this.currentSectionIndex()]?.label ?? this.sections[0]?.label ?? ''
+  );
   private titleService = inject(Title);
   private metaService = inject(Meta);
 
@@ -68,6 +77,14 @@ export class App {
     this.keyboardNav.navigateToSection(0);
     const main = document.getElementById('main-content');
     main?.focus({ preventScroll: true });
+  }
+
+  protected formatReelNumber(reel: number): string {
+    return String(reel).padStart(2, '0');
+  }
+
+  navigateToSection(index: number): void {
+    this.keyboardNav.navigateToSection(index);
   }
 
   rewindToStart(): void {

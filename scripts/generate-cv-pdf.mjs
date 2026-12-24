@@ -111,6 +111,18 @@ export function buildCvHtml(profile) {
     })
     .join('');
 
+  const featuredProjectsHtml = (profile.projects || [])
+    .filter((p) => p?.featured !== false && p?.name?.trim())
+    .map(
+      (p) => `
+        <li>
+          <strong>${escapeHtml(p.name)}</strong>
+          ${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}
+          ${p.technologies?.length ? `<span>${escapeHtml(p.technologies.slice(0, 5).join(' · '))}</span>` : ''}
+        </li>`
+    )
+    .join('');
+
   return /* html */ `
 <!doctype html>
 <html lang="en">
@@ -307,6 +319,8 @@ export function buildCvHtml(profile) {
     ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
 
     ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
+
+    ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="certs">${featuredProjectsHtml}</ul>` : ''}
 
     <footer class="footer">★ END OF REEL ★ FIN ★</footer>
   </body>

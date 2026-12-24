@@ -112,38 +112,6 @@ export class KeyboardNavigationService {
     if (typeof window === 'undefined') return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-
-      // Handle arrow keys for section navigation (when not in input or shortcuts dialog)
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (this.isKeyboardPanelOpen()) {
-          return;
-        }
-
-        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
-          return;
-        }
-
-        event.preventDefault();
-
-        this.isNavigatingWithKeyboard.set(true);
-
-        if (event.key === 'ArrowDown') {
-          this.navigateToNext();
-        } else {
-          this.navigateToPrevious();
-        }
-
-        if (this.arrowTimerId !== null) {
-          clearTimeout(this.arrowTimerId);
-        }
-        this.arrowTimerId = setTimeout(() => {
-          this.isNavigatingWithKeyboard.set(false);
-          this.arrowTimerId = null;
-        }, 1000);
-        return;
-      }
-
       // Handle Tab for intra-section navigation
       if (event.key === 'Tab') {
         this.isNavigatingWithKeyboard.set(true);
@@ -163,6 +131,79 @@ export class KeyboardNavigationService {
           this.isNavigatingWithKeyboard.set(false);
           this.tabResetTimerId = null;
         }, 500);
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      if (this.isEditableTarget(event.target)) {
+        return;
+      }
+
+      // Handle global shortcuts panel toggle
+      if (event.key === '?') {
+        event.preventDefault();
+        this.isKeyboardPanelOpen.update((open) => !open);
+        return;
+      }
+
+      if (this.isKeyboardPanelOpen()) {
+        return;
+      }
+
+      // Handle arrow keys for section navigation
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => {
+          if (event.key === 'ArrowDown') {
+            this.navigateToNext();
+          } else {
+            this.navigateToPrevious();
+          }
+        });
+        return;
+      }
+
+      // Handle direct section jump keys 1-8
+      if (event.key >= '1' && event.key <= String(this.sections.length)) {
+        const targetIndex = Number(event.key) - 1;
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
+        return;
+      }
+
+      // Handle Home / End for first and last section
+      if (event.key === 'Home') {
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => this.navigateToSection(0));
+        return;
+      }
+
+      if (event.key === 'End') {
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => this.navigateToSection(this.sections.length - 1));
+        return;
+      }
+
+      // Handle global projection controls
+      const lowerKey = event.key.toLowerCase();
+      if (lowerKey === 'c') {
+        event.preventDefault();
+        this.viewModeService.toggleMode();
+        return;
+      }
+
+      if (lowerKey === 't') {
+        event.preventDefault();
+        this.viewModeService.toggleTheme();
+        return;
+      }
+
+      if (lowerKey === 'p') {
+        event.preventDefault();
+        this.viewModeService.toggleEffects();
       }
     };
 
@@ -174,6 +215,31 @@ export class KeyboardNavigationService {
       if (this.tabFocusTimerId !== null) clearTimeout(this.tabFocusTimerId);
       if (this.tabResetTimerId !== null) clearTimeout(this.tabResetTimerId);
     });
+  }
+
+  private triggerKeyboardNavigation(action: () => void): void {
+    this.isNavigatingWithKeyboard.set(true);
+    action();
+
+    if (this.arrowTimerId !== null) {
+      clearTimeout(this.arrowTimerId);
+    }
+    this.arrowTimerId = setTimeout(() => {
+      this.isNavigatingWithKeyboard.set(false);
+      this.arrowTimerId = null;
+    }, 1000);
+  }
+
+  private isEditableTarget(target: EventTarget | null): boolean {
+    const element = target as Partial<HTMLElement> | null;
+    if (!element) return false;
+    const tag = element.tagName?.toUpperCase();
+    return (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      Boolean(element.isContentEditable)
+    );
   }
 
   private cacheSectionElements(): void {

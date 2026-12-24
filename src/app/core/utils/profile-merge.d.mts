@@ -22,11 +22,21 @@ export interface ProjectEnrichment {
   associatedWith?: string | null;
   url?: string | null;
   description?: string | null;
+  featured?: boolean;
+  badge?: string | null;
+  category?: string | null;
+  ctaLabel?: string | null;
+  narrative?: ProfileProject['narrative'];
+  preview?: ProfileProject['preview'];
 }
 
 export interface ProfileEditorialOverrides {
   email?: string | null;
   profilePictureUrl?: string | null;
+  headline?: string | null;
+  valueProposition?: string | null;
+  locationDisplay?: string | null;
+  featuredSkills?: string[];
   summary?: string | null;
   contactInfo?: {
     email?: string | null;

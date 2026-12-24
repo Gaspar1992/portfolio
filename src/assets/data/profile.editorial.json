@@ -1,6 +1,17 @@
 {
   "profilePictureUrl": "profile-photo-medium.webp",
-  "summary": "Frontend Engineer specialized in Angular architecture and design patterns. I build scalable systems with clean, maintainable code. Currently expanding into Full-Stack and Software Architecture.",
+  "headline": "Front End Architect · Angular & AI Systems",
+  "valueProposition": "Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.",
+  "locationDisplay": "Alicante, Spain · Remote",
+  "summary": "Front End Architect leading scalable Angular platforms, Nx monorepo architectures, and clean design patterns since 2022. Specialized in enterprise frontend architecture, team mentoring, and AI-assisted engineering workflows including custom skills, MCPs, and subagents.",
+  "featuredSkills": [
+    "Architectural Design",
+    "Angular",
+    "TypeScript",
+    "Nx monorepo",
+    "Design Patterns",
+    "AI"
+  ],
   "contactInfo": {
     "website": null,
     "github": "https://github.com/Gaspar1992",
@@ -169,6 +180,9 @@
       "match": {
         "name": "Tradams - RetroGame"
       },
+      "featured": false,
+      "category": "YouTube",
+      "ctaLabel": "Watch on YouTube",
       "technologies": ["Assembly language", "Machine language", "CPCTelera"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
@@ -176,6 +190,9 @@
       "match": {
         "name": "Vesper"
       },
+      "featured": false,
+      "category": "Academic Archive",
+      "ctaLabel": "Academic Archive",
       "technologies": ["C++", "OpenGL"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
@@ -184,6 +201,9 @@
       "match": {
         "name": "Dangerous Dave"
       },
+      "featured": false,
+      "category": "YouTube",
+      "ctaLabel": "Watch on YouTube",
       "technologies": ["C++", "SFML"],
       "images": []
     }
@@ -192,7 +212,22 @@
     {
       "id": "proj-004",
       "name": "Angular-helpers",
+      "featured": true,
+      "badge": "Feature Premiere",
+      "category": "GitHub · Open Source",
       "description": "Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling.",
+      "narrative": {
+        "challenge": "Preventing Regular Expression Denial of Service (ReDoS) vulnerabilities and managing fragile browser Web API permissions in enterprise Angular applications without blocking the main thread.",
+        "architecture": "A modular monorepo of Angular helper libraries that isolates regex execution inside a dedicated Web Worker sandbox and wraps browser Web APIs with strict permission checks and structured error handling.",
+        "impact": "Eliminates main-thread UI freezes from catastrophic backtracking while providing predictable, type-safe browser API access verified by automated end-to-end test suites."
+      },
+      "preview": {
+        "src": "images/projects/angular-helpers-architecture.svg",
+        "alt": "Angular-helpers Architecture and Data Flow Diagram showing Browser Main Thread, Web Worker Sandbox, and Safe Regex and Permissions API",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Explore on GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
       "startDate": "2026-03-22",
       "endDate": null,

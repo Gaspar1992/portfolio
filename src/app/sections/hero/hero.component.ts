@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   type AfterViewInit,
   Component,
+  computed,
   DestroyRef,
   type ElementRef,
   inject,
@@ -53,13 +54,21 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             {{ profile()?.headline }}
           </p>
 
-          <div class="hero-location" data-testid="hero-location">
-            <span class="location-icon" aria-hidden="true">◆</span>
-            <span
-              >{{ profile()?.location?.city }},
-              {{ profile()?.location?.country }}</span
+          @if (profile()?.valueProposition; as valueProp) {
+            <p
+              class="hero-value-proposition"
+              data-testid="hero-value-proposition"
             >
-          </div>
+              {{ valueProp }}
+            </p>
+          }
+
+          @if (locationDisplay(); as locationText) {
+            <div class="hero-location" data-testid="hero-location">
+              <span class="location-icon" aria-hidden="true">◆</span>
+              <span>{{ locationText }}</span>
+            </div>
+          }
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
             <button
@@ -69,6 +78,14 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               data-testid="hero-experience-link"
             >
               <span>View Experience</span>
+            </button>
+            <button
+              type="button"
+              (click)="navigateToSection('projects')"
+              class="btn-deco"
+              data-testid="hero-projects-link"
+            >
+              <span>View Projects</span>
             </button>
             <a
               href="cv-gaspar-rodriguez.pdf"
@@ -167,6 +184,16 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         font-style: italic;
         color: var(--color-black-soft);
         margin-top: 1rem;
+      }
+
+      .hero-value-proposition {
+        max-width: 38rem;
+        margin-inline: auto;
+        margin-block: 0.75rem 1rem;
+        font-family: var(--font-body);
+        font-size: clamp(0.95rem, 1.4vw, 1.1rem);
+        line-height: 1.55;
+        color: var(--ink-muted);
       }
 
       .hero-location {
@@ -319,6 +346,15 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 })
 export class HeroComponent implements AfterViewInit {
   profile = inject(ProfileService).profile;
+  readonly locationDisplay = computed(() => {
+    const p = this.profile();
+    if (!p) return '';
+    if (p.locationDisplay?.trim()) return p.locationDisplay.trim();
+    const parts = [p.location?.city, p.location?.country].filter(
+      (part): part is string => Boolean(part?.trim())
+    );
+    return parts.join(', ');
+  });
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);

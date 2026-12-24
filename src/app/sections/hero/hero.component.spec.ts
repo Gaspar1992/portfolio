@@ -115,9 +115,10 @@ describe('HeroComponent', () => {
     fixture.detectChanges();
 
     const buttons = fixture.nativeElement.querySelectorAll('.hero-actions button');
-    expect(buttons.length).toBe(2);
+    expect(buttons.length).toBe(3);
     expect(buttons[0].textContent).toContain('View Experience');
-    expect(buttons[1].textContent).toContain('Get In Touch');
+    expect(buttons[1].textContent).toContain('View Projects');
+    expect(buttons[2].textContent).toContain('Get In Touch');
   });
 
   it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {

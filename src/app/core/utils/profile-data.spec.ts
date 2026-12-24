@@ -304,7 +304,7 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.contactInfo.email).toBeNull();
       expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
       expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
-      expect(merged.summary).toContain('Frontend Engineer specialized in Angular architecture');
+      expect(merged.summary).toContain('Front End Architect leading scalable Angular platforms');
       expect(merged.experience[0].skills.length).toBeGreaterThan(0);
       expect(merged.projects.find((p) => p.id === 'proj-004')).toBeTruthy();
       expect(merged.projects.find((p) => p.name === 'Vesper')?.associatedWith).toBe(

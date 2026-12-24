@@ -156,6 +156,30 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
       merged.description = enrichment.description;
     }
 
+    if (enrichment.featured !== undefined) {
+      merged.featured = Boolean(enrichment.featured);
+    }
+
+    if (enrichment.badge !== undefined) {
+      merged.badge = enrichment.badge;
+    }
+
+    if (enrichment.category !== undefined) {
+      merged.category = enrichment.category;
+    }
+
+    if (enrichment.ctaLabel !== undefined) {
+      merged.ctaLabel = enrichment.ctaLabel;
+    }
+
+    if (enrichment.narrative !== undefined) {
+      merged.narrative = enrichment.narrative ? structuredClone(enrichment.narrative) : null;
+    }
+
+    if (enrichment.preview !== undefined) {
+      merged.preview = enrichment.preview ? structuredClone(enrichment.preview) : null;
+    }
+
     return merged;
   });
 
@@ -198,6 +222,19 @@ export function mergeProfileData(synced, editorial = {}) {
     ...base,
     email: overrides.email ?? base.email ?? null,
     profilePictureUrl: overrides.profilePictureUrl ?? base.profilePictureUrl ?? null,
+    headline:
+      typeof overrides.headline === 'string' && overrides.headline.trim().length > 0
+        ? overrides.headline
+        : (base.headline ?? null),
+    ...(typeof overrides.valueProposition === 'string' && overrides.valueProposition.trim().length > 0
+      ? { valueProposition: overrides.valueProposition }
+      : {}),
+    ...(typeof overrides.locationDisplay === 'string' && overrides.locationDisplay.trim().length > 0
+      ? { locationDisplay: overrides.locationDisplay }
+      : {}),
+    ...(Array.isArray(overrides.featuredSkills) && overrides.featuredSkills.length > 0
+      ? { featuredSkills: [...overrides.featuredSkills] }
+      : {}),
     summary:
       typeof overrides.summary === 'string' && overrides.summary.trim().length > 0
         ? overrides.summary

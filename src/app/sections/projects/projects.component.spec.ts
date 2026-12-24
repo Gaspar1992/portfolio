@@ -143,12 +143,12 @@ describe('ProjectsComponent', () => {
 
     const links = fixture.nativeElement.querySelectorAll('.project-links a');
     expect(links[0].getAttribute('aria-label')).toBeNull();
-    expect(links[0].textContent.trim()).toBe('View Project, Retro Game on YouTube');
-    expect(links[0].querySelector('.sr-only')?.textContent).toBe(', Retro Game on YouTube');
+    expect(links[0].textContent.trim()).toBe('Watch on YouTube: Retro Game');
+    expect(links[0].querySelector('.sr-only')?.textContent).toBe(': Retro Game');
 
     expect(links[1].getAttribute('aria-label')).toBeNull();
-    expect(links[1].textContent.trim()).toBe('View Project, E-commerce Platform on GitHub');
-    expect(links[1].querySelector('.sr-only')?.textContent).toBe(', E-commerce Platform on GitHub');
+    expect(links[1].textContent.trim()).toBe('Explore on GitHub: E-commerce Platform');
+    expect(links[1].querySelector('.sr-only')?.textContent).toBe(': E-commerce Platform');
   });
 
   it('should display view project link when URL is available', () => {
