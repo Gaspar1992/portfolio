@@ -10,12 +10,13 @@ import {
   sortSkillsByPriority,
 } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
+import { DisclosurePanelComponent } from '@shared/ui';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
 @Component({
   selector: 'app-experience',
-  imports: [DateRangePipe, SectionCopyLinkComponent],
+  imports: [DateRangePipe, DisclosurePanelComponent, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition experience-section" 
@@ -82,35 +83,17 @@ const INITIAL_VISIBLE_SKILLS = 5;
                   }
 
                   @if (hasArchitecturalNotes(exp)) {
-                    <div class="directors-cut" data-testid="experience-notes">
-                      <button
-                        type="button"
-                        class="directors-cut-toggle"
-                        [id]="'exp-notes-toggle-' + exp.id"
-                        [attr.aria-expanded]="isNotesExpanded(exp.id)"
-                        [attr.aria-controls]="'exp-notes-' + exp.id"
-                        (click)="toggleNotes(exp.id)"
-                        data-testid="experience-notes-toggle">
-                        <span>Director's Cut · Architectural Notes</span>
-                        <svg
-                          class="directors-cut-chevron"
-                          [class.expanded]="isNotesExpanded(exp.id)"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          aria-hidden="true">
-                          <path
-                            fill-rule="evenodd"
-                            clip-rule="evenodd"
-                            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" />
-                        </svg>
-                      </button>
-                      <div
-                        class="directors-cut-panel"
-                        [id]="'exp-notes-' + exp.id"
-                        role="region"
-                        [attr.aria-labelledby]="'exp-notes-toggle-' + exp.id"
-                        [hidden]="!isNotesExpanded(exp.id)"
-                        data-testid="experience-notes-panel">
+                    <app-disclosure-panel
+                      class="directors-cut-disclosure"
+                      label="Director's Cut · Architectural Notes"
+                      [toggleId]="'exp-notes-toggle-' + exp.id"
+                      [panelId]="'exp-notes-' + exp.id"
+                      containerTestId="experience-notes"
+                      toggleTestId="experience-notes-toggle"
+                      panelTestId="experience-notes-panel"
+                      [expanded]="isNotesExpanded(exp.id)"
+                      (expandedChange)="setNotesExpanded(exp.id, $event)">
+                      <div class="directors-cut-rows">
                         @if (exp.scope) {
                           <p class="directors-cut-row" data-testid="experience-scope">
                             <span class="directors-cut-label">Scope:</span>
@@ -124,7 +107,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                           </p>
                         }
                       </div>
-                    </div>
+                    </app-disclosure-panel>
                   }
 
                   @if (exp.skills.length > 0) {
@@ -299,6 +282,30 @@ const INITIAL_VISIBLE_SKILLS = 5;
       }
     }
 
+    .directors-cut-disclosure {
+      margin-block: 1rem;
+    }
+
+    .directors-cut-rows {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .directors-cut-row {
+      margin: 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--color-text);
+    }
+
+    .directors-cut-label {
+      font: 600 0.7rem / 1 var(--font-display);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+      margin-inline-end: 0.5rem;
+    }
+
     .timeline-tags {
       list-style: none;
       margin: 1rem 0 0;
@@ -394,16 +401,20 @@ export class ExperienceComponent {
     return this.expandedNotes().has(expId);
   }
 
-  toggleNotes(expId: string): void {
+  setNotesExpanded(expId: string, expanded: boolean): void {
     this.expandedNotes.update((current) => {
       const next = new Set(current);
-      if (next.has(expId)) {
-        next.delete(expId);
-      } else {
+      if (expanded) {
         next.add(expId);
+      } else {
+        next.delete(expId);
       }
       return next;
     });
+  }
+
+  toggleNotes(expId: string): void {
+    this.setNotesExpanded(expId, !this.isNotesExpanded(expId));
   }
 
   hasArchitecturalNotes(exp: ProfileExperience): boolean {

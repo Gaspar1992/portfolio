@@ -433,22 +433,22 @@ describe('ExperienceComponent', () => {
       const notesBtn = cards[0].querySelector(
         '[data-testid="experience-notes-toggle"]'
       ) as HTMLButtonElement | null;
-      const notesPanel = cards[0].querySelector(
-        '[data-testid="experience-notes-panel"]'
-      ) as HTMLElement | null;
 
       expect(notesBtn).toBeTruthy();
-      expect(notesPanel).toBeTruthy();
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
       expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
-      expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
-      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+      expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
 
       notesBtn?.click();
       fixture.detectChanges();
 
+      const notesPanel = cards[0].querySelector(
+        '[data-testid="experience-notes-panel"]'
+      ) as HTMLElement | null;
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('true');
-      expect(notesPanel?.hasAttribute('hidden')).toBe(false);
+      expect(notesPanel).toBeTruthy();
+      expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
+      expect(notesPanel?.getAttribute('role')).toBe('region');
       expect(cards[0].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
         'Enterprise Angular platforms, Nx monorepos, and team mentoring.'
       );
@@ -460,7 +460,7 @@ describe('ExperienceComponent', () => {
       fixture.detectChanges();
 
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
-      expect(notesPanel?.hasAttribute('hidden')).toBe(true);
+      expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
     });
 
     it('should fall back to getFirstParagraph and getAchievements and omit notes when editorial fields are absent', () => {

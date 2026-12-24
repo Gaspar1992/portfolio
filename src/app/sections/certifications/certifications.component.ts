@@ -1,10 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ProfileService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
+import { DisclosurePanelComponent } from '@shared/ui';
 
 @Component({
   selector: 'app-certifications',
-  imports: [SectionCopyLinkComponent],
+  imports: [DisclosurePanelComponent, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition certs-section" 
@@ -67,18 +68,19 @@ import { SectionCopyLinkComponent } from '@layout';
           </ul>
 
           @if (archivedCertifications().length > 0) {
-            <details
+            <app-disclosure-panel
               class="certs-archive"
-              data-testid="certifications-archive"
-              (toggle)="onArchiveToggle($event)">
-              <summary class="certs-archive-toggle">
-                Archive · {{ archivedCertifications().length }} Additional Credentials
-              </summary>
-              @if (isArchiveOpen()) {
-                <ul class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
-                  @for (cert of archivedCertifications(); track cert.id) {
-                    <li class="cert-list-item">
-                      <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+              [label]="'Archive · ' + archivedCertifications().length + ' Additional Credentials'"
+              toggleId="certifications-archive-toggle"
+              panelId="certifications-archive-panel"
+              containerTestId="certifications-archive"
+              toggleTestId="certifications-archive-toggle"
+              panelTestId="certifications-archive-panel"
+              [(expanded)]="isArchiveOpen">
+              <ul class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
+                @for (cert of archivedCertifications(); track cert.id) {
+                  <li class="cert-list-item">
+                    <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                       <div class="cert-medallion" aria-hidden="true">
                         <div class="star-shape"></div>
                         <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
@@ -97,8 +99,8 @@ import { SectionCopyLinkComponent } from '@layout';
                           </span>
                         </div>
                         @if (cert.credentialUrl) {
-                          <a [href]="cert.credentialUrl" 
-                             target="_blank" 
+                          <a [href]="cert.credentialUrl"
+                             target="_blank"
                              rel="noopener noreferrer"
                              class="cert-link"
                              [attr.aria-label]="'View credential for ' + cert.name"
@@ -108,11 +110,10 @@ import { SectionCopyLinkComponent } from '@layout';
                         }
                       </div>
                     </article>
-                    </li>
-                  }
-                </ul>
-              }
-            </details>
+                  </li>
+                }
+              </ul>
+            </app-disclosure-panel>
           }
         }
 
@@ -261,46 +262,6 @@ import { SectionCopyLinkComponent } from '@layout';
       margin: 1.5rem auto 0;
     }
 
-    .certs-archive-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.75rem 1.25rem;
-      border: 1px solid var(--color-gold);
-      background: var(--color-cream-light);
-      font-family: var(--font-display);
-      font-size: 0.78rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--color-gold-text);
-      cursor: pointer;
-      list-style: none;
-      transition: background-color 0.25s ease, color 0.25s ease;
-
-      &::-webkit-details-marker {
-        display: none;
-      }
-
-      &::before {
-        content: '▸';
-        transition: transform 0.2s ease;
-      }
-
-      &:hover {
-        background: var(--accent-gold-fill);
-        color: var(--ink-on-accent);
-      }
-    }
-
-    .certs-archive[open] .certs-archive-toggle::before {
-      transform: rotate(90deg);
-    }
-
-    .certs-list-archive {
-      margin-block-start: 1.25rem;
-    }
-
     .honors-subsection {
       max-width: 960px;
       margin: 2.25rem auto 0;
@@ -345,11 +306,6 @@ export class CertificationsComponent {
 
   readonly archivedCertifications = computed(() => (this.profile()?.certifications ?? []).slice(4));
   readonly isArchiveOpen = signal(false);
-
-  onArchiveToggle(event: Event): void {
-    const details = event.target as HTMLDetailsElement | null;
-    this.isArchiveOpen.set(Boolean(details?.open));
-  }
 
   readonly honors = computed(() => this.profile()?.honors ?? []);
 

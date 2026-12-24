@@ -21,7 +21,9 @@
       "@layout": ["./src/app/layout"],
       "@layout/*": ["./src/app/layout/*"],
       "@sections": ["./src/app/sections"],
-      "@sections/*": ["./src/app/sections/*"]
+      "@sections/*": ["./src/app/sections/*"],
+      "@shared": ["./src/app/shared"],
+      "@shared/*": ["./src/app/shared/*"]
     }
   },
   "angularCompilerOptions": {

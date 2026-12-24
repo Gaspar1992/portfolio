@@ -1,0 +1,181 @@
+import { Component, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.component';
+
+@Component({
+  imports: [ModalDialogComponent],
+  template: `
+    <button #trigger type="button" data-testid="trigger" (click)="isOpen.set(true)">Open</button>
+    <app-modal-dialog
+      [open]="isOpen"
+      [variant]="variant()"
+      dialogId="test-modal"
+      dialogTestId="test-modal"
+      closeButtonTestId="test-modal-close"
+      titleId="test-modal-title"
+      kicker="Test Kicker"
+      title="Test Modal"
+      closeLabel="Close test modal"
+      [triggerElement]="trigger"
+      (closed)="onClosed()"
+    >
+      <p>Modal content</p>
+      <button type="button" data-testid="inner-action">Action</button>
+    </app-modal-dialog>
+  `,
+})
+class TestHostComponent {
+  readonly isOpen = signal(false);
+  readonly variant = signal<ModalDialogVariant>('centered');
+  readonly closeCount = signal(0);
+
+  onClosed(): void {
+    this.closeCount.update((n) => n + 1);
+    this.isOpen.set(false);
+  }
+}
+
+describe('ModalDialogComponent', () => {
+  let fixture: ComponentFixture<TestHostComponent>;
+  let host: TestHostComponent;
+  let dialogEl: HTMLDialogElement;
+  let showModalSpy: ReturnType<typeof vi.fn>;
+  let closeSpy: ReturnType<typeof vi.fn>;
+  let cinemaViewport: HTMLDivElement;
+  let snapContainer: HTMLDivElement;
+
+  beforeEach(async () => {
+    cinemaViewport = document.createElement('div');
+    cinemaViewport.className = 'cinema-screen-viewport';
+    snapContainer = document.createElement('div');
+    snapContainer.className = 'snap-container';
+    document.body.append(cinemaViewport, snapContainer);
+
+    await TestBed.configureTestingModule({
+      imports: [TestHostComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TestHostComponent);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+
+    dialogEl = fixture.nativeElement.querySelector('dialog#test-modal') as HTMLDialogElement;
+    showModalSpy = vi.fn(() => {
+      dialogEl.open = true;
+    });
+    closeSpy = vi.fn(() => {
+      dialogEl.open = false;
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    dialogEl.showModal = showModalSpy as unknown as HTMLDialogElement['showModal'];
+    dialogEl.close = closeSpy as unknown as HTMLDialogElement['close'];
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    cinemaViewport.remove();
+    snapContainer.remove();
+    document.documentElement.classList.remove('modal-scroll-locked');
+    document.documentElement.style.overflowY = '';
+    document.documentElement.style.overscrollBehavior = '';
+  });
+
+  it('should support centered and docked-right layout variants', () => {
+    expect(dialogEl.classList.contains('art-deco-modal--centered')).toBe(true);
+    expect(dialogEl.classList.contains('art-deco-modal--docked-right')).toBe(false);
+
+    host.variant.set('docked-right');
+    fixture.detectChanges();
+
+    expect(dialogEl.classList.contains('art-deco-modal--docked-right')).toBe(true);
+    expect(dialogEl.classList.contains('art-deco-modal--centered')).toBe(false);
+  });
+
+  it('should open with showModal, lock viewport scroll containers, focus close button, and restore scroll and focus on close', () => {
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="trigger"]'
+    ) as HTMLButtonElement;
+    const closeBtn = fixture.nativeElement.querySelector(
+      '[data-testid="test-modal-close"]'
+    ) as HTMLButtonElement;
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(showModalSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(closeBtn);
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(true);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(true);
+    expect(cinemaViewport.style.overflowY).toBe('hidden');
+    expect(snapContainer.style.overflowY).toBe('hidden');
+
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(host.closeCount()).toBe(1);
+    expect(document.activeElement).toBe(trigger);
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(cinemaViewport.style.overflowY).toBe('');
+    expect(snapContainer.style.overflowY).toBe('');
+  });
+
+  it('should dismiss on backdrop click but ignore clicks inside modal frame', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    const frame = dialogEl.querySelector('.modal-frame') as HTMLElement;
+    frame.click();
+    fixture.detectChanges();
+    expect(host.isOpen()).toBe(true);
+
+    dialogEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.isOpen()).toBe(false);
+    expect(host.closeCount()).toBe(1);
+  });
+
+  it('should block propagation of single-key shortcut keydowns while allowing Escape and Tab', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    const windowListener = vi.fn();
+    window.addEventListener('keydown', windowListener);
+
+    try {
+      const innerBtn = fixture.nativeElement.querySelector(
+        '[data-testid="inner-action"]'
+      ) as HTMLButtonElement;
+
+      for (const key of ['1', '9', 'c', 't', 'p', '?']) {
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      expect(windowListener).not.toHaveBeenCalled();
+
+      innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      expect(windowListener).toHaveBeenCalledTimes(1);
+
+      innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(windowListener).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('keydown', windowListener);
+    }
+  });
+
+  it('should release viewport scroll lock if destroyed while open', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(true);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(true);
+
+    fixture.destroy();
+
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(cinemaViewport.style.overflowY).toBe('');
+    expect(snapContainer.style.overflowY).toBe('');
+  });
+});

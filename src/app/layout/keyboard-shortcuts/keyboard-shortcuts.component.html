@@ -13,32 +13,18 @@
 </button>
 
 <!-- Keyboard shortcuts panel -->
-<dialog
-  #keyboardPanel
-  id="keyboard-panel"
-  class="keyboard-shortcuts"
-  [class.visible]="isVisible()"
-  aria-labelledby="keyboard-shortcuts-title"
-  [appOverlayFocus]="isPanelOpen"
-  [overlayTrigger]="keyboardToggle"
-  [overlayInitialFocus]="closeBtn"
-  (overlayEscape)="closePanel()"
-  (cancel)="onDialogCancel($event)"
-  (close)="onDialogClose()"
+<app-modal-dialog
+  variant="docked-right"
+  dialogId="keyboard-panel"
+  titleId="keyboard-shortcuts-title"
+  titleClass="shortcuts-title"
+  kicker="Projection Controls"
+  title="Keyboard"
+  closeLabel="Close keyboard shortcuts"
+  [open]="isPanelOpen"
+  [triggerElement]="keyboardToggle"
+  (closed)="closePanel()"
 >
-  <div class="shortcuts-header">
-    <span id="keyboard-shortcuts-title" class="shortcuts-title">Keyboard</span>
-    <button
-      #closeBtn
-      type="button"
-      class="close-btn"
-      (click)="closePanel()"
-      aria-label="Close keyboard shortcuts"
-    >
-      ×
-    </button>
-  </div>
-
   <div class="shortcuts-preference">
     <div class="shortcuts-preference-copy">
       <span id="single-key-shortcuts-label" class="shortcuts-preference-label">
@@ -170,4 +156,4 @@
     <span class="current-section">{{ currentSectionLabel() }}</span>
     <span class="section-progress">{{ currentIndex() + 1 }} / {{ totalSections() }}</span>
   </div>
-</dialog>
+</app-modal-dialog>
