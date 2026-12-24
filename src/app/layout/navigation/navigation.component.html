@@ -104,24 +104,23 @@
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.aria-label]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
       [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">Noir</span>
+      <span class="view-mode-label">Noir<span class="sr-only"> theme</span></span>
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
-      [attr.aria-label]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
+      [attr.aria-pressed]="isCinemaMode()"
       [attr.title]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>
-      <span class="view-mode-label">{{ isCinemaMode() ? 'Cinema Mode' : 'Classic Mode' }}</span>
+      <span class="view-mode-label">Cinema Mode</span>
     </button>
   </div>
 </nav>

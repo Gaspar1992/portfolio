@@ -40,9 +40,8 @@ type Project = LinkedInProfile['projects'][number];
                      target="_blank" 
                      rel="noopener noreferrer"
                      class="btn-deco"
-                     [attr.aria-label]="getProjectAriaLabel(project)"
                      data-testid="project-link">
-                    <span>View Project</span>
+                    <span>View Project<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                   </a>
                 </div>
               }
@@ -137,14 +136,14 @@ export class ProjectsComponent {
     return 'ARCHIVE';
   }
 
-  getProjectAriaLabel(project: Project): string {
+  getProjectSrContext(project: Project): string {
     const url = project.url ?? '';
     if (url.includes('github.com')) {
-      return `View project ${project.name} on GitHub`;
+      return `, ${project.name} on GitHub`;
     }
     if (url.includes('youtube.com') || url.includes('youtu.be')) {
-      return `Watch project ${project.name} on YouTube`;
+      return `, ${project.name} on YouTube`;
     }
-    return `View project ${project.name} in a new tab`;
+    return `, ${project.name} in a new tab`;
   }
 }

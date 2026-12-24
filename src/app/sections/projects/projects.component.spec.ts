@@ -127,7 +127,7 @@ describe('ProjectsComponent', () => {
     expect(headings[1].textContent).toContain('Task Management App');
   });
 
-  it('should compute platform-specific aria-label for project links', () => {
+  it('should render platform-specific sr-only context for project links without aria-label override', () => {
     const youtubeProject = {
       ...mockProfile.projects[0],
       id: 'proj-yt',
@@ -142,8 +142,13 @@ describe('ProjectsComponent', () => {
     fixture.detectChanges();
 
     const links = fixture.nativeElement.querySelectorAll('.project-links a');
-    expect(links[0].getAttribute('aria-label')).toBe('Watch project Retro Game on YouTube');
-    expect(links[1].getAttribute('aria-label')).toBe('View project E-commerce Platform on GitHub');
+    expect(links[0].getAttribute('aria-label')).toBeNull();
+    expect(links[0].textContent.trim()).toBe('View Project, Retro Game on YouTube');
+    expect(links[0].querySelector('.sr-only')?.textContent).toBe(', Retro Game on YouTube');
+
+    expect(links[1].getAttribute('aria-label')).toBeNull();
+    expect(links[1].textContent.trim()).toBe('View Project, E-commerce Platform on GitHub');
+    expect(links[1].querySelector('.sr-only')?.textContent).toBe(', E-commerce Platform on GitHub');
   });
 
   it('should display view project link when URL is available', () => {

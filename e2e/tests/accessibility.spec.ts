@@ -51,8 +51,8 @@ test.describe('Accessibility E2E Tests', () => {
     // Footer is visible in Classic Mode (in Cinema Mode, #the-end slide replaces it)
     const toggle = page.locator('.view-mode-toggle');
     if (await toggle.isVisible().catch(() => false)) {
-      const label = await toggle.getAttribute('aria-label');
-      if (label?.includes('classic')) {
+      const pressed = await toggle.getAttribute('aria-pressed');
+      if (pressed === 'true') {
         await toggle.click();
       }
     }

@@ -126,8 +126,8 @@ test.describe('Portfolio E2E Tests', () => {
     // Switch to Classic mode on desktop so .footer-section is rendered instead of #the-end slide
     const toggle = page.locator('.view-mode-toggle');
     if (await toggle.isVisible().catch(() => false)) {
-      const label = await toggle.getAttribute('aria-label');
-      if (label?.includes('classic')) {
+      const pressed = await toggle.getAttribute('aria-pressed');
+      if (pressed === 'true') {
         await toggle.click();
       }
     }

@@ -153,8 +153,8 @@ test.describe('Responsive Design E2E Tests', () => {
       // In desktop Cinema Mode, switch to Classic Mode to verify .footer-section
       if (viewport.name === 'desktop') {
         const toggle = page.locator('.view-mode-toggle');
-        const label = await toggle.getAttribute('aria-label');
-        if (label?.includes('classic')) {
+        const pressed = await toggle.getAttribute('aria-pressed');
+        if (pressed === 'true') {
           await toggle.click();
         }
       }

@@ -135,14 +135,9 @@
             </div>
             <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
             <p class="the-end-credits">Designed in the style of the Golden Age of Cinema</p>
-            <button
-              class="btn-rewind"
-              type="button"
-              (click)="rewindToStart()"
-              aria-label="Rewind to beginning of film"
-            >
+            <button class="btn-rewind" type="button" (click)="rewindToStart()">
               <span aria-hidden="true">↺</span>
-              <span>Rewind Reel</span>
+              <span>Rewind Reel<span class="sr-only"> to beginning of film</span></span>
             </button>
           </div>
         </section>

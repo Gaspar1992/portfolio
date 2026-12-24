@@ -113,6 +113,25 @@ describe('HeroComponent', () => {
     expect(buttons[1].textContent).toContain('Get In Touch');
   });
 
+  it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const expBtn = fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]');
+    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const contactBtn = fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]');
+
+    expect(expBtn.getAttribute('aria-label')).toBeNull();
+    expect(cvLink.getAttribute('aria-label')).toBeNull();
+    expect(contactBtn.getAttribute('aria-label')).toBeNull();
+
+    expect(cvLink.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('✦');
+    expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(Download PDF)');
+    expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toContain(
+      'Get The Reel (CV) (Download PDF)'
+    );
+  });
+
   it('should handle null profile gracefully', () => {
     profileService.profile.set(null);
     fixture.detectChanges();

@@ -185,4 +185,22 @@ describe('ContactComponent', () => {
     expect(copyBtn).toBeTruthy();
     expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
   });
+
+  it('should align LinkedIn and GitHub link accessible names with visible labels and decorative SVGs', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const linkedInLink = fixture.nativeElement.querySelector('[data-testid="contact-linkedin"]');
+    const githubLink = fixture.nativeElement.querySelector('[data-testid="contact-github"]');
+
+    expect(linkedInLink.getAttribute('aria-label')).toBeNull();
+    expect(linkedInLink.textContent.trim()).toBe('LinkedIn profile');
+    expect(linkedInLink.querySelector('.sr-only')?.textContent).toBe(' profile');
+    expect(linkedInLink.querySelector('.contact-icon svg[aria-hidden="true"]')).toBeTruthy();
+
+    expect(githubLink.getAttribute('aria-label')).toBeNull();
+    expect(githubLink.textContent.trim()).toBe('GitHub profile');
+    expect(githubLink.querySelector('.sr-only')?.textContent).toBe(' profile');
+    expect(githubLink.querySelector('.contact-icon svg[aria-hidden="true"]')).toBeTruthy();
+  });
 });

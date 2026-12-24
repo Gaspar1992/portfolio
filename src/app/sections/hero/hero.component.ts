@@ -60,9 +60,9 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             data-testid="hero-actions"
           >
             <button
+              type="button"
               (click)="navigateToSection('experience')"
               class="btn-deco"
-              aria-label="View my work experience"
               data-testid="hero-experience-link"
             >
               <span>View Experience</span>
@@ -71,15 +71,18 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               href="cv-gaspar-rodriguez.pdf"
               download
               class="btn-deco btn-gold"
-              aria-label="Download CV as PDF"
               data-testid="hero-cv-link"
             >
-              <span>✦ Get The Reel (CV)</span>
+              <span>
+                <span aria-hidden="true">✦ </span>Get The Reel (CV)<span class="sr-only">
+                  (Download PDF)</span
+                >
+              </span>
             </a>
             <button
+              type="button"
               (click)="navigateToSection('contact')"
               class="btn-deco btn-dark"
-              aria-label="Get in touch with me"
               data-testid="hero-contact-link"
             >
               <span>Get In Touch</span>
@@ -266,7 +269,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         min-height: 48px;
         min-width: 200px;
 
-        span {
+        span:not(.sr-only) {
           position: relative;
           z-index: 2;
         }

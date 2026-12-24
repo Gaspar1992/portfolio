@@ -89,4 +89,17 @@ describe('App', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
   });
+
+  it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const rewindBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('.btn-rewind');
+    expect(rewindBtn).toBeTruthy();
+    expect(rewindBtn?.getAttribute('aria-label')).toBeNull();
+    expect(rewindBtn?.querySelector('.sr-only')?.textContent).toBe(' to beginning of film');
+    expect(rewindBtn?.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+      'Rewind Reel to beginning of film'
+    );
+  });
 });

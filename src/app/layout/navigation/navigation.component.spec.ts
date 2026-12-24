@@ -81,4 +81,47 @@ describe('NavigationComponent', () => {
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
+
+  it('should expose stable accessible text and aria-pressed state on .noir-toggle', () => {
+    const noirToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.noir-toggle');
+    expect(noirToggle).toBeTruthy();
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+
+    const label: HTMLElement | null = noirToggle.querySelector('.view-mode-label');
+    expect(label?.textContent?.trim()).toBe('Noir theme');
+    expect(noirToggle.querySelector('.sr-only')?.textContent).toBe(' theme');
+
+    const initialPressed = noirToggle.getAttribute('aria-pressed');
+    expect(initialPressed).toBe(String(component.isNoir()));
+
+    noirToggle.click();
+    fixture.detectChanges();
+
+    expect(noirToggle.getAttribute('aria-pressed')).toBe(
+      initialPressed === 'true' ? 'false' : 'true'
+    );
+    expect(label?.textContent?.trim()).toBe('Noir theme');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('should expose stable Cinema Mode label and aria-pressed state on .view-mode-toggle', () => {
+    const viewToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.view-mode-toggle');
+    expect(viewToggle).toBeTruthy();
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+
+    const label: HTMLElement | null = viewToggle.querySelector('.view-mode-label');
+    expect(label?.textContent?.trim()).toBe('Cinema Mode');
+
+    const initialPressed = viewToggle.getAttribute('aria-pressed');
+    expect(initialPressed).toBe(String(component.isCinemaMode()));
+
+    viewToggle.click();
+    fixture.detectChanges();
+
+    expect(viewToggle.getAttribute('aria-pressed')).toBe(
+      initialPressed === 'true' ? 'false' : 'true'
+    );
+    expect(label?.textContent?.trim()).toBe('Cinema Mode');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+  });
 });
