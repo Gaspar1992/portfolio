@@ -42,11 +42,12 @@
   pointer-events: none;
   z-index: var(--z-grain);
   opacity: 0.1;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-image: url("./film-grain.png");
+  background-repeat: repeat;
+  background-size: 128px 128px;
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: grain 0.45s steps(8) infinite;
-    will-change: transform;
+    animation: grain 1.5s steps(4) infinite;
   }
 
   @media (max-width: 1023px) {
