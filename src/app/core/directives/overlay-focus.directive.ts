@@ -26,6 +26,7 @@ export class OverlayFocusDirective {
   readonly overlayTrigger = input<HTMLElement | null>(null);
   readonly overlayInitialFocus = input<HTMLElement | string | null>(null);
   readonly overlayRestoreFocusOnClose = input<boolean>(true);
+  readonly overlayTrapFocus = input<boolean>(false);
   readonly overlayEscape = output<void>();
 
   private readonly isOpen = computed(() => {
@@ -72,11 +73,13 @@ export class OverlayFocusDirective {
     }
 
     const host = this.hostRef.nativeElement;
-    if (host.tagName !== 'DIALOG') {
+    if (host.tagName !== 'DIALOG' && !this.overlayTrapFocus()) {
       return;
     }
 
-    const focusables = Array.from(host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    const focusables = Array.from(host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (element) => this.isElementVisibleForFocus(element, host)
+    );
     if (focusables.length === 0) {
       return;
     }
@@ -92,6 +95,33 @@ export class OverlayFocusDirective {
       event.preventDefault();
       first.focus();
     }
+  }
+
+  private isElementVisibleForFocus(element: HTMLElement, host: HTMLElement): boolean {
+    let current: HTMLElement | null = element;
+    while (current) {
+      if (
+        current.hasAttribute('hidden') ||
+        current.hasAttribute('inert') ||
+        current.getAttribute('aria-hidden') === 'true'
+      ) {
+        return false;
+      }
+
+      if (typeof getComputedStyle === 'function') {
+        const style = getComputedStyle(current);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return false;
+        }
+      }
+
+      if (current === host) {
+        break;
+      }
+      current = current.parentElement;
+    }
+
+    return true;
   }
 
   private focusInitialTarget(): void {

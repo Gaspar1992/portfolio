@@ -1,3 +1,8 @@
+/* Mobile drawer backdrop scrim - shown at <= 640px when menu is open */
+.mobile-nav-scrim {
+  display: none;
+}
+
 /* Navegación principal */
 .main-nav {
   position: fixed;
@@ -160,23 +165,39 @@
 }
 
 @media (max-width: 640px) {
+  .mobile-nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    border: 0;
+    padding: 0;
+    background: rgba(30, 23, 16, 0.45);
+    cursor: pointer;
+  }
+
   .main-nav {
     gap: 0.45rem;
-    padding: 0.6rem 0.75rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .mobile-menu-toggle {
     display: flex;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     flex-shrink: 0;
   }
 
   .mobile-reel-indicator {
     flex: 0 1 auto;
-    padding: 0.32rem 0.55rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 0.65rem;
     font-size: 0.62rem;
     letter-spacing: 0.1em;
+    overflow: hidden;
   }
 
   .nav-list {
@@ -201,7 +222,10 @@
   }
 
   .nav-link {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
     text-align: center;
     width: 100%;
     padding: 0.75rem 1rem;
@@ -277,6 +301,18 @@
   &.cinema-active {
     background: rgba(154, 123, 45, 0.18);
     color: var(--color-gold-text);
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .mobile-reel-indicator,
+  .noir-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .noir-toggle {
+    padding: 0.5rem 0.85rem;
   }
 }
 

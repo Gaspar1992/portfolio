@@ -69,6 +69,7 @@ export class KeyboardNavigationService {
   currentSectionIndex = signal(0);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
+  isMobileMenuOpen = signal(false);
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
 
   constructor() {
@@ -287,6 +288,10 @@ export class KeyboardNavigationService {
       }
 
       if (this.isEditableTarget(event.target)) {
+        return;
+      }
+
+      if (this.isMobileMenuOpen()) {
         return;
       }
 
