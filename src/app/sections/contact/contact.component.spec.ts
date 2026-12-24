@@ -117,38 +117,12 @@ describe('ContactComponent', () => {
     expect(section.getAttribute('id')).toBe('contact');
   });
 
-  it('should display footer with full name in uppercase', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerName = fixture.nativeElement.querySelector('.footer-name');
-    expect(footerName.textContent).toContain('JOHN DOE');
-  });
-
-  it('should display location in footer', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerYear = fixture.nativeElement.querySelector('.footer-year');
-    expect(footerYear.textContent).toContain('Madrid');
-    expect(footerYear.textContent).toContain('Spain');
-  });
-
-  it('should display THE END in footer', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerFilm = fixture.nativeElement.querySelector('.footer-film');
-    expect(footerFilm.textContent).toContain('THE END');
-  });
-
-  it('should render semantic footer element without nested contentinfo role', () => {
+  it('should not render a footer element inside contact section', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('footer');
-    expect(footer).toBeTruthy();
-    expect(footer.getAttribute('role')).toBeNull();
+    expect(footer).toBeNull();
   });
 
   it('should use native ul and li elements for contact methods', () => {
@@ -168,13 +142,6 @@ describe('ContactComponent', () => {
 
     const contactSection = fixture.nativeElement.querySelector('[data-testid="contact-section"]');
     expect(contactSection).toBeTruthy();
-
-    const footer = fixture.nativeElement.querySelector('[data-testid="footer"]');
-    expect(footer).toBeTruthy();
-
-    const footerEnd = fixture.nativeElement.querySelector('[data-testid="footer-end"]');
-    expect(footerEnd).toBeTruthy();
-    expect(footerEnd.textContent).toContain('THE END');
   });
 
   it('should render copy email button when email is available', () => {

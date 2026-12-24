@@ -264,5 +264,15 @@ describe('SkillsComponent', () => {
       );
       expect(subtitles).toContain('LEADING ROLES');
     });
+
+    it('should not override h3 headings or li skill items with aria-label', () => {
+      profileService.profile.set(profileWithExperience);
+      fixture.detectChanges();
+
+      const headingsWithAriaLabel = fixture.nativeElement.querySelectorAll('h3[aria-label]');
+      const itemsWithAriaLabel = fixture.nativeElement.querySelectorAll('li[aria-label]');
+      expect(headingsWithAriaLabel.length).toBe(0);
+      expect(itemsWithAriaLabel.length).toBe(0);
+    });
   });
 });

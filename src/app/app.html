@@ -151,6 +151,11 @@
     </div>
   </main>
 
+  @if (profile()) {
+  <!-- Top-level footer landmark -->
+  <app-footer></app-footer>
+  }
+
   <!-- Section indicator for keyboard navigation -->
   <app-section-indicator></app-section-indicator>
 

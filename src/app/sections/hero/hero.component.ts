@@ -41,11 +41,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             {{ profile()?.headline }}
           </p>
 
-          <div
-            class="hero-location"
-            aria-label="Location"
-            data-testid="hero-location"
-          >
+          <div class="hero-location" data-testid="hero-location">
             <span class="location-icon" aria-hidden="true">◆</span>
             <span
               >{{ profile()?.location?.city }},
@@ -53,12 +49,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             >
           </div>
 
-          <div
-            class="hero-actions mt-4"
-            role="navigation"
-            aria-label="Main actions"
-            data-testid="hero-actions"
-          >
+          <div class="hero-actions mt-4" data-testid="hero-actions">
             <button
               (click)="navigateToSection('experience')"
               class="btn-deco"

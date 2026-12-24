@@ -135,4 +135,20 @@ describe('EducationComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('education');
   });
+
+  it('should render semantic ul > li > article without role="listitem" or prohibited aria-label', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const list = fixture.nativeElement.querySelector('ul[data-testid="education-grid"]');
+    expect(list).toBeTruthy();
+
+    const articles = list.querySelectorAll(':scope > li > article[data-testid="education-card"]');
+    expect(articles.length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
+
+    const grade = fixture.nativeElement.querySelector('.diploma-grade');
+    expect(grade.getAttribute('aria-label')).toBeNull();
+    expect(grade.querySelector('.sr-only')?.textContent).toBe('Grade: ');
+  });
 });

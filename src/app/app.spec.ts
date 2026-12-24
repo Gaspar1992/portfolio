@@ -89,4 +89,17 @@ describe('App', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
   });
+
+  it('should render footer as a top-level landmark outside main inside .film-container', () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const container = fixture.nativeElement.querySelector('.film-container');
+    const main = container.querySelector('main');
+    const footer = container.querySelector('footer[data-testid="footer"]');
+
+    expect(footer).toBeTruthy();
+    expect(main.contains(footer)).toBe(false);
+    expect(container.querySelector(':scope > app-footer')).toBeTruthy();
+  });
 });

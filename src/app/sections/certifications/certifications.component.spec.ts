@@ -183,5 +183,15 @@ describe('CertificationsComponent', () => {
     expect(archive).toBeTruthy();
     expect(archive.querySelector('summary').textContent).toContain('2 Additional Credentials');
     expect(archivedItems.length).toBe(2);
+
+    const featuredList = fixture.nativeElement.querySelector(
+      'ul[data-testid="certifications-list"]'
+    );
+    const archivedList = archive.querySelector('ul.certs-list-archive');
+    expect(featuredList).toBeTruthy();
+    expect(archivedList).toBeTruthy();
+    expect(featuredList.querySelectorAll(':scope > li > article').length).toBe(4);
+    expect(archivedList.querySelectorAll(':scope > li > article').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
   });
 });

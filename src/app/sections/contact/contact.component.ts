@@ -1,9 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { ProfileService, UpperCasePipe } from '@core';
+import { Component, inject, signal } from '@angular/core';
+import { ProfileService } from '@core';
 
 @Component({
   selector: 'app-contact',
-  imports: [UpperCasePipe],
+  imports: [],
   template: `
     <section
       class="section-transition contact-section"
@@ -96,39 +96,6 @@ import { ProfileService, UpperCasePipe } from '@core';
         </div>
       </div>
     </section>
-
-    <footer class="footer-section" data-testid="footer">
-      <div class="container">
-        <div class="footer-content">
-          <div class="footer-brand">
-            <span class="footer-name">{{
-              profile()?.fullName | uppercase
-            }}</span>
-            <span class="footer-tagline">{{ profile()?.headline }}</span>
-          </div>
-
-          <div class="footer-year" aria-label="Footer information">
-            <span>Est. {{ careerStartYear() }}</span>
-            <span class="footer-divider" aria-hidden="true">|</span>
-            <span
-              >{{ profile()?.location?.city }},
-              {{ profile()?.location?.country }}</span
-            >
-          </div>
-        </div>
-
-        <div class="footer-credits">
-          <p>Designed in the style of the Golden Age of Cinema</p>
-          <p
-            class="footer-film"
-            aria-label="End of portfolio"
-            data-testid="footer-end"
-          >
-            THE END
-          </p>
-        </div>
-      </div>
-    </footer>
   `,
   styles: [
     `
@@ -210,66 +177,6 @@ import { ProfileService, UpperCasePipe } from '@core';
         flex-shrink: 0;
       }
 
-      .footer-section {
-        padding-block: 4rem;
-        padding-inline: 2rem;
-        border-block-start: 1px solid var(--color-cream-dark);
-        margin-block-start: 4rem;
-      }
-
-      .footer-content {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-        margin-block-end: 2.5rem;
-      }
-
-      .footer-brand {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .footer-name {
-        font-family: var(--font-display);
-        font-size: 1rem;
-        letter-spacing: 0.2em;
-        color: var(--color-text);
-      }
-
-      .footer-tagline {
-        font-family: var(--font-body);
-        font-size: 0.9rem;
-        font-style: italic;
-        color: var(--color-bronze);
-      }
-
-      .footer-year {
-        font-family: var(--font-display);
-        font-size: 0.8rem;
-        letter-spacing: 0.15em;
-        color: var(--color-bronze);
-      }
-
-      .footer-credits {
-        text-align: center;
-        padding-block-start: 2rem;
-        border-block-start: 1px solid var(--color-cream-dark);
-        color: var(--color-text-muted);
-        font-style: italic;
-        font-size: 0.9rem;
-      }
-
-      .footer-film {
-        font-family: var(--font-display);
-        font-style: normal;
-        letter-spacing: 0.3em;
-        color: var(--color-gold-text);
-        margin-block-start: 0.75rem;
-        font-weight: 600;
-      }
-
       @container section-container (max-width: 720px) {
         .contact-link {
           flex-direction: column;
@@ -298,20 +205,4 @@ export class ContactComponent {
       }
     }
   }
-
-  careerStartYear = computed(() => {
-    const profileData = this.profile();
-    if (!profileData?.experience || profileData.experience.length === 0) {
-      return '2017'; // fallback to original hardcoded value
-    }
-
-    // Find the earliest start date from all experiences
-    const earliestYear = Math.min(
-      ...profileData.experience
-        .map((exp) => new Date(exp.startDate).getFullYear())
-        .filter((year) => Number.isNaN(year) === false)
-    );
-
-    return earliestYear.toString();
-  });
 }

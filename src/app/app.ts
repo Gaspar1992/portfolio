@@ -8,6 +8,7 @@ import {
   ViewModeService,
 } from '@core';
 import {
+  FooterComponent,
   KeyboardShortcutsComponent,
   NavigationComponent,
   SectionIndicatorComponent,
@@ -32,6 +33,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
     ProjectsComponent,
     CertificationsComponent,
     ContactComponent,
+    FooterComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
     NavigationComponent,

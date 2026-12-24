@@ -101,6 +101,13 @@ describe('HeroComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('aria-label')).toBe('Main presentation');
     expect(section.getAttribute('role')).toBeNull();
+
+    const location = fixture.nativeElement.querySelector('.hero-location');
+    expect(location.getAttribute('aria-label')).toBeNull();
+
+    const actions = fixture.nativeElement.querySelector('.hero-actions');
+    expect(actions.getAttribute('role')).toBeNull();
+    expect(actions.getAttribute('aria-label')).toBeNull();
   });
 
   it('should render experience and contact action buttons', () => {
