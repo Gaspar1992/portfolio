@@ -366,6 +366,7 @@
       },
       "preview": {
         "src": "images/projects/angular-nx-platform-architecture.svg",
+        "srcNoir": "images/projects/angular-nx-platform-architecture-noir.svg",
         "alt": "Angular and Nx Platform Architecture Diagram showing Host Applications, Nx Domain and Feature Libraries, and Shared UI and Core Design System",
         "width": 480,
         "height": 540
@@ -392,6 +393,7 @@
       },
       "preview": {
         "src": "images/projects/ai-systems-mcps-architecture.svg",
+        "srcNoir": "images/projects/ai-systems-mcps-architecture-noir.svg",
         "alt": "AI Systems and MCPs Architecture Diagram showing Custom Engineering Skills, Model Context Protocol Servers, and Specialized Verification Subagents",
         "width": 480,
         "height": 540

@@ -95,6 +95,38 @@ describe('sync-static-metadata', () => {
     expect(check.errors).toEqual([]);
   });
 
+  it('omits non-HTTP(S) URLs from Person.sameAs in buildExpectedMetadata', () => {
+    const poisonedSynced = {
+      ...structuredClone(syncedProfile),
+      linkedInUrl: 'javascript:alert(1)',
+    };
+    const poisonedEditorial = {
+      ...structuredClone(editorialProfile),
+      contactInfo: {
+        ...editorialProfile.contactInfo,
+        github: 'data:text/plain,inert-marker',
+      },
+    };
+
+    const expected = buildExpectedMetadata(poisonedSynced, poisonedEditorial, photoManifest);
+    expect(expected.sameAs).toEqual([]);
+
+    const mixedSynced = {
+      ...structuredClone(syncedProfile),
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+    };
+    const mixedEditorial = {
+      ...structuredClone(editorialProfile),
+      contactInfo: {
+        ...editorialProfile.contactInfo,
+        github: 'file:///etc/passwd',
+      },
+    };
+
+    const mixedExpected = buildExpectedMetadata(mixedSynced, mixedEditorial, photoManifest);
+    expect(mixedExpected.sameAs).toEqual(['https://linkedin.com/in/grodriguez1992']);
+  });
+
   it('Unicode-escapes unsafe HTML and line-separator characters inside JSON-LD while passing verification', () => {
     const mutatedSynced = structuredClone(syncedProfile);
     mutatedSynced.fullName = 'Gaspar </script><!-- INERT_JSONLD_BREAKOUT --> &\u2028line\u2029end';

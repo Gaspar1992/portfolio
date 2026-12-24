@@ -1,0 +1,89 @@
+// ==============================================================================
+// PRINT STYLES — Multi-page output for Classic and Cinema modes
+// ==============================================================================
+
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+
+  :root,
+  [data-theme="noir"] {
+    color-scheme: light !important;
+    --surface-page: #ffffff;
+    --surface-card: #ffffff;
+    --ink-primary: #111111;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .film-container,
+  .snap-container,
+  .film-container.snap-container,
+  .cinema-stage-wrapper,
+  .cinema-screen-frame,
+  .cinema-screen-viewport {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    perspective: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .cinema-screen-frame::before,
+  .cinema-screen-frame::after,
+  .film-grain,
+  .film-atmosphere,
+  .cinema-stage-environment,
+  .cinema-beam,
+  .cinema-screen-header,
+  .cinema-screen-vignette,
+  .cinema-the-end-slide,
+  .skip-link,
+  app-navigation,
+  app-section-indicator,
+  app-keyboard-shortcuts,
+  .diagram-lightbox,
+  .inspect-diagram-chip {
+    display: none !important;
+  }
+
+  .section-transition {
+    padding: 1.25rem 0 !important;
+  }
+
+  .reel-frame,
+  .diploma,
+  .project-card,
+  .cert-item,
+  .archive-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}

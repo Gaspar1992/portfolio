@@ -7,20 +7,25 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 jobs:
-  sync-profile:
-    name: Sync profile.synced.json via Apify
+  sync-and-verify:
+    name: Sync and Verify LinkedIn Profile
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      verify_outcome: ${{ steps.verify_status.outputs.outcome }}
     env:
       SYNC_REPORT_PATH: /tmp/linkedin-sync-report.json
       PROFILE_MAX_AGE_DAYS: ${{ vars.PROFILE_MAX_AGE_DAYS || '45' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -77,6 +82,7 @@ jobs:
         run: node scripts/generate-favicon.mjs
 
       - name: Regenerate CV PDF
+        id: cv
         if: steps.diff.outputs.changed == 'true'
         run: |
           pnpm run cv
@@ -109,12 +115,81 @@ jobs:
           retention-days: 14
 
       - name: Build production bundle
+        id: build
         if: steps.diff.outputs.changed == 'true'
         run: pnpm run build:prod
 
+      - name: Upload synced profile and CV artifacts
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linkedin-sync-outputs
+          path: |
+            src/assets/data/profile.synced.json
+            public/cv-gaspar-rodriguez.pdf
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Record verification outcome
+        id: verify_status
+        if: always()
+        env:
+          CHANGED: ${{ steps.diff.outputs.changed }}
+          JOB_STATUS: ${{ job.status }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          if [ "$CHANGED" = "true" ] && [ "$JOB_STATUS" = "failure" ]; then
+            echo "outcome=failure" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=${VERIFY_OUTCOME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload sync report artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linkedin-sync-report
+          path: /tmp/linkedin-sync-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish-pr:
+    name: Publish LinkedIn Sync Pull Request
+    needs: [sync-and-verify]
+    if: needs.sync-and-verify.result == 'success' && needs.sync-and-verify.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pr_opened: ${{ steps.pr.outputs.opened }}
+      pr_number: ${{ steps.pr.outputs.number }}
+    env:
+      SYNC_REPORT_PATH: /tmp/linkedin-sync-report.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download synced profile and CV artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linkedin-sync-outputs
+          path: /tmp/linkedin-sync-outputs
+
+      - name: Download sync report artifact
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linkedin-sync-report
+          path: /tmp
+
+      - name: Copy verified sync artifacts into workspace
+        run: |
+          cp /tmp/linkedin-sync-outputs/src/assets/data/profile.synced.json src/assets/data/profile.synced.json
+          cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez.pdf public/cv-gaspar-rodriguez.pdf
+
       - name: Push branch and open or update Pull Request
         id: pr
-        if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -125,7 +200,7 @@ jobs:
           git commit -m "chore(profile): sync LinkedIn profile and regenerate CV PDF"
           git push --force-with-lease origin chore/sync-linkedin-profile
 
-          CHANGED_FIELDS=$(node -e "const r = JSON.parse(require('node:fs').readFileSync(process.env.SYNC_REPORT_PATH, 'utf8')); console.log((r.changedFields || []).join(', ') || 'profile metadata');")
+          CHANGED_FIELDS=$(node -e "const fs = require('node:fs'); const p = process.env.SYNC_REPORT_PATH; const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {}; console.log((r.changedFields || []).join(', ') || 'profile metadata');")
           PR_BODY=$(cat <<EOF
           Automated LinkedIn profile sync via Apify.
 
@@ -163,12 +238,41 @@ jobs:
           echo "opened=true" >> "$GITHUB_OUTPUT"
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
 
+  manage-alert:
+    name: Manage Sync Alert Issue and Summary
+    needs: [sync-and-verify, publish-pr]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      SYNC_REPORT_PATH: /tmp/linkedin-sync-report.json
+      PROFILE_PATH: src/assets/data/profile.synced.json
+      PROFILE_MAX_AGE_DAYS: ${{ vars.PROFILE_MAX_AGE_DAYS || '45' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Download sync report artifact
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linkedin-sync-report
+          path: /tmp
+
       - name: Manage sync alert issue and publish status summary
-        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
-          PR_OUTCOME: ${{ steps.pr.outcome }}
-          PR_OPENED: ${{ steps.pr.outputs.opened }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          VERIFY_OUTCOME: ${{ needs.sync-and-verify.outputs.verify_outcome }}
+          PR_OUTCOME: ${{ needs.publish-pr.result }}
+          PR_OPENED: ${{ needs.publish-pr.outputs.pr_opened }}
+          PR_NUMBER: ${{ needs.publish-pr.outputs.pr_number }}
         run: node scripts/sync-linkedin-workflow-helper.mjs
