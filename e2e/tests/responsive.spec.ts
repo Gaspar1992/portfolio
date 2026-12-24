@@ -69,7 +69,7 @@ test.describe('Responsive Design E2E Tests', () => {
     await expect(heroSection).toBeVisible();
 
     // Navigation should be visible
-    const mainNav = page.locator('.main-nav, nav');
+    const mainNav = page.locator('nav[aria-label="Main navigation"]');
     await expect(mainNav).toBeVisible();
 
     // Switch to Classic mode to verify full-width desktop container
