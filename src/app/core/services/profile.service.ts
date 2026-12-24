@@ -9,8 +9,10 @@ import profileData from '../../../assets/data/profile.json';
 export interface ProfileMeta {
   source: string;
   syncedAt: string;
+  lastVerifiedAt?: string;
   profileId: string;
   note?: string;
+  endorsementsCalculatedAt?: string;
 }
 
 export interface ProfileLocation {
