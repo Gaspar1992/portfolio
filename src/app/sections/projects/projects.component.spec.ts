@@ -420,6 +420,7 @@ describe('ProjectsComponent', () => {
     viewModeService.theme.set('noir');
     fixture.detectChanges();
     expect(img.getAttribute('src')).toBe('images/projects/angular-helpers-architecture-noir.svg');
+    expect(img.classList.contains('diagram-auto-noir')).toBe(false);
 
     viewModeService.theme.set('sepia');
     fixture.detectChanges();
@@ -451,5 +452,6 @@ describe('ProjectsComponent', () => {
     ) as HTMLImageElement;
     expect(img).toBeTruthy();
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
+    expect(img.classList.contains('diagram-auto-noir')).toBe(true);
   });
 });

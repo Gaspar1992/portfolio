@@ -9,13 +9,19 @@ import {
   nullable,
   number,
   optional,
+  refine,
   strictObject,
   string,
 } from 'zod/mini';
+import { isSafeHttpUrl, isSafeImageUrlOrAssetPath } from '../utils/url-validation.mjs';
 
 const nonEmptyString = string().check(minLength(1));
 const isoDateSchema = iso.date();
 const isoDateTimeSchema = iso.datetime();
+const safeHttpUrlSchema = string().check(refine(isSafeHttpUrl, 'Must be a valid http(s) URL'));
+const safeAssetOrHttpUrlSchema = string().check(
+  refine(isSafeImageUrlOrAssetPath, 'Must be a valid http(s) URL or safe relative asset path')
+);
 
 export const profileMetaSchema = strictObject({
   source: nonEmptyString,
@@ -36,7 +42,7 @@ export const profileExperienceSchema = strictObject({
   id: nonEmptyString,
   title: string(),
   company: nullable(string()),
-  companyLogoUrl: nullable(string()),
+  companyLogoUrl: nullable(safeHttpUrlSchema),
   location: nullable(string()),
   employmentType: nullable(string()),
   startDate: nullable(isoDateSchema),
@@ -73,7 +79,7 @@ export const profileCertificationSchema = strictObject({
   issuingOrganization: string(),
   issueDate: nullable(isoDateSchema),
   expirationDate: nullable(isoDateSchema),
-  credentialUrl: nullable(string()),
+  credentialUrl: nullable(safeHttpUrlSchema),
 });
 
 export const profileProjectNarrativeSchema = strictObject({
@@ -83,8 +89,8 @@ export const profileProjectNarrativeSchema = strictObject({
 });
 
 export const profileProjectPreviewSchema = strictObject({
-  src: nonEmptyString,
-  srcNoir: optional(nonEmptyString),
+  src: safeAssetOrHttpUrlSchema,
+  srcNoir: optional(safeAssetOrHttpUrlSchema),
   alt: nonEmptyString,
   width: number().check(int(), nonnegative()),
   height: number().check(int(), nonnegative()),
@@ -94,12 +100,12 @@ export const profileProjectSchema = strictObject({
   id: nonEmptyString,
   name: string(),
   description: nullable(string()),
-  url: nullable(string()),
+  url: nullable(safeHttpUrlSchema),
   technologies: array(string()),
   startDate: nullable(isoDateSchema),
   endDate: nullable(isoDateSchema),
   associatedWith: optional(nullable(string())),
-  images: optional(array(string())),
+  images: optional(array(safeHttpUrlSchema)),
   featured: optional(boolean()),
   badge: optional(nullable(string())),
   category: optional(nullable(string())),
@@ -115,9 +121,9 @@ export const profileLanguageSchema = strictObject({
 
 export const profileContactInfoSchema = strictObject({
   email: nullable(string()),
-  website: nullable(string()),
-  github: nullable(string()),
-  twitter: nullable(string()),
+  website: nullable(safeHttpUrlSchema),
+  github: nullable(safeHttpUrlSchema),
+  twitter: nullable(safeHttpUrlSchema),
 });
 
 export const profileHonorSchema = strictObject({
@@ -135,9 +141,9 @@ export const linkedInProfileSchema = strictObject({
   locationDisplay: optional(nullable(string())),
   featuredSkills: optional(array(string())),
   email: nullable(string()),
-  linkedInUrl: nullable(string()),
+  linkedInUrl: nullable(safeHttpUrlSchema),
   vanityName: nullable(string()),
-  profilePictureUrl: nullable(string()),
+  profilePictureUrl: nullable(safeAssetOrHttpUrlSchema),
   location: profileLocationSchema,
   summary: nullable(string()),
   industry: nullable(string()),
