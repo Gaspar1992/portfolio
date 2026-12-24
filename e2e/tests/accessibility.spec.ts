@@ -174,4 +174,137 @@ test.describe('Accessibility E2E Tests', () => {
     expect(outline).not.toMatch(/^0px\s+none/);
     expect(outline).not.toBe('none');
   });
+
+  test('should expose operable effects-toggle with aria-pressed across modes and viewports', async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 375, height: 667 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.waitForSelector('app-hero');
+
+      const effectsToggle = page.locator('.effects-toggle');
+      await expect(effectsToggle).toBeVisible();
+      await expect(effectsToggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(effectsToggle).toHaveAttribute('aria-label', 'Pause ambient effects');
+
+      await effectsToggle.focus();
+      await expect(effectsToggle).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(effectsToggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(effectsToggle).toHaveAttribute('aria-label', 'Pause ambient effects');
+      await expect(page.locator('.film-container')).toHaveAttribute('data-effects-paused', 'true');
+
+      const recPlayState = await page
+        .locator('.recording-symbol')
+        .evaluate((el) => getComputedStyle(el).animationPlayState);
+      expect(recPlayState).toBe('paused');
+    }
+  });
+
+  test('should pause all infinite ambient animations and persist across mode switches and reloads', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.waitForSelector('app-hero');
+
+    const effectsToggle = page.locator('.effects-toggle');
+    await expect(effectsToggle).toBeVisible();
+    await expect(effectsToggle).toHaveAttribute('aria-pressed', 'false');
+
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-effects-paused', 'true');
+
+    // Verify all Cinema Mode infinite ambient animations are paused
+    const states = await page.evaluate(() => {
+      const getPlayState = (selector: string, pseudo?: string) => {
+        const el = document.querySelector(selector);
+        return el ? getComputedStyle(el, pseudo).animationPlayState : null;
+      };
+      return {
+        filmGrain: getPlayState('.film-grain'),
+        cinemaBeam: getPlayState('.cinema-beam'),
+        cinemaBeamDust: getPlayState('.cinema-beam-dust', '::before'),
+        screenIndicator: getPlayState('.cinema-screen-header .screen-indicator', '::before'),
+        recordingSymbol: getPlayState('.recording-symbol'),
+      };
+    });
+
+    expect(states.filmGrain).toBe('paused');
+    expect(states.cinemaBeam).toBe('paused');
+    expect(states.cinemaBeamDust).toBe('paused');
+    expect(states.screenIndicator).toBe('paused');
+    expect(states.recordingSymbol).toBe('paused');
+
+    // Hover a skill marquee and verify marqueeBlink is also paused
+    const skillMarquee = page.locator('.skill-marquee').first();
+    await skillMarquee.scrollIntoViewIfNeeded();
+    await skillMarquee.hover();
+    const marqueePlayState = await skillMarquee.evaluate(
+      (el) => getComputedStyle(el, '::before').animationPlayState
+    );
+    expect(marqueePlayState).toBe('paused');
+
+    // Switch to Classic Mode and verify .effects-toggle stays visible and paused
+    const modeToggle = page.locator('.view-mode-toggle');
+    await modeToggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await expect(effectsToggle).toBeVisible();
+    await expect(effectsToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-effects-paused', 'true');
+
+    const classicRecState = await page
+      .locator('.recording-symbol')
+      .evaluate((el) => getComputedStyle(el).animationPlayState);
+    expect(classicRecState).toBe('paused');
+
+    // Reload page and verify paused preference persists
+    await page.reload();
+    await page.waitForSelector('app-hero');
+    await expect(page.locator('.effects-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-effects-paused', 'true');
+  });
+
+  test('should respect prefers-reduced-motion for marqueeBlink and scroll containers', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    const scrollBehaviors = await page.evaluate(() => {
+      const html = getComputedStyle(document.documentElement).scrollBehavior;
+      const snap = document.querySelector('.snap-container');
+      const viewport = document.querySelector('.cinema-screen-viewport');
+      return {
+        html,
+        snap: snap ? getComputedStyle(snap).scrollBehavior : null,
+        viewport: viewport ? getComputedStyle(viewport).scrollBehavior : null,
+      };
+    });
+
+    expect(scrollBehaviors.html).toBe('auto');
+    expect(scrollBehaviors.snap).toBe('auto');
+    expect(scrollBehaviors.viewport).toBe('auto');
+
+    const skillMarquee = page.locator('.skill-marquee').first();
+    await skillMarquee.scrollIntoViewIfNeeded();
+    await skillMarquee.hover();
+    const marqueeAnimName = await skillMarquee.evaluate(
+      (el) => getComputedStyle(el, '::before').animationName
+    );
+    expect(marqueeAnimName).toBe('none');
+  });
 });

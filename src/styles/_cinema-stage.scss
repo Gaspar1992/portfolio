@@ -596,6 +596,7 @@
 
     @media (prefers-reduced-motion: no-preference) {
       animation: beam-breath 7s ease-in-out infinite alternate;
+      animation-play-state: var(--ambient-play-state, running);
     }
 
     .cinema-beam-face {
@@ -688,6 +689,7 @@
 
         @media (prefers-reduced-motion: no-preference) {
           animation: beam-dust-drift 40s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
           will-change: transform;
         }
       }
@@ -727,6 +729,7 @@
 
         @media (prefers-reduced-motion: no-preference) {
           animation: pulse-dot 2s infinite ease-in-out;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
     }
@@ -745,7 +748,9 @@
     overflow-y: scroll;
     overflow-x: hidden;
     scroll-snap-type: y proximity;
-    scroll-behavior: smooth;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
     scroll-padding-top: 0;
     position: relative;
     background: var(--color-cream);
@@ -1232,17 +1237,6 @@
   }
   100% {
     transform: translate3d(-340px, 180px, 0);
-  }
-}
-
-// Pausar efectos ambientales persistentes (WCAG 2.2.2)
-[data-effects-paused="true"].film-container {
-  .film-grain,
-  .cinema-beam,
-  .cinema-beam-dust::before,
-  .cinema-screen-header .screen-indicator::before,
-  .recording-symbol {
-    animation-play-state: paused;
   }
 }
 

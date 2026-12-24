@@ -247,6 +247,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 
         @media (prefers-reduced-motion: no-preference) {
           animation: recBlink 1.5s ease-in-out infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
 

@@ -81,4 +81,37 @@ describe('NavigationComponent', () => {
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
+
+  it('should render effects-toggle in both Cinema and Classic modes with stable label and aria-pressed', () => {
+    const effectsButton = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+    expect(effectsButton).toBeTruthy();
+    expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
+    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(component.effectsPaused()));
+
+    const initialPaused = component.effectsPaused();
+    effectsButton?.click();
+    fixture.detectChanges();
+
+    expect(component.effectsPaused()).toBe(!initialPaused);
+    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
+    expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
+
+    // Switch view mode and verify .effects-toggle remains rendered with preserved state
+    component.toggleViewMode();
+    fixture.detectChanges();
+
+    const buttonAfterModeSwitch = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+    expect(buttonAfterModeSwitch).toBeTruthy();
+    expect(buttonAfterModeSwitch?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
+    expect(buttonAfterModeSwitch?.getAttribute('aria-label')).toBe('Pause ambient effects');
+
+    // Restore state for isolation
+    if (component.effectsPaused() !== initialPaused) {
+      component.toggleEffects();
+    }
+  });
 });

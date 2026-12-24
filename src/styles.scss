@@ -259,7 +259,10 @@
       background: var(--color-white-pure, #ffffff);
 
       &::before {
-        animation: marqueeBlink 1s infinite;
+        @media (prefers-reduced-motion: no-preference) {
+          animation: marqueeBlink 1s infinite;
+          animation-play-state: var(--ambient-play-state, running);
+        }
       }
     }
 
