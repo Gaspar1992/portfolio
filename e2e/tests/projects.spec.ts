@@ -85,11 +85,12 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
   test('should render cleanly in Sepia, Noir, Cinema, and Classic modes', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
-    await page.waitForSelector('app-projects');
 
     // Cinema mode (Sepia)
     const projectsNav = page.locator('a[href="#projects"]:not(.skip-link)').first();
+    await projectsNav.waitFor({ state: 'visible' });
     await projectsNav.click();
+    await page.waitForSelector('app-projects');
     await expect(page.locator('[data-testid="projects-section"]')).toBeVisible();
     await expect(page.locator('[data-testid="project-card"]')).toHaveCount(1);
 
