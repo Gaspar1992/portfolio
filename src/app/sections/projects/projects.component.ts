@@ -537,10 +537,6 @@ type Project = LinkedInProfile['projects'][number];
       font-size: 0.82rem;
       line-height: 1.5;
       color: var(--ink-secondary);
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
     .archive-tags { margin: 0; gap: 0.35rem; }
