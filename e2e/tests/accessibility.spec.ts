@@ -101,8 +101,7 @@ test.describe('Accessibility E2E Tests', () => {
       const previousFocus = await focusedElement.evaluate((el) => el.outerHTML);
       await page.keyboard.press('Tab');
 
-      if ((await focusedElement.count()) === 0) break; // Reached end of document tab order
-
+      if ((await focusedElement.count()) === 0) break; // Cycled past the last focusable element
       const currentFocus = await focusedElement.evaluate((el) => el.outerHTML);
       if (previousFocus === currentFocus) break; // We've cycled through
 

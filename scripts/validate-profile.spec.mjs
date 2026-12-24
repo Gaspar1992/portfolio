@@ -1,0 +1,64 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_PROFILE_PATH, validateProfileFile } from './validate-profile.mjs';
+
+const tempDirs = [];
+
+function writeTempProfile(data) {
+  const dir = mkdtempSync(join(tmpdir(), 'validate-profile-test-'));
+  tempDirs.push(dir);
+  const filePath = join(dir, 'profile.json');
+  writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  return filePath;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('validate-profile', () => {
+  it('succeeds on the real src/assets/data/profile.json', () => {
+    const profile = validateProfileFile(DEFAULT_PROFILE_PATH);
+    expect(profile.fullName).toBe('Gaspar Rodríguez Valero');
+    expect(profile._meta.endorsementsCalculatedAt).toBeDefined();
+  });
+
+  it('fails when a required field is missing', () => {
+    const data = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    delete data.firstName;
+    const filePath = writeTempProfile(data);
+
+    expect(() => validateProfileFile(filePath)).toThrow(/firstName/);
+  });
+
+  it('allows null startDate and fails when a date is malformed', () => {
+    const nullData = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    nullData.experience[0].startDate = null;
+    expect(() => validateProfileFile(writeTempProfile(nullData))).not.toThrow();
+
+    const badData = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    badData.experience[0].startDate = 'not-a-date';
+    expect(() => validateProfileFile(writeTempProfile(badData))).toThrow(/experience\.0\.startDate/);
+  });
+
+  it('fails when skill.expert is omitted', () => {
+    const data = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    delete data.skills[0].expert;
+    const filePath = writeTempProfile(data);
+
+    expect(() => validateProfileFile(filePath)).toThrow(/skills\.0\.expert/);
+  });
+
+  it('fails when an unmodeled key is present', () => {
+    const data = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    data._meta.unexpectedMetaKey = 'drift';
+    const filePath = writeTempProfile(data);
+
+    expect(() => validateProfileFile(filePath)).toThrow(/_meta|Unrecognized key/i);
+  });
+});

@@ -7,11 +7,9 @@ import {
   UpperCasePipe,
   ViewModeService,
 } from '@core';
-import {
-  KeyboardShortcutsComponent,
-  NavigationComponent,
-  SectionIndicatorComponent,
-} from '@layout';
+import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
+import { NavigationComponent } from '@layout/navigation/navigation.component';
+import { SectionIndicatorComponent } from '@layout/section-indicator/section-indicator.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
@@ -45,6 +43,7 @@ export class App {
   protected profile = this.profileService.profile;
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly viewMode = this.viewModeService.mode;
+  protected readonly isDesktopCinema = this.viewModeService.isDesktopCinema;
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);

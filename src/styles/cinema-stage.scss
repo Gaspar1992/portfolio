@@ -25,38 +25,7 @@
 }
 
 // ------------------------------------------------------------------------------
-// 1. Estado inactivo / Fallback móvil / Modo Estándar
-// ------------------------------------------------------------------------------
-.cinema-stage-environment {
-  display: none;
-}
-
-.cinema-stage-wrapper {
-  display: contents;
-}
-
-.cinema-screen-frame {
-  display: contents;
-}
-
-.cinema-screen-header {
-  display: none;
-}
-
-.cinema-beam {
-  display: none;
-}
-
-.cinema-screen-viewport {
-  display: contents;
-}
-
-.cinema-the-end-slide {
-  display: none;
-}
-
-// ------------------------------------------------------------------------------
-// 2. Activación del Modo Cine en Escritorio (>= 1024px)
+// 1. Activación del Modo Cine en Escritorio (>= 1024px)
 // ------------------------------------------------------------------------------
 @media (min-width: 1024px) {
   [data-view-mode="cinema"].film-container {
@@ -90,9 +59,8 @@
     .main-nav {
       color-scheme: dark;
       color: var(--ink-primary);
-      background: rgba(12, 10, 8, 0.85);
+      background: rgba(12, 10, 8, 0.94);
       border-bottom: 1px solid rgba(212, 175, 55, 0.35);
-      backdrop-filter: blur(12px);
 
       .nav-link,
       .noir-toggle,
@@ -562,37 +530,49 @@
   // guarantees the beam edges always land on the real frame corners, whatever
   // the tilt or viewport size.
   //
-  // Reference box: 800% x 800% of the frame, offset -300% / -500%.
-  // A frame point (x, y) maps to ((x + 300%) / 8, (y + 500%) / 8) in the box.
+  // Reference box: (--beam-w * 100%) x 175% of the frame, offset -25% / -50%.
+  // Defaults to 200% x 175% (--beam-w: 2) at standard desktop widths, expanding
+  // horizontally on wide/ultrawide monitors where the frame caps at 1150px so
+  // the beam still clears the right viewport edge without a clipping seam.
+  // A frame point (x, y) maps to ((x + 25%) / --beam-w, (y + 50%) / 1.75).
   // Each edge is extended 3x past its corner, away from the vanishing point,
   // which pushes it well beyond the viewport (the projector stays off-screen).
   // Only the top and right faces are visible: the beam passes over the
   // viewer's right shoulder, the other two faces are hidden behind the screen.
   [data-view-mode="cinema"] .cinema-beam {
+    --beam-w: 2;
     --vp-x: var(--cinema-beam-vp-x);
     --vp-y: var(--cinema-beam-vp-y);
 
     // Corners (fixed: they ARE the frame corners)
-    --tl: 37.5% 62.5%;
-    --tr: 50% 62.5%;
-    --br: 50% 75%;
+    --tl: calc(25% / var(--beam-w)) calc(50% / 1.75);
+    --tr: calc(125% / var(--beam-w)) calc(50% / 1.75);
+    --br: calc(125% / var(--beam-w)) calc(150% / 1.75);
 
     // Corners extended towards the projector: 4C - 3VP
-    --tl-far: calc((300% - 3 * var(--vp-x)) / 8) calc((500% - 3 * var(--vp-y)) / 8);
-    --tr-far: calc((700% - 3 * var(--vp-x)) / 8) calc((500% - 3 * var(--vp-y)) / 8);
-    --br-far: calc((700% - 3 * var(--vp-x)) / 8) calc((900% - 3 * var(--vp-y)) / 8);
+    --tl-far: calc((25% - 3 * var(--vp-x)) / var(--beam-w)) calc((50% - 3 * var(--vp-y)) / 1.75);
+    --tr-far: calc((425% - 3 * var(--vp-x)) / var(--beam-w)) calc((50% - 3 * var(--vp-y)) / 1.75);
+    --br-far: calc((425% - 3 * var(--vp-x)) / var(--beam-w)) calc((450% - 3 * var(--vp-y)) / 1.75);
 
     // Vanishing point in box coordinates (origin of rays and density falloff)
-    --vp: calc((var(--vp-x) + 300%) / 8) calc((var(--vp-y) + 500%) / 8);
+    --vp: calc((var(--vp-x) + 25%) / var(--beam-w)) calc((var(--vp-y) + 50%) / 1.75);
 
     display: block;
     position: absolute;
-    left: -300%;
-    top: -500%;
-    width: 800%;
-    height: 800%;
+    left: -25%;
+    top: -50%;
+    width: calc(var(--beam-w) * 100%);
+    height: 175%;
     z-index: -1; // never paints over the projected content
     pointer-events: none;
+
+    @media (min-width: 1700px) {
+      --beam-w: 2.35;
+    }
+
+    @media (min-width: 2100px) {
+      --beam-w: 3;
+    }
 
     @media (prefers-reduced-motion: no-preference) {
       animation: beam-breath 7s ease-in-out infinite alternate;
@@ -649,8 +629,8 @@
       inset: 0;
       clip-path: polygon(
         var(--tr),
-        calc((700% - 3 * var(--vp-x)) / 8 + 0.35%) calc((500% - 3 * var(--vp-y)) / 8),
-        calc((700% - 3 * var(--vp-x)) / 8 - 0.35%) calc((500% - 3 * var(--vp-y)) / 8)
+        calc((425% - 3 * var(--vp-x) + 2.8%) / var(--beam-w)) calc((50% - 3 * var(--vp-y)) / 1.75),
+        calc((425% - 3 * var(--vp-x) - 2.8%) / var(--beam-w)) calc((50% - 3 * var(--vp-y)) / 1.75)
       );
       background: radial-gradient(
         circle at var(--vp),
@@ -688,7 +668,6 @@
 
         @media (prefers-reduced-motion: no-preference) {
           animation: beam-dust-drift 40s linear infinite;
-          will-change: transform;
         }
       }
     }
@@ -933,8 +912,7 @@
       outline-offset: -10px;
       position: relative;
       box-shadow: 0 15px 45px rgba(0, 0, 0, 0.14);
-      background: rgba(245, 230, 211, 0.65);
-      backdrop-filter: blur(4px);
+      background: rgba(245, 230, 211, 0.88);
 
       // Esquinas Art Deco con emblemas de apertura
       &::before,
@@ -1240,22 +1218,86 @@
   }
 }
 
-// Pausar efectos ambientales persistentes (WCAG 2.2.2)
-[data-effects-paused="true"].film-container {
-  .film-grain,
-  .cinema-beam,
-  .cinema-beam-dust::before,
-  .cinema-screen-header .screen-indicator::before,
-  .recording-symbol {
-    animation-play-state: paused;
-  }
-}
+// ------------------------------------------------------------------------------
+// 6. Film Noir Overrides for Desktop Cinema Mode
+// ------------------------------------------------------------------------------
+@media (min-width: 1024px) {
+  [data-theme="noir"][data-view-mode="cinema"] {
+    --cinema-beam-color-core: rgba(210, 224, 245, 0.34);
+    --cinema-beam-color-spread: rgba(160, 180, 210, 0.12);
 
-// View Transitions entre Modo Cine y Modo Clásico
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 0.35s;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    &.film-container .main-nav {
+      background: rgba(14, 14, 18, 0.96);
+      border-bottom-color: rgba(201, 169, 98, 0.45);
+
+      .nav-link,
+      .noir-toggle,
+      .view-mode-toggle {
+        color: var(--ink-primary);
+
+        &:hover,
+        &:focus,
+        &.active,
+        &[aria-current="location"] {
+          color: var(--ink-accent);
+        }
+      }
+
+      .noir-toggle:hover,
+      .noir-toggle:focus-visible,
+      .view-mode-toggle:hover,
+      .view-mode-toggle:focus-visible {
+        background: var(--accent-gold);
+        color: var(--surface-inverse);
+      }
+    }
+
+    .cinema-stage-environment .cinema-theater-room {
+      .theater-wall-right {
+        background: linear-gradient(90deg, transparent 0%, #0a0b10 18%, #121520 58%, #0b0d14 100%);
+      }
+
+      .theater-curtain,
+      .theater-valance {
+        background: repeating-linear-gradient(
+          90deg,
+          #0b0d14 0px,
+          #181d2b 14px,
+          #22293d 22px,
+          #10131d 34px,
+          #07080d 42px
+        );
+      }
+    }
+
+    .cinema-screen-viewport {
+      background: #101014;
+    }
+
+    app-hero.cinema-slide .hero-section {
+      background: radial-gradient(
+        ellipse at center,
+        rgba(24, 25, 32, 0.98) 0%,
+        rgba(15, 16, 21, 0.96) 75%,
+        rgba(8, 9, 12, 0.99) 100%
+      );
+    }
+
+    app-hero.cinema-slide .hero-content {
+      background: rgba(18, 19, 24, 0.84);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    app-hero.cinema-slide .film-year {
+      text-shadow: none;
+    }
+
+    .cinema-the-end-slide {
+      background: radial-gradient(
+        circle at center,
+        rgba(22, 23, 30, 0.98) 0%,
+        rgba(10, 11, 15, 0.98) 100%
+      );
+    }
   }
 }

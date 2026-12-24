@@ -13,6 +13,17 @@ const SKILL_ALIASES: Record<string, string> = {
   'cascading style sheets': 'css',
 };
 
+interface SkillExperienceStats {
+  /** Nº de experiencias donde aparece la skill */
+  count: number;
+  /** Suma de duración (en años) de las experiencias donde aparece */
+  totalYears: number;
+  /** Último año de uso */
+  lastYear: number;
+  /** Aparece en la experiencia actual (isCurrent:true) */
+  isCurrent: boolean;
+}
+
 interface SkillWithStats {
   name: string;
   /** Nº de experiencias donde aparece la skill */
@@ -41,30 +52,67 @@ function normalizeSkillName(raw: string): string {
   return SKILL_ALIASES[value] ?? value;
 }
 
-function scoreSkill(
-  skill: ProfileSkill,
+function parseValidYear(dateStr: string | null | undefined): number | null {
+  if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
+    return null;
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
+}
+
+function buildSkillExperienceIndex(
   experiences: ProfileExperience[],
   currentYear: number
+): Map<string, SkillExperienceStats> {
+  const index = new Map<string, SkillExperienceStats>();
+
+  for (const exp of experiences) {
+    if (exp.skills.length === 0) continue;
+
+    const start = parseValidYear(exp.startDate);
+    const end = exp.endDate?.trim() ? parseValidYear(exp.endDate) : currentYear;
+    const hasValidDates = start !== null && end !== null;
+    const duration = hasValidDates ? Math.max(1, end - start) : 0;
+    const yearValue = hasValidDates ? end : 0;
+
+    const normalizedSkills = new Set<string>();
+    for (const skillName of exp.skills) {
+      normalizedSkills.add(normalizeSkillName(skillName));
+    }
+
+    for (const normalized of normalizedSkills) {
+      const existing = index.get(normalized);
+      if (existing) {
+        existing.count += 1;
+        existing.totalYears += duration;
+        existing.lastYear = Math.max(existing.lastYear, yearValue);
+        existing.isCurrent = existing.isCurrent || exp.isCurrent;
+      } else {
+        index.set(normalized, {
+          count: 1,
+          totalYears: duration,
+          lastYear: yearValue,
+          isCurrent: exp.isCurrent,
+        });
+      }
+    }
+  }
+
+  return index;
+}
+
+function scoreSkill(
+  skill: ProfileSkill,
+  experienceIndex: ReadonlyMap<string, SkillExperienceStats>,
+  currentYear: number
 ): SkillWithStats {
-  const target = normalizeSkillName(skill.name);
-  const matching = experiences.filter((exp) =>
-    exp.skills.some((s) => normalizeSkillName(s) === target)
-  );
+  const stats = experienceIndex.get(normalizeSkillName(skill.name));
+  const count = stats?.count ?? 0;
+  const totalYears = stats?.totalYears ?? 0;
+  const lastYear = stats?.lastYear ?? 0;
+  const isCurrent = stats?.isCurrent ?? false;
 
-  const count = matching.length;
-  const totalYears = matching.reduce((sum, exp) => {
-    const start = new Date(exp.startDate).getFullYear();
-    const end = exp.endDate ? new Date(exp.endDate).getFullYear() : currentYear;
-    return sum + Math.max(1, end - start);
-  }, 0);
-  const lastYear = matching.length
-    ? Math.max(
-        ...matching.map((exp) => (exp.endDate ? new Date(exp.endDate).getFullYear() : currentYear))
-      )
-    : 0;
-  const isCurrent = matching.some((exp) => exp.isCurrent);
-
-  const hasEvidence = matching.length > 0;
+  const hasEvidence = stats !== undefined;
   const isExpert = hasEvidence
     ? isCurrent || lastYear >= currentYear - EXPERT_RECENCY_YEARS
     : skill.expert;
@@ -334,7 +382,8 @@ export class SkillsComponent {
   private readonly scoredSkills = computed<SkillWithStats[]>(() => {
     const data = this.profile();
     if (!data) return [];
-    const scored = data.skills.map((skill) => scoreSkill(skill, data.experience, this.currentYear));
+    const experienceIndex = buildSkillExperienceIndex(data.experience, this.currentYear);
+    const scored = data.skills.map((skill) => scoreSkill(skill, experienceIndex, this.currentYear));
     return markHeadliners(scored);
   });
 
