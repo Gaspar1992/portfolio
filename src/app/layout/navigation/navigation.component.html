@@ -52,6 +52,16 @@
   <ul id="nav-list" class="nav-list">
     <li>
       <a
+        href="#hero"
+        class="nav-link"
+        [class.active]="activeSection() === 'hero'"
+        [attr.aria-current]="activeSection() === 'hero' ? 'location' : null"
+        (click)="navigateToSection('hero', $event)"
+        >Home</a
+      >
+    </li>
+    <li>
+      <a
         href="#about"
         class="nav-link"
         [class.active]="activeSection() === 'about'"
@@ -68,6 +78,16 @@
         [attr.aria-current]="activeSection() === 'experience' ? 'location' : null"
         (click)="navigateToSection('experience', $event)"
         >Experience</a
+      >
+    </li>
+    <li>
+      <a
+        href="#projects"
+        class="nav-link"
+        [class.active]="activeSection() === 'projects'"
+        [attr.aria-current]="activeSection() === 'projects' ? 'location' : null"
+        (click)="navigateToSection('projects', $event)"
+        >Projects</a
       >
     </li>
     <li>
@@ -92,16 +112,6 @@
     </li>
     <li>
       <a
-        href="#projects"
-        class="nav-link"
-        [class.active]="activeSection() === 'projects'"
-        [attr.aria-current]="activeSection() === 'projects' ? 'location' : null"
-        (click)="navigateToSection('projects', $event)"
-        >Projects</a
-      >
-    </li>
-    <li>
-      <a
         href="#certifications"
         class="nav-link"
         [class.active]="activeSection() === 'certifications'"
@@ -120,10 +130,23 @@
         >Contact</a
       >
     </li>
+    <li class="nav-drawer-cv-item">
+      <a
+        href="cv-gaspar-rodriguez.pdf"
+        download
+        class="nav-link nav-drawer-cv-link"
+        data-testid="nav-drawer-cv-link"
+        (click)="closeMobileMenu()"
+        >Download CV<span class="sr-only"> (PDF)</span></a
+      >
+    </li>
   </ul>
 
   <!-- Cinema / Classic View Mode Switcher -->
   <div class="nav-view-mode">
+    <a href="cv-gaspar-rodriguez.pdf" download class="nav-cv-link" data-testid="nav-cv-link">
+      Download CV<span class="sr-only"> (PDF)</span>
+    </a>
     @if (viewModeService.isDesktopCinema()) {
     <button
       class="effects-toggle"

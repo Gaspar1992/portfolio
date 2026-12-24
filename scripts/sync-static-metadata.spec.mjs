@@ -1,8 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildExpectedMetadata,
   DEFAULT_PATHS,
+  runSyncMetadata,
   syncIndexHtml,
   syncManifestJson,
   verifyStaticMetadata,
@@ -90,5 +93,132 @@ describe('sync-static-metadata', () => {
 
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
+  });
+
+  it('Unicode-escapes unsafe HTML and line-separator characters inside JSON-LD while passing verification', () => {
+    const mutatedSynced = structuredClone(syncedProfile);
+    mutatedSynced.fullName = 'Gaspar </script><!-- INERT_JSONLD_BREAKOUT --> &\u2028line\u2029end';
+
+    const expected = buildExpectedMetadata(mutatedSynced, editorialProfile, photoManifest);
+    const syncedHtml = syncIndexHtml(indexHtml, expected);
+    const syncedManifest = syncManifestJson(manifestRaw, expected);
+
+    const scriptMatches = syncedHtml.match(
+      /<script type="application\/ld\+json">[\s\S]*?<\/script>/gi
+    );
+    expect(scriptMatches).toHaveLength(1);
+    const [jsonLdBlock] = scriptMatches;
+
+    expect(jsonLdBlock).toContain(
+      '\\u003c/script\\u003e\\u003c!-- INERT_JSONLD_BREAKOUT --\\u003e'
+    );
+    expect(jsonLdBlock).toContain('\\u0026\\u2028line\\u2029end');
+    expect(jsonLdBlock).not.toContain('</script><!-- INERT_JSONLD_BREAKOUT -->');
+    expect(syncedHtml.replace(jsonLdBlock, '')).not.toContain('<!-- INERT_JSONLD_BREAKOUT -->');
+
+    const jsonBody = jsonLdBlock
+      .replace(/^<script type="application\/ld\+json">\s*/i, '')
+      .replace(/\s*<\/script>$/i, '');
+    const parsed = JSON.parse(jsonBody);
+    const person = parsed['@graph'].find((node) => node['@type'] === 'Person');
+    expect(person.name).toBe(mutatedSynced.fullName);
+
+    const check = verifyStaticMetadata({
+      indexHtml: syncedHtml,
+      manifestRaw: syncedManifest,
+      syncedProfile: mutatedSynced,
+      editorialProfile,
+      photoManifest,
+    });
+    expect(check.ok).toBe(true);
+    expect(check.errors).toEqual([]);
+  });
+
+  it("keeps $3 and $' literal in title, meta keywords, and JSON-LD without breaking out of tags", () => {
+    const mutatedSynced = structuredClone(syncedProfile);
+    mutatedSynced.fullName = "Gaspar $3 $' <!-- INERT_TITLE_BREAKOUT -->";
+    mutatedSynced.firstName = "Gaspar $3 $' <!-- INERT_JSONLD_DOLLAR_BREAKOUT -->";
+    mutatedSynced.location = {
+      ...mutatedSynced.location,
+      city: "Alicante $3 $' <!-- INERT_META_BREAKOUT -->",
+    };
+
+    const expected = buildExpectedMetadata(mutatedSynced, editorialProfile, photoManifest);
+    const syncedHtml = syncIndexHtml(indexHtml, expected);
+    const syncedManifest = syncManifestJson(manifestRaw, expected);
+
+    const titleMatch = syncedHtml.match(/<title>([\s\S]*?)<\/title>/i);
+    expect(titleMatch).not.toBeNull();
+    expect(titleMatch[1]).toContain("Gaspar $3 $' &lt;!-- INERT_TITLE_BREAKOUT --&gt;");
+
+    const keywordsMatch = syncedHtml.match(
+      /<meta\s+[^>]*name="keywords"[^>]*content="([^"]*)"[^>]*>/i
+    );
+    expect(keywordsMatch).not.toBeNull();
+    expect(keywordsMatch[1]).toContain("Alicante $3 $' &lt;!-- INERT_META_BREAKOUT --&gt;");
+
+    const jsonLdMatch = syncedHtml.match(
+      /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/i
+    );
+    expect(jsonLdMatch).not.toBeNull();
+    const parsed = JSON.parse(jsonLdMatch[1]);
+    const person = parsed['@graph'].find((node) => node['@type'] === 'Person');
+    expect(person.name).toBe(mutatedSynced.fullName);
+    expect(person.givenName).toBe(mutatedSynced.firstName);
+
+    expect(syncedHtml).not.toContain('<!-- INERT_TITLE_BREAKOUT -->');
+    expect(syncedHtml).not.toContain('<!-- INERT_META_BREAKOUT -->');
+    expect(syncedHtml).not.toContain('<!-- INERT_JSONLD_DOLLAR_BREAKOUT -->');
+
+    const check = verifyStaticMetadata({
+      indexHtml: syncedHtml,
+      manifestRaw: syncedManifest,
+      syncedProfile: mutatedSynced,
+      editorialProfile,
+      photoManifest,
+    });
+    expect(check.ok).toBe(true);
+    expect(check.errors).toEqual([]);
+  });
+
+  it('prevents tag breakout across all vectors when running runSyncMetadata on isolated files', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'sync-static-metadata-'));
+    try {
+      const mutatedSynced = structuredClone(syncedProfile);
+      mutatedSynced.fullName = 'Gaspar </script><!-- INERT_JSONLD_BREAKOUT -->';
+      mutatedSynced.location = {
+        ...mutatedSynced.location,
+        city: 'Alicante $3 <!-- INERT_META_BREAKOUT -->',
+      };
+      mutatedSynced.firstName = 'Gaspar $3 <!-- INERT_JSONLD_DOLLAR_BREAKOUT -->';
+
+      const paths = {
+        syncedProfile: join(tempDir, 'profile.synced.json'),
+        editorialProfile: join(tempDir, 'profile.editorial.json'),
+        photoManifest: join(tempDir, 'profile-photo-manifest.json'),
+        indexHtml: join(tempDir, 'index.html'),
+        manifestJson: join(tempDir, 'manifest.json'),
+      };
+
+      writeFileSync(paths.syncedProfile, JSON.stringify(mutatedSynced, null, 2), 'utf8');
+      writeFileSync(paths.editorialProfile, JSON.stringify(editorialProfile, null, 2), 'utf8');
+      writeFileSync(paths.photoManifest, JSON.stringify(photoManifest, null, 2), 'utf8');
+      writeFileSync(paths.indexHtml, indexHtml, 'utf8');
+      writeFileSync(paths.manifestJson, manifestRaw, 'utf8');
+
+      const syncResult = runSyncMetadata({ checkOnly: false, paths });
+      expect(syncResult.ok).toBe(true);
+
+      const checkResult = runSyncMetadata({ checkOnly: true, paths });
+      expect(checkResult.ok).toBe(true);
+      expect(checkResult.errors).toEqual([]);
+
+      const writtenHtml = readFileSync(paths.indexHtml, 'utf8');
+      expect(writtenHtml).not.toContain('<!-- INERT_JSONLD_BREAKOUT -->');
+      expect(writtenHtml).not.toContain('<!-- INERT_META_BREAKOUT -->');
+      expect(writtenHtml).not.toContain('<!-- INERT_JSONLD_DOLLAR_BREAKOUT -->');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

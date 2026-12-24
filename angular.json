@@ -39,7 +39,8 @@
               }
             ],
             "security": {
-              "allowedHosts": []
+              "allowedHosts": [],
+              "autoCsp": true
             }
           },
           "configurations": {

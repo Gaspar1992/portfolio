@@ -147,6 +147,35 @@
   border-color: var(--color-gold);
 }
 
+.nav-drawer-cv-item {
+  display: none;
+}
+
+.nav-cv-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.36rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--color-on-dark);
+  background: var(--accent-gold-fill);
+  border: 1px solid var(--color-gold);
+  white-space: nowrap;
+  transition: 0.25s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-gold-dark);
+    border-color: var(--color-gold-light);
+    color: var(--color-on-dark);
+  }
+}
+
 /* Responsive para navegación */
 @media (max-width: 768px) {
   .main-nav {
@@ -225,12 +254,35 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
     text-align: center;
     width: 100%;
+    min-height: 48px;
     padding: 0.75rem 1rem;
     border-bottom: 1px solid rgba(154, 123, 45, 0.2);
     font-size: 0.85rem;
+  }
+
+  .nav-cv-link {
+    display: none;
+  }
+
+  .nav-drawer-cv-item {
+    display: block;
+    padding: 0.5rem 0.75rem 0.25rem;
+  }
+
+  .nav-drawer-cv-link {
+    background: var(--accent-gold-fill);
+    color: var(--color-on-dark);
+    border: 1px solid var(--color-gold);
+    font-weight: 600;
+  }
+
+  .nav-drawer-cv-link:hover,
+  .nav-drawer-cv-link:focus {
+    background: var(--color-gold-dark);
+    color: var(--color-on-dark);
+    border-color: var(--color-gold-light);
   }
 
   .nav-link:hover,
@@ -319,6 +371,8 @@
 @media (min-width: 1024px) {
   .main-nav {
     flex-wrap: nowrap;
+    padding: 0.65rem clamp(0.75rem, 1.5vw, 1.5rem);
+    gap: 0.5rem;
   }
 
   .mobile-reel-indicator {
@@ -327,13 +381,23 @@
 
   .nav-list {
     flex-wrap: nowrap;
-    gap: clamp(0.3rem, 0.9vw, 1.1rem);
+    gap: clamp(0.15rem, 0.75vw, 0.95rem);
   }
 
   .nav-link {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.76rem;
+    padding: 0.36rem clamp(0.32rem, 0.55vw, 0.55rem);
+    font-size: clamp(0.66rem, 0.78vw, 0.76rem);
+    letter-spacing: 0.08em;
     white-space: nowrap;
+  }
+
+  .nav-view-mode {
+    gap: 0.35rem;
+  }
+
+  .nav-cv-link {
+    padding: 0.36rem 0.6rem;
+    font-size: 0.66rem;
   }
 
   .view-mode-toggle {
