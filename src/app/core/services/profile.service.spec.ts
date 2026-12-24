@@ -179,5 +179,30 @@ describe('ProfileService', () => {
       unexpectedField: 'should-fail',
     };
     expect(() => parseLinkedInProfile(unmodeledKey)).toThrow(/unexpectedField|Unrecognized key/i);
+
+    const validExperienceNarrative = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          summary: 'Curated executive summary.',
+          highlights: ['Highlight one', 'Highlight two'],
+          scope: 'Enterprise Angular platforms.',
+          impact: 'Improved cross-team consistency.',
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(validExperienceNarrative)).not.toThrow();
+
+    const emptyHighlightEntry = {
+      ...structuredClone(mockProfile),
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          highlights: [''],
+        },
+      ],
+    };
+    expect(() => parseLinkedInProfile(emptyHighlightEntry)).toThrow(/experience\.0\.highlights/);
   });
 });
