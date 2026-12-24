@@ -264,5 +264,91 @@ describe('SkillsComponent', () => {
       );
       expect(subtitles).toContain('LEADING ROLES');
     });
+
+    it('should exclude generic LinkedIn skills from LEADING ROLES and prioritize Angular, TypeScript, and Nx monorepo', () => {
+      const curatedProfile: LinkedInProfile = {
+        ...mockProfile,
+        skills: [
+          { name: 'JavaScript', expert: true },
+          { name: 'TypeScript', expert: true },
+          { name: 'Front-End Development', expert: true },
+          { name: 'Angular', expert: true },
+          { name: 'Front-end Engineering', expert: true },
+          { name: 'HTML', expert: true },
+          { name: 'CSS', expert: true },
+          { name: 'Git', expert: true },
+          { name: 'Nx monorepo', expert: true },
+          { name: 'Architectural Design', expert: true },
+          { name: 'Design Patterns', expert: true },
+          { name: 'AI', expert: true },
+        ],
+        experience: [
+          {
+            id: 'c1',
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 4}-07-01`,
+            endDate: null,
+            isCurrent: true,
+            description: null,
+            skills: [
+              'JavaScript',
+              'Front-End Development',
+              'Front-end Engineering',
+              'HTML',
+              'Cascading Style Sheets (CSS)',
+              'Git',
+              'Angular',
+              'TypeScript',
+              'Nx monorepo',
+              'Architectural Design',
+              'Design Patterns',
+              'IA',
+            ],
+          },
+          {
+            id: 'c2',
+            title: 'Senior Dev',
+            company: 'Prev Co',
+            companyLogoUrl: null,
+            location: null,
+            employmentType: 'Full-time',
+            startDate: `${currentYear - 6}-01-01`,
+            endDate: `${currentYear - 4}-07-01`,
+            isCurrent: false,
+            description: null,
+            skills: [
+              'JavaScript',
+              'Front-End Development',
+              'Front-end Engineering',
+              'HTML',
+              'Cascading Style Sheets (CSS)',
+              'Git',
+              'Angular',
+              'TypeScript',
+              'Nx monorepo',
+            ],
+          },
+        ],
+      };
+
+      profileService.profile.set(curatedProfile);
+      fixture.detectChanges();
+
+      const headlinerNames = component.headlinerSkills().map((s) => s.name);
+      expect(headlinerNames).toEqual(['Angular', 'TypeScript', 'Nx monorepo']);
+
+      const starringNames = component.expertSkills().map((s) => s.name);
+      expect(starringNames.slice(0, 3)).toEqual(['Architectural Design', 'Design Patterns', 'AI']);
+      // Generic skills stay classified in STARRING, not dropped
+      expect(starringNames).toContain('Front-End Development');
+      expect(starringNames).toContain('Front-end Engineering');
+      expect(starringNames).toContain('HTML');
+      expect(starringNames).toContain('CSS');
+      expect(starringNames).toContain('Git');
+    });
   });
 });

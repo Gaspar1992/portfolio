@@ -1,5 +1,14 @@
-import { Component, inject } from '@angular/core';
-import { DateRangePipe, ProfileService } from '@core';
+import { Component, inject, signal } from '@angular/core';
+import {
+  DateRangePipe,
+  getAchievements,
+  getFirstParagraph,
+  type ProfileExperience,
+  ProfileService,
+  sortSkillsByPriority,
+} from '@core';
+
+const INITIAL_VISIBLE_SKILLS = 5;
 
 @Component({
   selector: 'app-experience',
@@ -46,25 +55,56 @@ import { DateRangePipe, ProfileService } from '@core';
                 </header>
                 
                 @if (exp.description; as desc) {
-                <p class="timeline-description">
-                  {{ getFirstParagraph(desc) }}
-                </p>
+                  <p class="timeline-description">
+                    {{ getFirstParagraph(desc) }}
+                  </p>
 
-                @if (getAchievements(desc); as achievements) {
-                  @if (achievements.length > 0) {
-                    <ul class="timeline-achievements" role="list" aria-label="Key achievements">
-                      @for (achievement of achievements; track achievement) {
-                        <li role="listitem">{{ achievement }}</li>
-                      }
-                    </ul>
+                  @if (getAchievements(desc); as achievements) {
+                    @if (achievements.length > 0) {
+                      <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                        @for (achievement of achievements; track achievement) {
+                          <li role="listitem">{{ achievement }}</li>
+                        }
+                      </ul>
+                    }
                   }
                 }
-                
-                <div class="timeline-tags" role="list" aria-label="Technologies used">
-                  @for (skill of exp.skills.slice(0, 5); track skill) {
-                    <span class="tag-deco" role="listitem">{{ skill }}</span>
-                  }
-                </div>
+
+                @if (exp.skills.length > 0) {
+                  <div
+                    class="timeline-tags"
+                    [id]="'exp-skills-' + exp.id"
+                    role="list"
+                    aria-label="Technologies used">
+                    @for (skill of getVisibleSkills(exp); track skill) {
+                      <span class="tag-deco" role="listitem">{{ skill }}</span>
+                    }
+                    @if (getHiddenSkillsCount(exp) > 0) {
+                      <span class="tag-toggle-item" role="listitem">
+                        <button
+                          type="button"
+                          class="tag-deco tag-deco--toggle"
+                          [attr.aria-expanded]="isExpanded(exp.id)"
+                          [attr.aria-controls]="'exp-skills-' + exp.id"
+                          [attr.aria-label]="
+                            isExpanded(exp.id)
+                              ? 'Show fewer technologies for ' + exp.title
+                              : 'Show ' +
+                                getHiddenSkillsCount(exp) +
+                                ' more technologies for ' +
+                                exp.title
+                          "
+                          (click)="toggleSkills(exp.id)"
+                          data-testid="experience-skills-toggle">
+                          {{
+                            isExpanded(exp.id)
+                              ? 'SHOW LESS'
+                              : '+' + getHiddenSkillsCount(exp) + ' MORE'
+                          }}
+                        </button>
+                      </span>
+                    }
+                  </div>
                 }
               </div>
             </article>
@@ -237,7 +277,24 @@ import { DateRangePipe, ProfileService } from '@core';
       }
     }
 
-    .timeline-tags { margin-block-start: 1rem; }
+    .timeline-tags {
+      margin-block-start: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .tag-deco--toggle {
+      cursor: pointer;
+      background: var(--color-black);
+      color: var(--color-gold-light);
+      border-color: var(--color-gold);
+
+      &:hover {
+        background: var(--color-gold);
+        color: var(--color-black);
+      }
+    }
 
     @container section-container (max-width: 720px) {
       .film-strip {
@@ -255,7 +312,9 @@ import { DateRangePipe, ProfileService } from '@core';
     @media (prefers-reduced-motion: reduce) {
       .reel-frame,
       .reel-frame:hover,
-      .reel-frame.is-visible {
+      .reel-frame.is-visible,
+      .tag-deco--toggle,
+      .tag-deco--toggle:hover {
         transform: none;
         transition: none;
         animation: none;
@@ -270,40 +329,43 @@ import { DateRangePipe, ProfileService } from '@core';
 export class ExperienceComponent {
   profile = inject(ProfileService).profile;
 
+  readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
+
+  isExpanded(expId: string): boolean {
+    return this.expandedExperiences().has(expId);
+  }
+
+  toggleSkills(expId: string): void {
+    this.expandedExperiences.update((current) => {
+      const next = new Set(current);
+      if (next.has(expId)) {
+        next.delete(expId);
+      } else {
+        next.add(expId);
+      }
+      return next;
+    });
+  }
+
+  getSortedSkills(skills: readonly string[]): string[] {
+    return sortSkillsByPriority(skills);
+  }
+
+  getVisibleSkills(exp: ProfileExperience): string[] {
+    const sorted = this.getSortedSkills(exp.skills);
+    return this.isExpanded(exp.id) ? sorted : sorted.slice(0, INITIAL_VISIBLE_SKILLS);
+  }
+
+  getHiddenSkillsCount(exp: ProfileExperience): number {
+    return Math.max(0, exp.skills.length - INITIAL_VISIBLE_SKILLS);
+  }
+
   getAchievements(description: string): string[] {
-    if (!description) return [];
-    if (description.includes('\n\n')) {
-      const parts = description.split('\n\n');
-      return parts[1]
-        .split('\n')
-        .filter((line) => line.trim().startsWith('-'))
-        .map((line) => line.trim().substring(1).trim());
-    }
-
-    if (description.includes('\n')) {
-      const lines = description
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
-      return lines.slice(1).map((line) => line.replace(/^[-•]\s*/, '').trim());
-    }
-
-    return [];
+    return getAchievements(description);
   }
 
   getFirstParagraph(description: string): string {
-    if (!description) return '';
-    if (description.includes('\n\n')) {
-      return description.split('\n\n')[0] || description;
-    }
-    if (description.includes('\n')) {
-      const firstLine = description
-        .split('\n')
-        .map((line) => line.trim())
-        .find((line) => line.length > 0);
-      return firstLine ?? description.trim();
-    }
-    return description.trim();
+    return getFirstParagraph(description);
   }
 
   formatFrameNumber(n: number): string {

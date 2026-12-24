@@ -10,37 +10,26 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import {
+  getAchievements,
+  getFirstParagraph,
+  sortSkillsByPriority,
+} from '../src/app/core/utils/profile-curation.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 const PROFILE_PATH = join(ROOT, 'src/assets/data/profile.json');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
 
 // ========================================================================
-// 1. Cargar datos
-// ========================================================================
-const profile = JSON.parse(readFileSync(PROFILE_PATH, 'utf-8'));
-
-// ========================================================================
-// 2. Helpers
+// 1. Helpers
 // ========================================================================
 const fmtDate = (iso, isCurrent) => {
   if (isCurrent) return 'Present';
   if (!iso) return '';
   const d = new Date(iso);
   return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-};
-
-const getFirstParagraph = (desc) => (desc ? desc.split('\n\n')[0] : '');
-const getAchievements = (desc) => {
-  if (!desc) return [];
-  const parts = desc.split('\n\n');
-  if (parts.length < 2) return [];
-  return parts[1]
-    .split('\n')
-    .filter((l) => l.trim().startsWith('-'))
-    .map((l) => l.trim().substring(1).trim());
 };
 
 const escapeHtml = (s = '') =>
@@ -52,12 +41,14 @@ const escapeHtml = (s = '') =>
     .replaceAll("'", '&#39;');
 
 // ========================================================================
-// 3. Construir HTML con estética Art-Decó
+// 2. Construir HTML con estética Art-Decó
 // ========================================================================
-const experienceHtml = (profile.experience || [])
-  .map((exp) => {
-    const achievements = getAchievements(exp.description);
-    return `
+export function buildCvHtml(profile) {
+  const experienceHtml = (profile.experience || [])
+    .map((exp) => {
+      const achievements = getAchievements(exp.description);
+      const prioritizedSkills = sortSkillsByPriority(exp.skills || []).slice(0, 8);
+      return `
       <article class="exp">
         <header class="exp-header">
           <h3>${escapeHtml(exp.title)}</h3>
@@ -72,37 +63,36 @@ const experienceHtml = (profile.experience || [])
                 .join('')}</ul>`
             : ''
         }
-        <div class="exp-skills">${(exp.skills || [])
-          .slice(0, 8)
+        <div class="exp-skills">${prioritizedSkills
           .map((s) => `<span>${escapeHtml(s)}</span>`)
           .join('')}</div>
       </article>`;
-  })
-  .join('');
+    })
+    .join('');
 
-const educationHtml = (profile.education || [])
-  .map(
-    (ed) => `
+  const educationHtml = (profile.education || [])
+    .map(
+      (ed) => `
       <article class="edu">
         <h3>${escapeHtml(ed.degree || ed.fieldOfStudy || '')}</h3>
         <span class="edu-school">${escapeHtml(ed.school || '')}</span>
         <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
       </article>`
-  )
-  .join('');
+    )
+    .join('');
 
-const certsHtml = (profile.certifications || [])
-  .slice(0, 8)
-  .map(
-    (c) => `
+  const certsHtml = (profile.certifications || [])
+    .slice(0, 8)
+    .map(
+      (c) => `
       <li>
         <strong>${escapeHtml(c.name)}</strong>
         <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate)}</span>
       </li>`
-  )
-  .join('');
+    )
+    .join('');
 
-const html = /* html */ `
+  return /* html */ `
 <!doctype html>
 <html lang="en">
   <head>
@@ -294,28 +284,42 @@ const html = /* html */ `
     <footer class="footer">★ END OF REEL ★ FIN ★</footer>
   </body>
 </html>`;
+}
 
 // ========================================================================
-// 4. Renderizar con Chromium headless y exportar PDF
+// 3. Renderizar con Chromium headless y exportar PDF (solo ejecución CLI)
 // ========================================================================
-console.log('[cv-pdf] Launching Chromium…');
-const browser = await chromium.launch();
-const page = await browser.newPage();
-await page.setContent(html, { waitUntil: 'networkidle' });
-await page.emulateMedia({ media: 'print' });
+async function generateCvPdf() {
+  const { chromium } = await import('@playwright/test');
+  const profile = JSON.parse(readFileSync(PROFILE_PATH, 'utf-8'));
+  const html = buildCvHtml(profile);
 
-console.log(`[cv-pdf] Writing ${OUTPUT_PATH}`);
-await page.pdf({
-  path: OUTPUT_PATH,
-  format: 'A4',
-  printBackground: true,
-  margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
-});
+  console.log('[cv-pdf] Launching Chromium…');
+  const executablePath = process.env.CHROME_PATH || undefined;
+  const browser = await chromium.launch({ executablePath });
+  const page = await browser.newPage();
+  await page.setContent(html, { waitUntil: 'networkidle' });
+  await page.emulateMedia({ media: 'print' });
 
-await browser.close();
+  console.log(`[cv-pdf] Writing ${OUTPUT_PATH}`);
+  await page.pdf({
+    path: OUTPUT_PATH,
+    format: 'A4',
+    printBackground: true,
+    margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+  });
 
-// Snapshot HTML para debug (fuera de public/)
-const DEBUG_PATH = join(ROOT, 'scripts/.cv-debug.html');
-writeFileSync(DEBUG_PATH, html, 'utf-8');
-console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
-console.log('[cv-pdf] Done.');
+  await browser.close();
+
+  // Snapshot HTML para debug (fuera de public/)
+  const DEBUG_PATH = join(ROOT, 'scripts/.cv-debug.html');
+  writeFileSync(DEBUG_PATH, html, 'utf-8');
+  console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
+  console.log('[cv-pdf] Done.');
+}
+
+const isMainModule = Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
+
+if (isMainModule) {
+  await generateCvPdf();
+}
