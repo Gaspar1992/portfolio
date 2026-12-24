@@ -1,7 +1,19 @@
-import { signal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { computed, signal } from '@angular/core';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
+import {
+  KeyboardNavigationService,
+  type LinkedInProfile,
+  ProfileService,
+  type ThemeMode,
+  type ViewMode,
+  ViewModeService,
+} from '@core';
 import { vi } from 'vitest';
 import { App } from './app';
 
@@ -38,6 +50,24 @@ describe('App', () => {
     profile: signal<LinkedInProfile | null>(null),
   };
 
+  const mockMode = signal<ViewMode>('cinema');
+  const mockIsDesktop = signal<boolean>(false);
+  const mockTheme = signal<ThemeMode>('sepia');
+  const mockEffectsPaused = signal<boolean>(false);
+
+  const mockViewModeService = {
+    mode: mockMode,
+    theme: mockTheme,
+    effectsPaused: mockEffectsPaused,
+    isDesktop: mockIsDesktop,
+    isDesktopCinema: computed(() => mockMode() === 'cinema' && mockIsDesktop()),
+    isCinema: () => mockMode() === 'cinema',
+    isNoir: () => mockTheme() === 'noir',
+    toggleMode: vi.fn(),
+    toggleTheme: vi.fn(),
+    toggleEffects: vi.fn(),
+  };
+
   const mockKeyboardNavService = {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
@@ -59,12 +89,18 @@ describe('App', () => {
 
   beforeEach(async () => {
     mockProfileService.profile.set(null);
+    mockMode.set('cinema');
+    mockIsDesktop.set(false);
+    mockTheme.set('sepia');
+    mockEffectsPaused.set(false);
 
     await TestBed.configureTestingModule({
       imports: [App],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         { provide: ProfileService, useValue: mockProfileService },
         { provide: KeyboardNavigationService, useValue: mockKeyboardNavService },
+        { provide: ViewModeService, useValue: mockViewModeService },
       ],
     }).compileComponents();
 
@@ -88,5 +124,101 @@ describe('App', () => {
   it('should delegate rewindToStart to KeyboardNavigationService', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should not mount desktop Cinema DOM nodes on mobile viewports', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(false);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('.film-grain')).toBeNull();
+    expect(host.querySelector('.cinema-stage-environment')).toBeNull();
+    expect(host.querySelector('.cinema-beam')).toBeNull();
+    expect(host.querySelector('.cinema-screen-header')).toBeNull();
+    expect(host.querySelector('.cinema-the-end-slide')).toBeNull();
+  });
+
+  it('should mount desktop Cinema DOM nodes when in desktop Cinema Mode and unmount in Classic Mode', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('.film-grain')).not.toBeNull();
+    expect(host.querySelector('.cinema-stage-environment')).not.toBeNull();
+    expect(host.querySelector('.cinema-beam')).not.toBeNull();
+    expect(host.querySelector('.cinema-screen-header')).not.toBeNull();
+    expect(host.querySelector('.cinema-the-end-slide')).not.toBeNull();
+
+    mockMode.set('standard');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.film-grain')).toBeNull();
+    expect(host.querySelector('.cinema-stage-environment')).toBeNull();
+    expect(host.querySelector('.cinema-beam')).toBeNull();
+    expect(host.querySelector('.cinema-screen-header')).toBeNull();
+    expect(host.querySelector('.cinema-the-end-slide')).toBeNull();
+  });
+
+  it('should defer below-the-fold sections and keyboard shortcuts until triggered', async () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+
+    // 7 below-the-fold sections + 1 keyboard shortcuts component
+    expect(deferBlocks.length).toBe(8);
+
+    // Eagerly rendered shell and hero
+    expect(host.querySelector('app-hero')).toBeTruthy();
+    expect(host.querySelector('app-navigation')).toBeTruthy();
+    expect(host.querySelector('app-section-indicator')).toBeTruthy();
+
+    // Deferred components remain unmounted before their triggers fire
+    const deferredSelectors = [
+      'app-about',
+      'app-experience',
+      'app-skills',
+      'app-education',
+      'app-projects',
+      'app-certifications',
+      'app-contact',
+      'app-keyboard-shortcuts',
+    ];
+    for (const selector of deferredSelectors) {
+      expect(host.querySelector(selector)).toBeNull();
+    }
+
+    // All section anchor IDs resolve via placeholders before hydration
+    const sectionIds = [
+      'hero',
+      'about',
+      'experience',
+      'skills',
+      'education',
+      'projects',
+      'certifications',
+      'contact',
+    ];
+    for (const id of sectionIds) {
+      expect(host.querySelectorAll(`#${id}`).length).toBe(1);
+    }
+
+    // Complete all @defer blocks and verify components mount without duplicate IDs
+    for (const block of deferBlocks) {
+      await block.render(DeferBlockState.Complete);
+    }
+
+    for (const selector of deferredSelectors) {
+      expect(host.querySelector(selector)).toBeTruthy();
+    }
+
+    for (const id of sectionIds) {
+      expect(host.querySelectorAll(`#${id}`).length).toBe(1);
+    }
   });
 });

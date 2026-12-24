@@ -1,6 +1,5 @@
 @use "styles/variables";
 @use "styles/animations";
-@use "styles/cinema-stage";
 @use "styles/noir-theme";
 
 @layer base {
@@ -62,6 +61,20 @@
     height: 100vh;
     overflow-y: scroll;
     scroll-behavior: smooth;
+  }
+
+  /* Inactive fallback for Cinema Stage shell (mobile & Classic Mode) */
+  .cinema-stage-wrapper,
+  .cinema-screen-frame,
+  .cinema-screen-viewport {
+    display: contents;
+  }
+
+  .cinema-stage-environment,
+  .cinema-beam,
+  .cinema-screen-header,
+  .cinema-the-end-slide {
+    display: none;
   }
 
   :is(h1, h2, h3, h4, h5, h6) {
