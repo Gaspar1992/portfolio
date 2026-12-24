@@ -84,6 +84,7 @@ export const profileProjectNarrativeSchema = strictObject({
 
 export const profileProjectPreviewSchema = strictObject({
   src: nonEmptyString,
+  srcNoir: optional(nonEmptyString),
   alt: nonEmptyString,
   width: number().check(int(), nonnegative()),
   height: number().check(int(), nonnegative()),

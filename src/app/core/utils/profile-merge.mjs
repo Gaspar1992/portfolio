@@ -245,10 +245,17 @@ export function mergeProfileData(synced, editorial = {}) {
 
   const baseContact = base.contactInfo ?? {};
   const editorialContact = overrides.contactInfo ?? {};
+  const normalizeEmail = (value) =>
+    typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+  const resolvedEmail =
+    normalizeEmail(editorialContact.email) ??
+    normalizeEmail(overrides.email) ??
+    normalizeEmail(baseContact.email) ??
+    normalizeEmail(base.email);
 
   return {
     ...base,
-    email: overrides.email ?? base.email ?? null,
+    email: resolvedEmail,
     profilePictureUrl: overrides.profilePictureUrl ?? base.profilePictureUrl ?? null,
     headline:
       typeof overrides.headline === 'string' && overrides.headline.trim().length > 0
@@ -272,7 +279,7 @@ export function mergeProfileData(synced, editorial = {}) {
     skills: mergedSkills,
     projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
     contactInfo: {
-      email: editorialContact.email ?? baseContact.email ?? null,
+      email: resolvedEmail,
       website: editorialContact.website ?? baseContact.website ?? null,
       github: editorialContact.github ?? baseContact.github ?? null,
       twitter: editorialContact.twitter ?? baseContact.twitter ?? null,

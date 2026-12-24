@@ -648,4 +648,272 @@ describe('KeyboardNavigationService', () => {
       block: 'start',
     });
   });
+
+  describe('cinema finale slide (#the-end)', () => {
+    const createCinemaSlides = () => {
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+
+      const heroSlide = document.createElement('section');
+      heroSlide.id = 'hero';
+      heroSlide.className = 'cinema-slide';
+      heroSlide.scrollIntoView = vi.fn();
+
+      const contactSlide = document.createElement('section');
+      contactSlide.id = 'contact';
+      contactSlide.className = 'cinema-slide';
+      contactSlide.scrollIntoView = vi.fn();
+
+      const theEndSlide = document.createElement('section');
+      theEndSlide.id = 'the-end';
+      theEndSlide.className = 'cinema-slide cinema-the-end-slide';
+      theEndSlide.scrollIntoView = vi.fn();
+
+      const rewindBtn = document.createElement('button');
+      rewindBtn.className = 'btn-rewind';
+      theEndSlide.appendChild(rewindBtn);
+
+      viewport.append(heroSlide, contactSlide, theEndSlide);
+      document.body.appendChild(viewport);
+
+      return { viewport, heroSlide, contactSlide, theEndSlide, rewindBtn };
+    };
+
+    it('should observe #the-end and toggle inert state on intersection scoring in desktop Cinema Mode', () => {
+      const { heroSlide, contactSlide, theEndSlide } = createCinemaSlides();
+
+      viewModeService.mode.set('cinema');
+      flushRenderAndEffects();
+
+      const observer = observerInstances[0];
+      expect(observer.observed).toContain(theEndSlide);
+      expect(heroSlide.hasAttribute('inert')).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(true);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+      // Scroll to #the-end
+      observer.callback(
+        [
+          createEntry(heroSlide, { isIntersecting: false, intersectionRatio: 0, time: 100 }),
+          createEntry(theEndSlide, {
+            top: 0,
+            height: 900,
+            intersectionRatio: 1,
+            rootTop: 0,
+            rootHeight: 900,
+            time: 100,
+          }),
+        ],
+        observer as unknown as IntersectionObserver
+      );
+
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(theEndSlide.inert).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(true);
+      expect(heroSlide.hasAttribute('inert')).toBe(true);
+
+      // Scroll back up to #contact
+      observer.callback(
+        [
+          createEntry(theEndSlide, { isIntersecting: false, intersectionRatio: 0, time: 200 }),
+          createEntry(contactSlide, {
+            top: 0,
+            height: 900,
+            intersectionRatio: 1,
+            rootTop: 0,
+            rootHeight: 900,
+            time: 200,
+          }),
+        ],
+        observer as unknown as IntersectionObserver
+      );
+
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(contactSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+    });
+
+    it('should navigate between contact and #the-end with ArrowDown and ArrowUp in desktop Cinema Mode', () => {
+      const { contactSlide, theEndSlide } = createCinemaSlides();
+
+      viewModeService.mode.set('cinema');
+      flushRenderAndEffects();
+
+      service.navigateToSection(7);
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+      // ArrowDown from contact advances to #the-end
+      triggerEvent('keydown', {
+        key: 'ArrowDown',
+        target: document.body,
+        preventDefault: vi.fn(),
+      });
+
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(true);
+
+      // ArrowDown again stays on #the-end
+      triggerEvent('keydown', {
+        key: 'ArrowDown',
+        target: document.body,
+        preventDefault: vi.fn(),
+      });
+
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(service.currentSectionIndex()).toBe(7);
+
+      // ArrowUp returns to contact and re-inerts #the-end
+      triggerEvent('keydown', {
+        key: 'ArrowUp',
+        target: document.body,
+        preventDefault: vi.fn(),
+      });
+
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(contactSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+    });
+
+    it('should keep ArrowDown on contact when desktop Cinema Mode is inactive', () => {
+      createCinemaSlides();
+
+      // Standard Mode
+      viewModeService.mode.set('standard');
+      flushRenderAndEffects();
+      service.currentSectionIndex.set(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(7);
+
+      // Narrow viewport (< 1024px) in Cinema Mode
+      triggerMediaQueryChange(false);
+      viewModeService.mode.set('cinema');
+      TestBed.flushEffects();
+      service.currentSectionIndex.set(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(7);
+    });
+
+    it('should immediately re-inert #the-end on rewind, Home, or number key navigation', () => {
+      const { heroSlide, theEndSlide } = createCinemaSlides();
+
+      viewModeService.mode.set('cinema');
+      flushRenderAndEffects();
+
+      // Enter #the-end then rewind via navigateToSection(0)
+      service.navigateToSection(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+
+      service.navigateToSection(0);
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(0);
+      expect(heroSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+      // Enter #the-end then press Home
+      service.navigateToSection(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(true);
+
+      triggerEvent('keydown', {
+        key: 'Home',
+        target: document.body,
+        preventDefault: vi.fn(),
+      });
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(0);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+      // Enter #the-end then press '1'
+      service.navigateToSection(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(true);
+
+      triggerEvent('keydown', {
+        key: '1',
+        target: document.body,
+        preventDefault: vi.fn(),
+      });
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(service.currentSectionIndex()).toBe(0);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+    });
+
+    it('should reset isFinaleSlideActive and remove inert on mode switch or narrow resize', () => {
+      const { heroSlide, contactSlide, theEndSlide } = createCinemaSlides();
+
+      viewModeService.mode.set('cinema');
+      flushRenderAndEffects();
+
+      service.navigateToSection(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(heroSlide.hasAttribute('inert')).toBe(true);
+
+      // Switch to Standard Mode
+      viewModeService.mode.set('standard');
+      TestBed.flushEffects();
+
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(heroSlide.hasAttribute('inert')).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+
+      // Return to desktop Cinema Mode, activate #the-end, then resize below 1024px
+      viewModeService.mode.set('cinema');
+      TestBed.flushEffects();
+      service.navigateToSection(7);
+      service.navigateToNext();
+      expect(service.isFinaleSlideActive()).toBe(true);
+
+      triggerMediaQueryChange(false);
+      TestBed.flushEffects();
+
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(heroSlide.hasAttribute('inert')).toBe(false);
+      expect(contactSlide.hasAttribute('inert')).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+    });
+
+    it('should handle #the-end hashchange and focus tracking inside #the-end', () => {
+      const { theEndSlide, rewindBtn } = createCinemaSlides();
+
+      viewModeService.mode.set('cinema');
+      flushRenderAndEffects();
+
+      vi.stubGlobal('window', {
+        ...window,
+        location: { ...window.location, hash: '#the-end' },
+      });
+
+      triggerEvent('hashchange', new Event('hashchange'));
+
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+
+      // Reset to hero then simulate focus landing inside #the-end
+      service.navigateToSection(0);
+      expect(service.isFinaleSlideActive()).toBe(false);
+      expect(theEndSlide.hasAttribute('inert')).toBe(true);
+
+      vi.spyOn(document, 'activeElement', 'get').mockReturnValue(rewindBtn);
+      service.updateCurrentSectionFromFocus();
+
+      expect(service.isFinaleSlideActive()).toBe(true);
+      expect(service.currentSectionIndex()).toBe(7);
+      expect(theEndSlide.hasAttribute('inert')).toBe(false);
+    });
+  });
 });

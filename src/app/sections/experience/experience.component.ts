@@ -134,7 +134,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                             [attr.aria-controls]="'exp-skills-' + exp.id"
                             [attr.aria-label]="
                               isExpanded(exp.id)
-                                ? 'Show fewer technologies for ' + exp.title
+                                ? 'Show less technologies for ' + exp.title
                                 : 'Show ' +
                                   getHiddenSkillsCount(exp) +
                                   ' more technologies for ' +

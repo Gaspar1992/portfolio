@@ -29,8 +29,19 @@ const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
 // ========================================================================
 // 1. Helpers
 // ========================================================================
-const resolveCvEmail = (profile) =>
-  process.env.CV_CONTACT_EMAIL?.trim() || process.env.CV_EMAIL?.trim() || profile.email || null;
+export const resolveCvEmail = (profile) =>
+  process.env.CV_CONTACT_EMAIL?.trim() ||
+  process.env.CV_EMAIL?.trim() ||
+  profile?.contactInfo?.email?.trim() ||
+  profile?.email?.trim() ||
+  null;
+
+const formatDisplayUrl = (url = '') =>
+  String(url)
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '');
 const fmtDate = (iso, isCurrent) => {
   if (isCurrent) return 'Present';
   if (!iso) return '';
@@ -112,6 +123,20 @@ export function buildCvHtml(profile) {
     .join('');
 
   const cvEmail = resolveCvEmail(profile);
+  const githubDisplay = profile.contactInfo?.github
+    ? formatDisplayUrl(profile.contactInfo.github)
+    : '';
+  const languagesHtml = (profile.languages || [])
+    .filter((l) => l?.language?.trim())
+    .map(
+      (l) => `
+        <li>
+          <strong>${escapeHtml(l.language)}</strong>
+          ${l.proficiency ? `<span>${escapeHtml(l.proficiency)}</span>` : ''}
+        </li>`
+    )
+    .join('');
+
   const honorsHtml = (profile.honors || [])
     .filter((h) => h?.title?.trim())
     .map((h) => {
@@ -126,14 +151,39 @@ export function buildCvHtml(profile) {
 
   const featuredProjectsHtml = (profile.projects || [])
     .filter((p) => p?.featured !== false && p?.name?.trim())
-    .map(
-      (p) => `
-        <li>
+    .map((p) => {
+      const narrative = p.narrative;
+      const hasNarrative =
+        narrative &&
+        (narrative.challenge?.trim() || narrative.architecture?.trim() || narrative.impact?.trim());
+      const narrativeHtml = hasNarrative
+        ? `<dl class="project-narrative">
+            ${
+              narrative.challenge?.trim()
+                ? `<div class="project-narrative-item"><dt>Challenge</dt><dd>${escapeHtml(narrative.challenge)}</dd></div>`
+                : ''
+            }
+            ${
+              narrative.architecture?.trim()
+                ? `<div class="project-narrative-item"><dt>Architecture</dt><dd>${escapeHtml(narrative.architecture)}</dd></div>`
+                : ''
+            }
+            ${
+              narrative.impact?.trim()
+                ? `<div class="project-narrative-item"><dt>Impact</dt><dd>${escapeHtml(narrative.impact)}</dd></div>`
+                : ''
+            }
+          </dl>`
+        : '';
+
+      return `
+        <li class="project-item">
           <strong>${escapeHtml(p.name)}</strong>
-          ${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}
-          ${p.technologies?.length ? `<span>${escapeHtml(p.technologies.slice(0, 5).join(' · '))}</span>` : ''}
-        </li>`
-    )
+          ${p.description ? `<p class="project-desc">${escapeHtml(p.description)}</p>` : ''}
+          ${narrativeHtml}
+          ${p.technologies?.length ? `<span class="project-tech">${escapeHtml(p.technologies.slice(0, 5).join(' · '))}</span>` : ''}
+        </li>`;
+    })
     .join('');
 
   return /* html */ `
@@ -197,6 +247,12 @@ export function buildCvHtml(profile) {
         font-size: 12pt;
         color: var(--black-soft);
         margin-top: 6pt;
+      }
+      .header .value-proposition {
+        font-size: 9.5pt;
+        color: var(--black-soft);
+        max-width: 155mm;
+        margin: 5pt auto 0;
       }
       .header .contact {
         font-family: 'Cinzel', serif;
@@ -312,6 +368,36 @@ export function buildCvHtml(profile) {
       .honors strong { display: block; }
       .honors p { color: var(--bronze); font-size: 9pt; margin-top: 1pt; }
 
+      /* Languages */
+      .languages {
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6pt 16pt;
+      }
+      .languages li { font-size: 9.5pt; }
+      .languages strong { margin-right: 4pt; }
+      .languages span { color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8.2pt; letter-spacing: 0.08em; }
+
+      /* Selected Productions */
+      .projects { list-style: none; }
+      .project-item { margin-bottom: 8pt; page-break-inside: avoid; }
+      .project-item strong { display: block; font-family: 'Cinzel', serif; font-size: 10.5pt; letter-spacing: 0.06em; }
+      .project-desc { font-size: 9.5pt; margin-top: 2pt; color: var(--black-soft); }
+      .project-narrative { margin: 4pt 0 3pt 6pt; border-left: 1.5pt solid var(--gold-light); padding-left: 8pt; }
+      .project-narrative-item { margin-bottom: 2.5pt; font-size: 9pt; }
+      .project-narrative-item dt {
+        display: inline;
+        font-family: 'Cinzel', serif;
+        font-size: 8pt;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--gold);
+      }
+      .project-narrative-item dt::after { content: ': '; }
+      .project-narrative-item dd { display: inline; color: var(--black-soft); }
+      .project-tech { display: block; margin-top: 2pt; color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8pt; letter-spacing: 0.1em; }
+
       /* Footer */
       .footer {
         margin-top: 14pt;
@@ -333,10 +419,12 @@ export function buildCvHtml(profile) {
         <span class="accent">${escapeHtml(profile.lastName?.toUpperCase() || '')}</span>
       </h1>
       <div class="headline">${escapeHtml(profile.headline || '')}</div>
+      ${profile.valueProposition?.trim() ? `<p class="value-proposition">${escapeHtml(profile.valueProposition.trim())}</p>` : ''}
       <div class="contact">
         ${cvEmail ? `<span>${escapeHtml(cvEmail)}</span>` : ''}
         ${profile.location?.city ? `<span>${escapeHtml(profile.location.city)}, ${escapeHtml(profile.location.country || '')}</span>` : ''}
         ${profile.linkedInUrl ? `<span>linkedin.com/in/${escapeHtml(profile.vanityName || '')}</span>` : ''}
+        ${githubDisplay ? `<span>${escapeHtml(githubDisplay)}</span>` : ''}
       </div>
     </header>
 
@@ -347,11 +435,13 @@ export function buildCvHtml(profile) {
 
     ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
 
+    ${languagesHtml ? `<h2>Languages</h2><ul class="languages">${languagesHtml}</ul>` : ''}
+
     ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
 
     ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
 
-    ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="certs">${featuredProjectsHtml}</ul>` : ''}
+    ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="projects">${featuredProjectsHtml}</ul>` : ''}
 
     <footer class="footer">★ END OF REEL ★ FIN ★</footer>
   </body>

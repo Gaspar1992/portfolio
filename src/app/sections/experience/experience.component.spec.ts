@@ -310,16 +310,36 @@ describe('ExperienceComponent', () => {
       profileService.profile.set(richExperienceProfile);
       fixture.detectChanges();
 
+      const normalizeAccessibleText = (value: string | null | undefined): string =>
+        (value ?? '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
       const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
       const toggleBtn = firstCard.querySelector(
         '[data-testid="experience-skills-toggle"]'
       ) as HTMLButtonElement;
+
+      const initialAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(initialAriaLabel).toBe('Show 16 more technologies for Front End Architect');
+      expect(normalizeAccessibleText(initialAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
 
       toggleBtn.click();
       fixture.detectChanges();
 
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
       expect(toggleBtn.textContent?.trim()).toBe('SHOW LESS');
+      const expandedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(expandedAriaLabel).toBe('Show less technologies for Front End Architect');
+      expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
+      expect(expandedAriaLabel).toContain('Front End Architect');
+      expect(normalizeAccessibleText(expandedAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
       expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(21);
 
       toggleBtn.click();
@@ -327,7 +347,38 @@ describe('ExperienceComponent', () => {
 
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
       expect(toggleBtn.textContent?.trim()).toBe('+16 MORE');
+      const collapsedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(collapsedAriaLabel).toBe('Show 16 more technologies for Front End Architect');
+      expect(normalizeAccessibleText(collapsedAriaLabel)).toContain(
+        normalizeAccessibleText(toggleBtn.textContent)
+      );
       expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(5);
+    });
+
+    it('should preserve the Show less prefix when exp.title contains punctuation', () => {
+      const punctuatedTitle = 'Lead Front-End & UI Architect';
+      profileService.profile.set({
+        ...richExperienceProfile,
+        experience: [
+          {
+            ...richExperienceProfile.experience[0],
+            title: punctuatedTitle,
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      const toggleBtn = fixture.nativeElement.querySelector(
+        '[data-testid="experience-skills-toggle"]'
+      ) as HTMLButtonElement;
+
+      toggleBtn.click();
+      fixture.detectChanges();
+
+      const expandedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(expandedAriaLabel).toBe(`Show less technologies for ${punctuatedTitle}`);
+      expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
+      expect(expandedAriaLabel).toContain(punctuatedTitle);
     });
   });
 
