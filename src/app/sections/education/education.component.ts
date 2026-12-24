@@ -1,9 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { DateRangePipe, ProfileService } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 @Component({
   selector: 'app-education',
-  imports: [DateRangePipe],
+  imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition education-section" 
@@ -12,7 +13,12 @@ import { DateRangePipe, ProfileService } from '@core';
       role="region"
       data-testid="education-section">
       <div class="container">
-        <h2 class="text-center" id="education-title">Academy Training</h2>
+        <div class="section-heading-row">
+          <h2 class="text-center" id="education-title">Academy Training</h2>
+          <app-section-copy-link
+            sectionId="education"
+            sectionLabel="Academy Training" />
+        </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">

@@ -33,6 +33,7 @@ export class KeyboardNavigationService {
   private pendingNavSectionId: string | null = null;
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
+  private hasInitializedObserver = false;
 
   private readonly sections: Section[] = [
     { id: 'hero', label: 'Home' },
@@ -71,6 +72,17 @@ export class KeyboardNavigationService {
 
       const mode = this.viewModeService.mode();
       const isDesktop = this.isDesktopViewport();
+      const isObserverTransition = this.hasInitializedObserver;
+      this.hasInitializedObserver = true;
+
+      if (isObserverTransition && this.currentSectionIndex() > 0) {
+        const currentSection = this.getCurrentSection();
+        if (currentSection) {
+          this.setPendingNavigation(currentSection.id);
+          this.scrollToSectionElement(currentSection.id, 'instant');
+        }
+      }
+
       const observer = this.createScrollObserver(mode, isDesktop);
       this.syncCinemaSlideInertState();
 
@@ -456,9 +468,24 @@ export class KeyboardNavigationService {
     }
 
     const nextIndex = midpointCandidateIndex !== -1 ? midpointCandidateIndex : ratioCandidateIndex;
-    if (nextIndex !== -1 && nextIndex !== this.currentSectionIndex()) {
+    if (nextIndex === -1) return;
+
+    if (this.pendingNavSectionId) {
+      const pendingIndex = this.sectionIndexById.get(this.pendingNavSectionId);
+      if (pendingIndex !== undefined && nextIndex !== pendingIndex) {
+        return;
+      }
+      this.pendingNavSectionId = null;
+      if (this.pendingNavTimerId !== null) {
+        clearTimeout(this.pendingNavTimerId);
+        this.pendingNavTimerId = null;
+      }
+    }
+
+    if (nextIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(nextIndex);
       this.syncCinemaSlideInertState();
+      this.syncLocationHash(this.sections[nextIndex].id);
     }
   }
 
@@ -475,7 +502,9 @@ export class KeyboardNavigationService {
       }
     };
 
-    if (window.location?.hash) {
+    const initialHash = window.location?.hash?.replace(/^#/, '');
+    if (initialHash && this.sectionIndexById.has(initialHash)) {
+      this.setPendingNavigation(initialHash);
       this.initialHashRafId = requestAnimationFrame(() => {
         this.initialHashRafId = null;
         navigateToCurrentHash();
@@ -519,13 +548,27 @@ export class KeyboardNavigationService {
     return offsetTop;
   }
 
+  navigateToSectionById(sectionId: string, behavior: ScrollBehavior = 'smooth'): boolean {
+    const index = this.sectionIndexById.get(sectionId);
+    if (index === undefined) return false;
+    this.navigateToSection(index, behavior);
+    return true;
+  }
+
   navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
     if (index < 0 || index >= this.sections.length) return;
 
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
     const section = this.sections[index];
-    this.pendingNavSectionId = section.id;
+    this.syncLocationHash(section.id);
+    this.setPendingNavigation(section.id);
+
+    this.scrollToSectionElement(section.id, behavior);
+  }
+
+  private setPendingNavigation(sectionId: string): void {
+    this.pendingNavSectionId = sectionId;
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
     }
@@ -533,8 +576,32 @@ export class KeyboardNavigationService {
       this.pendingNavSectionId = null;
       this.pendingNavTimerId = null;
     }, 1000);
+  }
 
-    this.scrollToSectionElement(section.id, behavior);
+  private syncLocationHash(sectionId: string): void {
+    if (
+      typeof window === 'undefined' ||
+      !window.location ||
+      !window.history ||
+      typeof window.history.replaceState !== 'function'
+    ) {
+      return;
+    }
+
+    const nextHash = `#${sectionId}`;
+    if (window.location.hash === nextHash) {
+      return;
+    }
+
+    const pathname = window.location.pathname ?? '';
+    const search = window.location.search ?? '';
+    const nextUrl = `${pathname}${search}${nextHash}`;
+
+    try {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    } catch {
+      // Ignore SecurityError in restricted or opaque origins
+    }
   }
 
   private realignPendingNavigation(): void {

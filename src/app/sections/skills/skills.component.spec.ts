@@ -1,7 +1,12 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, type ProfileExperience, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  type LinkedInProfile,
+  type ProfileExperience,
+  ProfileService,
+  SectionHighlightService,
+} from '@core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import profileJson from '../../../assets/data/profile.synced.json';
 import { SkillsComponent } from './skills.component';
 
@@ -734,6 +739,184 @@ describe('SkillsComponent', () => {
       const itemsWithAriaLabel = fixture.nativeElement.querySelectorAll('li[aria-label]');
       expect(headingsWithAriaLabel.length).toBe(0);
       expect(itemsWithAriaLabel.length).toBe(0);
+    });
+  });
+
+  describe('interactive cross-evidence panel', () => {
+    const currentYear = new Date().getFullYear();
+
+    const interactiveProfile: LinkedInProfile = {
+      ...mockProfile,
+      skills: [
+        { name: 'Angular', expert: true },
+        { name: 'AI', expert: true },
+        { name: 'Playwright', expert: false },
+        { name: 'Docker', expert: false },
+      ],
+      experience: [
+        {
+          id: 'exp-1',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: 'Full-time',
+          startDate: `${currentYear - 3}-01-01`,
+          endDate: null,
+          isCurrent: true,
+          description: null,
+          skills: ['Angular', 'IA'],
+        },
+        {
+          id: 'exp-2',
+          title: 'Senior Software Developer',
+          company: 'Tasafy',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: 'Full-time',
+          startDate: `${currentYear - 5}-01-01`,
+          endDate: `${currentYear - 3}-01-01`,
+          isCurrent: false,
+          description: null,
+          skills: ['Angular'],
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          featured: true,
+          category: 'GitHub · Open Source',
+          description: 'Monorepo of Angular helper libraries',
+          technologies: ['Angular', 'Playwright'],
+          startDate: `${currentYear}-01-01`,
+          endDate: null,
+          url: 'https://github.com/Gaspar1992/angular-helpers',
+          images: [],
+        },
+      ],
+    };
+
+    it('should render accessible buttons with aria-expanded and aria-controls across all tiers', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const buttons = fixture.nativeElement.querySelectorAll(
+        'button.skill-btn'
+      ) as NodeListOf<HTMLButtonElement>;
+      expect(buttons.length).toBe(4);
+
+      for (const btn of Array.from(buttons)) {
+        expect(btn.getAttribute('aria-expanded')).toBe('false');
+        expect(btn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
+      }
+    });
+
+    it('should open cross-evidence panel with matching experiences and projects on click', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      angularBtn.click();
+      fixture.detectChanges();
+
+      expect(angularBtn.getAttribute('aria-expanded')).toBe('true');
+
+      const panel = fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]');
+      expect(panel).toBeTruthy();
+      expect(panel.textContent).toContain('Evidence for Angular');
+      expect(panel.textContent).toContain('EXPERIENCE (2)');
+      expect(panel.textContent).toContain('Front End Architect');
+      expect(panel.textContent).toContain('knowmad mood');
+      expect(panel.textContent).toContain('PROJECTS (1)');
+      expect(panel.textContent).toContain('Angular-helpers');
+
+      // Clicking the active skill again collapses the panel
+      angularBtn.click();
+      fixture.detectChanges();
+      expect(angularBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
+      ).toBeNull();
+    });
+
+    it('should match experience aliases and project technologies using normalizeSkillName', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const aiEvidence = component.getEvidenceForSkill('AI');
+      expect(aiEvidence.experiences.map((e) => e.id)).toEqual(['exp-1']);
+      expect(aiEvidence.projects).toEqual([]);
+
+      const playwrightEvidence = component.getEvidenceForSkill('Playwright');
+      expect(playwrightEvidence.experiences).toEqual([]);
+      expect(playwrightEvidence.projects.map((p) => p.id)).toEqual(['proj-004']);
+    });
+
+    it('should navigate and highlight target experience or project from evidence panel', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const highlightSpy = vi
+        .spyOn(highlightService, 'highlightAndNavigate')
+        .mockImplementation(() => {});
+
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      angularBtn.click();
+      fixture.detectChanges();
+
+      const firstExpBtn = fixture.nativeElement.querySelector(
+        '[data-testid="evidence-experience-item"]'
+      ) as HTMLButtonElement;
+      firstExpBtn.click();
+
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'experience',
+        itemIds: ['exp-1'],
+        focusItemId: 'exp-1',
+        skillName: 'Angular',
+      });
+
+      const viewProjectsBtn = fixture.nativeElement.querySelector(
+        '[data-testid="evidence-view-projects"]'
+      ) as HTMLButtonElement;
+      viewProjectsBtn.click();
+
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'projects',
+        itemIds: ['proj-004'],
+        focusItemId: 'proj-004',
+        skillName: 'Angular',
+      });
+    });
+
+    it('should show empty state when a skill has no linked experiences or projects and close on button click', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const dockerBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-docker'
+      ) as HTMLButtonElement;
+      dockerBtn.click();
+      fixture.detectChanges();
+
+      const empty = fixture.nativeElement.querySelector('[data-testid="evidence-empty"]');
+      expect(empty?.textContent).toContain('No linked roles or projects recorded for Docker yet.');
+
+      const closeBtn = fixture.nativeElement.querySelector(
+        '[data-testid="evidence-close-btn"]'
+      ) as HTMLButtonElement;
+      closeBtn.click();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
+      ).toBeNull();
     });
   });
 });

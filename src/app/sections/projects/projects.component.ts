@@ -1,11 +1,18 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { DateRangePipe, type LinkedInProfile, ProfileService } from '@core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  DateRangePipe,
+  type LinkedInProfile,
+  normalizeSkillName,
+  ProfileService,
+  SectionHighlightService,
+} from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 type Project = LinkedInProfile['projects'][number];
 
 @Component({
   selector: 'app-projects',
-  imports: [DateRangePipe],
+  imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition projects-section"
@@ -14,7 +21,12 @@ type Project = LinkedInProfile['projects'][number];
       role="region"
       data-testid="projects-section">
       <div class="container">
-        <h2 class="text-center" id="projects-title">Featured Productions</h2>
+        <div class="section-heading-row">
+          <h2 class="text-center" id="projects-title">Featured Productions</h2>
+          <app-section-copy-link
+            sectionId="projects"
+            sectionLabel="Featured Productions" />
+        </div>
 
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
@@ -31,6 +43,9 @@ type Project = LinkedInProfile['projects'][number];
                 <li class="spotlight-list-item">
                   <article
                     class="card-deco project-card project-spotlight"
+                    [id]="'project-item-' + project.id"
+                    [class.is-highlighted]="isHighlighted(project.id)"
+                    [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                     [attr.aria-labelledby]="'project-' + project.id"
                     data-testid="project-card">
                     <div class="project-playbill" aria-hidden="true">
@@ -71,7 +86,7 @@ type Project = LinkedInProfile['projects'][number];
                         @if (project.technologies.length > 0) {
                           <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
                             @for (tech of project.technologies; track tech) {
-                              <li class="tag-deco">{{ tech }}</li>
+                              <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
                             }
                           </ul>
                         }
@@ -136,6 +151,9 @@ type Project = LinkedInProfile['projects'][number];
                       <li class="archive-list-item">
                         <article
                           class="archive-item"
+                          [id]="'project-item-' + project.id"
+                          [class.is-highlighted]="isHighlighted(project.id)"
+                          [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                           [attr.aria-labelledby]="'project-' + project.id"
                           data-testid="archive-project-card">
                           <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
@@ -175,7 +193,28 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .spotlight-list-item { min-width: 0; }
-    .project-card { display: flex; flex-direction: column; }
+    .project-card {
+      display: flex;
+      flex-direction: column;
+
+      &.is-highlighted {
+        outline: 3px solid var(--accent-gold);
+        outline-offset: 4px;
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
+      }
+    }
+
+    .archive-item.is-highlighted {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 4px;
+      background: color-mix(in srgb, var(--accent-gold), transparent 88%);
+    }
+
+    .tag-deco.is-skill-match {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+      border-color: var(--accent-gold-strong);
+    }
 
     .project-playbill {
       display: flex;
@@ -359,13 +398,46 @@ type Project = LinkedInProfile['projects'][number];
         padding-top: 0.75rem;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .project-card,
+      .archive-item,
+      .archive-chevron {
+        transition: none;
+        animation: none;
+      }
+    }
   `,
   ],
 })
 export class ProjectsComponent {
+  private readonly highlightService = inject(SectionHighlightService);
   profile = inject(ProfileService).profile;
 
   readonly archiveExpanded = signal(true);
+
+  constructor() {
+    effect(() => {
+      const highlighted = this.highlightService.highlightedProjectIds();
+      if (highlighted.size === 0) return;
+      const hasArchivedMatch = this.archivedProjects().some((project) =>
+        highlighted.has(project.id)
+      );
+      if (hasArchivedMatch && !this.archiveExpanded()) {
+        this.archiveExpanded.set(true);
+      }
+    });
+  }
+
+  isHighlighted(projectId: string): boolean {
+    return this.highlightService.highlightedProjectIds().has(projectId);
+  }
+
+  isMatchingTechnology(projectId: string, tech: string): boolean {
+    const activeSkill = this.highlightService.activeSkillName();
+    if (!activeSkill || !this.isHighlighted(projectId)) return false;
+    return normalizeSkillName(tech) === normalizeSkillName(activeSkill);
+  }
 
   readonly sortedProjects = computed<Project[]>(() => {
     const projects = this.profile()?.projects ?? [];

@@ -1,18 +1,21 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import {
   DateRangePipe,
   getAchievements,
   getFirstParagraph,
+  normalizeSkillName,
   type ProfileExperience,
   ProfileService,
+  SectionHighlightService,
   sortSkillsByPriority,
 } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
 @Component({
   selector: 'app-experience',
-  imports: [DateRangePipe],
+  imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition experience-section" 
@@ -21,7 +24,12 @@ const INITIAL_VISIBLE_SKILLS = 5;
       role="region"
       data-testid="experience-section">
       <div class="container">
-        <h2 class="text-center" id="experience-title">Motion Picture Credits</h2>
+        <div class="section-heading-row">
+          <h2 class="text-center" id="experience-title">Motion Picture Credits</h2>
+          <app-section-copy-link
+            sectionId="experience"
+            sectionLabel="Motion Picture Credits" />
+        </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
@@ -39,6 +47,9 @@ const INITIAL_VISIBLE_SKILLS = 5;
             <li class="timeline-list-item">
               <article 
                 class="reel-frame timeline-item" 
+                [id]="'experience-item-' + exp.id"
+                [class.is-highlighted]="isHighlighted(exp.id)"
+                [attr.tabindex]="isHighlighted(exp.id) ? -1 : null"
                 [attr.aria-label]="exp.title + ' at ' + exp.company" 
                 data-testid="experience-item">
                 <div class="frame-slate" aria-hidden="true">
@@ -77,7 +88,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       role="list"
                       aria-label="Technologies used">
                       @for (skill of getVisibleSkills(exp); track skill) {
-                        <li class="tag-deco">{{ skill }}</li>
+                        <li class="tag-deco" [class.is-skill-match]="isMatchingSkill(exp.id, skill)">{{ skill }}</li>
                       }
                       @if (getHiddenSkillsCount(exp) > 0) {
                         <li class="tag-toggle-item">
@@ -163,9 +174,21 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
     .reel-frame {
       position: relative;
-      transition: transform var(--transition-normal);
+      transition: transform var(--transition-normal), box-shadow var(--transition-normal);
 
       &:hover { transform: scale(1.01); }
+
+      &.is-highlighted {
+        outline: 3px solid var(--accent-gold);
+        outline-offset: 4px;
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
+      }
+    }
+
+    .tag-deco.is-skill-match {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+      border-color: var(--accent-gold-strong);
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -335,9 +358,51 @@ const INITIAL_VISIBLE_SKILLS = 5;
   ],
 })
 export class ExperienceComponent {
+  private readonly highlightService = inject(SectionHighlightService);
   profile = inject(ProfileService).profile;
 
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const highlighted = this.highlightService.highlightedExperienceIds();
+      const activeSkill = this.highlightService.activeSkillName();
+      if (highlighted.size === 0 || !activeSkill) return;
+
+      const normalizedTarget = normalizeSkillName(activeSkill);
+      const experiences = this.profile()?.experience ?? [];
+      const toExpand: string[] = [];
+
+      for (const exp of experiences) {
+        if (!highlighted.has(exp.id)) continue;
+        const sorted = this.getSortedSkills(exp.skills);
+        const matchIndex = sorted.findIndex((s) => normalizeSkillName(s) === normalizedTarget);
+        if (matchIndex >= INITIAL_VISIBLE_SKILLS) {
+          toExpand.push(exp.id);
+        }
+      }
+
+      if (toExpand.length > 0) {
+        this.expandedExperiences.update((current) => {
+          const next = new Set(current);
+          for (const id of toExpand) {
+            next.add(id);
+          }
+          return next;
+        });
+      }
+    });
+  }
+
+  isHighlighted(expId: string): boolean {
+    return this.highlightService.highlightedExperienceIds().has(expId);
+  }
+
+  isMatchingSkill(expId: string, skill: string): boolean {
+    const activeSkill = this.highlightService.activeSkillName();
+    if (!activeSkill || !this.isHighlighted(expId)) return false;
+    return normalizeSkillName(skill) === normalizeSkillName(activeSkill);
+  }
 
   isExpanded(expId: string): boolean {
     return this.expandedExperiences().has(expId);

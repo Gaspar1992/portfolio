@@ -15,7 +15,20 @@ export class NavigationComponent {
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());
   readonly effectsPaused = this.viewModeService.effectsPaused;
+  readonly sections = this.keyboardNav.getAllSections();
+  readonly totalReelsFormatted = String(this.sections.length).padStart(2, '0');
   readonly activeSection = computed(() => this.keyboardNav.getCurrentSection()?.id ?? 'hero');
+  readonly activeSectionIndex = computed(() => {
+    const activeId = this.activeSection();
+    const index = this.sections.findIndex((section) => section.id === activeId);
+    return Math.max(index, 0);
+  });
+  readonly currentReelNumber = computed(() =>
+    String(this.activeSectionIndex() + 1).padStart(2, '0')
+  );
+  readonly activeSectionLabel = computed(
+    () => this.sections[this.activeSectionIndex()]?.label ?? this.sections[0]?.label ?? 'Home'
+  );
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();

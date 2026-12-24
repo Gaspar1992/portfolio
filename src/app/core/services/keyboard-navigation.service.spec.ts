@@ -648,4 +648,122 @@ describe('KeyboardNavigationService', () => {
       block: 'start',
     });
   });
+
+  it('should sync window.location.hash via history.replaceState on navigateToSection', () => {
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/portfolio/', search: '', hash: '#hero' },
+      history: { state: { page: 1 }, replaceState },
+    });
+
+    service.navigateToSection(3); // 'skills'
+
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
+  });
+
+  it('should skip history.replaceState when hash already matches target section', () => {
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#skills' },
+      history: { state: null, replaceState },
+    });
+
+    service.navigateToSection(3);
+
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it('should sync window.location.hash via history.replaceState on IntersectionObserver scroll update', () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '?ref=recruiter', hash: '' },
+      history: { state: null, replaceState },
+    });
+
+    const skillsSection = document.createElement('section');
+    skillsSection.id = 'skills';
+    document.body.appendChild(skillsSection);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    const observer = observerInstances[0];
+    observer.callback(
+      [
+        createEntry(skillsSection, {
+          top: 100,
+          height: 800,
+          intersectionRatio: 0.9,
+          rootTop: 0,
+          rootHeight: 900,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
+    expect(service.currentSectionIndex()).toBe(3);
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/?ref=recruiter#skills');
+  });
+
+  it('should navigate by section id using navigateToSectionById', () => {
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+
+    expect(service.navigateToSectionById('projects')).toBe(true);
+    expect(service.currentSectionIndex()).toBe(5);
+    expect(service.navigateToSectionById('nonexistent')).toBe(false);
+  });
+
+  it('should preserve active section and hash when transitioning from desktop to mobile viewport', () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#about' },
+      history: { state: null, replaceState },
+    });
+
+    const heroSection = document.createElement('section');
+    heroSection.id = 'hero';
+    const aboutSection = document.createElement('section');
+    aboutSection.id = 'about';
+    aboutSection.scrollIntoView = vi.fn();
+    document.body.append(heroSection, aboutSection);
+
+    viewModeService.mode.set('cinema');
+    flushRenderAndEffects();
+
+    service.currentSectionIndex.set(1); // 'about'
+
+    // Simulate resizing from desktop Cinema Mode to mobile Standard flow
+    triggerMediaQueryChange(false);
+    flushRenderAndEffects();
+
+    const mobileObserver = observerInstances.at(-1);
+    expect(mobileObserver).toBeDefined();
+
+    // Simulate browser firing an initial hero intersection before scroll settles
+    mobileObserver?.callback(
+      [
+        createEntry(heroSection, {
+          top: 0,
+          height: 667,
+          intersectionRatio: 1,
+          rootTop: 0,
+          rootHeight: 667,
+        }),
+      ],
+      mobileObserver as unknown as IntersectionObserver
+    );
+
+    expect(service.currentSectionIndex()).toBe(1);
+    expect(replaceState).not.toHaveBeenCalled();
+  });
 });

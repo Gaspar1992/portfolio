@@ -200,4 +200,23 @@ describe('NavigationComponent', () => {
     expect(component.mobileMenuOpen()).toBe(false);
     expect(document.activeElement).not.toBe(toggleBtn);
   });
+
+  it('should render compact reel indicator with formatted reel number and active section label', () => {
+    const indicator = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-reel-indicator"]'
+    ) as HTMLButtonElement | null;
+    expect(indicator).toBeTruthy();
+    expect(indicator?.querySelector('.mobile-reel-text')?.textContent?.trim()).toBe(
+      'REEL 01 / 08 • Home'
+    );
+    expect(indicator?.getAttribute('aria-label')).toBeNull();
+    expect(indicator?.getAttribute('aria-expanded')).toBe('false');
+    expect(indicator?.getAttribute('aria-controls')).toBe('nav-list');
+
+    indicator?.click();
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(true);
+    expect(indicator?.getAttribute('aria-expanded')).toBe('true');
+  });
 });

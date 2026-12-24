@@ -1,9 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ProfileService } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
 
 @Component({
   selector: 'app-contact',
-  imports: [],
+  imports: [SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition contact-section"
@@ -15,7 +16,12 @@ import { ProfileService } from '@core';
       <div class="container">
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
-            <h2 class="text-center" id="contact-title">Get In Touch</h2>
+            <div class="section-heading-row">
+              <h2 class="text-center" id="contact-title">Get In Touch</h2>
+              <app-section-copy-link
+                sectionId="contact"
+                sectionLabel="Get In Touch" />
+            </div>
 
             <div class="divider-deco mb-4" aria-hidden="true">
               <div class="divider-icon">

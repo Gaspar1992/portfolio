@@ -4,5 +4,6 @@ export * from './pipes/uppercase.pipe';
 export * from './schemas/profile.schema';
 export * from './services/keyboard-navigation.service';
 export * from './services/profile.service';
+export * from './services/section-highlight.service';
 export * from './services/view-mode.service';
 export * from './utils/profile-curation.mjs';

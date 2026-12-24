@@ -13,7 +13,13 @@
     background: rgba(14, 14, 18, 0.96);
     border-bottom-color: rgba(201, 169, 98, 0.45);
 
+    .mobile-reel-indicator {
+      background: rgba(24, 24, 31, 0.92);
+      border-color: rgba(201, 169, 98, 0.5);
+    }
+
     .nav-link,
+    .mobile-reel-indicator,
     .noir-toggle,
     .view-mode-toggle {
       color: var(--ink-primary);

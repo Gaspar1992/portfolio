@@ -1,14 +1,18 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DOCUMENT, inject, signal } from '@angular/core';
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
   markHeadliners,
   normalizeSkillName,
   type ProfileExperience,
+  type ProfileProject,
   ProfileService,
   type ProfileSkill,
+  SectionHighlightService,
   type SkillScoreCandidate,
 } from '@core';
+import { SectionCopyLinkComponent } from '@layout';
+import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
 const EXPERT_RECENCY_YEARS = 3;
@@ -24,6 +28,7 @@ interface SkillExperienceStats {
   isCurrent: boolean;
 }
 
+type SkillGroup = 'headliners' | 'expert' | 'additional';
 type SkillWithStats = SkillScoreCandidate;
 
 function parseValidYear(dateStr: string | null | undefined): number | null {
@@ -75,6 +80,46 @@ function buildSkillExperienceIndex(
   return index;
 }
 
+function buildSkillEvidenceIndex(
+  experiences: ProfileExperience[],
+  projects: ProfileProject[]
+): Map<string, SkillEvidence> {
+  const index = new Map<string, SkillEvidence>();
+
+  const getOrCreate = (normalized: string): SkillEvidence => {
+    let entry = index.get(normalized);
+    if (!entry) {
+      entry = { experiences: [], projects: [] };
+      index.set(normalized, entry);
+    }
+    return entry;
+  };
+
+  for (const exp of experiences) {
+    if (exp.skills.length === 0) continue;
+    const seen = new Set<string>();
+    for (const skillName of exp.skills) {
+      const normalized = normalizeSkillName(skillName);
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      getOrCreate(normalized).experiences.push(exp);
+    }
+  }
+
+  for (const project of projects) {
+    if (project.technologies.length === 0) continue;
+    const seen = new Set<string>();
+    for (const tech of project.technologies) {
+      const normalized = normalizeSkillName(tech);
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      getOrCreate(normalized).projects.push(project);
+    }
+  }
+
+  return index;
+}
+
 function scoreSkill(
   skill: ProfileSkill,
   experienceIndex: ReadonlyMap<string, SkillExperienceStats>,
@@ -104,16 +149,22 @@ function scoreSkill(
 
 @Component({
   selector: 'app-skills',
+  imports: [SectionCopyLinkComponent, SkillEvidencePanelComponent],
   template: `
-    <section 
-      class="section-transition skills-section" 
+    <section
+      class="section-transition skills-section"
       id="skills"
       aria-labelledby="skills-title"
       role="region"
       data-testid="skills-section">
       <div class="container">
-        <h2 class="text-center" id="skills-title">Technical Repertoire</h2>
-        
+        <div class="section-heading-row">
+          <h2 class="text-center" id="skills-title">Technical Repertoire</h2>
+          <app-section-copy-link
+            sectionId="skills"
+            sectionLabel="Technical Repertoire" />
+        </div>
+
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
             <span aria-hidden="true">⚙</span>
@@ -134,13 +185,36 @@ function scoreSkill(
               data-testid="headliner-skills-list">
               @for (skill of headlinerSkills(); track skill.name) {
                 <li
-                  class="skill-item skill-marquee headliner"
+                  class="skill-item"
                   data-testid="skill-item-headliner">
-                  <span class="skill-name">{{ skill.name }}</span>
-                  <span class="skill-meta">{{ skill.totalYears }}+ yrs · {{ skill.count }} {{ skill.count === 1 ? 'role' : 'roles' }}</span>
+                  <button
+                    type="button"
+                    class="skill-marquee headliner skill-btn"
+                    [id]="getSkillButtonId(skill.name)"
+                    [class.is-selected]="isSkillSelected(skill.name)"
+                    [attr.aria-expanded]="isSkillSelected(skill.name)"
+                    aria-controls="skill-evidence-panel"
+                    (click)="toggleSkill(skill.name, 'headliners')"
+                    data-testid="skill-btn-headliner">
+                    <span class="skill-name">{{ skill.name }}</span>
+                    <span class="skill-meta">{{ skill.totalYears }}+ yrs · {{ skill.count }} {{ skill.count === 1 ? 'role' : 'roles' }}</span>
+                  </button>
                 </li>
               }
             </ul>
+
+            @if (selectedSkillGroup() === 'headliners') {
+              @if (selectedSkillName(); as skillName) {
+                <app-skill-evidence-panel
+                  [skillName]="skillName"
+                  [evidence]="selectedEvidence()"
+                  (panelClose)="closeEvidencePanel(true)"
+                  (experienceSelect)="navigateToExperience($event)"
+                  (viewAllExperiences)="navigateToAllExperiences()"
+                  (projectSelect)="navigateToProject($event)"
+                  (viewAllProjects)="navigateToAllProjects()" />
+              }
+            }
           </div>
         }
 
@@ -154,17 +228,40 @@ function scoreSkill(
             </h3>
             <ul class="skills-grid" aria-label="Core expertise skills" data-testid="skills-list">
               @for (skill of expertSkills(); track skill.name) {
-                <li class="skill-item skill-marquee" data-testid="skill-item-expert">
-                  <span class="skill-name">{{ skill.name }}</span>
-                  @if (skill.totalYears > 0) {
-                    <span class="skill-years">{{ skill.totalYears }}y</span>
-                  }
+                <li class="skill-item" data-testid="skill-item-expert">
+                  <button
+                    type="button"
+                    class="skill-marquee skill-btn"
+                    [id]="getSkillButtonId(skill.name)"
+                    [class.is-selected]="isSkillSelected(skill.name)"
+                    [attr.aria-expanded]="isSkillSelected(skill.name)"
+                    aria-controls="skill-evidence-panel"
+                    (click)="toggleSkill(skill.name, 'expert')"
+                    data-testid="skill-btn-expert">
+                    <span class="skill-name">{{ skill.name }}</span>
+                    @if (skill.totalYears > 0) {
+                      <span class="skill-years">{{ skill.totalYears }}y</span>
+                    }
+                  </button>
                 </li>
               }
             </ul>
+
+            @if (selectedSkillGroup() === 'expert') {
+              @if (selectedSkillName(); as skillName) {
+                <app-skill-evidence-panel
+                  [skillName]="skillName"
+                  [evidence]="selectedEvidence()"
+                  (panelClose)="closeEvidencePanel(true)"
+                  (experienceSelect)="navigateToExperience($event)"
+                  (viewAllExperiences)="navigateToAllExperiences()"
+                  (projectSelect)="navigateToProject($event)"
+                  (viewAllProjects)="navigateToAllProjects()" />
+              }
+            }
           </div>
         }
-        
+
         <!-- Additional Capabilities -->
         @if (additionalSkills().length > 0) {
           <div class="skills-group skills-group-additional">
@@ -175,11 +272,34 @@ function scoreSkill(
             </h3>
             <ul class="skills-grid skills-additional" aria-label="Additional skills" data-testid="additional-skills-list">
               @for (skill of additionalSkills(); track skill.name) {
-                <li class="skill-item skill-marquee" data-testid="skill-item">
-                  <span class="skill-name">{{ skill.name }}</span>
+                <li class="skill-item" data-testid="skill-item">
+                  <button
+                    type="button"
+                    class="skill-marquee skill-btn"
+                    [id]="getSkillButtonId(skill.name)"
+                    [class.is-selected]="isSkillSelected(skill.name)"
+                    [attr.aria-expanded]="isSkillSelected(skill.name)"
+                    aria-controls="skill-evidence-panel"
+                    (click)="toggleSkill(skill.name, 'additional')"
+                    data-testid="skill-btn-additional">
+                    <span class="skill-name">{{ skill.name }}</span>
+                  </button>
                 </li>
               }
             </ul>
+
+            @if (selectedSkillGroup() === 'additional') {
+              @if (selectedSkillName(); as skillName) {
+                <app-skill-evidence-panel
+                  [skillName]="skillName"
+                  [evidence]="selectedEvidence()"
+                  (panelClose)="closeEvidencePanel(true)"
+                  (experienceSelect)="navigateToExperience($event)"
+                  (viewAllExperiences)="navigateToAllExperiences()"
+                  (projectSelect)="navigateToProject($event)"
+                  (viewAllProjects)="navigateToAllProjects()" />
+              }
+            }
           </div>
         }
       </div>
@@ -188,6 +308,9 @@ function scoreSkill(
   styles: [
     `
     .skills-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 1.5rem;
@@ -196,6 +319,24 @@ function scoreSkill(
     @container section-container (max-width: 720px) {
       .skills-grid {
         grid-template-columns: 1fr;
+      }
+    }
+
+    .skill-item {
+      display: flex;
+      min-width: 0;
+    }
+
+    .skill-btn {
+      width: 100%;
+      cursor: pointer;
+      font: inherit;
+      appearance: none;
+
+      &.is-selected {
+        border-color: var(--accent-gold-strong);
+        border-block-start: 4px solid var(--ink-primary);
+        box-shadow: 0 8px 20px color-mix(in srgb, var(--color-gold), transparent 72%);
       }
     }
 
@@ -249,15 +390,20 @@ function scoreSkill(
         gap: 0.45rem;
         background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
         box-shadow: inset 0 0 15px color-mix(in srgb, var(--color-gold), transparent 95%);
-        
+
         &::before {
-          border-style: solid; 
+          border-style: solid;
           border-width: 1px;
           opacity: 0.3;
         }
 
         &:hover {
           box-shadow: 0 10px 25px color-mix(in srgb, var(--color-gold), transparent 85%);
+        }
+
+        &.is-selected {
+          border-block-start-width: 3px;
+          background: var(--surface-elevated);
         }
       }
 
@@ -272,7 +418,7 @@ function scoreSkill(
 
     /* Also Featuring (Additional) — Compact Credit-Roll Pills */
     .skills-group-additional {
-      opacity: 0.9;
+      opacity: 0.92;
 
       .skills-grid {
         display: flex;
@@ -280,7 +426,7 @@ function scoreSkill(
         justify-content: center;
         gap: 0.5rem;
       }
-      
+
       .skill-marquee {
         padding: 0.4rem 0.85rem;
         min-height: auto;
@@ -290,11 +436,21 @@ function scoreSkill(
         &::before {
           display: none;
         }
-        
+
         .skill-name {
           color: var(--color-text-muted);
           font-size: 0.78rem;
           font-weight: 500;
+        }
+
+        &.is-selected {
+          background: var(--surface-elevated);
+          border-color: var(--accent-gold-strong);
+          border-block-start: 3px solid var(--ink-primary);
+
+          .skill-name {
+            color: var(--ink-primary);
+          }
         }
       }
     }
@@ -329,6 +485,11 @@ function scoreSkill(
 
       .skill-marquee.headliner {
         padding-block-end: 2rem;
+
+        &.is-selected {
+          border-block-start: 4px solid var(--color-gold-light);
+          box-shadow: 0 10px 26px color-mix(in srgb, var(--color-gold), transparent 65%);
+        }
       }
 
       .skill-meta {
@@ -340,13 +501,26 @@ function scoreSkill(
         z-index: 1;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .skill-btn {
+        transition: none;
+        transform: none;
+      }
+    }
     `,
   ],
 })
 export class SkillsComponent {
+  private readonly document = inject(DOCUMENT);
+  private readonly highlightService = inject(SectionHighlightService);
+
   profile = inject(ProfileService).profile;
 
   private readonly currentYear = new Date().getFullYear();
+
+  readonly selectedSkillName = signal<string | null>(null);
+  readonly selectedSkillGroup = signal<SkillGroup | null>(null);
 
   private readonly scoredSkills = computed<SkillWithStats[]>(() => {
     const data = this.profile();
@@ -354,6 +528,23 @@ export class SkillsComponent {
     const experienceIndex = buildSkillExperienceIndex(data.experience, this.currentYear);
     const scored = data.skills.map((skill) => scoreSkill(skill, experienceIndex, this.currentYear));
     return markHeadliners(scored);
+  });
+
+  private readonly evidenceIndex = computed<Map<string, SkillEvidence>>(() => {
+    const data = this.profile();
+    if (!data) return new Map();
+    return buildSkillEvidenceIndex(data.experience, data.projects);
+  });
+
+  readonly selectedEvidence = computed<SkillEvidence>(() => {
+    const name = this.selectedSkillName();
+    if (!name) return { experiences: [], projects: [] };
+    return (
+      this.evidenceIndex().get(normalizeSkillName(name)) ?? {
+        experiences: [],
+        projects: [],
+      }
+    );
   });
 
   readonly headlinerSkills = computed<SkillWithStats[]>(() =>
@@ -371,6 +562,88 @@ export class SkillsComponent {
   readonly additionalSkills = computed<SkillWithStats[]>(() =>
     this.scoredSkills().filter((s) => !s.isExpert)
   );
+
+  isSkillSelected(skillName: string): boolean {
+    return this.selectedSkillName() === skillName;
+  }
+
+  toggleSkill(skillName: string, group: SkillGroup): void {
+    if (this.selectedSkillName() === skillName) {
+      this.closeEvidencePanel(false);
+      return;
+    }
+    this.selectedSkillName.set(skillName);
+    this.selectedSkillGroup.set(group);
+  }
+
+  closeEvidencePanel(restoreFocus: boolean): void {
+    const previouslySelected = this.selectedSkillName();
+    this.selectedSkillName.set(null);
+    this.selectedSkillGroup.set(null);
+
+    if (restoreFocus && previouslySelected) {
+      const trigger = this.document.getElementById(this.getSkillButtonId(previouslySelected));
+      trigger?.focus();
+    }
+  }
+
+  getSkillButtonId(skillName: string): string {
+    const slug = normalizeSkillName(skillName)
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    return `skill-btn-${slug || 'item'}`;
+  }
+
+  getEvidenceForSkill(skillName: string): SkillEvidence {
+    return (
+      this.evidenceIndex().get(normalizeSkillName(skillName)) ?? {
+        experiences: [],
+        projects: [],
+      }
+    );
+  }
+
+  navigateToExperience(experienceId: string): void {
+    const skillName = this.selectedSkillName() ?? undefined;
+    this.highlightService.highlightAndNavigate({
+      section: 'experience',
+      itemIds: [experienceId],
+      focusItemId: experienceId,
+      skillName,
+    });
+  }
+
+  navigateToAllExperiences(): void {
+    const experiences = this.selectedEvidence().experiences;
+    if (experiences.length === 0) return;
+    this.highlightService.highlightAndNavigate({
+      section: 'experience',
+      itemIds: experiences.map((exp) => exp.id),
+      focusItemId: experiences[0].id,
+      skillName: this.selectedSkillName() ?? undefined,
+    });
+  }
+
+  navigateToProject(projectId: string): void {
+    const skillName = this.selectedSkillName() ?? undefined;
+    this.highlightService.highlightAndNavigate({
+      section: 'projects',
+      itemIds: [projectId],
+      focusItemId: projectId,
+      skillName,
+    });
+  }
+
+  navigateToAllProjects(): void {
+    const projects = this.selectedEvidence().projects;
+    if (projects.length === 0) return;
+    this.highlightService.highlightAndNavigate({
+      section: 'projects',
+      itemIds: projects.map((project) => project.id),
+      focusItemId: projects[0].id,
+      skillName: this.selectedSkillName() ?? undefined,
+    });
+  }
 
   /**
    * Compat API: expone expert = headliners + starring (lo que el usuario percibe como "expert")
