@@ -57,9 +57,12 @@ export class App {
   protected readonly currentReelNumber = computed(() =>
     this.formatReelNumber(this.currentSectionIndex() + 1)
   );
-  protected readonly currentSectionLabel = computed(
-    () => this.sections[this.currentSectionIndex()]?.label ?? this.sections[0]?.label ?? ''
-  );
+  protected readonly currentSectionLabel = computed(() => {
+    if (this.keyboardNav.isFinaleSlideActive()) {
+      return 'The End';
+    }
+    return this.sections[this.currentSectionIndex()]?.label ?? this.sections[0]?.label ?? '';
+  });
   private titleService = inject(Title);
   private metaService = inject(Meta);
 
