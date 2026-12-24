@@ -35,6 +35,7 @@ export class ViewModeService {
   private cinemaStylesLoaded = false;
   private cinemaStylesPromise: Promise<void> | null = null;
   private modeTransitionId = 0;
+  private readonly afterModeRenderCallbacks = new Set<(mode: ViewMode) => void>();
 
   readonly mode = signal<ViewMode>(this.getInitialMode());
   readonly theme = signal<ThemeMode>(this.getInitialTheme());
@@ -172,6 +173,13 @@ export class ViewModeService {
     return CINEMA_STYLESHEET_FILE;
   }
 
+  registerAfterModeRender(callback: (mode: ViewMode) => void): () => void {
+    this.afterModeRenderCallbacks.add(callback);
+    return () => {
+      this.afterModeRenderCallbacks.delete(callback);
+    };
+  }
+
   setMode(mode: ViewMode): void {
     this.writeStorage(this.STORAGE_KEY, mode);
 
@@ -180,6 +188,11 @@ export class ViewModeService {
     }
 
     const transitionId = ++this.modeTransitionId;
+    const runAfterModeRender = () => {
+      for (const callback of this.afterModeRenderCallbacks) {
+        callback(mode);
+      }
+    };
 
     if (mode === 'cinema' && this.isDesktop() && !this.cinemaStylesLoaded) {
       void this.ensureCinemaStylesLoaded().then(() => {
@@ -188,14 +201,14 @@ export class ViewModeService {
         }
         this.runWithViewTransition(() => {
           this.mode.set(mode);
-        });
+        }, runAfterModeRender);
       });
       return;
     }
 
     this.runWithViewTransition(() => {
       this.mode.set(mode);
-    });
+    }, runAfterModeRender);
   }
 
   setTheme(theme: ThemeMode): void {
