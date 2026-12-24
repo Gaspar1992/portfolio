@@ -39,6 +39,29 @@
     </button>
   </div>
 
+  <div class="shortcuts-preference">
+    <div class="shortcuts-preference-copy">
+      <span id="single-key-shortcuts-label" class="shortcuts-preference-label">
+        Single-key shortcuts
+      </span>
+      <span id="single-key-shortcuts-desc" class="shortcuts-preference-desc">
+        Enable 1–{{ totalSections() }}, C, T, P, ?
+      </span>
+    </div>
+    <button
+      type="button"
+      class="shortcuts-switch"
+      [attr.aria-pressed]="singleKeyShortcutsEnabled()"
+      aria-labelledby="single-key-shortcuts-label"
+      aria-describedby="single-key-shortcuts-desc"
+      (click)="toggleSingleKeyShortcuts()"
+    >
+      <span class="shortcuts-switch-state">
+        {{ singleKeyShortcutsEnabled() ? 'ON' : 'OFF' }}
+      </span>
+    </button>
+  </div>
+
   <div class="shortcuts-list">
     <div class="shortcut-group">
       <span class="shortcut-group-title">Navigation</span>
@@ -55,7 +78,7 @@
         <div class="shortcut-keys">
           <kbd>1</kbd>
           <span class="key-separator" aria-hidden="true">–</span>
-          <kbd>8</kbd>
+          <kbd>{{ totalSections() }}</kbd>
         </div>
         <span class="shortcut-desc">Jump to reel</span>
       </div>

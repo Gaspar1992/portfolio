@@ -466,17 +466,18 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await page.keyboard.press('Enter');
 
     await expect(theEndSlide).toHaveAttribute('inert', '');
-    await expect(indicator).toContainText('REEL 01 / 08');
+    await expect(indicator).toContainText('REEL 01 / 09');
     await expect(indicator).toContainText('HOME');
 
     // Verify keyboard ArrowDown from Contact reaches #the-end and ArrowUp returns to Contact
     await page.keyboard.press('8');
-    await expect(indicator).toContainText('REEL 08 / 08');
+    await expect(indicator).toContainText('REEL 08 / 09');
     await expect(indicator).toContainText('CONTACT');
     await expect(theEndSlide).toHaveAttribute('inert', '');
 
     await page.keyboard.press('ArrowDown');
     await expect(theEndSlide).not.toHaveAttribute('inert', '');
+    await expect(indicator).toContainText('REEL 09 / 09');
     await expect(indicator).toContainText('THE END');
 
     await page.keyboard.press('ArrowUp');

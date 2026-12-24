@@ -314,4 +314,17 @@ describe('ViewModeService', () => {
     expect(desktopService.mode()).toBe('cinema');
     expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
   });
+
+  it('should invoke registered afterModeRender callbacks after rendering mode switches', () => {
+    const afterRenderSpy = vi.fn();
+    const unregister = service.registerAfterModeRender(afterRenderSpy);
+
+    service.setMode('standard');
+    expect(afterRenderSpy).toHaveBeenCalledTimes(1);
+    expect(afterRenderSpy).toHaveBeenCalledWith('standard');
+
+    unregister();
+    service.setMode('cinema');
+    expect(afterRenderSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,11 +1,13 @@
 import {
   afterNextRender,
+  computed,
   DestroyRef,
   DOCUMENT,
   effect,
   Injectable,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { ViewModeService } from './view-mode.service';
 
@@ -15,8 +17,23 @@ export interface Section {
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
-const CINEMA_FINALE_SECTION_ID = 'the-end';
+const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
+const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'portfolio_single_key_shortcuts_enabled';
+const SCROLL_BOUNDARY_EPSILON = 2;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
+
+const BASE_SECTIONS: readonly Section[] = [
+  { id: 'hero', label: 'Home' },
+  { id: 'about', label: 'About' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'education', label: 'Education' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'certifications', label: 'Certifications' },
+  { id: 'contact', label: 'Contact' },
+];
+
+const THE_END_SECTION: Section = { id: 'the-end', label: 'The End' };
 
 @Injectable({
   providedIn: 'root',
@@ -35,60 +52,177 @@ export class KeyboardNavigationService {
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
 
-  private readonly sections: Section[] = [
-    { id: 'hero', label: 'Home' },
-    { id: 'about', label: 'About' },
-    { id: 'experience', label: 'Experience' },
-    { id: 'skills', label: 'Skills' },
-    { id: 'education', label: 'Education' },
-    { id: 'projects', label: 'Projects' },
-    { id: 'certifications', label: 'Certifications' },
-    { id: 'contact', label: 'Contact' },
-  ];
-
-  private readonly sectionIndexById = new Map<string, number>(
-    this.sections.map((section, index) => [section.id, index])
-  );
-
-  private readonly observableSectionIds: readonly string[] = [
-    ...this.sections.map((section) => section.id),
-    CINEMA_FINALE_SECTION_ID,
-  ];
-
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
+  private readonly isDesktopCinema = computed(
+    () => this.viewModeService.mode() === 'cinema' && this.isDesktopViewport()
+  );
+
+  readonly sections = computed<Section[]>(() =>
+    this.isDesktopCinema() ? [...BASE_SECTIONS, THE_END_SECTION] : [...BASE_SECTIONS]
+  );
+
+  private readonly sectionIndexById = computed(
+    () => new Map<string, number>(this.sections().map((section, index) => [section.id, index]))
+  );
 
   currentSectionIndex = signal(0);
-  isFinaleSlideActive = signal(false);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
+  readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
 
   constructor() {
     this.setupKeyboardNavigation();
     this.setupViewportMediaQuery();
     this.setupHashNavigation();
 
+    const unregisterAfterModeRender = this.viewModeService.registerAfterModeRender?.(() => {
+      this.restoreActiveSectionPosition();
+    });
+    if (unregisterAfterModeRender) {
+      this.destroyRef.onDestroy(unregisterAfterModeRender);
+    }
+
     afterNextRender(() => {
       this.cacheSectionElements();
       this.hasRendered.set(true);
     });
 
+    effect(() => {
+      const maxIndex = Math.max(0, this.sections().length - 1);
+      if (untracked(() => this.currentSectionIndex()) > maxIndex) {
+        this.currentSectionIndex.set(maxIndex);
+      }
+    });
+
+    let previousIsDesktop: boolean | null = null;
     effect((onCleanup) => {
       if (!this.hasRendered()) return;
 
       const mode = this.viewModeService.mode();
       const isDesktop = this.isDesktopViewport();
-      if (mode !== 'cinema' || !isDesktop) {
-        this.isFinaleSlideActive.set(false);
+      const activeSections = this.sections();
+
+      const { observer, mutationObserver } = untracked(() => {
+        const maxIndex = Math.max(0, activeSections.length - 1);
+        if (this.currentSectionIndex() > maxIndex) {
+          this.currentSectionIndex.set(maxIndex);
+        }
+
+        const observers = this.createScrollObserver(mode, isDesktop);
+        this.syncCinemaSlideInertState();
+        return observers;
+      });
+
+      let breakpointRestoreRafId: number | null = null;
+      if (previousIsDesktop !== null && previousIsDesktop !== isDesktop) {
+        if (typeof requestAnimationFrame === 'function') {
+          breakpointRestoreRafId = requestAnimationFrame(() => {
+            breakpointRestoreRafId = null;
+            this.restoreActiveSectionPosition();
+          });
+        } else {
+          this.restoreActiveSectionPosition();
+        }
       }
-      const observer = this.createScrollObserver(mode, isDesktop);
-      this.syncCinemaSlideInertState();
+      previousIsDesktop = isDesktop;
 
       onCleanup(() => {
+        if (breakpointRestoreRafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(breakpointRestoreRafId);
+        }
         observer?.disconnect();
+        mutationObserver?.disconnect();
+        this.observedSections.clear();
         this.intersectionEntries.clear();
+        this.clearPendingNavigation();
       });
     });
+  }
+
+  setSingleKeyShortcutsEnabled(enabled: boolean): void {
+    this.singleKeyShortcutsEnabled.set(enabled);
+    this.writeStorage(SINGLE_KEY_SHORTCUTS_STORAGE_KEY, String(enabled));
+  }
+
+  toggleSingleKeyShortcuts(): void {
+    this.setSingleKeyShortcutsEnabled(!this.singleKeyShortcutsEnabled());
+  }
+
+  private getInitialSingleKeyShortcutsEnabled(): boolean {
+    return this.readStorage(SINGLE_KEY_SHORTCUTS_STORAGE_KEY) !== 'false';
+  }
+
+  private prefersReducedMotion(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return Boolean(window.matchMedia(REDUCED_MOTION_MEDIA_QUERY)?.matches);
+  }
+
+  private readStorage(key: string): string | null {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage &&
+        typeof window.localStorage.getItem === 'function'
+      ) {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      // Environments where localStorage is blocked or restricted
+    }
+    return null;
+  }
+
+  private writeStorage(key: string, value: string): void {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage &&
+        typeof window.localStorage.setItem === 'function'
+      ) {
+        window.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Ignore private/restricted storage errors
+    }
+  }
+
+  private setPendingNavigation(sectionId: string): void {
+    this.pendingNavSectionId = sectionId;
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+    }
+    this.pendingNavTimerId = setTimeout(() => {
+      this.pendingNavSectionId = null;
+      this.pendingNavTimerId = null;
+    }, 1000);
+  }
+
+  private clearPendingNavigation(): void {
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+      this.pendingNavTimerId = null;
+    }
+    this.pendingNavSectionId = null;
+  }
+
+  private restoreActiveSectionPosition(): void {
+    const activeSections = this.sections();
+    const maxIndex = Math.max(0, activeSections.length - 1);
+    const targetIndex = Math.min(this.currentSectionIndex(), maxIndex);
+
+    if (targetIndex !== this.currentSectionIndex()) {
+      this.currentSectionIndex.set(targetIndex);
+    }
+
+    const activeSection = activeSections[targetIndex];
+    if (!activeSection) return;
+
+    this.syncCinemaSlideInertState();
+    this.setPendingNavigation(activeSection.id);
+    this.scrollToSectionElement(activeSection.id, 'instant');
   }
 
   private getInitialDesktopMatch(): boolean {
@@ -152,8 +286,13 @@ export class KeyboardNavigationService {
         return;
       }
 
-      // Handle global shortcuts panel toggle
+      const singleKeyEnabled = this.singleKeyShortcutsEnabled();
+
+      // Handle global shortcuts panel toggle (single-character shortcut)
       if (event.key === '?') {
+        if (!singleKeyEnabled) {
+          return;
+        }
         event.preventDefault();
         this.isKeyboardPanelOpen.update((open) => !open);
         return;
@@ -163,24 +302,21 @@ export class KeyboardNavigationService {
         return;
       }
 
-      // Handle arrow keys for section navigation
+      // Handle arrow keys for section navigation when container/slide cannot scroll natively
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        if (this.canScrollVertically(event.target, direction)) {
+          return;
+        }
+
         event.preventDefault();
         this.triggerKeyboardNavigation(() => {
-          if (event.key === 'ArrowDown') {
+          if (direction === 1) {
             this.navigateToNext();
           } else {
             this.navigateToPrevious();
           }
         });
-        return;
-      }
-
-      // Handle direct section jump keys 1-8
-      if (event.key >= '1' && event.key <= String(this.sections.length)) {
-        const targetIndex = Number(event.key) - 1;
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
         return;
       }
 
@@ -193,7 +329,20 @@ export class KeyboardNavigationService {
 
       if (event.key === 'End') {
         event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(this.sections.length - 1));
+        this.triggerKeyboardNavigation(() => this.navigateToSection(this.sections().length - 1));
+        return;
+      }
+
+      if (!singleKeyEnabled) {
+        return;
+      }
+
+      // Handle direct section jump keys 1-N (1-9 in Desktop Cinema Mode, 1-8 otherwise)
+      const activeSectionCount = this.sections().length;
+      if (event.key >= '1' && event.key <= String(Math.min(activeSectionCount, 9))) {
+        const targetIndex = Number(event.key) - 1;
+        event.preventDefault();
+        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
         return;
       }
 
@@ -252,15 +401,96 @@ export class KeyboardNavigationService {
     );
   }
 
-  private isCinemaDesktop(): boolean {
-    return this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+  private isActiveCinemaViewport(
+    cinemaViewport: HTMLElement | null
+  ): cinemaViewport is HTMLElement {
+    return Boolean(
+      cinemaViewport &&
+        typeof getComputedStyle === 'function' &&
+        getComputedStyle(cinemaViewport).display !== 'contents' &&
+        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+    );
+  }
+
+  private canElementScrollInDirection(element: HTMLElement, direction: 1 | -1): boolean {
+    if (element.scrollHeight <= element.clientHeight + SCROLL_BOUNDARY_EPSILON) {
+      return false;
+    }
+
+    if (typeof getComputedStyle === 'function') {
+      const overflowY = getComputedStyle(element).overflowY;
+      if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') {
+        return false;
+      }
+    }
+
+    return direction === 1
+      ? element.scrollTop + element.clientHeight < element.scrollHeight - SCROLL_BOUNDARY_EPSILON
+      : element.scrollTop > SCROLL_BOUNDARY_EPSILON;
+  }
+
+  private canScrollVertically(target: EventTarget | null, direction: 1 | -1): boolean {
+    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
+
+    // 1. Check any nested scrollable ancestor of the event target (excluding the cinema viewport itself)
+    let current =
+      target && typeof (target as HTMLElement).nodeType === 'number'
+        ? (target as HTMLElement)
+        : null;
+    while (current && current !== this.document.body && current !== this.document.documentElement) {
+      if (current !== cinemaViewport && this.canElementScrollInDirection(current, direction)) {
+        return true;
+      }
+      current = current.parentElement;
+    }
+
+    const activeSection = this.getCurrentSection();
+    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
+    if (!activeElement) {
+      return false;
+    }
+
+    // 2. Desktop Cinema Mode: check if the active slide extends beyond the visible cinema viewport
+    if (this.isActiveCinemaViewport(cinemaViewport) && cinemaViewport.contains(activeElement)) {
+      const slide =
+        typeof activeElement.closest === 'function'
+          ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
+          : activeElement;
+      const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
+      const slideHeight = Math.max(slide.offsetHeight || 0, slide.scrollHeight || 0);
+      if (slideHeight > cinemaViewport.clientHeight + SCROLL_BOUNDARY_EPSILON) {
+        const viewportTop = cinemaViewport.scrollTop;
+        const viewportBottom = viewportTop + cinemaViewport.clientHeight;
+        const slideBottom = slideTop + slideHeight;
+        return direction === 1
+          ? viewportBottom < slideBottom - SCROLL_BOUNDARY_EPSILON
+          : viewportTop > slideTop + SCROLL_BOUNDARY_EPSILON;
+      }
+      return false;
+    }
+
+    // 3. Classic / Mobile Mode: check if the active section extends beyond the window viewport
+    if (
+      typeof activeElement.getBoundingClientRect === 'function' &&
+      typeof window !== 'undefined'
+    ) {
+      const rect = activeElement.getBoundingClientRect();
+      const viewportHeight = window.innerHeight || 0;
+      if (viewportHeight > 0 && rect.height > viewportHeight + SCROLL_BOUNDARY_EPSILON) {
+        return direction === 1
+          ? rect.bottom > viewportHeight + SCROLL_BOUNDARY_EPSILON
+          : rect.top < -SCROLL_BOUNDARY_EPSILON;
+      }
+    }
+
+    return false;
   }
 
   private cacheSectionElements(): void {
-    this.observableSectionIds.forEach((sectionId) => {
-      const element = this.document.getElementById(sectionId);
+    this.sections().forEach((section) => {
+      const element = this.document.getElementById(section.id);
       if (element?.isConnected) {
-        this.sectionElements.set(sectionId, element);
+        this.sectionElements.set(section.id, element);
       }
     });
   }
@@ -288,9 +518,12 @@ export class KeyboardNavigationService {
   private createScrollObserver(
     mode: 'cinema' | 'standard',
     isDesktop: boolean
-  ): IntersectionObserver | null {
+  ): {
+    observer: IntersectionObserver | null;
+    mutationObserver: MutationObserver | null;
+  } {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
-      return null;
+      return { observer: null, mutationObserver: null };
     }
 
     const root =
@@ -300,12 +533,10 @@ export class KeyboardNavigationService {
 
     const observer = new IntersectionObserver(
       (entries) => {
+        const indexMap = this.sectionIndexById();
         for (const entry of entries) {
           const sectionId = (entry.target as HTMLElement | undefined)?.id;
-          if (
-            !sectionId ||
-            (!this.sectionIndexById.has(sectionId) && sectionId !== CINEMA_FINALE_SECTION_ID)
-          ) {
+          if (!sectionId || !indexMap.has(sectionId)) {
             continue;
           }
 
@@ -316,8 +547,8 @@ export class KeyboardNavigationService {
           }
         }
 
-        // Only update if not currently navigating with keyboard
-        if (this.isNavigatingWithKeyboard()) return;
+        // Only update if not currently navigating programmatically or with keyboard
+        if (this.isNavigatingWithKeyboard() || this.pendingNavSectionId !== null) return;
 
         this.updateCurrentSectionFromEntries();
       },
@@ -344,35 +575,30 @@ export class KeyboardNavigationService {
       subtree: true,
     });
 
-    this.destroyRef.onDestroy(() => {
-      mutationObserver?.disconnect();
-      this.observedSections.clear();
-      if (this.pendingNavTimerId !== null) {
-        clearTimeout(this.pendingNavTimerId);
-        this.pendingNavTimerId = null;
-      }
-      this.pendingNavSectionId = null;
-    });
-
-    return observer;
+    return { observer, mutationObserver };
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
-    this.observableSectionIds.forEach((sectionId) => {
-      const element = this.document.getElementById(sectionId);
-      const previousElement = this.observedSections.get(sectionId);
+    const activeSections = this.sections();
+    const activeIds = this.sectionIndexById();
+
+    for (const [sectionId, observedEl] of this.observedSections) {
+      if (!activeIds.has(sectionId)) {
+        observer.unobserve(observedEl);
+        this.observedSections.delete(sectionId);
+        this.intersectionEntries.delete(sectionId);
+      }
+    }
+
+    activeSections.forEach((section) => {
+      const element = this.document.getElementById(section.id);
+      const previousElement = this.observedSections.get(section.id);
 
       if (!element) {
         if (previousElement) {
           observer.unobserve(previousElement);
-          this.observedSections.delete(sectionId);
-          this.sectionElements.delete(sectionId);
-        }
-        if (sectionId === CINEMA_FINALE_SECTION_ID) {
-          this.intersectionEntries.delete(sectionId);
-          if (this.isFinaleSlideActive()) {
-            this.isFinaleSlideActive.set(false);
-          }
+          this.observedSections.delete(section.id);
+          this.sectionElements.delete(section.id);
         }
         return;
       }
@@ -386,8 +612,8 @@ export class KeyboardNavigationService {
       }
 
       observer.observe(element);
-      this.observedSections.set(sectionId, element);
-      this.sectionElements.set(sectionId, element);
+      this.observedSections.set(section.id, element);
+      this.sectionElements.set(section.id, element);
     });
     this.syncCinemaSlideInertState();
   }
@@ -397,7 +623,8 @@ export class KeyboardNavigationService {
     const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
     if (slides.length === 0) return;
 
-    if (!this.isCinemaDesktop()) {
+    const isCinemaDesktop = this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+    if (!isCinemaDesktop) {
       slides.forEach((slide) => {
         slide.inert = false;
         slide.removeAttribute('inert');
@@ -405,16 +632,8 @@ export class KeyboardNavigationService {
       return;
     }
 
-    let activeElement: HTMLElement | null = null;
-    if (this.isFinaleSlideActive()) {
-      activeElement = this.getSectionElement(CINEMA_FINALE_SECTION_ID);
-    }
-
-    if (!activeElement) {
-      const activeSection = this.getCurrentSection();
-      activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
-    }
-
+    const activeSection = this.getCurrentSection();
+    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
     const activeSlide =
       activeElement && typeof activeElement.closest === 'function'
         ? activeElement.closest<HTMLElement>('.cinema-slide')
@@ -436,22 +655,22 @@ export class KeyboardNavigationService {
   private updateCurrentSectionFromEntries(): void {
     if (this.intersectionEntries.size === 0) return;
 
-    let midpointCandidateId: string | null = null;
+    let midpointCandidateIndex = -1;
     let midpointCandidateTime = -1;
     let midpointCandidateRatio = -1;
 
-    let ratioCandidateId: string | null = null;
+    let ratioCandidateIndex = -1;
     let maxRatio = -1;
     let minDistance = Number.POSITIVE_INFINITY;
 
     const fallbackMidpoint = typeof window !== 'undefined' ? window.innerHeight / 2 : 0;
 
+    const indexMap = this.sectionIndexById();
     for (const [sectionId, entry] of this.intersectionEntries) {
       if (!entry.isIntersecting) continue;
 
-      const isFinale = sectionId === CINEMA_FINALE_SECTION_ID;
-      if (isFinale && !this.isCinemaDesktop()) continue;
-      if (!isFinale && !this.sectionIndexById.has(sectionId)) continue;
+      const index = indexMap.get(sectionId);
+      if (index === undefined) continue;
 
       const rect = entry.boundingClientRect;
       const rootBounds = entry.rootBounds;
@@ -463,11 +682,11 @@ export class KeyboardNavigationService {
       if (rect.top <= rootMidpoint && rect.bottom >= rootMidpoint) {
         const entryTime = entry.time ?? 0;
         if (
-          midpointCandidateId === null ||
+          midpointCandidateIndex === -1 ||
           entryTime > midpointCandidateTime ||
           (entryTime === midpointCandidateTime && entry.intersectionRatio > midpointCandidateRatio)
         ) {
-          midpointCandidateId = sectionId;
+          midpointCandidateIndex = index;
           midpointCandidateTime = entryTime;
           midpointCandidateRatio = entry.intersectionRatio;
         }
@@ -482,43 +701,13 @@ export class KeyboardNavigationService {
       ) {
         maxRatio = entry.intersectionRatio;
         minDistance = distance;
-        ratioCandidateId = sectionId;
+        ratioCandidateIndex = index;
       }
     }
 
-    const nextSectionId = midpointCandidateId ?? ratioCandidateId;
-    if (!nextSectionId) return;
-
-    if (nextSectionId === CINEMA_FINALE_SECTION_ID) {
-      const lastIndex = this.sections.length - 1;
-      const indexChanged = this.currentSectionIndex() !== lastIndex;
-      const finaleChanged = !this.isFinaleSlideActive();
-
-      if (indexChanged) {
-        this.currentSectionIndex.set(lastIndex);
-      }
-      if (finaleChanged) {
-        this.isFinaleSlideActive.set(true);
-      }
-      if (indexChanged || finaleChanged) {
-        this.syncCinemaSlideInertState();
-      }
-      return;
-    }
-
-    const nextIndex = this.sectionIndexById.get(nextSectionId);
-    if (nextIndex === undefined) return;
-
-    const indexChanged = nextIndex !== this.currentSectionIndex();
-    const finaleChanged = this.isFinaleSlideActive();
-
-    if (indexChanged) {
+    const nextIndex = midpointCandidateIndex !== -1 ? midpointCandidateIndex : ratioCandidateIndex;
+    if (nextIndex !== -1 && nextIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(nextIndex);
-    }
-    if (finaleChanged) {
-      this.isFinaleSlideActive.set(false);
-    }
-    if (indexChanged || finaleChanged) {
       this.syncCinemaSlideInertState();
     }
   }
@@ -530,14 +719,7 @@ export class KeyboardNavigationService {
       const hash = window.location?.hash?.replace(/^#/, '');
       if (!hash) return;
 
-      if (hash === CINEMA_FINALE_SECTION_ID) {
-        if (this.isCinemaDesktop() && this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
-          this.navigateToFinale('instant');
-        }
-        return;
-      }
-
-      const index = this.sections.findIndex((section) => section.id === hash);
+      const index = this.sections().findIndex((section) => section.id === hash);
       if (index !== -1) {
         this.navigateToSection(index, 'instant');
       }
@@ -562,48 +744,13 @@ export class KeyboardNavigationService {
   }
 
   navigateToNext(): void {
-    if (this.isFinaleSlideActive()) return;
-
-    const lastIndex = this.sections.length - 1;
-    if (this.currentSectionIndex() >= lastIndex) {
-      if (this.isCinemaDesktop() && this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
-        this.navigateToFinale();
-      }
-      return;
-    }
-
-    const nextIndex = Math.min(this.currentSectionIndex() + 1, lastIndex);
+    const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sections().length - 1);
     this.navigateToSection(nextIndex);
   }
 
   navigateToPrevious(): void {
-    if (this.isFinaleSlideActive()) {
-      this.navigateToSection(this.sections.length - 1);
-      return;
-    }
-
     const prevIndex = Math.max(this.currentSectionIndex() - 1, 0);
     this.navigateToSection(prevIndex);
-  }
-
-  private navigateToFinale(behavior: ScrollBehavior = 'smooth'): void {
-    if (!this.isCinemaDesktop() || !this.getSectionElement(CINEMA_FINALE_SECTION_ID)) {
-      return;
-    }
-
-    this.currentSectionIndex.set(this.sections.length - 1);
-    this.isFinaleSlideActive.set(true);
-    this.syncCinemaSlideInertState();
-    this.pendingNavSectionId = CINEMA_FINALE_SECTION_ID;
-    if (this.pendingNavTimerId !== null) {
-      clearTimeout(this.pendingNavTimerId);
-    }
-    this.pendingNavTimerId = setTimeout(() => {
-      this.pendingNavSectionId = null;
-      this.pendingNavTimerId = null;
-    }, 1000);
-
-    this.scrollToSectionElement(CINEMA_FINALE_SECTION_ID, behavior);
   }
 
   private getOffsetTopRelativeTo(element: HTMLElement, container: HTMLElement): number {
@@ -623,20 +770,13 @@ export class KeyboardNavigationService {
   }
 
   navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
-    if (index < 0 || index >= this.sections.length) return;
+    const activeSections = this.sections();
+    if (index < 0 || index >= activeSections.length) return;
 
-    this.isFinaleSlideActive.set(false);
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
-    const section = this.sections[index];
-    this.pendingNavSectionId = section.id;
-    if (this.pendingNavTimerId !== null) {
-      clearTimeout(this.pendingNavTimerId);
-    }
-    this.pendingNavTimerId = setTimeout(() => {
-      this.pendingNavSectionId = null;
-      this.pendingNavTimerId = null;
-    }, 1000);
+    const section = activeSections[index];
+    this.setPendingNavigation(section.id);
 
     this.scrollToSectionElement(section.id, behavior);
   }
@@ -650,27 +790,32 @@ export class KeyboardNavigationService {
     const element = this.getSectionElement(sectionId);
     if (!element) return;
 
+    const resolvedBehavior: ScrollBehavior =
+      behavior === 'smooth' && this.prefersReducedMotion() ? 'instant' : behavior;
+
     const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
     if (
-      cinemaViewport?.contains(element) &&
-      typeof getComputedStyle === 'function' &&
-      getComputedStyle(cinemaViewport).display !== 'contents' &&
-      cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+      this.isDesktopCinema() &&
+      this.isActiveCinemaViewport(cinemaViewport) &&
+      cinemaViewport.contains(element)
     ) {
-      const slide = element.closest<HTMLElement>('.cinema-slide') ?? element;
+      const slide =
+        typeof element.closest === 'function'
+          ? (element.closest<HTMLElement>('.cinema-slide') ?? element)
+          : element;
       const targetScrollTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
-      cinemaViewport.scrollTo({ top: targetScrollTop, behavior });
+      cinemaViewport.scrollTo?.({ top: targetScrollTop, behavior: resolvedBehavior });
     } else {
-      element.scrollIntoView({ behavior, block: 'start' });
+      element.scrollIntoView?.({ behavior: resolvedBehavior, block: 'start' });
     }
   }
 
   getCurrentSection(): Section | undefined {
-    return this.sections[this.currentSectionIndex()];
+    return this.sections()[this.currentSectionIndex()];
   }
 
   getAllSections(): Section[] {
-    return this.sections;
+    return this.sections();
   }
 
   getCurrentIndex(): number {
@@ -678,48 +823,21 @@ export class KeyboardNavigationService {
   }
 
   getTotalSections(): number {
-    return this.sections.length;
+    return this.sections().length;
   }
 
   updateCurrentSectionFromFocus(): void {
     const activeElement = this.document.activeElement;
     if (!activeElement) return;
 
-    if (this.isCinemaDesktop()) {
-      const finaleElement = this.getSectionElement(CINEMA_FINALE_SECTION_ID);
-      if (finaleElement?.contains(activeElement)) {
-        const lastIndex = this.sections.length - 1;
-        const indexChanged = this.currentSectionIndex() !== lastIndex;
-        const finaleChanged = !this.isFinaleSlideActive();
-
-        if (indexChanged) {
-          this.currentSectionIndex.set(lastIndex);
-        }
-        if (finaleChanged) {
-          this.isFinaleSlideActive.set(true);
-        }
-        if (indexChanged || finaleChanged) {
-          this.syncCinemaSlideInertState();
-        }
-        return;
-      }
-    }
-
     // Find which section contains the focused element
-    for (let i = 0; i < this.sections.length; i++) {
-      const section = this.sections[i];
+    const activeSections = this.sections();
+    for (let i = 0; i < activeSections.length; i++) {
+      const section = activeSections[i];
       const sectionElement = this.getSectionElement(section.id);
       if (sectionElement?.contains(activeElement)) {
-        const indexChanged = this.currentSectionIndex() !== i;
-        const finaleChanged = this.isFinaleSlideActive();
-
-        if (indexChanged) {
+        if (this.currentSectionIndex() !== i) {
           this.currentSectionIndex.set(i);
-        }
-        if (finaleChanged) {
-          this.isFinaleSlideActive.set(false);
-        }
-        if (indexChanged || finaleChanged) {
           this.syncCinemaSlideInertState();
         }
         break;
