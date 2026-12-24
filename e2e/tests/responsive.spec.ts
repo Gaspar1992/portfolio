@@ -43,15 +43,7 @@ test.describe('Responsive Design E2E Tests', () => {
     await page.goto('/');
 
     // All sections should be navigable
-    for (const sectionId of [
-      'about',
-      'experience',
-      'skills',
-      'projects',
-      'education',
-      'certifications',
-      'contact',
-    ]) {
+    for (const sectionId of ['about', 'experience', 'skills', 'projects', 'education', 'contact']) {
       const link = page.locator(`a[href="#${sectionId}"]:not(.skip-link)`).first();
       if (await link.isVisible().catch(() => false)) {
         await link.click();

@@ -28,15 +28,7 @@ test.describe('Portfolio E2E Tests', () => {
   });
 
   test('should navigate to all sections via anchor links', async ({ page }) => {
-    const sections = [
-      'about',
-      'experience',
-      'skills',
-      'projects',
-      'education',
-      'certifications',
-      'contact',
-    ];
+    const sections = ['about', 'experience', 'skills', 'projects', 'education', 'contact'];
 
     for (const sectionId of sections) {
       // Scroll to top to access navigation
@@ -64,7 +56,6 @@ test.describe('Portfolio E2E Tests', () => {
       { testid: 'skills-section', title: 'Technical Repertoire', id: 'skills' },
       { testid: 'projects-section', title: 'Featured Productions', id: 'projects' },
       { testid: 'education-section', title: 'Academy Training', id: 'education' },
-      { testid: 'certifications-section', title: 'Credentials', id: 'certifications' },
       { testid: 'contact-section', title: 'Get In Touch', id: 'contact' },
     ];
 

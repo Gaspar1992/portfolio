@@ -46,16 +46,6 @@
     </li>
     <li>
       <a
-        href="#education"
-        class="nav-link"
-        [class.active]="activeSection() === 'education'"
-        [attr.aria-current]="activeSection() === 'education' ? 'location' : null"
-        (click)="navigateToSection('education', $event)"
-        >Education</a
-      >
-    </li>
-    <li>
-      <a
         href="#projects"
         class="nav-link"
         [class.active]="activeSection() === 'projects'"
@@ -66,12 +56,12 @@
     </li>
     <li>
       <a
-        href="#certifications"
+        href="#education"
         class="nav-link"
-        [class.active]="activeSection() === 'certifications'"
-        [attr.aria-current]="activeSection() === 'certifications' ? 'location' : null"
-        (click)="navigateToSection('certifications', $event)"
-        >Certifications</a
+        [class.active]="activeSection() === 'education'"
+        [attr.aria-current]="activeSection() === 'education' ? 'location' : null"
+        (click)="navigateToSection('education', $event)"
+        >Education</a
       >
     </li>
     <li>

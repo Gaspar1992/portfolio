@@ -13,7 +13,6 @@ import {
   SectionIndicatorComponent,
 } from '@layout';
 import { AboutComponent } from '@sections/about/about.component';
-import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
 import { EducationComponent } from '@sections/education/education.component';
 import { ExperienceComponent } from '@sections/experience/experience.component';
@@ -28,9 +27,8 @@ import { SkillsComponent } from '@sections/skills/skills.component';
     AboutComponent,
     ExperienceComponent,
     SkillsComponent,
-    EducationComponent,
     ProjectsComponent,
-    CertificationsComponent,
+    EducationComponent,
     ContactComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,

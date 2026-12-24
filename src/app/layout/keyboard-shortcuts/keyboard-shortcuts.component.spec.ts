@@ -12,15 +12,14 @@ describe('KeyboardShortcutsComponent', () => {
     isKeyboardPanelOpen: signal(false),
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
-    getTotalSections: vi.fn().mockReturnValue(8),
+    getTotalSections: vi.fn().mockReturnValue(7),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
       { id: 'about', label: 'About' },
       { id: 'experience', label: 'Experience' },
       { id: 'skills', label: 'Skills' },
-      { id: 'education', label: 'Education' },
       { id: 'projects', label: 'Projects' },
-      { id: 'certifications', label: 'Certifications' },
+      { id: 'education', label: 'Education' },
       { id: 'contact', label: 'Contact' },
     ]),
   };

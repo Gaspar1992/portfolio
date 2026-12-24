@@ -61,10 +61,18 @@ describe('KeyboardNavigationService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should return all sections', () => {
+  it('should return all sections in expected order', () => {
     const sections = service.getAllSections();
-    expect(sections.length).toBe(8);
-    expect(sections[0].id).toBe('hero');
+    expect(sections.length).toBe(7);
+    expect(sections.map((section) => section.id)).toEqual([
+      'hero',
+      'about',
+      'experience',
+      'skills',
+      'projects',
+      'education',
+      'contact',
+    ]);
   });
 
   it('should return current section', () => {
@@ -102,13 +110,13 @@ describe('KeyboardNavigationService', () => {
     service.navigateToPrevious();
     expect(service.currentSectionIndex()).toBe(0);
 
-    service.currentSectionIndex.set(7);
+    service.currentSectionIndex.set(6);
     service.navigateToNext();
-    expect(service.currentSectionIndex()).toBe(7);
+    expect(service.currentSectionIndex()).toBe(6);
   });
 
   it('should get total sections', () => {
-    expect(service.getTotalSections()).toBe(8);
+    expect(service.getTotalSections()).toBe(7);
   });
 
   it('should get current index', () => {

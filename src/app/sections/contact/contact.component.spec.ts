@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
 describe('ContactComponent', () => {
@@ -35,7 +35,11 @@ describe('ContactComponent', () => {
     skills: [],
     certifications: [],
     projects: [],
-    languages: [],
+    languages: [
+      { language: 'Spanish', proficiency: 'Native or bilingual proficiency' },
+      { language: 'Catalan', proficiency: 'Limited working proficiency' },
+      { language: 'English', proficiency: 'Limited working proficiency' },
+    ],
     contactInfo: {
       email: 'john.doe@example.com',
       website: 'https://johndoe.com',
@@ -184,5 +188,68 @@ describe('ContactComponent', () => {
     const copyBtn = fixture.nativeElement.querySelector('[data-testid="contact-copy-email"]');
     expect(copyBtn).toBeTruthy();
     expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
+    expect(copyBtn.textContent.trim()).toBe('Copy');
+  });
+
+  it('should display visible email, readable LinkedIn and GitHub paths', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const emailValue = fixture.nativeElement.querySelector('[data-testid="contact-email-value"]');
+    const linkedInValue = fixture.nativeElement.querySelector(
+      '[data-testid="contact-linkedin-value"]'
+    );
+    const githubValue = fixture.nativeElement.querySelector('[data-testid="contact-github-value"]');
+
+    expect(emailValue.textContent.trim()).toBe('john.doe@example.com');
+    expect(linkedInValue.textContent.trim()).toBe('linkedin.com/in/johndoe');
+    expect(githubValue.textContent.trim()).toBe('github.com/johndoe');
+  });
+
+  it('should render Download CV (PDF) link pointing to cv-gaspar-rodriguez.pdf', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const cvLink = fixture.nativeElement.querySelector('[data-testid="contact-cv-download"]');
+    expect(cvLink).toBeTruthy();
+    expect(cvLink.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(cvLink.hasAttribute('download')).toBe(true);
+    expect(cvLink.textContent).toContain('Download CV (PDF)');
+  });
+
+  it('should render availability line and languages from profile', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const availability = fixture.nativeElement.querySelector(
+      '[data-testid="contact-availability"]'
+    );
+    const languages = fixture.nativeElement.querySelector('[data-testid="contact-languages"]');
+
+    expect(availability.textContent).toContain('Alicante, Spain · CET · Remote / Hybrid');
+    expect(languages.textContent).toContain('Spanish (Native)');
+    expect(languages.textContent).toContain('Catalan');
+    expect(languages.textContent).toContain('English');
+  });
+
+  it('should update copy button state and aria-live status when copying email', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledWith('john.doe@example.com');
+    const copyBtn = fixture.nativeElement.querySelector('[data-testid="contact-copy-email"]');
+    const copyStatus = fixture.nativeElement.querySelector('[data-testid="contact-copy-status"]');
+    expect(copyBtn.textContent.trim()).toBe('Copied');
+    expect(copyStatus.getAttribute('aria-live')).toBe('polite');
+    expect(copyStatus.textContent).toContain('copied');
   });
 });

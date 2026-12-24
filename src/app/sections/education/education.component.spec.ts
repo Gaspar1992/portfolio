@@ -135,4 +135,79 @@ describe('EducationComponent', () => {
     const section = fixture.nativeElement.querySelector('section');
     expect(section.getAttribute('id')).toBe('education');
   });
+
+  it('should not render additional courses block when certifications are empty', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const details = fixture.nativeElement.querySelector('[data-testid="education-courses"]');
+    expect(details).toBeNull();
+  });
+
+  it('should render collapsed Additional Training & Courses prioritizing university and Angular courses without UDE or Valid indefinitely', () => {
+    const profileWithCerts: LinkedInProfile = {
+      ...mockProfile,
+      certifications: [
+        {
+          id: 'c1',
+          name: 'Node: De Cero a Experto',
+          issuingOrganization: 'Udemy',
+          issueDate: '2020-03-01',
+          expirationDate: null,
+          credentialUrl: 'https://udemy.com/cert/1',
+        },
+        {
+          id: 'c2',
+          name: 'Angular Avanzado',
+          issuingOrganization: 'Udemy',
+          issueDate: '2019-07-01',
+          expirationDate: null,
+          credentialUrl: 'https://udemy.com/cert/2',
+        },
+        {
+          id: 'c3',
+          name: 'SCRUM, LEAN y KANBAN',
+          issuingOrganization: "Universitat d'Alacant",
+          issueDate: '2019-05-01',
+          expirationDate: null,
+          credentialUrl: null,
+        },
+        {
+          id: 'c4',
+          name: 'REDUX en Angular con NGRX',
+          issuingOrganization: 'Udemy',
+          issueDate: '2019-09-01',
+          expirationDate: null,
+          credentialUrl: 'https://udemy.com/cert/4',
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithCerts);
+    fixture.detectChanges();
+
+    const details = fixture.nativeElement.querySelector(
+      '[data-testid="education-courses"]'
+    ) as HTMLDetailsElement;
+    expect(details).toBeTruthy();
+    expect(details.open).toBe(false);
+
+    const summary = fixture.nativeElement.querySelector('[data-testid="education-courses-toggle"]');
+    expect(summary.textContent).toContain('Additional Training & Courses');
+
+    const names = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="education-course-name"]')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+
+    expect(names).toEqual([
+      'SCRUM, LEAN y KANBAN',
+      'REDUX en Angular con NGRX',
+      'Angular Avanzado',
+      'Node: De Cero a Experto',
+    ]);
+
+    const sectionText = fixture.nativeElement.textContent ?? '';
+    expect(sectionText).not.toContain('Valid indefinitely');
+    expect(sectionText).not.toContain('UDE');
+  });
 });

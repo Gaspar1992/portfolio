@@ -890,13 +890,49 @@
     }
   }
 
-  [data-view-mode="cinema"] app-certifications.cinema-slide {
-    .certs-list {
-      gap: 0.9rem;
+  [data-view-mode="cinema"] app-education.cinema-slide {
+    .diploma {
+      padding: 1.75rem 1.5rem;
     }
 
-    .cert-item {
-      padding: 0.9rem 1rem;
+    .training-collapsible {
+      margin-block-start: 1.25rem;
+    }
+  }
+
+  [data-view-mode="cinema"] app-contact.cinema-slide {
+    .contact-card {
+      padding: 1.35rem 1.85rem;
+    }
+
+    .divider-deco {
+      margin-block: 0.8rem;
+    }
+
+    .contact-text {
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    .contact-meta-strip {
+      margin-block: 0.75rem;
+      padding-block: 0.5rem;
+    }
+
+    .contact-cv-wrapper {
+      margin-block-end: 0.75rem;
+    }
+
+    .contact-cv-btn {
+      padding-block: 0.65rem;
+    }
+
+    .contact-methods {
+      gap: 0.5rem;
+    }
+
+    .contact-link {
+      padding: 0.5rem 0.8rem;
     }
   }
 

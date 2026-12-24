@@ -13,9 +13,8 @@ describe('NavigationComponent', () => {
       { id: 'about', label: 'About' },
       { id: 'experience', label: 'Experience' },
       { id: 'skills', label: 'Skills' },
-      { id: 'education', label: 'Education' },
       { id: 'projects', label: 'Projects' },
-      { id: 'certifications', label: 'Certifications' },
+      { id: 'education', label: 'Education' },
       { id: 'contact', label: 'Contact' },
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
@@ -80,5 +79,20 @@ describe('NavigationComponent', () => {
     const initialMode = component.isCinemaMode();
     component.toggleViewMode();
     expect(component.isCinemaMode()).toBe(!initialMode);
+  });
+
+  it('should render navigation links with Projects before Education and without Certifications', () => {
+    const links = Array.from(fixture.nativeElement.querySelectorAll('.nav-link')).map((el) =>
+      (el as HTMLAnchorElement).getAttribute('href')
+    );
+
+    expect(links).toEqual([
+      '#about',
+      '#experience',
+      '#skills',
+      '#projects',
+      '#education',
+      '#contact',
+    ]);
   });
 });

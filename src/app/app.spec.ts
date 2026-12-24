@@ -42,15 +42,14 @@ describe('App', () => {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
-    getTotalSections: vi.fn().mockReturnValue(8),
+    getTotalSections: vi.fn().mockReturnValue(7),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
       { id: 'about', label: 'About' },
       { id: 'experience', label: 'Experience' },
       { id: 'skills', label: 'Skills' },
-      { id: 'education', label: 'Education' },
       { id: 'projects', label: 'Projects' },
-      { id: 'certifications', label: 'Certifications' },
+      { id: 'education', label: 'Education' },
       { id: 'contact', label: 'Contact' },
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
@@ -88,5 +87,19 @@ describe('App', () => {
   it('should delegate rewindToStart to KeyboardNavigationService', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should render projects before education and omit standalone certifications slide', () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const slides = Array.from(
+      fixture.nativeElement.querySelectorAll('.cinema-screen-viewport > .cinema-slide')
+    ).map((el) => (el as HTMLElement).tagName.toLowerCase());
+
+    expect(slides.indexOf('app-projects')).toBeGreaterThan(-1);
+    expect(slides.indexOf('app-education')).toBeGreaterThan(-1);
+    expect(slides.indexOf('app-projects')).toBeLessThan(slides.indexOf('app-education'));
+    expect(slides).not.toContain('app-certifications');
   });
 });

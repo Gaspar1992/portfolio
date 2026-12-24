@@ -1,28 +1,39 @@
-import { Component, inject } from '@angular/core';
-import { DateRangePipe, ProfileService } from '@core';
+import { Component, computed, inject } from '@angular/core';
+import { DateRangePipe, type ProfileCertification, ProfileService } from '@core';
 
 @Component({
   selector: 'app-education',
   imports: [DateRangePipe],
   template: `
-    <section 
-      class="section-transition education-section" 
+    <section
+      class="section-transition education-section"
       id="education"
       aria-labelledby="education-title"
       role="region"
-      data-testid="education-section">
+      data-testid="education-section"
+    >
       <div class="container">
         <h2 class="text-center" id="education-title">Academy Training</h2>
-        
+
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
             <span aria-hidden="true">🎓</span>
           </div>
         </div>
-        
-        <div class="grid grid-2" role="list" aria-label="Academic education" data-testid="education-grid">
+
+        <div
+          class="grid grid-2"
+          role="list"
+          aria-label="Academic education"
+          data-testid="education-grid"
+        >
           @for (edu of profile()?.education; track edu.id) {
-            <article class="diploma" role="listitem" [attr.aria-labelledby]="'edu-' + edu.id" data-testid="education-card">
+            <article
+              class="diploma"
+              role="listitem"
+              [attr.aria-labelledby]="'edu-' + edu.id"
+              data-testid="education-card"
+            >
               <!-- Sello central decorativo -->
               <div class="diploma-seal" aria-hidden="true">
                 <span class="seal-inner">✦</span>
@@ -30,15 +41,35 @@ import { DateRangePipe, ProfileService } from '@core';
 
               <div class="diploma-body">
                 <p class="diploma-presents">This certifies that</p>
-                <time class="diploma-year" [attr.datetime]="edu.startDate" data-testid="education-year">
-                  {{ edu.startDate | dateRange:edu.endDate }}
+                <time
+                  class="diploma-year"
+                  [attr.datetime]="edu.startDate"
+                  data-testid="education-year"
+                >
+                  {{ edu.startDate | dateRange: edu.endDate }}
                 </time>
-                <h3 class="diploma-degree" [id]="'edu-' + edu.id" data-testid="education-degree">{{ edu.degree }}</h3>
+                <h3
+                  class="diploma-degree"
+                  [id]="'edu-' + edu.id"
+                  data-testid="education-degree"
+                >
+                  {{ edu.degree }}
+                </h3>
                 <div class="diploma-rule" aria-hidden="true"></div>
-                <p class="diploma-school" role="doc-subtitle" data-testid="education-school">{{ edu.school }}</p>
+                <p
+                  class="diploma-school"
+                  role="doc-subtitle"
+                  data-testid="education-school"
+                >
+                  {{ edu.school }}
+                </p>
                 <p class="diploma-field">{{ edu.fieldOfStudy }}</p>
                 @if (edu.grade) {
-                  <span class="diploma-grade" aria-label="Grade: {{ edu.grade }}">{{ edu.grade }}</span>
+                  <span
+                    class="diploma-grade"
+                    [attr.aria-label]="'Grade: ' + edu.grade"
+                    >{{ edu.grade }}</span
+                  >
                 }
               </div>
 
@@ -49,9 +80,88 @@ import { DateRangePipe, ProfileService } from '@core';
               <span class="diploma-corner diploma-corner--br" aria-hidden="true">◆</span>
             </article>
           } @empty {
-            <p class="text-center" role="status" data-testid="education-empty">No education information available.</p>
+            <p class="text-center" role="status" data-testid="education-empty">
+              No education information available.
+            </p>
           }
         </div>
+
+        @if (additionalCourses().length > 0) {
+          <details
+            class="training-collapsible"
+            data-testid="education-courses"
+          >
+            <summary
+              class="training-summary"
+              data-testid="education-courses-toggle"
+            >
+              <span>Additional Training &amp; Courses</span>
+              <span class="training-count" aria-hidden="true"
+                >· {{ additionalCourses().length }}</span
+              >
+            </summary>
+
+            <ul
+              class="training-list"
+              aria-label="Additional training and courses"
+              data-testid="education-courses-list"
+            >
+              @for (course of additionalCourses(); track course.id) {
+                <li
+                  class="training-item card-deco"
+                  data-testid="education-course-item"
+                >
+                  <div class="training-item-body">
+                    <p
+                      class="training-name"
+                      [title]="course.name"
+                      data-testid="education-course-name"
+                    >
+                      {{ course.name }}
+                    </p>
+                    <div class="training-meta">
+                      <span
+                        class="training-org"
+                        data-testid="education-course-org"
+                        >{{ course.issuingOrganization }}</span
+                      >
+                      <span class="training-sep" aria-hidden="true">·</span>
+                      <time
+                        class="training-year"
+                        [attr.datetime]="course.issueDate"
+                        data-testid="education-course-year"
+                      >
+                        {{ formatYear(course.issueDate) }}
+                      </time>
+                      @if (course.expirationDate) {
+                        <span class="training-sep" aria-hidden="true">—</span>
+                        <time
+                          class="training-year"
+                          [attr.datetime]="course.expirationDate"
+                        >
+                          {{ formatYear(course.expirationDate) }}
+                        </time>
+                      }
+                    </div>
+                  </div>
+
+                  @if (course.credentialUrl) {
+                    <a
+                      [href]="course.credentialUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="training-link"
+                      [attr.aria-label]="'View credential for ' + course.name"
+                      data-testid="education-course-link"
+                    >
+                      View Credential
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        }
       </div>
     </section>
   `,
@@ -192,6 +302,120 @@ import { DateRangePipe, ProfileService } from '@core';
       text-transform: uppercase;
     }
 
+    /* ===== ADDITIONAL TRAINING & COURSES ===== */
+    .training-collapsible {
+      margin-block-start: 2rem;
+    }
+
+    .training-summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.8rem 1.25rem;
+      border: 1px solid var(--color-gold);
+      background: var(--color-cream-light);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+      cursor: pointer;
+      list-style: none;
+      transition: background-color 0.25s ease, color 0.25s ease;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::before {
+        content: '▸';
+        transition: transform 0.2s ease;
+      }
+
+      &:hover {
+        background: var(--color-gold);
+        color: var(--color-white);
+      }
+    }
+
+    .training-collapsible[open] .training-summary::before {
+      transform: rotate(90deg);
+    }
+
+    .training-count {
+      opacity: 0.85;
+    }
+
+    .training-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-block-start: 1.25rem;
+      list-style: none;
+      padding: 0;
+    }
+
+    .training-item {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 1rem 1.25rem;
+    }
+
+    .training-item-body {
+      min-width: 0;
+    }
+
+    .training-name {
+      font-family: var(--font-heading);
+      font-size: 0.98rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--color-text);
+      margin-block-end: 0.35rem;
+    }
+
+    .training-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.84rem;
+    }
+
+    .training-org {
+      color: var(--color-bronze);
+      font-weight: 500;
+    }
+
+    .training-sep {
+      color: var(--color-gold);
+    }
+
+    .training-year {
+      font-family: var(--font-display);
+      font-size: 0.76rem;
+      letter-spacing: 0.1em;
+      color: var(--color-gold-text);
+    }
+
+    .training-link {
+      align-self: flex-start;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+    }
+
+    @container section-container (max-width: 720px) {
+      .training-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* Responsive */
     @media (max-width: 768px) {
       .diploma {
@@ -203,4 +427,35 @@ import { DateRangePipe, ProfileService } from '@core';
 })
 export class EducationComponent {
   profile = inject(ProfileService).profile;
+
+  readonly additionalCourses = computed(() => {
+    const certs = this.profile()?.certifications ?? [];
+    return [...certs].sort((a, b) => {
+      const priorityDiff = this.getCoursePriority(a) - this.getCoursePriority(b);
+      if (priorityDiff !== 0) {
+        return priorityDiff;
+      }
+      return this.getTimestamp(b.issueDate) - this.getTimestamp(a.issueDate);
+    });
+  });
+
+  formatYear(dateString: string): string {
+    const year = new Date(dateString).getFullYear();
+    return Number.isNaN(year) ? dateString : year.toString();
+  }
+
+  private getCoursePriority(cert: ProfileCertification): number {
+    if (/universit|university|universidad/i.test(cert.issuingOrganization)) {
+      return 0;
+    }
+    if (/angular/i.test(cert.name)) {
+      return 1;
+    }
+    return 2;
+  }
+
+  private getTimestamp(dateString: string): number {
+    const time = new Date(dateString).getTime();
+    return Number.isNaN(time) ? 0 : time;
+  }
 }
