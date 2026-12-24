@@ -223,6 +223,7 @@
       },
       "preview": {
         "src": "images/projects/angular-helpers-architecture.svg",
+        "srcNoir": "images/projects/angular-helpers-architecture-noir.svg",
         "alt": "Angular-helpers Architecture and Data Flow Diagram showing Browser Main Thread, Web Worker Sandbox, and Safe Regex and Permissions API",
         "width": 480,
         "height": 540

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DateRangePipe, type LinkedInProfile, ProfileService } from '@core';
+import { DateRangePipe, type LinkedInProfile, ProfileService, ViewModeService } from '@core';
 
 type Project = LinkedInProfile['projects'][number];
 
@@ -42,7 +42,7 @@ type Project = LinkedInProfile['projects'][number];
                       @if (project.preview) {
                         <div class="spotlight-media" data-testid="project-preview">
                           <img
-                            [src]="project.preview.src"
+                            [src]="getPreviewSrc(project.preview)"
                             [alt]="project.preview.alt"
                             [attr.width]="project.preview.width"
                             [attr.height]="project.preview.height"
@@ -363,6 +363,7 @@ type Project = LinkedInProfile['projects'][number];
   ],
 })
 export class ProjectsComponent {
+  private readonly viewModeService = inject(ViewModeService);
   profile = inject(ProfileService).profile;
 
   readonly archiveExpanded = signal(true);
@@ -399,6 +400,10 @@ export class ProjectsComponent {
 
   formatProdNumber(index: number): string {
     return index.toString().padStart(2, '0');
+  }
+
+  getPreviewSrc(preview: NonNullable<Project['preview']>): string {
+    return this.viewModeService.isNoir() ? (preview.srcNoir ?? preview.src) : preview.src;
   }
 
   private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);

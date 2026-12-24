@@ -1373,8 +1373,10 @@
     }
   }
 
-  .cinema-screen-header .chapter-diamond {
-    transition: none;
+  @media (prefers-reduced-motion: reduce) {
+    .cinema-screen-header .chapter-diamond {
+      transition: none;
+    }
   }
 }
 
