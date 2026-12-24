@@ -106,7 +106,7 @@ describe('ProfileService', () => {
 
     const syncedAt = service.getLastSyncedAt();
     expect(syncedAt).toContain('2024');
-    expect(syncedAt).toContain('enero'); // Spanish locale
+    expect(syncedAt).toContain('January'); // English (en-US) locale
   });
 
   it('should load profile from JSON on first call', async () => {

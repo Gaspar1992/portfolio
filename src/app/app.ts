@@ -93,13 +93,17 @@ export class App {
 
   private updatePageMetadata(profile: LinkedInProfile): void {
     const name = profile.fullName;
-    const headline = profile.headline || 'Developer';
+    const headline = profile.headline?.trim() || 'Developer';
+    const title = `${name} | ${headline}`;
+    const description =
+      profile.valueProposition?.trim() || profile.summary?.trim() || `${name} — ${headline}`;
 
-    // Update title
-    this.titleService.setTitle(`${name} | ${headline}`);
+    this.titleService.setTitle(title);
 
-    // Update meta description
-    const description = `Portfolio of ${name} - ${headline} with a passion for building exceptional digital experiences`;
     this.metaService.updateTag({ name: 'description', content: description });
+    this.metaService.updateTag({ property: 'og:title', content: title });
+    this.metaService.updateTag({ property: 'og:description', content: description });
+    this.metaService.updateTag({ name: 'twitter:title', content: title });
+    this.metaService.updateTag({ name: 'twitter:description', content: description });
   }
 }

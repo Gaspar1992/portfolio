@@ -232,6 +232,23 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.summary).toBe('LinkedIn auto summary');
     });
 
+    it('resolves email and contactInfo.email consistently when configured in editorial', () => {
+      const fromContactInfo = mergeProfileData(baseSynced, {
+        ...editorial,
+        contactInfo: { ...editorial.contactInfo, email: 'contact@example.com' },
+      });
+      expect(fromContactInfo.email).toBe('contact@example.com');
+      expect(fromContactInfo.contactInfo.email).toBe('contact@example.com');
+
+      const fromTopLevel = mergeProfileData(baseSynced, {
+        ...editorial,
+        email: 'top@example.com',
+        contactInfo: { ...editorial.contactInfo, email: null },
+      });
+      expect(fromTopLevel.email).toBe('top@example.com');
+      expect(fromTopLevel.contactInfo.email).toBe('top@example.com');
+    });
+
     it('does not mutate input objects', () => {
       const syncedSnapshot = structuredClone(baseSynced);
       const editorialSnapshot = structuredClone(editorial);
