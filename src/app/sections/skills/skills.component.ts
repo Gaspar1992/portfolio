@@ -13,6 +13,17 @@ const SKILL_ALIASES: Record<string, string> = {
   'cascading style sheets': 'css',
 };
 
+interface SkillExperienceStats {
+  /** Nº de experiencias donde aparece la skill */
+  count: number;
+  /** Suma de duración (en años) de las experiencias donde aparece */
+  totalYears: number;
+  /** Último año de uso */
+  lastYear: number;
+  /** Aparece en la experiencia actual (isCurrent:true) */
+  isCurrent: boolean;
+}
+
 interface SkillWithStats {
   name: string;
   /** Nº de experiencias donde aparece la skill */
@@ -49,36 +60,59 @@ function parseValidYear(dateStr: string | null | undefined): number | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
 }
 
-function scoreSkill(
-  skill: ProfileSkill,
+function buildSkillExperienceIndex(
   experiences: ProfileExperience[],
   currentYear: number
-): SkillWithStats {
-  const target = normalizeSkillName(skill.name);
-  const matching = experiences.filter((exp) =>
-    exp.skills.some((s) => normalizeSkillName(s) === target)
-  );
+): Map<string, SkillExperienceStats> {
+  const index = new Map<string, SkillExperienceStats>();
 
-  const count = matching.length;
-  let totalYears = 0;
-  let lastYear = 0;
+  for (const exp of experiences) {
+    if (exp.skills.length === 0) continue;
 
-  for (const exp of matching) {
     const start = parseValidYear(exp.startDate);
-    if (start === null) continue;
-
     const end = exp.endDate?.trim() ? parseValidYear(exp.endDate) : currentYear;
-    if (end === null) continue;
+    const hasValidDates = start !== null && end !== null;
+    const duration = hasValidDates ? Math.max(1, end - start) : 0;
+    const yearValue = hasValidDates ? end : 0;
 
-    totalYears += Math.max(1, end - start);
-    if (end > lastYear) {
-      lastYear = end;
+    const normalizedSkills = new Set<string>();
+    for (const skillName of exp.skills) {
+      normalizedSkills.add(normalizeSkillName(skillName));
+    }
+
+    for (const normalized of normalizedSkills) {
+      const existing = index.get(normalized);
+      if (existing) {
+        existing.count += 1;
+        existing.totalYears += duration;
+        existing.lastYear = Math.max(existing.lastYear, yearValue);
+        existing.isCurrent = existing.isCurrent || exp.isCurrent;
+      } else {
+        index.set(normalized, {
+          count: 1,
+          totalYears: duration,
+          lastYear: yearValue,
+          isCurrent: exp.isCurrent,
+        });
+      }
     }
   }
 
-  const isCurrent = matching.some((exp) => exp.isCurrent);
+  return index;
+}
 
-  const hasEvidence = matching.length > 0;
+function scoreSkill(
+  skill: ProfileSkill,
+  experienceIndex: ReadonlyMap<string, SkillExperienceStats>,
+  currentYear: number
+): SkillWithStats {
+  const stats = experienceIndex.get(normalizeSkillName(skill.name));
+  const count = stats?.count ?? 0;
+  const totalYears = stats?.totalYears ?? 0;
+  const lastYear = stats?.lastYear ?? 0;
+  const isCurrent = stats?.isCurrent ?? false;
+
+  const hasEvidence = stats !== undefined;
   const isExpert = hasEvidence
     ? isCurrent || lastYear >= currentYear - EXPERT_RECENCY_YEARS
     : skill.expert;
@@ -348,7 +382,8 @@ export class SkillsComponent {
   private readonly scoredSkills = computed<SkillWithStats[]>(() => {
     const data = this.profile();
     if (!data) return [];
-    const scored = data.skills.map((skill) => scoreSkill(skill, data.experience, this.currentYear));
+    const experienceIndex = buildSkillExperienceIndex(data.experience, this.currentYear);
+    const scored = data.skills.map((skill) => scoreSkill(skill, experienceIndex, this.currentYear));
     return markHeadliners(scored);
   });
 

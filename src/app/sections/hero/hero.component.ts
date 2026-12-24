@@ -1,4 +1,14 @@
-import { Component, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  type AfterViewInit,
+  Component,
+  DestroyRef,
+  type ElementRef,
+  inject,
+  PLATFORM_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
@@ -6,7 +16,9 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
   imports: [UpperCasePipe],
   template: `
     <section
+      #heroSection
       class="hero-section"
+      [class.hero-offscreen]="!isHeroVisible()"
       id="hero"
       aria-label="Main presentation"
       data-testid="hero-section"
@@ -253,6 +265,10 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         }
       }
 
+      .hero-section.hero-offscreen .recording-symbol {
+        animation-play-state: paused;
+      }
+
       @keyframes recBlink {
         0%,
         100% {
@@ -303,9 +319,37 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
     `,
   ],
 })
-export class HeroComponent {
+export class HeroComponent implements AfterViewInit {
   profile = inject(ProfileService).profile;
+  protected isHeroVisible = signal(true);
+  private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);
+  private platformId = inject(PLATFORM_ID);
+  private destroyRef = inject(DestroyRef);
+
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId) || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+
+    const sectionEl = this.heroSection()?.nativeElement;
+    if (!sectionEl) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          this.isHeroVisible.set(entry.isIntersecting);
+        }
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(sectionEl);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
 
   navigateToSection(sectionId: string): void {
     const sections = this.keyboardNav.getAllSections();

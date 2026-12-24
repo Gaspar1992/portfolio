@@ -69,8 +69,10 @@ test.describe('Portfolio E2E Tests', () => {
     ];
 
     for (const section of sections) {
+      const anchor = page.locator(`#${section.id}`);
+      await anchor.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+
       const sectionElement = page.locator(`[data-testid="${section.testid}"]`);
-      await sectionElement.scrollIntoViewIfNeeded();
       await expect(sectionElement).toBeVisible();
 
       const sectionTitle = sectionElement.locator('h2');
