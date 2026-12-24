@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {
   DateRangePipe,
+  KeyboardNavigationService,
   type LinkedInProfile,
   normalizeSkillName,
   OverlayFocusDirective,
@@ -158,9 +159,15 @@ type Project = LinkedInProfile['projects'][number];
                             <span>{{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                           </a>
                         </div>
-                      } @else if (project.associatedWith) {
-                        <div class="project-archive-meta" data-testid="project-archive-badge">
-                          <span>{{ getProjectArchiveLabel(project) }}</span>
+                      } @else {
+                        <div class="project-links" data-testid="project-links">
+                          <button
+                            type="button"
+                            class="btn-deco"
+                            (click)="navigateToContact()"
+                            data-testid="project-discuss-btn">
+                            <span>Discuss This Architecture<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                          </button>
                         </div>
                       }
                     </div>
@@ -338,7 +345,7 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
-    .narrative-label, .project-archive-meta, .archive-toggle, .archive-date, .archive-tag,
+    .narrative-label, .archive-toggle, .archive-date, .archive-tag,
     .archive-link, .archive-badge, .lightbox-kicker, .lightbox-close {
       font-family: var(--font-display);
       text-transform: uppercase;
@@ -383,7 +390,7 @@ type Project = LinkedInProfile['projects'][number];
       letter-spacing: 0.2em;
     }
 
-    .playbill-number, .playbill-platform, .narrative-label, .project-archive-meta,
+    .playbill-number, .playbill-platform, .narrative-label,
     .archive-date, .archive-link, .lightbox-kicker { color: var(--color-gold-text); }
 
     .playbill-platform {
@@ -472,18 +479,6 @@ type Project = LinkedInProfile['projects'][number];
 
     .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
     .project-links { margin-top: 0.25rem; }
-
-    .project-archive-meta {
-      display: inline-flex;
-      align-self: flex-start;
-      margin-top: 0.25rem;
-      padding: 0.55rem 0.9rem;
-      border: 1px solid var(--gold-border);
-      background: var(--color-cream-light);
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-    }
 
     .projects-archive { margin-top: 1.5rem; border: 1px solid var(--gold-border); background: var(--surface-card); }
 
@@ -644,6 +639,7 @@ type Project = LinkedInProfile['projects'][number];
 })
 export class ProjectsComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   profile = inject(ProfileService).profile;
 
@@ -810,6 +806,10 @@ export class ProjectsComponent {
 
   toggleArchive(): void {
     this.archiveExpanded.update((expanded) => !expanded);
+  }
+
+  navigateToContact(): void {
+    this.keyboardNav.navigateToSectionById('contact');
   }
 
   formatProdNumber(index: number): string {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Desktop Cinema Mode Scroll Sync, Inert Guards & Fallbacks', () => {
-  test('should jump from scrolled Experience to Projects via key 6, switch to Tab 2, and open diagram without inert lockout', async ({
+  test('should jump from scrolled Experience to Projects via key 4, switch to Tab 2, and open diagram without inert lockout', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -19,14 +19,14 @@ test.describe('Desktop Cinema Mode Scroll Sync, Inert Guards & Fallbacks', () =>
     });
     await page.waitForTimeout(200);
 
-    // Press key 6 to jump to Projects
-    await page.keyboard.press('6');
-    await expect(page.locator('.screen-indicator')).toContainText(/REEL 06 \/ 09.*PROJECTS/i);
+    // Press key 4 to jump to Projects
+    await page.keyboard.press('4');
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
     await expect(page.locator('app-projects')).toBeVisible();
 
     // Wait past the 1s pending navigation window to verify reel does not desync or lock inert
     await page.waitForTimeout(1200);
-    await expect(page.locator('.screen-indicator')).toContainText(/REEL 06 \/ 09.*PROJECTS/i);
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
 
     const projectsSlideInert = await page
       .locator('app-projects.cinema-slide')
@@ -42,7 +42,7 @@ test.describe('Desktop Cinema Mode Scroll Sync, Inert Guards & Fallbacks', () =>
 
     // Allow any layout shift / intersection observer callbacks to settle
     await page.waitForTimeout(400);
-    await expect(page.locator('.screen-indicator')).toContainText(/REEL 06 \/ 09.*PROJECTS/i);
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
 
     const projectsStillInteractive = await page
       .locator('app-projects.cinema-slide')

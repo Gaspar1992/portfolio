@@ -31,6 +31,7 @@
     "sync:metadata": "node scripts/sync-static-metadata.mjs",
     "check:metadata": "node scripts/sync-static-metadata.mjs --check",
     "cv": "node scripts/generate-cv-pdf.mjs",
+    "check:cv": "node scripts/generate-cv-pdf.mjs --check",
     "compress": "node scripts/compress-assets.mjs",
     "optimize:photo": "node scripts/optimize-profile-photo.mjs",
     "lighthouse": "lhci autorun",

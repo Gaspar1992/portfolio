@@ -77,6 +77,18 @@
         }
       }
 
+      .nav-cv-link {
+        background: var(--accent-gold-fill);
+        color: var(--surface-inverse);
+        border-color: var(--color-gold-light);
+
+        &:hover,
+        &:focus-visible {
+          background: var(--color-gold-light);
+          color: var(--surface-inverse);
+        }
+      }
+
       .noir-toggle,
       .view-mode-toggle {
         &.noir-active,
@@ -1361,6 +1373,18 @@
         &.active,
         &[aria-current="location"] {
           color: var(--ink-accent);
+        }
+      }
+
+      .nav-cv-link {
+        background: var(--accent-gold-fill);
+        color: var(--surface-inverse);
+        border-color: var(--accent-gold-soft);
+
+        &:hover,
+        &:focus-visible {
+          background: var(--accent-gold-soft);
+          color: var(--surface-inverse);
         }
       }
 

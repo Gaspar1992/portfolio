@@ -6,9 +6,11 @@
  *
  * Uso:
  *   pnpm run cv
+ *   pnpm run check:cv
  *   CV_CONTACT_EMAIL=you@example.com pnpm run cv
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -25,6 +27,7 @@ const ROOT = resolve(__dirname, '..');
 const SYNCED_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.synced.json');
 const EDITORIAL_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.editorial.json');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
+const MANIFEST_PATH = join(ROOT, 'public/cv-manifest.json');
 
 // ========================================================================
 // 1. Helpers
@@ -448,6 +451,67 @@ export function buildCvHtml(profile) {
 </html>`;
 }
 
+export function computeCvContentHash(html) {
+  return createHash('sha256').update(html, 'utf8').digest('hex');
+}
+
+export function buildCvManifest(profile, html) {
+  const featuredProjects = (profile.projects || [])
+    .filter((project) => project.featured !== false)
+    .map((project) => project.name);
+
+  return {
+    output: 'public/cv-gaspar-rodriguez.pdf',
+    contentHash: computeCvContentHash(html),
+    featuredProjects,
+  };
+}
+
+export function verifyCvFreshness({
+  syncedProfilePath = SYNCED_PROFILE_PATH,
+  editorialProfilePath = EDITORIAL_PROFILE_PATH,
+  outputPath = OUTPUT_PATH,
+  manifestPath = MANIFEST_PATH,
+} = {}) {
+  const errors = [];
+
+  if (!existsSync(outputPath)) {
+    errors.push(`Missing generated CV PDF at ${outputPath}`);
+  } else {
+    const pdfBuffer = readFileSync(outputPath);
+    if (pdfBuffer.length === 0 || !pdfBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      errors.push(`Invalid or empty PDF file at ${outputPath}`);
+    }
+  }
+
+  const syncedProfile = JSON.parse(readFileSync(syncedProfilePath, 'utf-8'));
+  const editorialProfile = JSON.parse(readFileSync(editorialProfilePath, 'utf-8'));
+  const profile = mergeProfileData(syncedProfile, editorialProfile);
+  const expectedHtml = buildCvHtml(profile);
+  const expectedManifest = buildCvManifest(profile, expectedHtml);
+
+  if (!existsSync(manifestPath)) {
+    errors.push(`Missing CV freshness manifest at ${manifestPath}`);
+  } else {
+    try {
+      const actualManifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+      if (actualManifest.contentHash !== expectedManifest.contentHash) {
+        errors.push(
+          `CV PDF content hash mismatch (expected ${expectedManifest.contentHash.slice(0, 12)}, got ${String(actualManifest.contentHash || 'none').slice(0, 12)})`
+        );
+      }
+    } catch (error) {
+      errors.push(`Failed to parse CV manifest at ${manifestPath}: ${error.message}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    expectedManifest,
+  };
+}
+
 // ========================================================================
 // 3. Renderizar con Chromium headless y exportar PDF (solo ejecución CLI)
 // ========================================================================
@@ -456,10 +520,12 @@ async function generateCvPdf() {
   const editorialProfile = JSON.parse(readFileSync(EDITORIAL_PROFILE_PATH, 'utf-8'));
   const profile = mergeProfileData(syncedProfile, editorialProfile);
   const html = buildCvHtml(profile);
+  const manifest = buildCvManifest(profile, html);
 
   console.log('[cv-pdf] Launching Chromium…');
   const executablePath = process.env.CHROME_PATH || undefined;
-  const browser = await chromium.launch({ executablePath });
+  const args = executablePath ? ['--no-sandbox'] : [];
+  const browser = await chromium.launch({ executablePath, args });
   const page = await browser.newPage();
   await page.setContent(html, { waitUntil: 'networkidle' });
   await page.emulateMedia({ media: 'print' });
@@ -474,6 +540,9 @@ async function generateCvPdf() {
 
   await browser.close();
 
+  writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+  console.log(`[cv-pdf] Freshness manifest: ${MANIFEST_PATH}`);
+
   // Snapshot HTML para debug (fuera de public/)
   const DEBUG_PATH = join(ROOT, 'scripts/.cv-debug.html');
   writeFileSync(DEBUG_PATH, html, 'utf-8');
@@ -484,5 +553,20 @@ async function generateCvPdf() {
 const isMainModule = Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(__filename);
 
 if (isMainModule) {
-  await generateCvPdf();
+  if (process.argv.includes('--check')) {
+    const result = verifyCvFreshness();
+    if (!result.ok) {
+      console.error('[cv-pdf] CV PDF is out of sync with profile data:');
+      for (const err of result.errors) {
+        console.error(`  - ${err}`);
+      }
+      console.error('[cv-pdf] Run `pnpm run cv` to regenerate public/cv-gaspar-rodriguez.pdf.');
+      process.exit(1);
+    }
+    console.log(
+      '[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf is in sync with profile data.'
+    );
+  } else {
+    await generateCvPdf();
+  }
 }

@@ -110,34 +110,36 @@ describe('HeroComponent', () => {
     expect(actions.getAttribute('aria-label')).toBeNull();
   });
 
-  it('should render experience and contact action buttons', () => {
+  it('should render only Download CV and Explore Projects primary actions', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('.hero-actions button');
-    expect(buttons.length).toBe(3);
-    expect(buttons[0].textContent).toContain('View Experience');
-    expect(buttons[1].textContent).toContain('View Projects');
-    expect(buttons[2].textContent).toContain('Get In Touch');
+    const actions = fixture.nativeElement.querySelectorAll('.hero-actions > *');
+    expect(actions.length).toBe(2);
+
+    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
+    expect(cvLink).toBeTruthy();
+    expect(projectsBtn).toBeTruthy();
+    expect(cvLink.textContent).toContain('Download CV');
+    expect(projectsBtn.textContent).toContain('Explore Projects');
+    expect(fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]')).toBeNull();
   });
 
   it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const expBtn = fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]');
     const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
-    const contactBtn = fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]');
+    const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
 
-    expect(expBtn.getAttribute('aria-label')).toBeNull();
     expect(cvLink.getAttribute('aria-label')).toBeNull();
-    expect(contactBtn.getAttribute('aria-label')).toBeNull();
+    expect(projectsBtn.getAttribute('aria-label')).toBeNull();
 
-    expect(cvLink.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('✦');
-    expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(Download PDF)');
-    expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toContain(
-      'Get The Reel (CV) (Download PDF)'
-    );
+    expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(PDF)');
+    expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toBe('Download CV (PDF)');
+    expect(projectsBtn.textContent.trim()).toBe('Explore Projects');
   });
 
   it('should handle null profile gracefully', () => {

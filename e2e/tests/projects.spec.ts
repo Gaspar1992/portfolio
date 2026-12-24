@@ -64,6 +64,12 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(spotlight.locator('[data-testid="project-narrative"]')).toContainText(
       'Nx monorepo'
     );
+    await expect(spotlight.locator('.playbill-platform')).not.toContainText(
+      'Enterprise Architecture'
+    );
+    await expect(spotlight.locator('[data-testid="project-discuss-btn"]')).toContainText(
+      'Discuss This Architecture'
+    );
 
     await page.keyboard.press('End');
     await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
@@ -71,6 +77,9 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'AI Systems & MCPs'
     );
     await expect(spotlight.locator('[data-testid="project-narrative"]')).toContainText('MCP');
+    await expect(spotlight.locator('[data-testid="project-discuss-btn"]')).toContainText(
+      'Discuss This Architecture'
+    );
 
     await page.keyboard.press('Home');
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');

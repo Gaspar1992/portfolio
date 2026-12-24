@@ -489,7 +489,7 @@ describe('KeyboardNavigationService', () => {
       observer as unknown as IntersectionObserver
     );
 
-    expect(service.currentSectionIndex()).toBe(5); // 'projects'
+    expect(service.currentSectionIndex()).toBe(3); // 'projects'
 
     for (const el of sections) {
       expect(el.getBoundingClientRect).not.toHaveBeenCalled();
@@ -684,7 +684,7 @@ describe('KeyboardNavigationService', () => {
 
     triggerEvent('hashchange', new Event('hashchange'));
 
-    expect(service.currentSectionIndex()).toBe(5);
+    expect(service.currentSectionIndex()).toBe(3);
     expect(document.getElementById).toHaveBeenCalledWith('projects');
     expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
@@ -702,7 +702,7 @@ describe('KeyboardNavigationService', () => {
       history: { state: { page: 1 }, replaceState },
     });
 
-    service.navigateToSection(3); // 'skills'
+    service.navigateToSection(4); // 'skills'
 
     expect(replaceState).toHaveBeenCalledTimes(1);
     expect(replaceState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
@@ -718,7 +718,7 @@ describe('KeyboardNavigationService', () => {
       history: { state: null, replaceState },
     });
 
-    service.navigateToSection(3);
+    service.navigateToSection(4);
 
     expect(replaceState).not.toHaveBeenCalled();
   });
@@ -752,7 +752,7 @@ describe('KeyboardNavigationService', () => {
       observer as unknown as IntersectionObserver
     );
 
-    expect(service.currentSectionIndex()).toBe(3);
+    expect(service.currentSectionIndex()).toBe(4);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?ref=recruiter#skills');
   });
 
@@ -761,7 +761,7 @@ describe('KeyboardNavigationService', () => {
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
 
     expect(service.navigateToSectionById('projects')).toBe(true);
-    expect(service.currentSectionIndex()).toBe(5);
+    expect(service.currentSectionIndex()).toBe(3);
     expect(service.navigateToSectionById('nonexistent')).toBe(false);
   });
 
@@ -1050,11 +1050,11 @@ describe('KeyboardNavigationService', () => {
 
     flushRenderAndEffects();
 
-    // Switch from Cinema to Standard while on 'projects' (index 5)
-    service.currentSectionIndex.set(5);
+    // Switch from Cinema to Standard while on 'projects' (index 3)
+    service.currentSectionIndex.set(3);
     viewModeService.setMode('standard');
 
-    expect(service.currentSectionIndex()).toBe(5);
+    expect(service.currentSectionIndex()).toBe(3);
     expect(projectsEl.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
       block: 'start',
@@ -1212,7 +1212,7 @@ describe('KeyboardNavigationService', () => {
     expect(resizeObservers.length).toBe(1);
 
     // Jump to #projects (sets pendingNavSectionId = 'projects')
-    service.navigateToSection(5);
+    service.navigateToSection(3);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
 
     // Simulate deferred section above #projects expanding and shifting offsetTop
@@ -1247,7 +1247,7 @@ describe('KeyboardNavigationService', () => {
     viewModeService.mode.set('standard');
     flushRenderAndEffects();
 
-    service.currentSectionIndex.set(5); // 'projects'
+    service.currentSectionIndex.set(3); // 'projects'
     tab2.focus();
 
     const observer = observerInstances[observerInstances.length - 1];
@@ -1274,7 +1274,7 @@ describe('KeyboardNavigationService', () => {
     );
 
     // Must stay on #projects because focus is inside #projects and it still straddles midpoint
-    expect(service.currentSectionIndex()).toBe(5);
+    expect(service.currentSectionIndex()).toBe(3);
   });
 
   it('should track active slide top and bottom overflow boundaries in Desktop Cinema Mode', () => {
