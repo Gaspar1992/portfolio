@@ -8,13 +8,13 @@
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Film effects -->
-  @if (viewMode() === 'cinema') {
+  @if (isDesktopCinema()) {
   <div class="film-grain" aria-hidden="true"></div>
   }
   <div class="film-atmosphere" aria-hidden="true"></div>
 
   <!-- Cinema Stage Decor: Auditorio de Época y Haz de Luz desde Atrás -->
-  @if (viewMode() === 'cinema') {
+  @if (isDesktopCinema()) {
   <div class="cinema-stage-environment" aria-hidden="true">
     <div class="cinema-theater-room">
       <div class="theater-backwall"></div>
@@ -73,6 +73,7 @@
     aria-label="Portfolio of Gaspar Rodriguez Valero"
   >
     <div class="cinema-screen-frame">
+      @if (isDesktopCinema()) {
       <!-- Projection beam: drawn in the screen plane so its edges always meet the frame corners -->
       <div class="cinema-beam" aria-hidden="true">
         <div class="cinema-beam-face cinema-beam-face-top"></div>
@@ -84,6 +85,7 @@
         <span class="screen-indicator">THEATER SCREEN • REEL 01</span>
         <span class="screen-hint">SCROLL / ARROWS TO CHANGE SLIDE</span>
       </div>
+      }
 
       <div class="cinema-screen-viewport">
         <!-- Hero - carga inmediata -->
@@ -92,39 +94,106 @@
         <!-- Sections -->
         @if (profile()) {
         <!-- About -->
+        @defer (on viewport; prefetch on idle) {
         <app-about class="cinema-slide"></app-about>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="about"
+          aria-label="About"
+          data-testid="about-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
+        @defer (on viewport; prefetch on idle) {
         <app-experience class="cinema-slide"></app-experience>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="experience"
+          aria-label="Experience"
+          data-testid="experience-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
+        @defer (on viewport; prefetch on idle) {
         <app-skills class="cinema-slide"></app-skills>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="skills"
+          aria-label="Skills"
+          data-testid="skills-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
+        @defer (on viewport; prefetch on idle) {
         <app-education class="cinema-slide"></app-education>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="education"
+          aria-label="Education"
+          data-testid="education-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
+        @defer (on viewport; prefetch on idle) {
         <app-projects class="cinema-slide"></app-projects>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="projects"
+          aria-label="Projects"
+          data-testid="projects-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
+        @defer (on viewport; prefetch on idle) {
         <app-certifications class="cinema-slide"></app-certifications>
+        } @placeholder {
+        <section
+          class="cinema-slide section-placeholder"
+          id="certifications"
+          aria-label="Certifications"
+          data-testid="certifications-section"
+        ></section>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
+        @defer (on viewport; prefetch on idle) {
         <app-contact class="cinema-slide"></app-contact>
+        } @placeholder {
+        <div class="cinema-slide section-placeholder">
+          <section
+            class="section-placeholder-anchor"
+            id="contact"
+            aria-label="Contact"
+            data-testid="contact-section"
+          ></section>
+          <footer class="footer-section section-placeholder-footer" data-testid="footer"></footer>
+        </div>
+        }
 
         <!-- The End - Diapositiva final de clausura cinematográfica (solo activa en modo cine) -->
+        @if (isDesktopCinema()) {
         <section
           class="cinema-slide cinema-the-end-slide"
           id="the-end"
@@ -151,7 +220,7 @@
             </button>
           </div>
         </section>
-        }
+        } }
       </div>
     </div>
   </main>
@@ -160,5 +229,7 @@
   <app-section-indicator></app-section-indicator>
 
   <!-- Keyboard shortcuts panel on right side -->
+  @defer (on idle) {
   <app-keyboard-shortcuts></app-keyboard-shortcuts>
+  }
 </div>

@@ -15,4 +15,17 @@ describe('DateRangePipe', () => {
   it('formats completed range with start and end years', () => {
     expect(pipe.transform('2019-05-01', '2022-02-01', false)).toBe('2019 — 2022');
   });
+
+  it('returns empty string for null, empty, or invalid startDate instead of 1970 or NaN', () => {
+    expect(pipe.transform(null, null, true)).toBe('');
+    expect(pipe.transform(null, '2022-01-01', false)).toBe('');
+    expect(pipe.transform('', null, false)).toBe('');
+    expect(pipe.transform('   ', null, true)).toBe('');
+    expect(pipe.transform('not-a-date', null, true)).toBe('');
+    expect(pipe.transform('not-a-date', '2022-01-01', false)).toBe('');
+  });
+
+  it('omits invalid endDate instead of rendering NaN or 1970', () => {
+    expect(pipe.transform('2020-01-01', 'invalid-date', false)).toBe('2020');
+  });
 });

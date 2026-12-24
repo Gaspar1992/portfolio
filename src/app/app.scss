@@ -1,1 +1,15 @@
 /* Component-level styles for App shell */
+
+:where(.section-placeholder) {
+  display: block;
+  min-height: 60vh;
+}
+
+:where(.section-placeholder-anchor) {
+  display: block;
+  min-height: 45vh;
+}
+
+:where(.section-placeholder-footer) {
+  min-height: 120px;
+}
