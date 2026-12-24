@@ -1320,4 +1320,107 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeSlideOverflowTop()).toBe(true);
     expect(service.activeSlideOverflowBottom()).toBe(false);
   });
+
+  it('should cancel pending navigation instead of snapping back when viewport scrolls away from target', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    // Smooth scroll in real browsers does not jump scrollTop synchronously
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (options?.behavior === 'instant' && typeof options.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+    let experienceOffsetTop = 1200;
+    Object.defineProperty(experienceSlide, 'offsetTop', {
+      get: () => experienceOffsetTop,
+      configurable: true,
+    });
+    Object.defineProperty(experienceSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    viewport.appendChild(experienceSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    flushRenderAndEffects();
+
+    // 1. Navigate to #experience (smooth scroll starts at scrollTop = 0 -> target = 1200)
+    service.navigateToSection(2);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
+    scrollToSpy.mockClear();
+
+    // 2. ResizeObserver callback with unchanged targetScrollTop must NOT snap viewport mid-scroll
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    // 3. Smooth scroll progresses toward target (0 -> 700), then user/test jumps back to top (0)
+    viewport.scrollTop = 700;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // 4. Even if layout subsequently shifts #experience's offsetTop, pending nav was cancelled so it must NOT snap back
+    experienceOffsetTop = 1480;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(0);
+
+    // 5. Also verify ResizeObserver firing BEFORE a scroll event detects scroll-away and cancels without snapping back
+    experienceOffsetTop = 1200;
+    service.navigateToSection(2);
+    scrollToSpy.mockClear();
+
+    viewport.scrollTop = 700;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // Jump back to 0 without dispatching scroll event first
+    viewport.scrollTop = 0;
+    experienceOffsetTop = 1520;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(0);
+  });
 });
