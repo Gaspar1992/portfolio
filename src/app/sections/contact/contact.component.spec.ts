@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
 describe('ContactComponent', () => {
@@ -117,38 +117,12 @@ describe('ContactComponent', () => {
     expect(section.getAttribute('id')).toBe('contact');
   });
 
-  it('should display footer with full name in uppercase', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerName = fixture.nativeElement.querySelector('.footer-name');
-    expect(footerName.textContent).toContain('JOHN DOE');
-  });
-
-  it('should display location in footer', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerYear = fixture.nativeElement.querySelector('.footer-year');
-    expect(footerYear.textContent).toContain('Madrid');
-    expect(footerYear.textContent).toContain('Spain');
-  });
-
-  it('should display THE END in footer', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const footerFilm = fixture.nativeElement.querySelector('.footer-film');
-    expect(footerFilm.textContent).toContain('THE END');
-  });
-
-  it('should render semantic footer element without nested contentinfo role', () => {
+  it('should not render a footer element inside contact section', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('footer');
-    expect(footer).toBeTruthy();
-    expect(footer.getAttribute('role')).toBeNull();
+    expect(footer).toBeNull();
   });
 
   it('should use native ul and li elements for contact methods', () => {
@@ -168,13 +142,11 @@ describe('ContactComponent', () => {
 
     const contactSection = fixture.nativeElement.querySelector('[data-testid="contact-section"]');
     expect(contactSection).toBeTruthy();
+  });
 
-    const footer = fixture.nativeElement.querySelector('[data-testid="footer"]');
-    expect(footer).toBeTruthy();
-
-    const footerEnd = fixture.nativeElement.querySelector('[data-testid="footer-end"]');
-    expect(footerEnd).toBeTruthy();
-    expect(footerEnd.textContent).toContain('THE END');
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('should render copy email button when email is available', () => {
@@ -236,9 +208,6 @@ describe('ContactComponent', () => {
     fixture.detectChanges();
 
     expect(component.careerStartYear()).toBe('2018');
-    const footerYear = fixture.nativeElement.querySelector('.footer-year');
-    expect(footerYear.textContent).toContain('Est. 2018');
-    expect(footerYear.textContent).not.toContain('1970');
   });
 
   it('should fall back to 2017 when all experience startDates are null or invalid', () => {
@@ -278,9 +247,203 @@ describe('ContactComponent', () => {
     fixture.detectChanges();
 
     expect(component.careerStartYear()).toBe('2017');
-    const footerYear = fixture.nativeElement.querySelector('.footer-year');
-    expect(footerYear.textContent).toContain('Est. 2017');
-    expect(footerYear.textContent).not.toContain('1970');
-    expect(footerYear.textContent).not.toContain('Infinity');
+  });
+
+  it('should align LinkedIn and GitHub link accessible names with visible labels and decorative SVGs', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const linkedInLink = fixture.nativeElement.querySelector('[data-testid="contact-linkedin"]');
+    const githubLink = fixture.nativeElement.querySelector('[data-testid="contact-github"]');
+
+    expect(linkedInLink.getAttribute('aria-label')).toBeNull();
+    expect(linkedInLink.textContent.trim()).toBe('LinkedIn profile');
+    expect(linkedInLink.querySelector('.sr-only')?.textContent).toBe(' profile');
+    expect(linkedInLink.querySelector('.contact-icon svg[aria-hidden="true"]')).toBeTruthy();
+
+    expect(githubLink.getAttribute('aria-label')).toBeNull();
+    expect(githubLink.textContent.trim()).toBe('GitHub profile');
+    expect(githubLink.querySelector('.sr-only')?.textContent).toBe(' profile');
+    expect(githubLink.querySelector('.contact-icon svg[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it('should render a persistent visually hidden polite live region when email is available', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector('[data-testid="contact-copy-status"]');
+    expect(statusRegion).toBeTruthy();
+    expect(statusRegion.classList.contains('sr-only')).toBe(true);
+    expect(statusRegion.getAttribute('role')).toBe('status');
+    expect(statusRegion.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion.textContent?.trim()).toBe('');
+  });
+
+  it('should not render the copy status live region when email is not available', () => {
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector('[data-testid="contact-copy-status"]');
+    expect(statusRegion).toBeNull();
+  });
+
+  it('should announce copy success in live region and clear after 2000ms', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-email"]'
+    ) as HTMLButtonElement;
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-status"]'
+    ) as HTMLElement;
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledWith('john.doe@example.com');
+    expect(component.copied()).toBe(true);
+    expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
+    expect(copyBtn.getAttribute('title')).toBe('Copied!');
+    expect(statusRegion.textContent).toBe('Email address copied to clipboard');
+
+    vi.advanceTimersByTime(1999);
+    fixture.detectChanges();
+    expect(component.copied()).toBe(true);
+    expect(statusRegion.textContent).toBe('Email address copied to clipboard');
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(component.copied()).toBe(false);
+    expect(copyBtn.getAttribute('title')).toBe('Copy email to clipboard');
+    expect(statusRegion.textContent).toBe('');
+  });
+
+  it('should announce copy failure when clipboard writeText rejects', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockRejectedValue(new Error('Permission denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-status"]'
+    ) as HTMLElement;
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+
+    expect(component.copied()).toBe(false);
+    expect(statusRegion.textContent).toBe('Unable to copy email address');
+
+    vi.advanceTimersByTime(2000);
+    fixture.detectChanges();
+    expect(statusRegion.textContent).toBe('');
+  });
+
+  it('should announce copy failure when navigator.clipboard is unavailable', async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-status"]'
+    ) as HTMLElement;
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+
+    expect(component.copied()).toBe(false);
+    expect(statusRegion.textContent).toBe('Unable to copy email address');
+
+    vi.advanceTimersByTime(2000);
+    fixture.detectChanges();
+    expect(statusRegion.textContent).toBe('');
+  });
+
+  it('should cancel prior timeout and re-announce on rapid repeat clicks', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-status"]'
+    ) as HTMLElement;
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+    expect(statusRegion.textContent).toBe('Email address copied to clipboard');
+
+    vi.advanceTimersByTime(1000);
+
+    await component.copyEmail('john.doe@example.com');
+    fixture.detectChanges();
+    expect(statusRegion.textContent).toBe('');
+
+    vi.advanceTimersByTime(0);
+    fixture.detectChanges();
+    expect(statusRegion.textContent).toBe('Email address copied to clipboard');
+
+    vi.advanceTimersByTime(1500);
+    fixture.detectChanges();
+    expect(component.copied()).toBe(true);
+    expect(statusRegion.textContent).toBe('Email address copied to clipboard');
+
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    expect(component.copied()).toBe(false);
+    expect(statusRegion.textContent).toBe('');
+  });
+
+  it('should clear pending timers when component is destroyed', async () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    await component.copyEmail('john.doe@example.com');
+    expect(component.copied()).toBe(true);
+    expect(component.copyStatusMessage()).toBe('Email address copied to clipboard');
+
+    fixture.destroy();
+
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+
+    vi.advanceTimersByTime(2000);
+    expect(component.copied()).toBe(true);
+    expect(component.copyStatusMessage()).toBe('Email address copied to clipboard');
   });
 });

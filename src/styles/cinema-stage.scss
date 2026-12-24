@@ -1,3 +1,5 @@
+@use "mixins";
+
 // ==============================================================================
 // CINEMA STAGE ARCHITECTURE - Modo Cinematográfico (Sala de Cine de Época)
 // ==============================================================================
@@ -576,6 +578,7 @@
 
     @media (prefers-reduced-motion: no-preference) {
       animation: beam-breath 7s ease-in-out infinite alternate;
+      animation-play-state: var(--ambient-play-state, running);
     }
 
     .cinema-beam-face {
@@ -668,6 +671,7 @@
 
         @media (prefers-reduced-motion: no-preference) {
           animation: beam-dust-drift 40s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
     }
@@ -706,6 +710,7 @@
 
         @media (prefers-reduced-motion: no-preference) {
           animation: pulse-dot 2s infinite ease-in-out;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
     }
@@ -724,12 +729,19 @@
     overflow-y: scroll;
     overflow-x: hidden;
     scroll-snap-type: y proximity;
-    scroll-behavior: smooth;
-    scroll-padding-top: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+    scroll-padding-top: 1.5rem;
     position: relative;
     background: var(--color-cream);
     scrollbar-width: thin;
     scrollbar-color: var(--color-gold) #1c1814;
+
+    &:focus,
+    &:focus-within {
+      scroll-snap-type: none;
+    }
 
     &::-webkit-scrollbar {
       width: 7px;
@@ -760,18 +772,16 @@
       );
     }
 
-    // Viñeta y parpadeo interno de película proyectada
-    &::after {
-      content: "";
-      position: sticky;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 100%;
-      pointer-events: none;
-      box-shadow: inset 0 0 80px rgba(25, 20, 15, 0.45);
-      z-index: 5;
-    }
+  }
+
+  // Viñeta fija al marco de pantalla sin interferir con el scroll del viewport
+  [data-view-mode="cinema"] .cinema-screen-vignette {
+    display: block;
+    position: absolute;
+    inset: 28px 0 0 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 80px rgba(25, 20, 15, 0.45);
+    z-index: 6;
   }
 
   // Cada sección actúa como una diapositiva proyectada (Slide)
@@ -1007,10 +1017,7 @@
     // Botones con estilo billete de cine / programa de mano
     .hero-actions {
       margin-top: 1rem;
-      display: flex;
-      gap: 0.65rem;
-      justify-content: center;
-      flex-wrap: nowrap;
+      @include mixins.responsive-flex-bar(center, center, 0.65rem);
 
       .btn-deco {
         min-width: auto;
@@ -1018,7 +1025,8 @@
         padding: 0.5rem 1.05rem;
         font-size: 0.72rem;
         letter-spacing: 0.14em;
-        white-space: nowrap;
+        text-align: center;
+        @include mixins.wrappable-control;
         border: 2px solid var(--color-gold);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 
@@ -1084,7 +1092,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      background: rgba(245, 230, 211, 0.6);
+      background: var(--surface-overlay-frame);
 
       &::before,
       &::after {
@@ -1170,10 +1178,9 @@
 
       &:hover,
       &:focus-visible {
-        background: var(--color-gold);
-        color: var(--color-on-dark);
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
         box-shadow: 0 0 15px rgba(212, 175, 55, 0.5);
-        outline: none;
       }
     }
   }
@@ -1293,6 +1300,19 @@
         rgba(22, 23, 30, 0.98) 0%,
         rgba(10, 11, 15, 0.98) 100%
       );
+
+      .the-end-frame {
+        background: rgba(18, 19, 24, 0.9);
+      }
     }
+  }
+}
+
+// View Transitions entre Modo Cine y Modo Clásico
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.35s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

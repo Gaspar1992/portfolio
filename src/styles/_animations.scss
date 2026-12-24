@@ -32,6 +32,17 @@
 }
 
 // ============================================
+// CONTROL GLOBAL DE ANIMACIONES AMBIENTALES (WCAG 2.2.2)
+// ============================================
+:root {
+  --ambient-play-state: running;
+}
+
+[data-effects-paused="true"] {
+  --ambient-play-state: paused;
+}
+
+// ============================================
 // CLASES DE ANIMACIÓN Y ATMÓSFERA
 // ============================================
 
@@ -48,6 +59,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     animation: grain 1.5s steps(4) infinite;
+    animation-play-state: var(--ambient-play-state, running);
   }
 
   @media (max-width: 1023px) {
@@ -86,7 +98,10 @@
 // PREFIERE REDUCIR MOVIMIENTO (Accesibilidad)
 // ============================================
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html,
+  .snap-container,
+  .film-container.snap-container,
+  .cinema-screen-viewport {
     scroll-behavior: auto;
   }
 }

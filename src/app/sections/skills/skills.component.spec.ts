@@ -725,5 +725,15 @@ describe('SkillsComponent', () => {
       expect(headliners.every((s) => s.count === 40)).toBe(true);
       expect(elapsedMs).toBeLessThan(500);
     });
+
+    it('should not override h3 headings or li skill items with aria-label', () => {
+      profileService.profile.set(profileWithExperience);
+      fixture.detectChanges();
+
+      const headingsWithAriaLabel = fixture.nativeElement.querySelectorAll('h3[aria-label]');
+      const itemsWithAriaLabel = fixture.nativeElement.querySelectorAll('li[aria-label]');
+      expect(headingsWithAriaLabel.length).toBe(0);
+      expect(itemsWithAriaLabel.length).toBe(0);
+    });
   });
 });

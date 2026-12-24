@@ -5,7 +5,9 @@
   [attr.data-effects-paused]="effectsPaused()"
 >
   <!-- Skip link for accessibility -->
-  <a href="#about" class="skip-link">Skip to main content</a>
+  <a href="#main-content" class="skip-link" (click)="skipToMainContent($event)"
+    >Skip to main content</a
+  >
 
   <!-- Film effects -->
   @if (isDesktopCinema()) {
@@ -66,7 +68,12 @@
   <app-navigation></app-navigation>
 
   <!-- Cinema Stage Shell (desacoplado de las secciones) -->
-  <main class="cinema-stage-wrapper" aria-label="Portfolio of Gaspar Rodriguez Valero">
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="cinema-stage-wrapper"
+    aria-label="Portfolio of Gaspar Rodriguez Valero"
+  >
     <div class="cinema-screen-frame">
       @if (isDesktopCinema()) {
       <!-- Projection beam: drawn in the screen plane so its edges always meet the frame corners -->
@@ -82,7 +89,16 @@
       </div>
       }
 
-      <div class="cinema-screen-viewport">
+      <!-- biome-ignore-start lint/a11y/noNoninteractiveTabindex: Scrollable Cinema viewport must be keyboard-focusable per WCAG 2.1.1 -->
+      <!-- biome-ignore-start lint/a11y/useSemanticElements: Preserves wrapper layout while exposing an accessible region landmark -->
+      <div
+        class="cinema-screen-viewport"
+        tabindex="0"
+        role="region"
+        aria-label="Portfolio presentation screen"
+      >
+        <!-- biome-ignore-end lint/a11y/useSemanticElements: end -->
+        <!-- biome-ignore-end lint/a11y/noNoninteractiveTabindex: end -->
         <!-- Hero - carga inmediata -->
         <app-hero class="cinema-slide"></app-hero>
 
@@ -183,7 +199,6 @@
             aria-label="Contact"
             data-testid="contact-section"
           ></section>
-          <footer class="footer-section section-placeholder-footer" data-testid="footer"></footer>
         </div>
         }
 
@@ -204,21 +219,24 @@
             </div>
             <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
             <p class="the-end-credits">Designed in the style of the Golden Age of Cinema</p>
-            <button
-              class="btn-rewind"
-              type="button"
-              (click)="rewindToStart()"
-              aria-label="Rewind to beginning of film"
-            >
+            <button class="btn-rewind" type="button" (click)="rewindToStart()">
               <span aria-hidden="true">↺</span>
-              <span>Rewind Reel</span>
+              <span>Rewind Reel<span class="sr-only"> to beginning of film</span></span>
             </button>
           </div>
         </section>
         } }
       </div>
+      @if (isDesktopCinema()) {
+      <div class="cinema-screen-vignette" aria-hidden="true"></div>
+      }
     </div>
   </main>
+
+  @if (profile()) {
+  <!-- Top-level footer landmark -->
+  <app-footer></app-footer>
+  }
 
   <!-- Section indicator for keyboard navigation -->
   <app-section-indicator></app-section-indicator>

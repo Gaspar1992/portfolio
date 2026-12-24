@@ -118,6 +118,22 @@ describe('ViewModeService', () => {
     expect(window.localStorage.getItem('portfolio_effects_paused')).toBe('false');
   });
 
+  it('should preserve effectsPaused across mode switches and restore it from localStorage', () => {
+    service.toggleEffects();
+    expect(service.effectsPaused()).toBe(true);
+
+    service.setMode('standard');
+    expect(service.effectsPaused()).toBe(true);
+    service.setMode('cinema');
+    expect(service.effectsPaused()).toBe(true);
+
+    // Re-instantiate service to simulate page reload with persisted localStorage
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const reloadedService = TestBed.inject(ViewModeService);
+    expect(reloadedService.effectsPaused()).toBe(true);
+  });
+
   it('should use startViewTransition when available and reduced-motion is not active', () => {
     const startViewTransition = vi.fn((cb: () => void) => cb());
     Object.defineProperty(document, 'startViewTransition', {

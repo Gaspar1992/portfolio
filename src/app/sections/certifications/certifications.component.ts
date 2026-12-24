@@ -21,40 +21,42 @@ import { ProfileService } from '@core';
         @if ((profile()?.certifications?.length ?? 0) === 0) {
           <p class="text-center" role="status" data-testid="certifications-empty">No certifications available.</p>
         } @else {
-          <div class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
+          <ul class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
             @for (cert of featuredCertifications(); track cert.id) {
-              <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
-                <div class="cert-medallion" aria-hidden="true">
-                  <div class="star-shape"></div>
-                  <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
-                </div>
-                <div class="cert-info">
-                  <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
-                  <div class="cert-meta">
-                    <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
-                    <span class="cert-dates">
-                      <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
-                      @if (cert.expirationDate) {
-                        — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
-                      } @else {
-                        <span class="cert-valid"> — Valid indefinitely</span>
-                      }
-                    </span>
+              <li class="cert-list-item">
+                <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                  <div class="cert-medallion" aria-hidden="true">
+                    <div class="star-shape"></div>
+                    <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                   </div>
-                  @if (cert.credentialUrl) {
-                    <a [href]="cert.credentialUrl" 
-                       target="_blank" 
-                       rel="noopener noreferrer"
-                       class="cert-link"
-                       [attr.aria-label]="'View credential for ' + cert.name"
-                       data-testid="certification-link">
-                      View Credential
-                    </a>
-                  }
-                </div>
-              </article>
+                  <div class="cert-info">
+                    <h3 [id]="'cert-' + cert.id" data-testid="certification-name">{{ cert.name }}</h3>
+                    <div class="cert-meta">
+                      <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
+                      <span class="cert-dates">
+                        <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
+                        @if (cert.expirationDate) {
+                          — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
+                        } @else {
+                          <span class="cert-valid"> — Valid indefinitely</span>
+                        }
+                      </span>
+                    </div>
+                    @if (cert.credentialUrl) {
+                      <a [href]="cert.credentialUrl" 
+                         target="_blank" 
+                         rel="noopener noreferrer"
+                         class="cert-link"
+                         [attr.aria-label]="'View credential for ' + cert.name"
+                         data-testid="certification-link">
+                        View Credential
+                      </a>
+                    }
+                  </div>
+                </article>
+              </li>
             }
-          </div>
+          </ul>
 
           @if (archivedCertifications().length > 0) {
             <details
@@ -65,15 +67,16 @@ import { ProfileService } from '@core';
                 Archive · {{ archivedCertifications().length }} Additional Credentials
               </summary>
               @if (isArchiveOpen()) {
-                <div class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
+                <ul class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
                   @for (cert of archivedCertifications(); track cert.id) {
-                    <article class="cert-item card-deco" role="listitem" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                    <li class="cert-list-item">
+                      <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                       <div class="cert-medallion" aria-hidden="true">
                         <div class="star-shape"></div>
                         <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                       </div>
                       <div class="cert-info">
-                        <h3 [id]="'cert-' + cert.id" [title]="cert.name" data-testid="certification-name">{{ cert.name }}</h3>
+                        <h3 [id]="'cert-' + cert.id" data-testid="certification-name">{{ cert.name }}</h3>
                         <div class="cert-meta">
                           <span class="cert-org" data-testid="certification-org">{{ cert.issuingOrganization }}</span>
                           <span class="cert-dates">
@@ -97,8 +100,9 @@ import { ProfileService } from '@core';
                         }
                       </div>
                     </article>
+                    </li>
                   }
-                </div>
+                </ul>
               }
             </details>
           }
@@ -114,6 +118,16 @@ import { ProfileService } from '@core';
       gap: 1.25rem;
       max-width: 960px;
       margin: 0 auto;
+      padding: 0;
+      list-style: none;
+    }
+
+    .cert-list-item {
+      display: flex;
+    }
+
+    .cert-list-item > .cert-item {
+      width: 100%;
     }
 
     .cert-item {
@@ -176,16 +190,7 @@ import { ProfileService } from '@core';
       margin-bottom: 0.25rem;
       font-size: 1rem;
       line-height: 1.4;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-
-    .cert-info h3:hover {
-      -webkit-line-clamp: unset;
-      overflow: visible;
+      overflow-wrap: break-word;
     }
 
     .cert-meta {
@@ -248,8 +253,8 @@ import { ProfileService } from '@core';
       }
 
       &:hover {
-        background: var(--color-gold);
-        color: var(--color-white);
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
       }
     }
 

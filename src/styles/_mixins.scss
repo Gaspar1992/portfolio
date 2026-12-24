@@ -1,0 +1,17 @@
+// Shared responsive layout mixins for horizontal bars and wrappable controls.
+// Contains no top-level CSS rules so it can be @use'd safely in component stylesheets.
+
+@mixin responsive-flex-bar($justify: center, $align: center, $gap: 0.75rem) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: $align;
+  justify-content: $justify;
+  gap: $gap;
+  max-width: 100%;
+}
+
+@mixin wrappable-control {
+  white-space: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}

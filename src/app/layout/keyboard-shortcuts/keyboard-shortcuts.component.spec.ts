@@ -7,6 +7,9 @@ import { KeyboardShortcutsComponent } from './keyboard-shortcuts.component';
 describe('KeyboardShortcutsComponent', () => {
   let component: KeyboardShortcutsComponent;
   let fixture: ComponentFixture<KeyboardShortcutsComponent>;
+  let dialogEl: HTMLDialogElement;
+  let showModalSpy: ReturnType<typeof vi.fn>;
+  let closeSpy: ReturnType<typeof vi.fn>;
 
   const mockKeyboardNav = {
     isKeyboardPanelOpen: signal(false),
@@ -37,6 +40,18 @@ describe('KeyboardShortcutsComponent', () => {
 
     fixture = TestBed.createComponent(KeyboardShortcutsComponent);
     component = fixture.componentInstance;
+
+    dialogEl = fixture.nativeElement.querySelector('#keyboard-panel') as HTMLDialogElement;
+    showModalSpy = vi.fn(() => {
+      dialogEl.open = true;
+    });
+    closeSpy = vi.fn(() => {
+      dialogEl.open = false;
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    dialogEl.showModal = showModalSpy as unknown as HTMLDialogElement['showModal'];
+    dialogEl.close = closeSpy as unknown as HTMLDialogElement['close'];
+
     fixture.detectChanges();
   });
 
@@ -86,5 +101,77 @@ describe('KeyboardShortcutsComponent', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
     expect(component.isPanelOpen()).toBe(false);
+  });
+
+  it('should render #keyboard-panel as a native dialog labeled by .shortcuts-title', () => {
+    expect(dialogEl.tagName).toBe('DIALOG');
+    const titleId = dialogEl.getAttribute('aria-labelledby');
+    expect(titleId).toBeTruthy();
+
+    const titleEl = fixture.nativeElement.querySelector(`#${titleId}`);
+    expect(titleEl).toBeTruthy();
+    expect(titleEl.classList.contains('shortcuts-title')).toBe(true);
+  });
+
+  it('should open with showModal(), focus .close-btn, and restore focus to .keyboard-toggle on close', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    expect(showModalSpy).toHaveBeenCalledTimes(1);
+    expect(dialogEl.open).toBe(true);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(closeBtn);
+
+    closeBtn.click();
+    fixture.detectChanges();
+
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(dialogEl.open).toBe(false);
+    expect(toggleBtn.classList.contains('hidden')).toBe(false);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should restore focus to .keyboard-toggle when dismissed with Escape', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.isPanelOpen()).toBe(false);
+    expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should synchronize native cancel and close events back to component and service signals', () => {
+    component.togglePanel();
+    fixture.detectChanges();
+    expect(component.isPanelOpen()).toBe(true);
+    expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(true);
+
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    dialogEl.dispatchEvent(cancelEvent);
+    fixture.detectChanges();
+
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(component.isPanelOpen()).toBe(false);
+    expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+
+    component.togglePanel();
+    fixture.detectChanges();
+    dialogEl.open = false;
+    dialogEl.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+
+    expect(component.isPanelOpen()).toBe(false);
+    expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
   });
 });

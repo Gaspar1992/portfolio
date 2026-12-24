@@ -53,11 +53,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             {{ profile()?.headline }}
           </p>
 
-          <div
-            class="hero-location"
-            aria-label="Location"
-            data-testid="hero-location"
-          >
+          <div class="hero-location" data-testid="hero-location">
             <span class="location-icon" aria-hidden="true">◆</span>
             <span
               >{{ profile()?.location?.city }},
@@ -65,16 +61,11 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
             >
           </div>
 
-          <div
-            class="hero-actions mt-4"
-            role="navigation"
-            aria-label="Main actions"
-            data-testid="hero-actions"
-          >
+          <div class="hero-actions mt-4" data-testid="hero-actions">
             <button
+              type="button"
               (click)="navigateToSection('experience')"
               class="btn-deco"
-              aria-label="View my work experience"
               data-testid="hero-experience-link"
             >
               <span>View Experience</span>
@@ -83,15 +74,18 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               href="cv-gaspar-rodriguez.pdf"
               download
               class="btn-deco btn-gold"
-              aria-label="Download CV as PDF"
               data-testid="hero-cv-link"
             >
-              <span>✦ Get The Reel (CV)</span>
+              <span>
+                <span aria-hidden="true">✦ </span>Get The Reel (CV)<span class="sr-only">
+                  (Download PDF)</span
+                >
+              </span>
             </a>
             <button
+              type="button"
               (click)="navigateToSection('contact')"
               class="btn-deco btn-dark"
-              aria-label="Get in touch with me"
               data-testid="hero-contact-link"
             >
               <span>Get In Touch</span>
@@ -140,7 +134,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         font-family: var(--font-display);
         font-size: 0.9rem;
         letter-spacing: 0.3em;
-        color: var(--color-gold);
+        color: var(--color-gold-text);
         border: 1px solid var(--color-gold);
         padding: 0.3rem 1rem;
       }
@@ -259,6 +253,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 
         @media (prefers-reduced-motion: no-preference) {
           animation: recBlink 1.5s ease-in-out infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
 
@@ -282,7 +277,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         min-height: 48px;
         min-width: 200px;
 
-        span {
+        span:not(.sr-only) {
           position: relative;
           z-index: 2;
         }
@@ -297,6 +292,12 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         .btn-deco {
           width: 100%;
           max-width: 280px;
+        }
+
+        .scroll-indicator {
+          position: static;
+          transform: none;
+          margin-top: 2rem;
         }
 
         h1 {

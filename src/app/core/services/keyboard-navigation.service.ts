@@ -72,6 +72,7 @@ export class KeyboardNavigationService {
       const mode = this.viewModeService.mode();
       const isDesktop = this.isDesktopViewport();
       const observer = this.createScrollObserver(mode, isDesktop);
+      this.syncCinemaSlideInertState();
 
       onCleanup(() => {
         observer?.disconnect();
@@ -113,8 +114,12 @@ export class KeyboardNavigationService {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
 
-      // Handle arrow keys for section navigation (when not in input)
+      // Handle arrow keys for section navigation (when not in input or shortcuts dialog)
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (this.isKeyboardPanelOpen()) {
+          return;
+        }
+
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
           return;
         }
@@ -295,6 +300,42 @@ export class KeyboardNavigationService {
       this.observedSections.set(section.id, element);
       this.sectionElements.set(section.id, element);
     });
+    this.syncCinemaSlideInertState();
+  }
+
+  syncCinemaSlideInertState(): void {
+    if (typeof this.document?.querySelectorAll !== 'function') return;
+    const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
+    if (slides.length === 0) return;
+
+    const isCinemaDesktop =
+      this.viewModeService.mode() === 'cinema' && this.isDesktopViewport();
+    if (!isCinemaDesktop) {
+      slides.forEach((slide) => {
+        slide.inert = false;
+        slide.removeAttribute('inert');
+      });
+      return;
+    }
+
+    const activeSection = this.getCurrentSection();
+    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
+    const activeSlide =
+      activeElement && typeof activeElement.closest === 'function'
+        ? activeElement.closest<HTMLElement>('.cinema-slide')
+        : null;
+
+    if (!activeSlide) return;
+
+    slides.forEach((slide) => {
+      if (slide === activeSlide) {
+        slide.inert = false;
+        slide.removeAttribute('inert');
+      } else {
+        slide.inert = true;
+        slide.setAttribute('inert', '');
+      }
+    });
   }
 
   private updateCurrentSectionFromEntries(): void {
@@ -352,6 +393,7 @@ export class KeyboardNavigationService {
     const nextIndex = midpointCandidateIndex !== -1 ? midpointCandidateIndex : ratioCandidateIndex;
     if (nextIndex !== -1 && nextIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(nextIndex);
+      this.syncCinemaSlideInertState();
     }
   }
 
@@ -416,6 +458,7 @@ export class KeyboardNavigationService {
     if (index < 0 || index >= this.sections.length) return;
 
     this.currentSectionIndex.set(index);
+    this.syncCinemaSlideInertState();
     const section = this.sections[index];
     this.pendingNavSectionId = section.id;
     if (this.pendingNavTimerId !== null) {
