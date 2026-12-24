@@ -38,6 +38,8 @@ describe('App', () => {
     profile: signal<LinkedInProfile | null>(null),
   };
 
+  const requestedSections = signal<ReadonlySet<string>>(new Set());
+
   const mockKeyboardNavService = {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
@@ -54,11 +56,19 @@ describe('App', () => {
       { id: 'contact', label: 'Contact' },
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
-    navigateToSection: vi.fn(),
+    navigateToSection: vi.fn((index: number) => {
+      const sections = mockKeyboardNavService.getAllSections();
+      const target = sections[index];
+      if (target) {
+        requestedSections.update((current) => new Set([...current, target.id]));
+      }
+    }),
+    isSectionRequested: vi.fn((sectionId: string) => requestedSections().has(sectionId)),
   };
 
   beforeEach(async () => {
     mockProfileService.profile.set(null);
+    requestedSections.set(new Set());
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -88,5 +98,38 @@ describe('App', () => {
   it('should delegate rewindToStart to KeyboardNavigationService', () => {
     component.rewindToStart();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should render lightweight placeholders with matching ids before deferred sections hydrate', () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    for (const id of [
+      'about',
+      'experience',
+      'skills',
+      'education',
+      'projects',
+      'certifications',
+      'contact',
+    ]) {
+      const placeholder = host.querySelector(`div#${id}.cinema-slide.deferred-section-placeholder`);
+      expect(placeholder).toBeTruthy();
+    }
+  });
+
+  it('should hydrate a deferred section when requested via keyboard navigation', async () => {
+    mockProfileService.profile.set(sampleProfile);
+    fixture.detectChanges();
+
+    mockKeyboardNavService.navigateToSection(1); // 'about'
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('app-about')).toBeTruthy();
+    expect(host.querySelectorAll('#about').length).toBe(1);
   });
 });

@@ -87,37 +87,85 @@
         <!-- Sections -->
         @if (profile()) {
         <!-- About -->
+        @defer (when isSectionRequested('about'); on viewport; prefetch on idle) {
         <app-about class="cinema-slide"></app-about>
+        } @placeholder {
+        <div id="about" class="cinema-slide deferred-section-placeholder" aria-hidden="true"></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
+        @defer (when isSectionRequested('experience'); on viewport; prefetch on idle) {
         <app-experience class="cinema-slide"></app-experience>
+        } @placeholder {
+        <div
+          id="experience"
+          class="cinema-slide deferred-section-placeholder"
+          aria-hidden="true"
+        ></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
+        @defer (when isSectionRequested('skills'); on viewport; prefetch on idle) {
         <app-skills class="cinema-slide"></app-skills>
+        } @placeholder {
+        <div id="skills" class="cinema-slide deferred-section-placeholder" aria-hidden="true"></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
+        @defer (when isSectionRequested('education'); on viewport; prefetch on idle) {
         <app-education class="cinema-slide"></app-education>
+        } @placeholder {
+        <div
+          id="education"
+          class="cinema-slide deferred-section-placeholder"
+          aria-hidden="true"
+        ></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
+        @defer (when isSectionRequested('projects'); on viewport; prefetch on idle) {
         <app-projects class="cinema-slide"></app-projects>
+        } @placeholder {
+        <div
+          id="projects"
+          class="cinema-slide deferred-section-placeholder"
+          aria-hidden="true"
+        ></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
+        @defer (when isSectionRequested('certifications'); on viewport; prefetch on idle) {
         <app-certifications class="cinema-slide"></app-certifications>
+        } @placeholder {
+        <div
+          id="certifications"
+          class="cinema-slide deferred-section-placeholder"
+          aria-hidden="true"
+        ></div>
+        }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
+        @defer (when isSectionRequested('contact'); on viewport; prefetch on idle) {
         <app-contact class="cinema-slide"></app-contact>
+        } @placeholder {
+        <div
+          id="contact"
+          class="cinema-slide deferred-section-placeholder"
+          aria-hidden="true"
+        ></div>
+        }
 
         <!-- The End - Diapositiva final de clausura cinematográfica (solo activa en modo cine) -->
         <section

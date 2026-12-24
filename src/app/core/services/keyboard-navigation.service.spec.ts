@@ -5,6 +5,17 @@ import { KeyboardNavigationService } from './keyboard-navigation.service';
 describe('KeyboardNavigationService', () => {
   let service: KeyboardNavigationService;
   let listeners: Record<string, ((e: Event | unknown) => void)[]>;
+  let intersectionCallback: IntersectionObserverCallback | null;
+  let mutationCallback: MutationCallback | null;
+  let intersectionObserverInstance: {
+    observe: ReturnType<typeof vi.fn>;
+    unobserve: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  };
+  let mutationObserverInstance: {
+    observe: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  };
 
   const triggerEvent = (name: string, event: Event | unknown) => {
     listeners[name]?.forEach((fn) => {
@@ -13,11 +24,19 @@ describe('KeyboardNavigationService', () => {
   };
 
   beforeEach(() => {
+    intersectionCallback = null;
+    mutationCallback = null;
+
     // Mock IntersectionObserver
     class MockIntersectionObserver {
       observe = vi.fn();
       unobserve = vi.fn();
       disconnect = vi.fn();
+
+      constructor(cb: IntersectionObserverCallback) {
+        intersectionCallback = cb;
+        intersectionObserverInstance = this;
+      }
     }
     vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
 
@@ -25,6 +44,11 @@ describe('KeyboardNavigationService', () => {
     class MockMutationObserver {
       observe = vi.fn();
       disconnect = vi.fn();
+
+      constructor(cb: MutationCallback) {
+        mutationCallback = cb;
+        mutationObserverInstance = this;
+      }
     }
     vi.stubGlobal('MutationObserver', MockMutationObserver);
 
@@ -33,6 +57,7 @@ describe('KeyboardNavigationService', () => {
     listeners = {};
     vi.stubGlobal('window', {
       ...window,
+      location: { ...window.location, hash: '' },
       addEventListener: vi.fn((event: string, handler: (e: Event | unknown) => void) => {
         listeners[event] = listeners[event] || [];
         listeners[event].push(handler);
@@ -281,5 +306,78 @@ describe('KeyboardNavigationService', () => {
     expect(window.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function), {
       capture: true,
     });
+  });
+
+  it('should compute active section from IntersectionObserverEntry without calling getBoundingClientRect', () => {
+    const heroEl = document.createElement('section');
+    heroEl.id = 'hero';
+    const aboutEl = document.createElement('section');
+    aboutEl.id = 'about';
+    const heroRectSpy = vi.spyOn(heroEl, 'getBoundingClientRect');
+    const aboutRectSpy = vi.spyOn(aboutEl, 'getBoundingClientRect');
+
+    intersectionCallback?.(
+      [
+        {
+          target: heroEl,
+          isIntersecting: false,
+          boundingClientRect: { top: -900, bottom: -100, height: 800 } as DOMRectReadOnly,
+          rootBounds: { top: 0, bottom: 1000, height: 1000 } as DOMRectReadOnly,
+        } as unknown as IntersectionObserverEntry,
+        {
+          target: aboutEl,
+          isIntersecting: true,
+          boundingClientRect: { top: 100, bottom: 900, height: 800 } as DOMRectReadOnly,
+          rootBounds: { top: 0, bottom: 1000, height: 1000 } as DOMRectReadOnly,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      intersectionObserverInstance as unknown as IntersectionObserver
+    );
+
+    expect(service.currentSectionIndex()).toBe(1);
+    expect(heroRectSpy).not.toHaveBeenCalled();
+    expect(aboutRectSpy).not.toHaveBeenCalled();
+  });
+
+  it('should unobserve placeholder and observe hydrated section when @defer replaces the DOM node', () => {
+    const placeholder = document.createElement('div');
+    placeholder.id = 'about';
+    const hydratedSection = document.createElement('section');
+    hydratedSection.id = 'about';
+
+    let currentAboutNode: HTMLElement = placeholder;
+    vi.spyOn(document, 'getElementById').mockImplementation((id) =>
+      id === 'about' ? currentAboutNode : null
+    );
+
+    mutationCallback?.([], mutationObserverInstance as unknown as MutationObserver);
+    expect(intersectionObserverInstance.observe).toHaveBeenCalledWith(placeholder);
+
+    // Replace placeholder with hydrated <section id="about">
+    currentAboutNode = hydratedSection;
+    mutationCallback?.([], mutationObserverInstance as unknown as MutationObserver);
+
+    expect(intersectionObserverInstance.unobserve).toHaveBeenCalledWith(placeholder);
+    expect(intersectionObserverInstance.observe).toHaveBeenCalledWith(hydratedSection);
+  });
+
+  it('should mark section as requested on navigateToSection and initial location.hash', () => {
+    expect(service.isSectionRequested('projects')).toBe(false);
+    service.navigateToSection(5); // 'projects'
+    expect(service.isSectionRequested('projects')).toBe(true);
+
+    // Verify initial hash requests target section immediately
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, hash: '#contact' },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      innerHeight: 1000,
+    });
+    const hashService = TestBed.inject(KeyboardNavigationService);
+    expect(hashService.isSectionRequested('contact')).toBe(true);
+    expect(hashService.currentSectionIndex()).toBe(7);
   });
 });

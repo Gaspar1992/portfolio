@@ -56,6 +56,8 @@ test.describe('Accessibility E2E Tests', () => {
         await toggle.click();
       }
     }
+    // Scroll deferred contact section into view so footer hydrates
+    await page.locator('#contact').scrollIntoViewIfNeeded();
     const footer = page.locator('[data-testid="footer"]');
     await expect(footer).toBeVisible();
   });
@@ -100,6 +102,8 @@ test.describe('Accessibility E2E Tests', () => {
     while (tabCount < maxTabs) {
       const previousFocus = await focusedElement.evaluate((el) => el.outerHTML);
       await page.keyboard.press('Tab');
+
+      if ((await focusedElement.count()) === 0) break; // Cycled past last focusable element
 
       const currentFocus = await focusedElement.evaluate((el) => el.outerHTML);
       if (previousFocus === currentFocus) break; // We've cycled through

@@ -35,6 +35,9 @@ describe('ViewModeService', () => {
   });
 
   afterEach(() => {
+    for (const link of document.querySelectorAll('link[data-cinema-stage-styles="true"]')) {
+      link.remove();
+    }
     vi.unstubAllGlobals();
   });
 
@@ -42,6 +45,71 @@ describe('ViewModeService', () => {
     expect(service).toBeTruthy();
     expect(service.mode()).toBe('cinema');
     expect(service.isCinema()).toBe(true);
+  });
+
+  it('should inject cinema-stage.css once on desktop viewports when in cinema mode', () => {
+    TestBed.resetTestingModule();
+    const changeListeners: ((event: MediaQueryListEvent) => void)[] = [];
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(min-width: 1024px)',
+        media: query,
+        addEventListener: vi.fn((_type: string, cb: (event: MediaQueryListEvent) => void) => {
+          changeListeners.push(cb);
+        }),
+        removeEventListener: vi.fn(),
+      }))
+    );
+
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    const links = document.querySelectorAll<HTMLLinkElement>(
+      'link[data-cinema-stage-styles="true"]'
+    );
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('rel')).toBe('stylesheet');
+    expect(links[0].getAttribute('href')).toBe('cinema-stage.css');
+    expect(links[0].getAttribute('media')).toBe('(min-width: 1024px)');
+
+    // Switching to standard and back to cinema must not duplicate the link tag
+    desktopService.setMode('standard');
+    desktopService.setMode('cinema');
+    expect(document.querySelectorAll('link[data-cinema-stage-styles="true"]').length).toBe(1);
+  });
+
+  it('should defer cinema-stage.css until viewport crosses 1024px or mode switches to cinema', () => {
+    TestBed.resetTestingModule();
+    window.localStorage.setItem('portfolio_view_mode', 'standard');
+    const mediaChangeHandlers: ((event: MediaQueryListEvent) => void)[] = [];
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn((_type: string, cb: (event: MediaQueryListEvent) => void) => {
+          mediaChangeHandlers.push(cb);
+        }),
+        removeEventListener: vi.fn(),
+      }))
+    );
+
+    TestBed.configureTestingModule({});
+    const mobileService = TestBed.inject(ViewModeService);
+
+    expect(document.querySelectorAll('link[data-cinema-stage-styles="true"]').length).toBe(0);
+
+    // Resize to desktop while still in standard mode -> still not injected
+    for (const handler of mediaChangeHandlers) {
+      handler({ matches: true } as MediaQueryListEvent);
+    }
+    expect(document.querySelectorAll('link[data-cinema-stage-styles="true"]').length).toBe(0);
+
+    // Switch to cinema mode on desktop -> injected once
+    mobileService.setMode('cinema');
+    expect(document.querySelectorAll('link[data-cinema-stage-styles="true"]').length).toBe(1);
   });
 
   it('should toggle mode between cinema and standard', () => {

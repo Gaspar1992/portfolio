@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
 export type ViewMode = 'cinema' | 'standard';
 export type ThemeMode = 'sepia' | 'noir';
@@ -11,13 +11,66 @@ interface ViewTransitionDocument {
   providedIn: 'root',
 })
 export class ViewModeService {
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+
   private readonly STORAGE_KEY = 'portfolio_view_mode';
   private readonly THEME_STORAGE_KEY = 'portfolio_theme';
   private readonly EFFECTS_STORAGE_KEY = 'portfolio_effects_paused';
+  private readonly CINEMA_MEDIA_QUERY = '(min-width: 1024px)';
+  private readonly CINEMA_STYLESHEET_HREF = 'cinema-stage.css';
+  private readonly CINEMA_STYLESHEET_SELECTOR = 'link[data-cinema-stage-styles="true"]';
 
   readonly mode = signal<ViewMode>(this.getInitialMode());
   readonly theme = signal<ThemeMode>(this.getInitialTheme());
   readonly effectsPaused = signal<boolean>(this.getInitialEffectsPaused());
+
+  private isDesktopViewport = false;
+
+  constructor() {
+    this.setupCinemaStylesheetLoader();
+  }
+
+  private setupCinemaStylesheetLoader(): void {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia(this.CINEMA_MEDIA_QUERY);
+    this.isDesktopViewport = mediaQuery.matches;
+    this.ensureCinemaStylesheet();
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      const handleChange = (event: MediaQueryListEvent) => {
+        this.isDesktopViewport = event.matches;
+        this.ensureCinemaStylesheet();
+      };
+      mediaQuery.addEventListener('change', handleChange);
+      this.destroyRef.onDestroy(() => {
+        if (typeof mediaQuery.removeEventListener === 'function') {
+          mediaQuery.removeEventListener('change', handleChange);
+        }
+      });
+    }
+  }
+
+  private ensureCinemaStylesheet(): void {
+    if (this.mode() !== 'cinema' || !this.isDesktopViewport) {
+      return;
+    }
+
+    const head = this.document?.head;
+    if (!head || head.querySelector(this.CINEMA_STYLESHEET_SELECTOR)) {
+      return;
+    }
+
+    const link = this.document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = this.CINEMA_STYLESHEET_HREF;
+    link.media = this.CINEMA_MEDIA_QUERY;
+    link.setAttribute('data-cinema-stage-styles', 'true');
+    head.appendChild(link);
+  }
 
   private getInitialMode(): ViewMode {
     const stored = this.readStorage(this.STORAGE_KEY);
@@ -37,11 +90,13 @@ export class ViewModeService {
     this.writeStorage(this.STORAGE_KEY, mode);
 
     if (this.mode() === mode) {
+      this.ensureCinemaStylesheet();
       return;
     }
 
     this.runWithViewTransition(() => {
       this.mode.set(mode);
+      this.ensureCinemaStylesheet();
     });
   }
 

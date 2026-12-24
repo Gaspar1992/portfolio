@@ -64,6 +64,10 @@ export class App {
     this.keyboardNav.navigateToSection(0);
   }
 
+  protected isSectionRequested(sectionId: string): boolean {
+    return this.keyboardNav.isSectionRequested(sectionId);
+  }
+
   private updatePageMetadata(profile: LinkedInProfile): void {
     const name = profile.fullName;
     const headline = profile.headline || 'Developer';

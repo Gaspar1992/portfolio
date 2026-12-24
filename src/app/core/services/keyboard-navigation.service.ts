@@ -5,13 +5,22 @@ export interface Section {
   label: string;
 }
 
+interface SectionMetrics {
+  top: number;
+  bottom: number;
+  height: number;
+  isIntersecting: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class KeyboardNavigationService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly observedSectionIds = new Set<string>();
+  private readonly observedSections = new Map<string, Element>();
+  private readonly sectionMetrics = new Map<string, SectionMetrics>();
+  private lastRootMiddle: number | null = null;
   private arrowTimerId: ReturnType<typeof setTimeout> | null = null;
   private tabFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -31,11 +40,55 @@ export class KeyboardNavigationService {
   currentSectionIndex = signal(0);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
+  private readonly requestedSectionIds = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    this.setupHashSectionRequest();
     this.setupKeyboardNavigation();
     this.setupScrollObserver();
     this.setupKeyboardIndicator();
+  }
+
+  requestSection(sectionId: string): void {
+    if (!this.sections.some((section) => section.id === sectionId)) {
+      return;
+    }
+
+    if (this.requestedSectionIds().has(sectionId)) {
+      return;
+    }
+
+    this.requestedSectionIds.update((current) => {
+      const next = new Set(current);
+      next.add(sectionId);
+      return next;
+    });
+  }
+
+  isSectionRequested(sectionId: string): boolean {
+    return this.requestedSectionIds().has(sectionId);
+  }
+
+  private setupHashSectionRequest(): void {
+    if (typeof window === 'undefined') return;
+
+    const handleHash = () => {
+      const rawHash = window.location?.hash ?? '';
+      const sectionId = rawHash.replace(/^#/, '');
+      if (!sectionId) return;
+
+      const index = this.sections.findIndex((section) => section.id === sectionId);
+      if (index !== -1) {
+        this.requestSection(sectionId);
+        this.currentSectionIndex.set(index);
+      }
+    };
+
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('hashchange', handleHash);
+    });
   }
 
   private setupKeyboardNavigation(): void {
@@ -106,11 +159,28 @@ export class KeyboardNavigationService {
     if (typeof window === 'undefined') return;
 
     const observer = new IntersectionObserver(
-      () => {
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id;
+          if (!id) continue;
+
+          const rect = entry.boundingClientRect;
+          this.sectionMetrics.set(id, {
+            top: rect.top,
+            bottom: rect.bottom,
+            height: rect.height,
+            isIntersecting: entry.isIntersecting,
+          });
+
+          if (entry.rootBounds) {
+            this.lastRootMiddle = entry.rootBounds.top + entry.rootBounds.height / 2;
+          }
+        }
+
         // Only update if not currently navigating with keyboard
         if (this.isNavigatingWithKeyboard()) return;
 
-        this.updateCurrentSectionFromViewportMiddle();
+        this.updateCurrentSectionFromMetrics();
       },
       {
         threshold: 0,
@@ -120,7 +190,7 @@ export class KeyboardNavigationService {
 
     this.observeAvailableSections(observer);
 
-    if (this.observedSectionIds.size >= this.sections.length) {
+    if (this.areAllSectionsHydrated()) {
       this.destroyRef.onDestroy(() => observer.disconnect());
       return;
     }
@@ -128,7 +198,7 @@ export class KeyboardNavigationService {
     const mutationObserver = new MutationObserver(() => {
       this.observeAvailableSections(observer);
 
-      if (this.observedSectionIds.size >= this.sections.length) {
+      if (this.areAllSectionsHydrated()) {
         mutationObserver.disconnect();
       }
     });
@@ -144,20 +214,45 @@ export class KeyboardNavigationService {
     });
   }
 
+  private areAllSectionsHydrated(): boolean {
+    if (this.observedSections.size < this.sections.length) {
+      return false;
+    }
+
+    for (const element of this.observedSections.values()) {
+      if (element.tagName !== 'SECTION') {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   private observeAvailableSections(observer: IntersectionObserver): void {
-    this.sections.forEach((section) => {
-      if (this.observedSectionIds.has(section.id)) {
-        return;
+    for (const section of this.sections) {
+      const element = this.document.getElementById(section.id);
+      const previous = this.observedSections.get(section.id);
+
+      if (!element) {
+        if (previous) {
+          observer.unobserve(previous);
+          this.observedSections.delete(section.id);
+          this.sectionMetrics.delete(section.id);
+        }
+        continue;
       }
 
-      const element = this.document.getElementById(section.id);
-      if (!element) {
-        return;
+      if (previous === element) {
+        continue;
+      }
+
+      if (previous) {
+        observer.unobserve(previous);
       }
 
       observer.observe(element);
-      this.observedSectionIds.add(section.id);
-    });
+      this.observedSections.set(section.id, element);
+    }
   }
 
   private setupKeyboardIndicator(): void {
@@ -186,10 +281,57 @@ export class KeyboardNavigationService {
     });
   }
 
+  private updateCurrentSectionFromMetrics(): void {
+    if (this.sectionMetrics.size === 0) return;
+
+    const viewportMiddle =
+      this.lastRootMiddle ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 0);
+
+    let closestIndex = this.currentSectionIndex();
+    let minDistance = Number.POSITIVE_INFINITY;
+    let intersectingFallbackIndex = -1;
+
+    for (let i = 0; i < this.sections.length; i++) {
+      const metrics = this.sectionMetrics.get(this.sections[i].id);
+      if (!metrics) continue;
+
+      if (metrics.top <= viewportMiddle && metrics.bottom >= viewportMiddle) {
+        if (i !== this.currentSectionIndex()) {
+          this.currentSectionIndex.set(i);
+        }
+        return;
+      }
+
+      if (metrics.isIntersecting && intersectingFallbackIndex === -1) {
+        intersectingFallbackIndex = i;
+      }
+
+      const sectionMiddle = metrics.top + metrics.height / 2;
+      const distance = Math.abs(sectionMiddle - viewportMiddle);
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestIndex = i;
+      }
+    }
+
+    const nextIndex =
+      minDistance < Number.POSITIVE_INFINITY
+        ? closestIndex
+        : intersectingFallbackIndex !== -1
+          ? intersectingFallbackIndex
+          : this.currentSectionIndex();
+
+    if (nextIndex !== this.currentSectionIndex()) {
+      this.currentSectionIndex.set(nextIndex);
+    }
+  }
+
   private updateCurrentSectionFromViewportMiddle(): void {
     if (typeof window === 'undefined') return;
 
     const viewportMiddle = window.innerHeight / 2;
+    let closestIndex = this.currentSectionIndex();
+    let minDistance = Number.POSITIVE_INFINITY;
 
     for (let i = 0; i < this.sections.length; i++) {
       const sectionElement = this.document.getElementById(this.sections[i].id);
@@ -202,24 +344,14 @@ export class KeyboardNavigationService {
         }
         return;
       }
-    }
 
-    let closestIndex = this.currentSectionIndex();
-    let minDistance = Number.POSITIVE_INFINITY;
-
-    this.sections.forEach((section, index) => {
-      const sectionElement = this.document.getElementById(section.id);
-      if (!sectionElement) return;
-
-      const rect = sectionElement.getBoundingClientRect();
       const sectionMiddle = rect.top + rect.height / 2;
       const distance = Math.abs(sectionMiddle - viewportMiddle);
-
       if (distance < minDistance) {
         minDistance = distance;
-        closestIndex = index;
+        closestIndex = i;
       }
-    });
+    }
 
     if (closestIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(closestIndex);
@@ -239,8 +371,9 @@ export class KeyboardNavigationService {
   navigateToSection(index: number): void {
     if (index < 0 || index >= this.sections.length) return;
 
-    this.currentSectionIndex.set(index);
     const section = this.sections[index];
+    this.requestSection(section.id);
+    this.currentSectionIndex.set(index);
     const element = this.document.getElementById(section.id);
 
     if (element) {
