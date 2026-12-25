@@ -1,4 +1,4 @@
-import { Component, computed, DOCUMENT, inject, signal } from '@angular/core';
+import { Component, computed, DOCUMENT, effect, inject, signal, untracked } from '@angular/core';
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
@@ -8,6 +8,7 @@ import {
   type ProfileProject,
   ProfileService,
   type ProfileSkill,
+  resolveSkillEvidenceKeys,
   SectionHighlightService,
   type SkillScoreCandidate,
 } from '@core';
@@ -99,21 +100,24 @@ function buildSkillEvidenceIndex(
     if (exp.skills.length === 0) continue;
     const seen = new Set<string>();
     for (const skillName of exp.skills) {
-      const normalized = normalizeSkillName(skillName);
-      if (!normalized || seen.has(normalized)) continue;
-      seen.add(normalized);
-      getOrCreate(normalized).experiences.push(exp);
+      for (const key of resolveSkillEvidenceKeys(skillName)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        getOrCreate(key).experiences.push(exp);
+      }
     }
   }
 
   for (const project of projects) {
-    if (project.technologies.length === 0) continue;
+    const projectTags = [...(project.technologies ?? []), ...(project.relatedSkills ?? [])];
+    if (projectTags.length === 0) continue;
     const seen = new Set<string>();
-    for (const tech of project.technologies) {
-      const normalized = normalizeSkillName(tech);
-      if (!normalized || seen.has(normalized)) continue;
-      seen.add(normalized);
-      getOrCreate(normalized).projects.push(project);
+    for (const tag of projectTags) {
+      for (const key of resolveSkillEvidenceKeys(tag)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        getOrCreate(key).projects.push(project);
+      }
     }
   }
 
@@ -403,7 +407,14 @@ function scoreSkill(
 
         &.is-selected {
           border-block-start-width: 3px;
-          background: var(--surface-elevated);
+          border-color: var(--accent-gold-strong);
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+
+          .skill-name,
+          .skill-years {
+            color: var(--ink-on-accent);
+          }
         }
       }
 
@@ -538,6 +549,54 @@ export class SkillsComponent {
   readonly selectedSkillName = signal<string | null>(null);
   readonly selectedSkillGroup = signal<SkillGroup | null>(null);
 
+  constructor() {
+    effect(() => {
+      const request = this.highlightService.pendingSkillSelection();
+      const headliners = this.headlinerSkills();
+      const experts = this.expertSkills();
+      const additionals = this.additionalSkills();
+      if (!request || headliners.length + experts.length + additionals.length === 0) {
+        return;
+      }
+
+      const targetKeys = new Set(resolveSkillEvidenceKeys(request.skillName));
+      const matchInGroup = (
+        list: readonly SkillWithStats[],
+        group: SkillGroup
+      ): { name: string; group: SkillGroup } | null => {
+        const found = list.find((skill) =>
+          resolveSkillEvidenceKeys(skill.name).some((key) => targetKeys.has(key))
+        );
+        return found ? { name: found.name, group } : null;
+      };
+
+      const matched =
+        matchInGroup(headliners, 'headliners') ??
+        matchInGroup(experts, 'expert') ??
+        matchInGroup(additionals, 'additional');
+
+      untracked(() => {
+        this.highlightService.clearPendingSkillSelection();
+        if (!matched) return;
+
+        this.selectedSkillName.set(matched.name);
+        this.selectedSkillGroup.set(matched.group);
+
+        queueMicrotask(() => {
+          const panel = this.document.getElementById('skill-evidence-panel');
+          if (!panel) return;
+          const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+          if (typeof panel.scrollIntoView === 'function') {
+            panel.scrollIntoView({ behavior, block: 'nearest' });
+          }
+          if (typeof panel.focus === 'function') {
+            panel.focus({ preventScroll: true });
+          }
+        });
+      });
+    });
+  }
+
   private readonly scoredSkills = computed<SkillWithStats[]>(() => {
     const data = this.profile();
     if (!data) return [];
@@ -659,6 +718,13 @@ export class SkillsComponent {
       focusItemId: projects[0].id,
       skillName: this.selectedSkillName() ?? undefined,
     });
+  }
+
+  private prefersReducedMotion(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   /**

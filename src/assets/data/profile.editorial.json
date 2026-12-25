@@ -85,7 +85,9 @@
         "CSS",
         "TypeScript",
         "AI",
-        "Esbuild"
+        "Esbuild",
+        "Node.js",
+        "RxJS"
       ]
     },
     {
@@ -110,7 +112,8 @@
         "Architectural Design",
         "JavaScript",
         "CSS",
-        "TypeScript"
+        "TypeScript",
+        "RxJS"
       ]
     },
     {
@@ -347,6 +350,7 @@
       },
       "ctaLabel": "Explore on GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
+      "relatedSkills": ["Browser APIs", "Application Security"],
       "startDate": "2026-03-22",
       "endDate": null,
       "url": "https://github.com/Gaspar1992/angular-helpers",
@@ -374,6 +378,7 @@
       "ctaLabel": "Platform Case Study",
       "associatedWith": "Private Enterprise Platform",
       "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
+      "relatedSkills": ["Architectural Design"],
       "startDate": "2025-06-01",
       "endDate": null,
       "url": null,
@@ -401,6 +406,7 @@
       "ctaLabel": "Engineering Workflow Case Study",
       "associatedWith": "Applied AI Systems",
       "technologies": ["AI Workflows", "MCPs", "Subagents", "Custom Skills"],
+      "relatedSkills": ["AI"],
       "startDate": "2025-01-01",
       "endDate": null,
       "url": null,

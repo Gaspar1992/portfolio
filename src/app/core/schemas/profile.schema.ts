@@ -104,6 +104,7 @@ export const profileProjectSchema = strictObject({
   description: nullable(string()),
   url: nullable(safeHttpUrlSchema),
   technologies: array(string()),
+  relatedSkills: optional(array(string())),
   startDate: nullable(isoDateSchema),
   endDate: nullable(isoDateSchema),
   associatedWith: optional(nullable(string())),

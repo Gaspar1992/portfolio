@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { type LinkedInProfile, ProfileService, SectionHighlightService } from '@core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AboutComponent } from './about.component';
 
 describe('AboutComponent', () => {
@@ -142,5 +142,42 @@ describe('AboutComponent', () => {
     const summary = fixture.nativeElement.querySelector('.about-summary');
     expect(summary).toBeTruthy();
     expect(summary.textContent).toContain('Single concise bio paragraph.');
+  });
+
+  it('should render top skills as accessible native buttons and trigger skill navigation on click', () => {
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const selectSpy = vi
+      .spyOn(highlightService, 'selectSkillAndNavigate')
+      .mockImplementation(() => {});
+
+    profileService.profile.set({
+      ...mockProfile,
+      featuredSkills: [
+        'Architectural Design',
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Design Patterns',
+        'AI',
+      ],
+    });
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="about-skill-tag"]')
+    ) as HTMLButtonElement[];
+
+    expect(buttons.length).toBe(6);
+    for (const btn of buttons) {
+      expect(btn.tagName).toBe('BUTTON');
+      expect(btn.getAttribute('type')).toBe('button');
+      expect(btn.getAttribute('aria-label')).toContain('Technical Repertoire');
+    }
+
+    const aiButton = buttons.find((btn) => btn.textContent?.includes('AI'));
+    expect(aiButton).toBeTruthy();
+    aiButton?.click();
+
+    expect(selectSpy).toHaveBeenCalledWith('AI');
   });
 });

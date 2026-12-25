@@ -11,6 +11,19 @@ export const SKILL_ALIASES = Object.freeze({
   'cascading style sheets': 'css',
 });
 
+/**
+ * Mapa de taxonomía para vincular etiquetas específicas de proyectos o roles
+ * con sus habilidades canónicas sin alterar las etiquetas visibles.
+ */
+export const SKILL_TAXONOMY_ALIASES = Object.freeze({
+  'ai workflows': Object.freeze(['ai']),
+  mcps: Object.freeze(['ai']),
+  subagents: Object.freeze(['ai']),
+  'custom skills': Object.freeze(['ai']),
+  'front-end engineering': Object.freeze(['front-end development']),
+  'front-end development': Object.freeze(['front-end engineering']),
+});
+
 /** Etiquetas canónicas de visualización para alias, abreviaturas y categorías duplicadas */
 export const CANONICAL_SKILL_LABELS = Object.freeze({
   ai: 'AI',
@@ -55,6 +68,27 @@ export function normalizeSkillName(raw) {
     value = value.replace(/\s*\([^)]*\)\s*/g, '').trim();
   }
   return SKILL_ALIASES[value] ?? value;
+}
+
+/**
+ * Resuelve todas las claves canónicas de evidencia asociadas a una etiqueta de habilidad o tecnología.
+ * Incluye siempre la clave normalizada propia y cualquier alias de taxonomía en SKILL_TAXONOMY_ALIASES,
+ * sin duplicados y en orden determinista.
+ */
+export function resolveSkillEvidenceKeys(raw) {
+  const normalized = normalizeSkillName(raw);
+  if (!normalized) return [];
+
+  const keys = [normalized];
+  if (Object.hasOwn(SKILL_TAXONOMY_ALIASES, normalized)) {
+    for (const alias of SKILL_TAXONOMY_ALIASES[normalized]) {
+      const normalizedAlias = normalizeSkillName(alias);
+      if (normalizedAlias && !keys.includes(normalizedAlias)) {
+        keys.push(normalizedAlias);
+      }
+    }
+  }
+  return keys;
 }
 
 /**

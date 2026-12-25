@@ -14,6 +14,7 @@ export interface SkillEvidence {
       id="skill-evidence-panel"
       class="evidence-panel"
       role="region"
+      tabindex="-1"
       aria-labelledby="skill-evidence-title"
       (keydown.escape)="panelClose.emit()"
       data-testid="skill-evidence-panel">
@@ -112,6 +113,11 @@ export interface SkillEvidence {
         border: 1.5px solid var(--accent-gold);
         box-shadow: var(--shadow-md);
         animation: evidencePanelReveal 0.22s ease-out;
+
+        &:focus-visible {
+          outline: 2px solid var(--accent-gold-strong);
+          outline-offset: 3px;
+        }
       }
 
       .evidence-panel-inner {

@@ -368,6 +368,37 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.certifications.map((c) => c.order)).toEqual([1, 2, 5]);
     });
 
+    it('merges and deduplicates optional relatedSkills on synced and editorial projects', () => {
+      const merged = mergeProfileData(baseSynced, {
+        projectEnrichments: [
+          {
+            match: { name: 'Vesper' },
+            relatedSkills: ['Architectural Design', 'architectural design'],
+          },
+        ],
+        projects: [
+          {
+            id: 'proj-006',
+            name: 'AI Systems & MCPs',
+            description: 'AI workflows',
+            technologies: ['AI Workflows', 'MCPs'],
+            relatedSkills: ['AI', 'ai', 'Architectural Design'],
+            startDate: '2025-01-01',
+            endDate: null,
+            url: null,
+            images: [],
+          },
+        ],
+      });
+
+      const vesper = merged.projects.find((p) => p.name === 'Vesper');
+      expect(vesper?.relatedSkills).toEqual(['Architectural Design']);
+
+      const aiProj = merged.projects.find((p) => p.id === 'proj-006');
+      expect(aiProj?.technologies).toEqual(['AI Workflows', 'MCPs']);
+      expect(aiProj?.relatedSkills).toEqual(['AI', 'Architectural Design']);
+    });
+
     it('does not mutate input objects', () => {
       const syncedSnapshot = structuredClone(baseSynced);
       const editorialSnapshot = structuredClone(editorial);

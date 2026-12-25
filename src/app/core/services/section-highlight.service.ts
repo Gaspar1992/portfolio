@@ -10,6 +10,11 @@ export interface HighlightTargetRequest {
   skillName?: string;
 }
 
+export interface SkillSelectionRequest {
+  skillName: string;
+  requestId: number;
+}
+
 const HIGHLIGHT_DURATION_MS = 3200;
 const FOCUS_OBSERVER_TIMEOUT_MS = 2000;
 
@@ -24,10 +29,12 @@ export class SectionHighlightService {
   private clearTimerId: ReturnType<typeof setTimeout> | null = null;
   private focusTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private focusObserver: MutationObserver | null = null;
+  private skillSelectionRequestId = 0;
 
   readonly highlightedExperienceIds = signal<ReadonlySet<string>>(new Set());
   readonly highlightedProjectIds = signal<ReadonlySet<string>>(new Set());
   readonly activeSkillName = signal<string | null>(null);
+  readonly pendingSkillSelection = signal<SkillSelectionRequest | null>(null);
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -64,6 +71,24 @@ export class SectionHighlightService {
     this.clearTimerId = setTimeout(() => {
       this.clearHighlights();
     }, HIGHLIGHT_DURATION_MS);
+  }
+
+  selectSkillAndNavigate(skillName: string): void {
+    const trimmed = skillName.trim();
+    if (!trimmed) return;
+
+    this.skillSelectionRequestId += 1;
+    this.pendingSkillSelection.set({
+      skillName: trimmed,
+      requestId: this.skillSelectionRequestId,
+    });
+
+    const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+    this.keyboardNav.navigateToSectionById('skills', behavior);
+  }
+
+  clearPendingSkillSelection(): void {
+    this.pendingSkillSelection.set(null);
   }
 
   clearHighlights(): void {
