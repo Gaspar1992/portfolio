@@ -77,6 +77,26 @@
         }
       }
 
+      .lang-switcher {
+        background: rgba(18, 15, 11, 0.95);
+        border-color: var(--color-gold);
+      }
+
+      .lang-btn {
+        color: var(--ink-primary);
+
+        &:hover,
+        &:focus-visible {
+          color: var(--color-black);
+          background: var(--color-gold-light);
+        }
+
+        &.is-active {
+          background: var(--accent-gold-fill);
+          color: var(--surface-inverse);
+        }
+      }
+
       .nav-cv-link {
         background: var(--accent-gold-fill);
         color: var(--surface-inverse);

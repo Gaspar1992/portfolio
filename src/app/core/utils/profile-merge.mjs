@@ -109,6 +109,21 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
       skills: mergeUniqueStrings(baseSkills, enrichment.skills, normalizeSkillDisplayLabel),
     };
 
+    if (typeof enrichment.title === 'string' && enrichment.title.trim().length > 0) {
+      merged.title = enrichment.title.trim();
+    }
+
+    if (typeof enrichment.location === 'string' && enrichment.location.trim().length > 0) {
+      merged.location = enrichment.location.trim();
+    }
+
+    if (
+      typeof enrichment.employmentType === 'string' &&
+      enrichment.employmentType.trim().length > 0
+    ) {
+      merged.employmentType = enrichment.employmentType.trim();
+    }
+
     if (enrichment.summary !== undefined) {
       merged.summary =
         typeof enrichment.summary === 'string'
@@ -189,7 +204,9 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
       merged.url = enrichment.url;
     }
 
-    if (enrichment.description !== undefined && !merged.description) {
+    if (typeof enrichment.description === 'string' && enrichment.description.trim().length > 0) {
+      merged.description = enrichment.description.trim();
+    } else if (enrichment.description !== undefined && !merged.description) {
       merged.description = enrichment.description;
     }
 
@@ -232,6 +249,54 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
   }
 
   return [...mergedSynced, ...appendedEditorial];
+}
+
+function mergeEducation(syncedEducation, educationEnrichments) {
+  if (!Array.isArray(educationEnrichments) || educationEnrichments.length === 0) {
+    return (syncedEducation ?? []).map((edu) => structuredClone(edu));
+  }
+
+  const byId = new Map();
+  const bySchoolDate = new Map();
+
+  for (const entry of educationEnrichments) {
+    const match = entry?.match ?? entry;
+    const idKey = normalizeKeyPart(match?.id);
+    if (idKey) byId.set(idKey, entry);
+    const schoolKey = normalizeKeyPart(match?.school);
+    const dateKey = normalizeStartDateKey(match?.startDate);
+    if (schoolKey && dateKey) {
+      bySchoolDate.set(`${schoolKey}::${dateKey}`, entry);
+    }
+  }
+
+  return (syncedEducation ?? []).map((edu) => {
+    const cloned = structuredClone(edu);
+    const idKey = normalizeKeyPart(cloned.id);
+    const schoolDateKey = `${normalizeKeyPart(cloned.school)}::${normalizeStartDateKey(cloned.startDate)}`;
+    const enrichment = (idKey ? byId.get(idKey) : undefined) ?? bySchoolDate.get(schoolDateKey);
+
+    if (!enrichment) return cloned;
+
+    const merged = { ...cloned };
+    if (typeof enrichment.degree === 'string' && enrichment.degree.trim().length > 0) {
+      merged.degree = enrichment.degree.trim();
+    }
+    if (typeof enrichment.fieldOfStudy === 'string' && enrichment.fieldOfStudy.trim().length > 0) {
+      merged.fieldOfStudy = enrichment.fieldOfStudy.trim();
+    }
+    if (enrichment.activities !== undefined) {
+      merged.activities =
+        typeof enrichment.activities === 'string'
+          ? enrichment.activities.trim() || null
+          : enrichment.activities;
+    }
+    if (enrichment.grade !== undefined) {
+      merged.grade =
+        typeof enrichment.grade === 'string' ? enrichment.grade.trim() || null : enrichment.grade;
+    }
+    return merged;
+  });
 }
 
 function mergeCertifications(syncedCertifications, certificationEnrichments) {
@@ -325,10 +390,20 @@ export function mergeProfileData(synced, editorial = {}) {
     normalizeEmail(baseContact.email) ??
     normalizeEmail(base.email);
 
+  const mergedLocation =
+    overrides.location && typeof overrides.location === 'object'
+      ? {
+          city: overrides.location.city ?? base.location?.city ?? null,
+          country: overrides.location.country ?? base.location?.country ?? null,
+          countryCode: overrides.location.countryCode ?? base.location?.countryCode ?? null,
+        }
+      : base.location;
+
   return {
     ...base,
     email: resolvedEmail,
     profilePictureUrl: overrides.profilePictureUrl ?? base.profilePictureUrl ?? null,
+    location: mergedLocation,
     headline:
       typeof overrides.headline === 'string' && overrides.headline.trim().length > 0
         ? overrides.headline
@@ -348,9 +423,13 @@ export function mergeProfileData(synced, editorial = {}) {
         ? overrides.summary
         : (base.summary ?? null),
     experience: mergeExperience(base.experience, overrides.experienceEnrichments),
+    education: mergeEducation(base.education, overrides.educationEnrichments),
     skills: mergedSkills,
     certifications: mergeCertifications(base.certifications, overrides.certificationEnrichments),
     projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
+    languages: Array.isArray(overrides.languages)
+      ? structuredClone(overrides.languages)
+      : (base.languages ?? []),
     contactInfo: {
       email: resolvedEmail,
       website: editorialContact.website ?? baseContact.website ?? null,

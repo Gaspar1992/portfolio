@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { LocaleService } from './locale.service';
 import { ViewModeService } from './view-mode.service';
 
 export interface Section {
@@ -24,18 +25,16 @@ const SCROLL_SHIFT_TOLERANCE = 8;
 const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
 
-const BASE_SECTIONS: readonly Section[] = [
-  { id: 'hero', label: 'Home' },
-  { id: 'about', label: 'About' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'education', label: 'Education' },
-  { id: 'certifications', label: 'Certifications' },
-  { id: 'contact', label: 'Contact' },
-];
-
-const THE_END_SECTION: Section = { id: 'the-end', label: 'The End' };
+const BASE_SECTION_IDS = [
+  'hero',
+  'about',
+  'experience',
+  'projects',
+  'skills',
+  'education',
+  'certifications',
+  'contact',
+] as const;
 
 @Injectable({
   providedIn: 'root',
@@ -43,6 +42,7 @@ const THE_END_SECTION: Section = { id: 'the-end', label: 'The End' };
 export class KeyboardNavigationService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly localeService = inject(LocaleService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly sectionElements = new Map<string, HTMLElement>();
   private readonly observedSections = new Map<string, Element>();
@@ -70,9 +70,16 @@ export class KeyboardNavigationService {
     () => this.viewModeService.mode() === 'cinema' && this.isDesktopViewport()
   );
 
-  readonly sections = computed<Section[]>(() =>
-    this.isDesktopCinema() ? [...BASE_SECTIONS, THE_END_SECTION] : [...BASE_SECTIONS]
-  );
+  readonly sections = computed<Section[]>(() => {
+    const labels = this.localeService.copy().sections;
+    const baseSections: Section[] = BASE_SECTION_IDS.map((id) => ({
+      id,
+      label: labels[id],
+    }));
+    return this.isDesktopCinema()
+      ? [...baseSections, { id: 'the-end', label: labels.theEnd }]
+      : baseSections;
+  });
 
   private readonly sectionIndexById = computed(
     () => new Map<string, number>(this.sections().map((section, index) => [section.id, index]))

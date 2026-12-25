@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProfileService, UpperCasePipe } from '@core';
+import { LocaleService, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
   selector: 'app-footer',
@@ -16,7 +16,7 @@ import { ProfileService, UpperCasePipe } from '@core';
           </div>
 
           <div class="footer-year">
-            <span>Est. {{ careerStartYear() }}</span>
+            <span>{{ copy().footer.estLabel }} {{ careerStartYear() }}</span>
             <span class="footer-divider" aria-hidden="true">|</span>
             <span
               >{{ profile()?.location?.city }},
@@ -26,8 +26,8 @@ import { ProfileService, UpperCasePipe } from '@core';
         </div>
 
         <div class="footer-credits">
-          <p>Designed in the style of the Golden Age of Cinema</p>
-          <p class="footer-film" data-testid="footer-end">THE END</p>
+          <p>{{ copy().footer.credits }}</p>
+          <p class="footer-film" data-testid="footer-end">{{ copy().footer.theEnd }}</p>
         </div>
       </div>
     </footer>
@@ -102,6 +102,7 @@ import { ProfileService, UpperCasePipe } from '@core';
 })
 export class FooterComponent {
   profile = inject(ProfileService).profile;
+  readonly copy = inject(LocaleService).copy;
 
   careerStartYear = computed(() => {
     const profileData = this.profile();

@@ -256,4 +256,39 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
     expect(drawerCv?.hasAttribute('download')).toBe(true);
   });
+
+  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', () => {
+    const enBtn = fixture.nativeElement.querySelector(
+      '[data-testid="lang-switch-en"]'
+    ) as HTMLButtonElement | null;
+    const esBtn = fixture.nativeElement.querySelector(
+      '[data-testid="lang-switch-es"]'
+    ) as HTMLButtonElement | null;
+    const desktopCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-cv-link"]'
+    ) as HTMLAnchorElement | null;
+    const drawerCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-drawer-cv-link"]'
+    ) as HTMLAnchorElement | null;
+
+    expect(enBtn).toBeTruthy();
+    expect(esBtn).toBeTruthy();
+    expect(enBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(esBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+
+    esBtn?.click();
+    fixture.detectChanges();
+
+    expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(desktopCv?.textContent).toContain('Descargar CV');
+
+    // Restore EN for test isolation
+    enBtn?.click();
+    fixture.detectChanges();
+    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+  });
 });

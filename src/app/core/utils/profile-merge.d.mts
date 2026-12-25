@@ -8,11 +8,28 @@ export interface ExperienceMatchKey {
 
 export interface ExperienceEnrichment {
   match: ExperienceMatchKey;
+  title?: string | null;
+  location?: string | null;
+  employmentType?: string | null;
   skills?: string[];
   summary?: string | null;
   highlights?: string[];
   scope?: string | null;
   impact?: string | null;
+}
+
+export interface EducationMatchKey {
+  id?: string | null;
+  school?: string | null;
+  startDate?: string | null;
+}
+
+export interface EducationEnrichment {
+  match: EducationMatchKey;
+  degree?: string | null;
+  fieldOfStudy?: string | null;
+  activities?: string | null;
+  grade?: string | null;
 }
 
 export interface ProjectMatchKey {
@@ -52,6 +69,7 @@ export interface ProfileEditorialOverrides {
   headline?: string | null;
   valueProposition?: string | null;
   locationDisplay?: string | null;
+  location?: Partial<LinkedInProfile['location']>;
   featuredSkills?: string[];
   summary?: string | null;
   contactInfo?: {
@@ -60,8 +78,10 @@ export interface ProfileEditorialOverrides {
     github?: string | null;
     twitter?: string | null;
   };
+  languages?: LinkedInProfile['languages'];
   skills?: Record<string, boolean> | Array<{ name: string; expert: boolean }>;
   experienceEnrichments?: ExperienceEnrichment[];
+  educationEnrichments?: EducationEnrichment[];
   certificationEnrichments?: CertificationEnrichment[];
   projectEnrichments?: ProjectEnrichment[];
   projects?: ProfileProject[];

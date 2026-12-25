@@ -1,4 +1,5 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { LocaleService } from '@core';
 
 @Component({
   selector: 'app-section-copy-link',
@@ -9,8 +10,8 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
         class="section-copy-link-btn"
         [class.is-copied]="copied()"
         (click)="copySectionLink()"
-        [attr.aria-label]="'Copy link to ' + sectionLabel()"
-        [attr.title]="copied() ? 'Link copied!' : 'Copy link'"
+        [attr.aria-label]="copy().sectionCopyLink.copyLinkAriaPrefix + sectionLabel()"
+        [attr.title]="copied() ? copy().sectionCopyLink.copiedTitle : copy().sectionCopyLink.copyLinkTitle"
         data-testid="section-copy-link"
       >
         @if (copied()) {
@@ -104,6 +105,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 })
 export class SectionCopyLinkComponent {
   private readonly destroyRef = inject(DestroyRef);
+  readonly copy = inject(LocaleService).copy;
   private resetTimerId: ReturnType<typeof setTimeout> | null = null;
   private announceTimerId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
@@ -130,17 +132,22 @@ export class SectionCopyLinkComponent {
         await navigator.clipboard.writeText(targetUrl);
         if (this.isDestroyed) return;
         this.copied.set(true);
-        this.announceStatus(`Link to ${this.sectionLabel()} copied to clipboard`);
+        const t = this.copy().sectionCopyLink;
+        this.announceStatus(`${t.copiedStatusPrefix}${this.sectionLabel()}${t.copiedStatusSuffix}`);
       } catch {
         if (this.isDestroyed) return;
         this.copied.set(false);
-        this.announceStatus(`Unable to copy link to ${this.sectionLabel()}`);
+        this.announceStatus(
+          `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`
+        );
       }
       return;
     }
 
     this.copied.set(false);
-    this.announceStatus(`Unable to copy link to ${this.sectionLabel()}`);
+    this.announceStatus(
+      `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`
+    );
   }
 
   private buildSectionUrl(): string {
