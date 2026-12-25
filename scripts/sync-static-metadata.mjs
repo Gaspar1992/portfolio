@@ -13,15 +13,25 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import { isSafeHttpUrl } from '../src/app/core/utils/url-validation.mjs';
+import {
+  OG_CARD_FILENAME,
+  OG_CARD_HEIGHT,
+  OG_CARD_WIDTH,
+  runGenerateOgCard,
+} from './generate-og-card.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 export const ROOT_DIR = resolve(__dirname, '..');
+export const SITE_BASE_URL = 'https://gaspar1992.github.io/portfolio';
 
 export const DEFAULT_PATHS = {
   syncedProfile: join(ROOT_DIR, 'src/assets/data/profile.synced.json'),
   editorialProfile: join(ROOT_DIR, 'src/assets/data/profile.editorial.json'),
   photoManifest: join(ROOT_DIR, 'public/profile-photo-manifest.json'),
+  portraitPhoto: join(ROOT_DIR, 'public/profile-photo-large.jpg'),
+  ogCardPng: join(ROOT_DIR, `public/${OG_CARD_FILENAME}`),
+  ogCardManifest: join(ROOT_DIR, 'public/og-card-manifest.json'),
   indexHtml: join(ROOT_DIR, 'src/index.html'),
   manifestJson: join(ROOT_DIR, 'public/manifest.json'),
 };
@@ -59,7 +69,14 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
   const description =
     profile.valueProposition?.trim() || profile.summary?.trim() || `${fullName} — ${headline}`;
   const title = `${fullName} | ${headline}`;
-  const { width, height } = parseImageDimensions(photoManifest?.versions?.large?.size);
+  // Validate photo manifest dimensions remain well-formed for Person portrait metadata
+  if (photoManifest?.versions?.large?.size) {
+    parseImageDimensions(photoManifest.versions.large.size);
+  }
+  const ogImageUrl = `${SITE_BASE_URL}/${OG_CARD_FILENAME}`;
+  const ogImageType = 'image/png';
+  const ogImageWidth = String(OG_CARD_WIDTH);
+  const ogImageHeight = String(OG_CARD_HEIGHT);
 
   const keywords = uniqueStrings([
     fullName,
@@ -84,7 +101,7 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
   const sameAs = uniqueStrings([profile.linkedInUrl, profile.contactInfo?.github]).filter(
     isSafeHttpUrl
   );
-  const imageAlt = `Portrait of ${fullName}, ${headline}`;
+  const imageAlt = `Art Deco portfolio card for ${fullName}, ${headline}`;
   const websiteDescription = `${headline} — ${description}`;
 
   return {
@@ -97,11 +114,15 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
     keywords,
     ogTitle: title,
     ogDescription: description,
-    ogImageWidth: width,
-    ogImageHeight: height,
+    ogImage: ogImageUrl,
+    ogImageSecureUrl: ogImageUrl,
+    ogImageType,
+    ogImageWidth,
+    ogImageHeight,
     ogImageAlt: imageAlt,
     twitterTitle: title,
     twitterDescription: description,
+    twitterImage: ogImageUrl,
     twitterImageAlt: imageAlt,
     sameAs,
     knowsAbout,
@@ -212,11 +233,20 @@ export function syncIndexHtml(html, expected) {
   updated = replaceMetaContent(updated, 'name', 'keywords', expected.keywords);
   updated = replaceMetaContent(updated, 'property', 'og:title', expected.ogTitle);
   updated = replaceMetaContent(updated, 'property', 'og:description', expected.ogDescription);
+  updated = replaceMetaContent(updated, 'property', 'og:image', expected.ogImage);
+  updated = replaceMetaContent(
+    updated,
+    'property',
+    'og:image:secure_url',
+    expected.ogImageSecureUrl
+  );
+  updated = replaceMetaContent(updated, 'property', 'og:image:type', expected.ogImageType);
   updated = replaceMetaContent(updated, 'property', 'og:image:width', expected.ogImageWidth);
   updated = replaceMetaContent(updated, 'property', 'og:image:height', expected.ogImageHeight);
   updated = replaceMetaContent(updated, 'property', 'og:image:alt', expected.ogImageAlt);
   updated = replaceMetaContent(updated, 'name', 'twitter:title', expected.twitterTitle);
   updated = replaceMetaContent(updated, 'name', 'twitter:description', expected.twitterDescription);
+  updated = replaceMetaContent(updated, 'name', 'twitter:image', expected.twitterImage);
   updated = replaceMetaContent(updated, 'name', 'twitter:image:alt', expected.twitterImageAlt);
   updated = updateJsonLdBlock(updated, expected);
 
@@ -250,11 +280,15 @@ export function verifyStaticMetadata({
     ['name', 'keywords', expected.keywords],
     ['property', 'og:title', expected.ogTitle],
     ['property', 'og:description', expected.ogDescription],
+    ['property', 'og:image', expected.ogImage],
+    ['property', 'og:image:secure_url', expected.ogImageSecureUrl],
+    ['property', 'og:image:type', expected.ogImageType],
     ['property', 'og:image:width', expected.ogImageWidth],
     ['property', 'og:image:height', expected.ogImageHeight],
     ['property', 'og:image:alt', expected.ogImageAlt],
     ['name', 'twitter:title', expected.twitterTitle],
     ['name', 'twitter:description', expected.twitterDescription],
+    ['name', 'twitter:image', expected.twitterImage],
     ['name', 'twitter:image:alt', expected.twitterImageAlt],
   ];
 
@@ -326,22 +360,40 @@ export function verifyStaticMetadata({
   };
 }
 
-export function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS } = {}) {
+export async function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS } = {}) {
   const syncedProfile = JSON.parse(readFileSync(paths.syncedProfile, 'utf8'));
   const editorialProfile = JSON.parse(readFileSync(paths.editorialProfile, 'utf8'));
   const photoManifest = JSON.parse(readFileSync(paths.photoManifest, 'utf8'));
   const indexHtml = readFileSync(paths.indexHtml, 'utf8');
   const manifestRaw = readFileSync(paths.manifestJson, 'utf8');
 
+  const ogPaths = {
+    syncedProfile: paths.syncedProfile,
+    editorialProfile: paths.editorialProfile,
+    portraitPhoto: paths.portraitPhoto ?? DEFAULT_PATHS.portraitPhoto,
+    outputPng: paths.ogCardPng ?? join(dirname(paths.manifestJson), OG_CARD_FILENAME),
+    outputManifest:
+      paths.ogCardManifest ?? join(dirname(paths.manifestJson), 'og-card-manifest.json'),
+  };
+
   if (checkOnly) {
-    return verifyStaticMetadata({
+    const metadataResult = verifyStaticMetadata({
       indexHtml,
       manifestRaw,
       syncedProfile,
       editorialProfile,
       photoManifest,
     });
+    const ogResult = await runGenerateOgCard({ checkOnly: true, paths: ogPaths });
+    const errors = [...metadataResult.errors, ...ogResult.errors];
+    return {
+      ok: errors.length === 0,
+      errors,
+      expected: metadataResult.expected,
+    };
   }
+
+  await runGenerateOgCard({ checkOnly: false, paths: ogPaths });
 
   const expected = buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest);
   const nextIndexHtml = syncIndexHtml(indexHtml, expected);
@@ -361,22 +413,22 @@ const isMainModule = Boolean(process.argv[1]) && resolve(process.argv[1]) === re
 
 if (isMainModule) {
   const checkOnly = process.argv.includes('--check');
-  const result = runSyncMetadata({ checkOnly });
+  const result = await runSyncMetadata({ checkOnly });
 
   if (!result.ok) {
-    console.error('Static metadata is out of sync with profile.editorial.json:');
+    console.error('Static metadata or OG card is out of sync with profile data:');
     for (const err of result.errors) {
       console.error(`  - ${err}`);
     }
     console.error(
-      'Run `pnpm run sync:metadata` to synchronize src/index.html and public/manifest.json.'
+      'Run `pnpm run sync:metadata` to synchronize src/index.html, public/manifest.json, and public/og-card.png.'
     );
     process.exit(1);
   }
 
   console.log(
     checkOnly
-      ? 'Static metadata check passed: src/index.html and public/manifest.json are in sync.'
-      : 'Synchronized src/index.html and public/manifest.json from merged profile metadata.'
+      ? 'Static metadata check passed: src/index.html, public/manifest.json, and public/og-card.png are in sync.'
+      : 'Synchronized src/index.html, public/manifest.json, and public/og-card.png from merged profile metadata.'
   );
 }

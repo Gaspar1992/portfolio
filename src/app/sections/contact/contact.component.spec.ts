@@ -404,4 +404,38 @@ describe('ContactComponent', () => {
       'Languages: Spanish (Native or bilingual proficiency) · Catalan (Limited working proficiency) · English (Limited working proficiency)'
     );
   });
+
+  it('should render Copy Recruiter Brief button and announce status when email is null', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+    fixture.detectChanges();
+
+    const copyBriefBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-brief"]'
+    ) as HTMLButtonElement;
+    const briefStatus = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-status"]'
+    ) as HTMLElement;
+
+    expect(copyBriefBtn).toBeTruthy();
+    expect(briefStatus).toBeTruthy();
+    expect(briefStatus.getAttribute('aria-live')).toBe('polite');
+
+    await component.copyRecruiterBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('John Doe');
+    expect(copyBriefBtn.textContent?.trim()).toBe('Brief Copied');
+    expect(briefStatus.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
 });

@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import type { LinkedInProfile } from '../schemas/profile.schema';
+import { buildRecruiterBrief, computeHeroProofMetrics } from './recruiter-brief';
+
+const baseProfile: LinkedInProfile = {
+  _meta: {
+    source: 'linkedin-export',
+    syncedAt: '2026-03-16T21:23:05.107Z',
+    profileId: 'grodriguez1992',
+  },
+  firstName: 'Gaspar',
+  lastName: 'Rodríguez Valero',
+  fullName: 'Gaspar Rodríguez Valero',
+  headline: 'Front End Architect · Angular & AI Systems',
+  valueProposition:
+    'Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.',
+  locationDisplay: 'Alicante, Spain · CET · Remote',
+  email: null,
+  linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+  vanityName: 'grodriguez1992',
+  profilePictureUrl: null,
+  location: {
+    city: 'Alicante',
+    country: 'Spain',
+    countryCode: 'ES',
+  },
+  summary: 'Front End Architect leading scalable Angular platforms.',
+  industry: 'Software',
+  featuredSkills: ['Architectural Design', 'Angular', 'TypeScript', 'Nx monorepo', 'AI'],
+  experience: [
+    {
+      id: 'exp-001',
+      title: 'Front End Architect',
+      company: 'knowmad mood',
+      companyLogoUrl: null,
+      location: 'Spain · Remote',
+      employmentType: 'Full-time',
+      startDate: '2022-07-01',
+      endDate: null,
+      isCurrent: true,
+      description: null,
+      skills: [],
+    },
+    {
+      id: 'exp-006',
+      title: 'Web Developer',
+      company: 'Grupo Enfoca',
+      companyLogoUrl: null,
+      location: 'Alicante · On-site',
+      employmentType: 'Internship',
+      startDate: '2016-08-01',
+      endDate: '2017-06-01',
+      isCurrent: false,
+      description: null,
+      skills: [],
+    },
+  ],
+  education: [],
+  skills: [],
+  certifications: [],
+  projects: [
+    {
+      id: 'proj-001',
+      name: 'Legacy Project',
+      description: null,
+      technologies: [],
+      startDate: '2017-01-01',
+      endDate: '2018-01-01',
+      url: null,
+      featured: false,
+    },
+    {
+      id: 'proj-004',
+      name: 'Angular-helpers',
+      description: null,
+      technologies: [],
+      startDate: '2026-03-22',
+      endDate: null,
+      url: 'https://github.com/Gaspar1992/angular-helpers',
+      featured: true,
+    },
+    {
+      id: 'proj-005',
+      name: 'Angular & Nx Platform',
+      description: null,
+      technologies: [],
+      startDate: '2025-06-01',
+      endDate: null,
+      url: null,
+      featured: true,
+    },
+    {
+      id: 'proj-006',
+      name: 'AI Systems & MCPs',
+      description: null,
+      technologies: [],
+      startDate: '2025-01-01',
+      endDate: null,
+      url: null,
+      featured: true,
+    },
+  ],
+  languages: [],
+  contactInfo: {
+    email: null,
+    website: null,
+    github: 'https://github.com/Gaspar1992',
+    twitter: null,
+  },
+  interests: [],
+  honors: [],
+};
+
+describe('recruiter-brief utilities', () => {
+  describe('computeHeroProofMetrics', () => {
+    it('computes years of experience, architect start year, and featured productions from profile data', () => {
+      const metrics = computeHeroProofMetrics(baseProfile, new Date('2026-06-15T00:00:00Z'));
+
+      expect(metrics).toEqual([
+        { id: 'experience-years', value: '10+', label: 'Years Experience' },
+        { id: 'architect-since', value: '2022', label: 'Architect Since' },
+        { id: 'featured-productions', value: '3', label: 'Featured Productions' },
+      ]);
+    });
+
+    it('does not invent metrics when experience or featured projects are absent', () => {
+      const emptyProfile: LinkedInProfile = {
+        ...baseProfile,
+        experience: [],
+        projects: [],
+      };
+      expect(computeHeroProofMetrics(emptyProfile)).toEqual([]);
+      expect(computeHeroProofMetrics(null)).toEqual([]);
+    });
+
+    it('omits architect-since metric if no experience title mentions architect', () => {
+      const devOnlyProfile: LinkedInProfile = {
+        ...baseProfile,
+        experience: [baseProfile.experience[1]],
+      };
+      const metrics = computeHeroProofMetrics(devOnlyProfile, new Date('2026-06-15T00:00:00Z'));
+      expect(metrics.map((m) => m.id)).toEqual(['experience-years', 'featured-productions']);
+    });
+  });
+
+  describe('buildRecruiterBrief', () => {
+    it('formats a structured plain-text summary with name, headline, location, skills, and verified links', () => {
+      const brief = buildRecruiterBrief(baseProfile);
+
+      expect(brief).toContain(
+        'Gaspar Rodríguez Valero — Front End Architect · Angular & AI Systems'
+      );
+      expect(brief).toContain('Location: Alicante, Spain · CET · Remote');
+      expect(brief).toContain(
+        'Key Skills: Architectural Design, Angular, TypeScript, Nx monorepo, AI'
+      );
+      expect(brief).toContain('LinkedIn: https://linkedin.com/in/grodriguez1992');
+      expect(brief).toContain('GitHub: https://github.com/Gaspar1992');
+      expect(brief).toContain('Portfolio: https://gaspar1992.github.io/portfolio/');
+      expect(brief).toContain(
+        'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf'
+      );
+    });
+
+    it('filters out unsafe non-HTTP(S) links', () => {
+      const poisonedProfile: LinkedInProfile = {
+        ...baseProfile,
+        linkedInUrl: 'javascript:alert(1)',
+        contactInfo: {
+          ...baseProfile.contactInfo,
+          github: 'data:text/plain,bad',
+          website: 'file:///etc/passwd',
+        },
+      };
+
+      const brief = buildRecruiterBrief(poisonedProfile);
+      expect(brief).not.toContain('javascript:');
+      expect(brief).not.toContain('data:');
+      expect(brief).not.toContain('file:///');
+    });
+
+    it('returns empty string for null profile', () => {
+      expect(buildRecruiterBrief(null)).toBe('');
+    });
+  });
+});

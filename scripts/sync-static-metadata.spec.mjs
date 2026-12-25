@@ -31,14 +31,17 @@ describe('sync-static-metadata', () => {
     expect(result.ok).toBe(true);
     expect(result.expected.headline).toBe('Front End Architect · Angular & AI Systems');
     expect(result.expected.description).toBe(editorialProfile.valueProposition);
-    expect(result.expected.ogImageWidth).toBe('800');
-    expect(result.expected.ogImageHeight).toBe('800');
+    expect(result.expected.ogImage).toBe('https://gaspar1992.github.io/portfolio/og-card.png');
+    expect(result.expected.ogImageType).toBe('image/png');
+    expect(result.expected.ogImageWidth).toBe('1200');
+    expect(result.expected.ogImageHeight).toBe('630');
+    expect(result.expected.twitterImage).toBe('https://gaspar1992.github.io/portfolio/og-card.png');
   });
 
   it('fails verification when src/index.html drifts from profile.editorial.json or image dimensions', () => {
     const driftedHtml = indexHtml
       .replace('Front End Architect · Angular &amp; AI Systems', 'Frontend Engineer')
-      .replace('content="800"', 'content="1200"');
+      .replace('content="1200"', 'content="800"');
 
     const result = verifyStaticMetadata({
       indexHtml: driftedHtml,
@@ -77,7 +80,9 @@ describe('sync-static-metadata', () => {
 
   it('synchronizes drifted HTML and manifest back into a valid state', () => {
     const expected = buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest);
-    const driftedHtml = indexHtml.replace('content="800"', 'content="1200"');
+    const driftedHtml = indexHtml
+      .replace('content="1200"', 'content="800"')
+      .replace('content="image/png"', 'content="image/jpeg"');
     const driftedManifest = JSON.stringify({ ...JSON.parse(manifestRaw), description: 'Old' });
 
     const syncedHtml = syncIndexHtml(driftedHtml, expected);
@@ -213,7 +218,7 @@ describe('sync-static-metadata', () => {
     expect(check.errors).toEqual([]);
   });
 
-  it('prevents tag breakout across all vectors when running runSyncMetadata on isolated files', () => {
+  it('prevents tag breakout across all vectors when running runSyncMetadata on isolated files', async () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'sync-static-metadata-'));
     try {
       const mutatedSynced = structuredClone(syncedProfile);
@@ -228,6 +233,9 @@ describe('sync-static-metadata', () => {
         syncedProfile: join(tempDir, 'profile.synced.json'),
         editorialProfile: join(tempDir, 'profile.editorial.json'),
         photoManifest: join(tempDir, 'profile-photo-manifest.json'),
+        portraitPhoto: DEFAULT_PATHS.portraitPhoto,
+        ogCardPng: join(tempDir, 'og-card.png'),
+        ogCardManifest: join(tempDir, 'og-card-manifest.json'),
         indexHtml: join(tempDir, 'index.html'),
         manifestJson: join(tempDir, 'manifest.json'),
       };
@@ -238,10 +246,10 @@ describe('sync-static-metadata', () => {
       writeFileSync(paths.indexHtml, indexHtml, 'utf8');
       writeFileSync(paths.manifestJson, manifestRaw, 'utf8');
 
-      const syncResult = runSyncMetadata({ checkOnly: false, paths });
+      const syncResult = await runSyncMetadata({ checkOnly: false, paths });
       expect(syncResult.ok).toBe(true);
 
-      const checkResult = runSyncMetadata({ checkOnly: true, paths });
+      const checkResult = await runSyncMetadata({ checkOnly: true, paths });
       expect(checkResult.ok).toBe(true);
       expect(checkResult.errors).toEqual([]);
 
