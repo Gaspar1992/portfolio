@@ -2,7 +2,7 @@
   "profilePictureUrl": "profile-photo-medium.webp",
   "headline": "Front End Architect · Angular & AI Systems",
   "valueProposition": "Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.",
-  "locationDisplay": "Alicante, Spain · Remote",
+  "locationDisplay": "Alicante, Spain · CET · Remote",
   "summary": "Front End Architect leading scalable Angular platforms, Nx monorepo architectures, and clean design patterns since 2022. Specialized in enterprise frontend architecture, team mentoring, and AI-assisted engineering workflows including custom skills, MCPs, and subagents.",
   "featuredSkills": [
     "Architectural Design",
@@ -67,7 +67,7 @@
       "impact": "Accelerated cross-team delivery consistency and established reusable AI-assisted engineering standards.",
       "skills": [
         "Design Patterns",
-        "Front-end Engineering",
+        "Front-End Development",
         "PrimeNG",
         "HTML",
         "Git",
@@ -76,16 +76,15 @@
         "Jenkins",
         "Tailwind CSS",
         "Angular Material",
-        "Front-End Development",
         "Webpack",
         "Mentoring",
         "Nx monorepo",
         "Architectural Design",
         "Formly",
         "JavaScript",
-        "Cascading Style Sheets (CSS)",
+        "CSS",
         "TypeScript",
-        "IA",
+        "AI",
         "Esbuild"
       ]
     },
@@ -103,15 +102,14 @@
       "impact": "Improved code reuse between web and mobile applications and reduced state-related regressions across feature releases.",
       "skills": [
         "Design Patterns",
-        "Front-end Engineering",
+        "Front-End Development",
         "HTML",
         "Git",
         "Angular",
         "Angular Material",
-        "Front-End Development",
         "Architectural Design",
         "JavaScript",
-        "Cascading Style Sheets (CSS)",
+        "CSS",
         "TypeScript"
       ]
     },
@@ -128,15 +126,14 @@
       "scope": "Enterprise Angular 2+ applications, Nx monorepo libraries, and remote multi-team integration delivery.",
       "impact": "Strengthened modularity and delivery reliability across shared enterprise frontend codebases.",
       "skills": [
-        "Front-end Engineering",
+        "Front-End Development",
         "HTML",
         "Git",
         "Angular",
         "Angular Material",
-        "Front-End Development",
         "Nx monorepo",
         "JavaScript",
-        "Cascading Style Sheets (CSS)",
+        "CSS",
         "TypeScript"
       ]
     },
@@ -153,15 +150,14 @@
       "scope": "Client web applications (Angular 2+) and hybrid mobile applications (Ionic, Cordova) from implementation to release.",
       "impact": "Enabled unified web and mobile client delivery while building deep production mastery of the Angular ecosystem.",
       "skills": [
-        "Front-end Engineering",
+        "Front-End Development",
         "HTML",
         "Git",
         "Angular",
         "Ionic Framework",
         "Angular Material",
-        "Front-End Development",
         "JavaScript",
-        "Cascading Style Sheets (CSS)",
+        "CSS",
         "TypeScript"
       ]
     },
@@ -178,7 +174,7 @@
       "scope": "Full-stack web maintenance, e-commerce platforms, database integration, and CI/Linux delivery workflows.",
       "impact": "Consolidated end-to-end engineering fundamentals across backend, database, and frontend layers in production environments.",
       "skills": [
-        "Front-end Engineering",
+        "Front-End Development",
         "Java",
         "PHP",
         "HTML",
@@ -186,11 +182,10 @@
         "JavaServer Pages (JSP)",
         "Jenkins",
         "Angular Material",
-        "Front-End Development",
         "MySQL",
         "jQuery",
         "JavaScript",
-        "Cascading Style Sheets (CSS)"
+        "CSS"
       ]
     },
     {
@@ -205,16 +200,96 @@
       ],
       "scope": "Agency web development internship covering responsive markup, PHP/Symfony foundations, and e-commerce CMS platforms.",
       "impact": "Established production web engineering habits and practical foundations that launched a full-time software career.",
-      "skills": [
-        "Front-end Engineering",
-        "Java",
-        "PHP",
-        "HTML",
-        "Git",
-        "Front-End Development",
-        "JavaScript",
-        "Cascading Style Sheets (CSS)"
-      ]
+      "skills": ["Front-End Development", "Java", "PHP", "HTML", "Git", "JavaScript", "CSS"]
+    }
+  ],
+  "certificationEnrichments": [
+    {
+      "match": {
+        "name": "Angular Avanzado: Lleva tus bases al siguiente nivel - MEAN"
+      },
+      "name": "Advanced Angular Architecture (MEAN Stack)",
+      "featured": true,
+      "order": 1
+    },
+    {
+      "match": {
+        "name": "REDUX en Angular con NGRX: Desde las bases hasta la práctica"
+      },
+      "name": "Redux State Management in Angular with NgRx",
+      "featured": true,
+      "order": 2
+    },
+    {
+      "match": {
+        "name": "Angular: De cero a experto creando aplicaciones (Angular 8+)"
+      },
+      "name": "Angular: Building Applications from Zero to Expert",
+      "featured": true,
+      "order": 3
+    },
+    {
+      "match": {
+        "name": "SCRUM, LEAN y KANBAN. Metodologías ágiles para la gestión de proyectos de desarrollo e investigación"
+      },
+      "name": "Scrum, Lean & Kanban: Agile Project Management",
+      "featured": true,
+      "order": 4
+    },
+    {
+      "match": {
+        "name": "PWA - Aplicaciones Web Progresivas: De cero a experto"
+      },
+      "name": "Progressive Web Apps (PWA): Zero to Expert",
+      "featured": false,
+      "order": 5
+    },
+    {
+      "match": {
+        "name": "Ionic 5: Crear aplicaciones IOS, Android y PWAs con Angular"
+      },
+      "name": "Ionic 5: iOS, Android & PWA Apps with Angular",
+      "featured": false,
+      "order": 6
+    },
+    {
+      "match": {
+        "name": "Desarrollo web con JavaScript, Angular, NodeJS y MongoDB"
+      },
+      "name": "Full-Stack Web Development with JavaScript, Angular & Node.js",
+      "featured": false,
+      "order": 7
+    },
+    {
+      "match": {
+        "name": "Node: De Cero a Experto"
+      },
+      "name": "Node.js: Zero to Expert",
+      "featured": false,
+      "order": 8
+    },
+    {
+      "match": {
+        "name": "Spring Framework 5: Creando webapp de cero a experto (2019)"
+      },
+      "name": "Spring Framework 5: Web Applications from Zero to Expert",
+      "featured": false,
+      "order": 9
+    },
+    {
+      "match": {
+        "name": "Flutter: Tu guía completa de desarrollo para IOS y Android"
+      },
+      "name": "Flutter: Complete iOS & Android Development Guide",
+      "featured": false,
+      "order": 10
+    },
+    {
+      "match": {
+        "name": "Preliminary English Test"
+      },
+      "featured": false,
+      "order": 11
     }
   ],
   "projectEnrichments": [

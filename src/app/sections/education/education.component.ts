@@ -39,7 +39,13 @@ import { SectionCopyLinkComponent } from '@layout';
                   </div>
 
                   <div class="diploma-body">
-                    <p class="diploma-presents">This certifies that</p>
+                    <p class="diploma-presents" data-testid="education-presents">
+                      @if (profile()?.fullName) {
+                        Awarded to {{ profile()?.fullName }}
+                      } @else {
+                        Academic Record
+                      }
+                    </p>
                     <time class="diploma-year" [attr.datetime]="edu.startDate" data-testid="education-year">
                       {{ edu.startDate | dateRange:edu.endDate }}
                     </time>
@@ -47,6 +53,12 @@ import { SectionCopyLinkComponent } from '@layout';
                     <div class="diploma-rule" aria-hidden="true"></div>
                     <p class="diploma-school" role="doc-subtitle" data-testid="education-school">{{ edu.school }}</p>
                     <p class="diploma-field">{{ edu.fieldOfStudy }}</p>
+                    @if (edu.activities?.trim()) {
+                      <p class="diploma-activities" data-testid="education-activities">
+                        <span class="diploma-activities-label">Coursework &amp; Activities:</span>
+                        {{ edu.activities }}
+                      </p>
+                    }
                     @if (edu.grade) {
                       <span class="diploma-grade"><span class="sr-only">Grade: </span>{{ edu.grade }}</span>
                     }
@@ -203,6 +215,22 @@ import { SectionCopyLinkComponent } from '@layout';
       font-size: 0.88rem;
       color: var(--color-black-soft);
       margin-bottom: 1rem;
+    }
+
+    .diploma-activities {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      margin-bottom: 1rem;
+    }
+
+    .diploma-activities-label {
+      font-family: var(--font-display);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+      margin-inline-end: 0.35rem;
     }
 
     .diploma-grade {

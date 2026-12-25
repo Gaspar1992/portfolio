@@ -6,6 +6,8 @@
  * such as scripts/generate-cv-pdf.mjs.
  */
 
+import { normalizeSkillDisplayLabel } from './profile-curation.mjs';
+
 export function normalizeKeyPart(value) {
   if (typeof value !== 'string') return '';
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -31,18 +33,22 @@ export function buildProjectKey(project) {
   return normalizeKeyPart(project?.name);
 }
 
-function mergeUniqueStrings(primaryList, enrichmentList) {
+export function buildCertificationKey(cert) {
+  return normalizeKeyPart(cert?.name);
+}
+
+function mergeUniqueStrings(primaryList, enrichmentList, normalizeLabel = (value) => value.trim()) {
   const result = [];
   const seen = new Set();
 
   for (const item of [...(primaryList ?? []), ...(enrichmentList ?? [])]) {
     if (typeof item !== 'string') continue;
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    const key = normalizeKeyPart(trimmed);
+    const normalized = normalizeLabel(item);
+    if (!normalized) continue;
+    const key = normalizeKeyPart(normalized);
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push(trimmed);
+    result.push(normalized);
   }
 
   return result;
@@ -92,12 +98,15 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
     const baseSkills = Array.isArray(cloned.skills) ? cloned.skills : [];
 
     if (!enrichment) {
-      return { ...cloned, skills: [...baseSkills] };
+      return {
+        ...cloned,
+        skills: mergeUniqueStrings(baseSkills, [], normalizeSkillDisplayLabel),
+      };
     }
 
     const merged = {
       ...cloned,
-      skills: mergeUniqueStrings(baseSkills, enrichment.skills),
+      skills: mergeUniqueStrings(baseSkills, enrichment.skills, normalizeSkillDisplayLabel),
     };
 
     if (enrichment.summary !== undefined) {
@@ -225,6 +234,69 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
   return [...mergedSynced, ...appendedEditorial];
 }
 
+function mergeCertifications(syncedCertifications, certificationEnrichments) {
+  const enrichmentById = new Map();
+  const enrichmentByName = new Map();
+
+  for (const entry of certificationEnrichments ?? []) {
+    const match = entry?.match ?? entry;
+    const idKey = normalizeKeyPart(match?.id);
+    if (idKey) {
+      enrichmentById.set(idKey, entry);
+    }
+    const nameKey = buildCertificationKey(match);
+    if (nameKey) {
+      enrichmentByName.set(nameKey, entry);
+    }
+  }
+
+  const mergedWithIndex = (syncedCertifications ?? []).map((cert, index) => {
+    const cloned = structuredClone(cert);
+    const idKey = normalizeKeyPart(cloned.id);
+    const nameKey = buildCertificationKey(cloned);
+    const enrichment =
+      (idKey ? enrichmentById.get(idKey) : undefined) ??
+      (nameKey ? enrichmentByName.get(nameKey) : undefined);
+
+    if (!enrichment) {
+      return { cert: cloned, index };
+    }
+
+    const merged = { ...cloned };
+
+    if (typeof enrichment.name === 'string' && enrichment.name.trim().length > 0) {
+      merged.name = enrichment.name.trim();
+    }
+
+    if (enrichment.featured !== undefined) {
+      merged.featured = Boolean(enrichment.featured);
+    }
+
+    if (
+      typeof enrichment.order === 'number' &&
+      Number.isInteger(enrichment.order) &&
+      enrichment.order >= 0
+    ) {
+      merged.order = enrichment.order;
+    }
+
+    return { cert: merged, index };
+  });
+
+  mergedWithIndex.sort((a, b) => {
+    const featuredDiff = Number(b.cert.featured === true) - Number(a.cert.featured === true);
+    if (featuredDiff !== 0) return featuredDiff;
+
+    const orderA = typeof a.cert.order === 'number' ? a.cert.order : Number.POSITIVE_INFINITY;
+    const orderB = typeof b.cert.order === 'number' ? b.cert.order : Number.POSITIVE_INFINITY;
+    if (orderA !== orderB) return orderA - orderB;
+
+    return a.index - b.index;
+  });
+
+  return mergedWithIndex.map((entry) => entry.cert);
+}
+
 /**
  * Deterministically merges synced LinkedIn data and curated editorial overrides
  * into the LinkedInProfile structure consumed by Angular and CV generation.
@@ -277,6 +349,7 @@ export function mergeProfileData(synced, editorial = {}) {
         : (base.summary ?? null),
     experience: mergeExperience(base.experience, overrides.experienceEnrichments),
     skills: mergedSkills,
+    certifications: mergeCertifications(base.certifications, overrides.certificationEnrichments),
     projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
     contactInfo: {
       email: resolvedEmail,

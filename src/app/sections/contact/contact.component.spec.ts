@@ -168,8 +168,9 @@ describe('ContactComponent', () => {
 
     const fallback = fixture.nativeElement.querySelector('[data-testid="contact-email-fallback"]');
     expect(fallback).toBeTruthy();
-    expect(fallback.textContent).toContain('LinkedIn');
+    expect(fallback.textContent).toContain('direct message on LinkedIn');
     expect(fallback.textContent).toContain('GitHub');
+    expect(fallback.textContent).not.toContain('via LinkedIn or GitHub');
 
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
@@ -379,5 +380,28 @@ describe('ContactComponent', () => {
     vi.advanceTimersByTime(2000);
     expect(component.copied()).toBe(true);
     expect(component.copyStatusMessage()).toBe('Email address copied to clipboard');
+  });
+
+  it('should display CET in locationDisplay and full proficiency levels for all languages', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      locationDisplay: 'Alicante, Spain · CET · Remote',
+      languages: [
+        { language: 'Spanish', proficiency: 'Native or bilingual proficiency' },
+        { language: 'Catalan', proficiency: 'Limited working proficiency' },
+        { language: 'English', proficiency: 'Limited working proficiency' },
+      ],
+    });
+    fixture.detectChanges();
+
+    const availability = fixture.nativeElement.querySelector(
+      '[data-testid="contact-availability"]'
+    );
+    const languages = fixture.nativeElement.querySelector('[data-testid="contact-languages"]');
+
+    expect(availability.textContent.trim()).toBe('Alicante, Spain · CET · Remote');
+    expect(languages.textContent.trim()).toBe(
+      'Languages: Spanish (Native or bilingual proficiency) · Catalan (Limited working proficiency) · English (Limited working proficiency)'
+    );
   });
 });

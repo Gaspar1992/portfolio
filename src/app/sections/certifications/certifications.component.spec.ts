@@ -139,12 +139,13 @@ describe('CertificationsComponent', () => {
     expect(links[0].getAttribute('href')).toBe('https://aws.amazon.com/certification/123');
   });
 
-  it('should show valid indefinitely for no expiration date', () => {
+  it('should omit Valid indefinitely text when expirationDate is null', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     const certItems = fixture.nativeElement.querySelectorAll('.cert-item');
-    expect(certItems[1].textContent).toContain('Valid indefinitely');
+    expect(certItems[1].textContent).toContain('2022');
+    expect(certItems[1].textContent).not.toContain('Valid indefinitely');
   });
 
   it('should show empty state when no certifications', () => {
@@ -207,6 +208,60 @@ describe('CertificationsComponent', () => {
     archive.dispatchEvent(new Event('toggle'));
     fixture.detectChanges();
     expect(archive.querySelectorAll('.cert-item').length).toBe(0);
+  });
+
+  it('should prioritize featured curated certifications and move remaining items to archive', () => {
+    const curatedCerts = [
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-featured-1',
+        name: 'Advanced Angular Architecture (MEAN Stack)',
+        featured: true,
+        order: 1,
+      },
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-featured-2',
+        name: 'Redux State Management in Angular with NgRx',
+        featured: true,
+        order: 2,
+      },
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-archived-1',
+        name: 'Node.js: Zero to Expert',
+        featured: false,
+        order: 3,
+      },
+    ];
+    profileService.profile.set({ ...mockProfile, certifications: curatedCerts });
+    fixture.detectChanges();
+
+    const featuredNames = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="certifications-list"] [data-testid="certification-name"]'
+      )
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(featuredNames).toEqual([
+      'Advanced Angular Architecture (MEAN Stack)',
+      'Redux State Management in Angular with NgRx',
+    ]);
+
+    const archive = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-archive"]'
+    ) as HTMLDetailsElement;
+    expect(archive).toBeTruthy();
+    expect(archive.querySelector('summary')?.textContent).toContain('1 Additional Credentials');
+
+    archive.open = true;
+    archive.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+
+    const archivedNames = Array.from(
+      archive.querySelectorAll('[data-testid="certification-name"]')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(archivedNames).toEqual(['Node.js: Zero to Expert']);
+    expect(archive.textContent).not.toContain('Valid indefinitely');
   });
 
   it('should hide honors subsection when honors list is empty', () => {

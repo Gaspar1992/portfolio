@@ -74,8 +74,8 @@ import { SectionCopyLinkComponent } from '@layout';
 
             @if (!profile()?.contactInfo?.email) {
               <p class="contact-email-fallback" data-testid="contact-email-fallback">
-                Direct email is shared upon request. Reach out directly via LinkedIn or GitHub
-                below.
+                Direct email is shared upon request. Send a direct message on LinkedIn or explore
+                open-source code on GitHub below.
               </p>
             }
 
@@ -343,12 +343,13 @@ export class ContactComponent {
   profile = inject(ProfileService).profile;
   readonly copied = signal(false);
   readonly formattedLanguages = computed(() => {
-    const languages = this.profile()?.languages ?? [];
+    const languages = (this.profile()?.languages ?? []).filter((item) => item.language.trim());
     if (languages.length === 0) return '';
     return languages
-      .map((item) =>
-        /native/i.test(item.proficiency) ? `${item.language} (Native)` : item.language
-      )
+      .map((item) => {
+        const proficiency = item.proficiency.trim();
+        return proficiency ? `${item.language.trim()} (${proficiency})` : item.language.trim();
+      })
       .join(' · ');
   });
   readonly copyStatusMessage = signal('');
