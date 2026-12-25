@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 
 /**
- * Validates src/assets/data/profile.json (or a provided JSON file path)
- * against the shared LinkedInProfile Zod schema.
+ * Validates src/assets/data/profile.synced.json + profile.editorial.json
+ * against the shared LinkedInProfile Zod schema, and optionally builds or
+ * checks the pre-merged build artifact src/assets/data/profile.generated.json.
  *
  * Usage:
  *   pnpm run validate:profile
+ *   pnpm run build:profile
+ *   node scripts/validate-profile.mjs --write
+ *   node scripts/validate-profile.mjs --check
  *   node scripts/validate-profile.mjs [path/to/profile.json]
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
@@ -17,6 +21,8 @@ import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+const PERSONAL_EMAIL_REGEX = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
 export const DEFAULT_PROFILE_PATH = join(
   __dirname,
@@ -36,6 +42,15 @@ export const DEFAULT_EDITORIAL_PATH = join(
   'profile.editorial.json'
 );
 
+export const DEFAULT_GENERATED_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.generated.json'
+);
+
 export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
@@ -51,8 +66,79 @@ export function validateMergedProfile(
   return parseLinkedInProfile(mergeProfileData(synced, editorial));
 }
 
+function assertNoPersonalEmail(profile) {
+  if (profile.email !== null || profile.contactInfo?.email !== null) {
+    throw new Error('Merged profile must not contain a personal email address.');
+  }
+  const serialized = JSON.stringify(profile);
+  if (PERSONAL_EMAIL_REGEX.test(serialized)) {
+    throw new Error('Merged profile serialized output must not contain an email address.');
+  }
+}
+
+export function buildGeneratedProfile({
+  syncedPath = DEFAULT_PROFILE_PATH,
+  editorialPath = DEFAULT_EDITORIAL_PATH,
+  outputPath = DEFAULT_GENERATED_PATH,
+} = {}) {
+  validateProfileFile(syncedPath);
+  const mergedProfile = validateMergedProfile(syncedPath, editorialPath);
+  assertNoPersonalEmail(mergedProfile);
+
+  const serialized = `${JSON.stringify(mergedProfile, null, 2)}\n`;
+  const existing = existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : null;
+  if (existing !== serialized) {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, serialized, 'utf8');
+  }
+
+  return mergedProfile;
+}
+
+export function checkGeneratedProfile({
+  syncedPath = DEFAULT_PROFILE_PATH,
+  editorialPath = DEFAULT_EDITORIAL_PATH,
+  outputPath = DEFAULT_GENERATED_PATH,
+} = {}) {
+  validateProfileFile(syncedPath);
+  const expectedProfile = validateMergedProfile(syncedPath, editorialPath);
+  assertNoPersonalEmail(expectedProfile);
+
+  if (!existsSync(outputPath)) {
+    throw new Error(
+      `Generated profile is missing at ${outputPath}. Run "pnpm run build:profile" to generate it.`
+    );
+  }
+
+  const actualRaw = readFileSync(outputPath, 'utf8');
+  const expectedRaw = `${JSON.stringify(expectedProfile, null, 2)}\n`;
+  if (actualRaw !== expectedRaw) {
+    throw new Error(
+      `Generated profile at ${outputPath} is out of date. Run "pnpm run build:profile" to regenerate it.`
+    );
+  }
+
+  return expectedProfile;
+}
+
 export function main(args = process.argv.slice(2)) {
-  if (args[0]) {
+  if (args.includes('--write')) {
+    const mergedProfile = buildGeneratedProfile();
+    console.log(
+      `Generated validated profile artifact: ${DEFAULT_GENERATED_PATH} (${mergedProfile.fullName})`
+    );
+    return mergedProfile;
+  }
+
+  if (args.includes('--check')) {
+    const mergedProfile = checkGeneratedProfile();
+    console.log(
+      `Generated profile artifact is up to date: ${DEFAULT_GENERATED_PATH} (${mergedProfile.fullName})`
+    );
+    return mergedProfile;
+  }
+
+  if (args[0] && !args[0].startsWith('--')) {
     const targetPath = resolve(args[0]);
     const profile = validateProfileFile(targetPath);
     console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
@@ -61,6 +147,7 @@ export function main(args = process.argv.slice(2)) {
 
   validateProfileFile(DEFAULT_PROFILE_PATH);
   const mergedProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+  assertNoPersonalEmail(mergedProfile);
   console.log(
     `Profile schema validation passed (synced + merged editorial): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
   );

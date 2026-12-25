@@ -1,13 +1,11 @@
 /**
  * Servicio para consumir los datos del perfil sincronizados desde LinkedIn.
- * Los datos se cargan desde JSON estáticos (synced + editorial) y se validan en runtime.
+ * Los datos se pre-combinan y validan en build time (profile.generated.json).
  */
 
 import { computed, Injectable, signal } from '@angular/core';
-import editorialProfileData from '../../../assets/data/profile.editorial.json';
-import syncedProfileData from '../../../assets/data/profile.synced.json';
-import { type LinkedInProfile, parseLinkedInProfile } from '../schemas/profile.schema';
-import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
+import generatedProfileData from '../../../assets/data/profile.generated.json';
+import type { LinkedInProfile } from '../schemas/profile.schema';
 
 export type {
   LinkedInProfile,
@@ -23,12 +21,7 @@ export type {
   ProfileSkill,
 } from '../schemas/profile.schema';
 
-const mergedProfileData: LinkedInProfile = parseLinkedInProfile(
-  mergeProfileData(
-    syncedProfileData as unknown as LinkedInProfile,
-    editorialProfileData as ProfileEditorialOverrides
-  )
-);
+const mergedProfileData = generatedProfileData as unknown as LinkedInProfile;
 
 @Injectable({
   providedIn: 'root',

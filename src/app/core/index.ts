@@ -1,7 +1,7 @@
 export * from './directives/overlay-focus.directive';
 export * from './pipes/date-range.pipe';
 export * from './pipes/uppercase.pipe';
-export * from './schemas/profile.schema';
+export type * from './schemas/profile.schema';
 export * from './services/keyboard-navigation.service';
 export * from './services/profile.service';
 export * from './services/section-highlight.service';
