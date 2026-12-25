@@ -148,6 +148,95 @@ describe('HeroComponent', () => {
 
     const componentElement = fixture.nativeElement;
     expect(componentElement.querySelector('.hero-section')).toBeTruthy();
+    expect(componentElement.querySelector('[data-testid="hero-proof-strip"]')).toBeNull();
+  });
+
+  it('should omit proof strip when experience and featured projects are empty', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="hero-proof-strip"]')).toBeNull();
+  });
+
+  it('should render proof strip with calculated metrics from merged profile', () => {
+    profileService.profile.set({
+      ...mockProfile,
+      experience: [
+        {
+          id: 'exp-1',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: 'Full-time',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: null,
+          skills: [],
+        },
+        {
+          id: 'exp-2',
+          title: 'Web Developer',
+          company: 'Grupo Enfoca',
+          companyLogoUrl: null,
+          location: null,
+          employmentType: 'Internship',
+          startDate: '2016-08-01',
+          endDate: '2017-06-01',
+          isCurrent: false,
+          description: null,
+          skills: [],
+        },
+      ],
+      projects: [
+        {
+          id: 'p1',
+          name: 'Angular-helpers',
+          description: null,
+          technologies: [],
+          startDate: '2026-01-01',
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'p2',
+          name: 'Angular & Nx Platform',
+          description: null,
+          technologies: [],
+          startDate: '2025-01-01',
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'p3',
+          name: 'AI Systems & MCPs',
+          description: null,
+          technologies: [],
+          startDate: '2025-01-01',
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const strip = fixture.nativeElement.querySelector('[data-testid="hero-proof-strip"]');
+    expect(strip).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="hero-proof-experience-years"]')
+        ?.textContent
+    ).toContain('+');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="hero-proof-architect-since"]')?.textContent
+    ).toContain('2022');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="hero-proof-featured-productions"]')
+        ?.textContent
+    ).toContain('3');
   });
 
   describe('off-screen animation gating', () => {

@@ -28,6 +28,7 @@
     "import:linkedin": "node scripts/import-linkedin-export.mjs",
     "sync:linkedin": "node scripts/sync-linkedin-apify.mjs",
     "validate:profile": "node scripts/validate-profile.mjs",
+    "generate:og": "node scripts/generate-og-card.mjs",
     "sync:metadata": "node scripts/sync-static-metadata.mjs",
     "check:metadata": "node scripts/sync-static-metadata.mjs --check",
     "cv": "node scripts/generate-cv-pdf.mjs",

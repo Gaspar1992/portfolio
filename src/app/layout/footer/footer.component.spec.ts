@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FooterComponent } from './footer.component';
 
 describe('FooterComponent', () => {
@@ -46,7 +46,12 @@ describe('FooterComponent', () => {
     honors: [],
   };
 
+  const mockKeyboardNav = {
+    navigateToSection: vi.fn(),
+  };
+
   beforeEach(async () => {
+    mockKeyboardNav.navigateToSection.mockClear();
     await TestBed.configureTestingModule({
       imports: [FooterComponent],
       providers: [
@@ -56,12 +61,21 @@ describe('FooterComponent', () => {
             profile: signal<LinkedInProfile | null>(null),
           },
         },
+        {
+          provide: KeyboardNavigationService,
+          useValue: mockKeyboardNav,
+        },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FooterComponent);
     component = fixture.componentInstance;
     profileService = TestBed.inject(ProfileService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('should create', () => {
@@ -160,5 +174,42 @@ describe('FooterComponent', () => {
 
     const footerYear = fixture.nativeElement.querySelector('.footer-year');
     expect(footerYear.textContent).toContain('Est. 2018');
+  });
+
+  it('should expose Download CV, LinkedIn, Copy Recruiter Brief, and Rewind Reel actions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="footer-cv-link"]')?.getAttribute('href')).toBe(
+      'cv-gaspar-rodriguez.pdf'
+    );
+    expect(host.querySelector('[data-testid="footer-linkedin-link"]')?.getAttribute('href')).toBe(
+      'https://linkedin.com/in/johndoe'
+    );
+
+    const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="footer-copy-brief"]');
+    const statusRegion = host.querySelector<HTMLElement>('[data-testid="footer-brief-status"]');
+    expect(copyBtn).toBeTruthy();
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+
+    await component.copyRecruiterBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
+    expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+
+    const backToTopBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="footer-back-to-top"]'
+    );
+    backToTopBtn?.click();
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(0);
   });
 });
