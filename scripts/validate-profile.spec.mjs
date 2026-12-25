@@ -1,9 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import {
+  buildGeneratedProfile,
+  checkGeneratedProfile,
   DEFAULT_EDITORIAL_PATH,
+  DEFAULT_GENERATED_PATH,
   DEFAULT_PROFILE_PATH,
   validateMergedProfile,
   validateProfileFile,
@@ -106,5 +111,114 @@ describe('validate-profile', () => {
     expect(() => validateProfileFile(writeTempProfile(badProfilePicture))).toThrow(
       /profilePictureUrl/
     );
+  });
+
+  it('generates src/assets/data/profile.generated.json matching parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {
+    const synced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    const expected = parseLinkedInProfile(mergeProfileData(synced, editorial));
+
+    buildGeneratedProfile();
+    expect(existsSync(DEFAULT_GENERATED_PATH)).toBe(true);
+
+    const generated = JSON.parse(readFileSync(DEFAULT_GENERATED_PATH, 'utf8'));
+    expect(generated).toEqual(expected);
+    expect(generated.email).toBeNull();
+    expect(generated.contactInfo.email).toBeNull();
+
+    expect(() => checkGeneratedProfile()).not.toThrow();
+  });
+
+  it('detects missing or out-of-date generated profile artifacts in checkGeneratedProfile', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'validate-profile-gen-'));
+    tempDirs.push(dir);
+    const outputPath = join(dir, 'profile.generated.json');
+
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/missing/i);
+
+    buildGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_PATH,
+      outputPath,
+    });
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).not.toThrow();
+
+    writeFileSync(outputPath, '{"stale": true}\n', 'utf8');
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/out of date/i);
+  });
+
+  it('blocks build-time generation on invalid URLs, path traversal, unknown keys, or personal emails', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'validate-profile-fail-'));
+    tempDirs.push(dir);
+    const outputPath = join(dir, 'profile.generated.json');
+
+    const badUrlEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badUrlEditorial.contactInfo.github = 'javascript:alert(1)';
+    const badUrlEditorialPath = join(dir, 'editorial-bad-url.json');
+    writeFileSync(badUrlEditorialPath, JSON.stringify(badUrlEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: badUrlEditorialPath,
+        outputPath,
+      })
+    ).toThrow(/contactInfo\.github/);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const traversalEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    traversalEditorial.profilePictureUrl = '../secret.webp';
+    const traversalPath = join(dir, 'editorial-traversal.json');
+    writeFileSync(traversalPath, JSON.stringify(traversalEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: traversalPath,
+        outputPath,
+      })
+    ).toThrow(/profilePictureUrl/);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const unknownKeySynced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    unknownKeySynced.unexpectedField = 'drift';
+    const unknownKeyPath = writeTempProfile(unknownKeySynced);
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: unknownKeyPath,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/unexpectedField|Unrecognized key/i);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const personalEmailEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    personalEmailEditorial.contactInfo.email = 'private@example.com';
+    const emailPath = join(dir, 'editorial-email.json');
+    writeFileSync(emailPath, JSON.stringify(personalEmailEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: emailPath,
+        outputPath,
+      })
+    ).toThrow(/email/i);
+    expect(existsSync(outputPath)).toBe(false);
   });
 });

@@ -37,6 +37,9 @@ jobs:
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
 
+      - name: Build generated profile
+        run: pnpm run build:profile
+
       - name: Run unit tests
         run: pnpm test
 
@@ -72,6 +75,9 @@ jobs:
 
       - name: Generate CV PDF from current profile data
         run: pnpm run cv
+
+      - name: Build generated profile
+        run: pnpm run build:profile
 
       - name: Build production SPA
         run: pnpm run build:prod
