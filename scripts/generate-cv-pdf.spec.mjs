@@ -379,11 +379,9 @@ describe('generate-cv-pdf', () => {
       expect(
         noLinksCheck.errors.some((err) => err.includes('0 clickable /Subtype /Link annotations'))
       ).toBe(true);
-      expect(
-        noLinksCheck.errors.some((err) =>
-          err.includes('https://github.com/Gaspar1992/angular-helpers')
-        )
-      ).toBe(true);
+      expect(noLinksCheck.errors).toContain(
+        'CV PDF is missing clickable link annotation for https://github.com/Gaspar1992/angular-helpers'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
