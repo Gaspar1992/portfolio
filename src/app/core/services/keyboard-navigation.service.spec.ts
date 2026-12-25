@@ -1074,6 +1074,48 @@ describe('KeyboardNavigationService', () => {
     });
   });
 
+  it('should suppress single-key and section shortcuts while mobile navigation drawer is open', () => {
+    service.currentSectionIndex.set(0);
+    service.isMobileMenuOpen.set(true);
+
+    const initialMode = viewModeService.mode();
+    const initialTheme = viewModeService.theme();
+    const initialEffectsPaused = viewModeService.effectsPaused();
+
+    for (const key of ['2', 'c', 't', 'p', '?', 'ArrowDown', 'End']) {
+      const event = {
+        key,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        target: document.body,
+        preventDefault: vi.fn(),
+      };
+      triggerEvent('keydown', event);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+    expect(viewModeService.mode()).toBe(initialMode);
+    expect(viewModeService.theme()).toBe(initialTheme);
+    expect(viewModeService.effectsPaused()).toBe(initialEffectsPaused);
+
+    // Closing the drawer re-enables shortcuts
+    service.isMobileMenuOpen.set(false);
+    const jumpEvent = {
+      key: '2',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', jumpEvent);
+    expect(jumpEvent.preventDefault).toHaveBeenCalled();
+    expect(service.currentSectionIndex()).toBe(1);
+  });
+
   it('should never mark slides inert when cinema-stage.css is not loaded, when intersecting, or when containing activeElement', () => {
     const viewport = document.createElement('div');
     viewport.className = 'cinema-screen-viewport';

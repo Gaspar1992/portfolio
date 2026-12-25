@@ -52,10 +52,14 @@
       background: var(--accent-gold);
       color: var(--surface-inverse);
     }
+
+    .nav-list {
+      background: rgba(14, 14, 18, 0.98);
+    }
   }
 
-  .nav-list {
-    background: rgba(14, 14, 18, 0.98);
+  &.film-container .mobile-nav-scrim {
+    background: rgba(4, 4, 6, 0.65);
   }
 
   .btn-deco {
