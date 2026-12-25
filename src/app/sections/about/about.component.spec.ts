@@ -143,4 +143,18 @@ describe('AboutComponent', () => {
     expect(summary).toBeTruthy();
     expect(summary.textContent).toContain('Single concise bio paragraph.');
   });
+
+  it('should separate .corner-deco and .card-deco into nested shell and card elements', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const shell = fixture.nativeElement.querySelector('.about-shell');
+    const card = shell?.querySelector(':scope > .about-card');
+    expect(shell).toBeTruthy();
+    expect(card).toBeTruthy();
+    expect(shell.classList.contains('corner-deco')).toBe(true);
+    expect(shell.classList.contains('card-deco')).toBe(false);
+    expect(card.classList.contains('card-deco')).toBe(true);
+    expect(card.classList.contains('corner-deco')).toBe(false);
+  });
 });

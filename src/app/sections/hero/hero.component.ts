@@ -91,16 +91,22 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         </div>
       </div>
 
-      <div class="scroll-indicator" aria-hidden="true">
-        <div class="camera-focus">
+      <button
+        type="button"
+        class="scroll-indicator"
+        aria-label="Scroll to About section"
+        (click)="navigateToSection('about')"
+        data-testid="hero-scroll-button"
+      >
+        <span class="camera-focus" aria-hidden="true">
           <span class="focus-bracket focus-bracket--tl"></span>
           <span class="focus-bracket focus-bracket--tr"></span>
           <span class="focus-bracket focus-bracket--bl"></span>
           <span class="focus-bracket focus-bracket--br"></span>
-          <div class="recording-symbol">▶</div>
-        </div>
-        <span>SCROLL</span>
-      </div>
+          <span class="recording-symbol">▶</span>
+        </span>
+        <span class="scroll-label" aria-hidden="true">SCROLL</span>
+      </button>
     </section>
   `,
   styles: [
@@ -112,7 +118,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         justify-content: center;
         align-items: center;
         position: relative;
-        padding: 2rem;
+        padding: calc(var(--nav-height) + 1rem) 2rem 2rem;
       }
 
       .hero-content {
@@ -193,17 +199,30 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
       }
 
       .scroll-indicator {
-        position: absolute;
-        bottom: 2rem;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
+        position: static;
+        margin-top: clamp(1.5rem, 3vh, 2.5rem);
+        padding: 0.5rem 1rem;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+        display: inline-flex;
         flex-direction: column;
         align-items: center;
         gap: 0.5rem;
+        color: inherit;
       }
 
-      .scroll-indicator span {
+      .scroll-indicator:focus-visible {
+        outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+        outline-offset: var(--focus-ring-offset, 3px);
+      }
+
+      .scroll-indicator:hover .focus-bracket,
+      .scroll-indicator:focus-visible .focus-bracket {
+        opacity: 1;
+      }
+
+      .scroll-indicator .scroll-label {
         font-family: var(--font-display);
         font-size: 0.7rem;
         letter-spacing: 0.3em;
@@ -302,8 +321,6 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
         }
 
         .scroll-indicator {
-          position: static;
-          transform: none;
           margin-top: 2rem;
         }
 

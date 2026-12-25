@@ -192,17 +192,8 @@ kbd {
   color: var(--ink-bronze);
 }
 
-@media (max-width: 768px) {
-  :host {
-    top: auto;
-    bottom: 1rem;
-    right: 1rem;
-    transform: none;
-  }
-
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
   .keyboard-toggle {
-    padding: 0.65rem;
-    min-width: 44px;
-    min-height: 44px;
+    display: none;
   }
 }

@@ -513,16 +513,10 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await page.keyboard.press('t');
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'sepia');
 
-    // Narrow viewport (<= 768px) keeps toggle reachable and operable
+    // Narrow mobile viewport (<= 768px) hides the floating toggle so it never overlaps mobile CTAs
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileToggle = page.locator('button.keyboard-toggle');
-    await expect(mobileToggle).toBeVisible();
-    await mobileToggle.click();
-    await expect(page.locator('#keyboard-panel')).toBeVisible();
-    await expect(page.locator('#keyboard-panel button.shortcuts-switch')).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
+    await expect(mobileToggle).toBeHidden();
   });
 
   test('cinema finale slide #the-end drops inert when active and allows keyboard focus and activation of .btn-rewind', async ({

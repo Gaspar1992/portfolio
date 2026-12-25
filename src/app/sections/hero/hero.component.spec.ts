@@ -150,6 +150,25 @@ describe('HeroComponent', () => {
     expect(componentElement.querySelector('.hero-section')).toBeTruthy();
   });
 
+  it('should render scroll indicator as an accessible button that navigates to about', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const navigateSpy = vi.spyOn(component, 'navigateToSection');
+    const scrollBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-scroll-button"]'
+    ) as HTMLButtonElement | null;
+
+    expect(scrollBtn).toBeTruthy();
+    expect(scrollBtn?.tagName).toBe('BUTTON');
+    expect(scrollBtn?.getAttribute('type')).toBe('button');
+    expect(scrollBtn?.getAttribute('aria-hidden')).toBeNull();
+    expect(scrollBtn?.getAttribute('aria-label')).toBe('Scroll to About section');
+
+    scrollBtn?.click();
+    expect(navigateSpy).toHaveBeenCalledWith('about');
+  });
+
   describe('off-screen animation gating', () => {
     const originalIntersectionObserver = globalThis.IntersectionObserver;
 

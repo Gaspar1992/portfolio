@@ -201,7 +201,7 @@ test.describe('Responsive Design E2E Tests', () => {
     }
   });
 
-  test('hero scroll indicator should not overlap Explore Projects button on 390x844 mobile', async ({
+  test('hero scroll indicator should not overlap Explore Projects button and hides keyboard toggle on 390x844 mobile', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -210,7 +210,7 @@ test.describe('Responsive Design E2E Tests', () => {
 
     await expect(page.locator('[data-testid="hero-actions"] > *')).toHaveCount(2);
     const projectsBtn = page.locator('[data-testid="hero-projects-link"]');
-    const scrollIndicator = page.locator('.scroll-indicator');
+    const scrollIndicator = page.locator('[data-testid="hero-scroll-button"]');
 
     await expect(projectsBtn).toBeVisible();
     await expect(scrollIndicator).toBeVisible();
@@ -225,6 +225,51 @@ test.describe('Responsive Design E2E Tests', () => {
     if (projectsBox && indicatorBox) {
       expect(indicatorBox.y).toBeGreaterThanOrEqual(projectsBox.y + projectsBox.height);
     }
+
+    // Floating keyboard toggle button must stay hidden on mobile so it never overlaps Explore Projects
+    await expect(page.locator('button.keyboard-toggle')).toBeHidden();
+  });
+
+  test('hero scroll button should not overlap CTAs in Classic Mode at 1280x800 and navigates to #about', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('[data-testid="hero-projects-link"]');
+
+    // Switch to Classic Mode
+    const viewToggle = page.locator('.view-mode-toggle');
+    if ((await viewToggle.getAttribute('aria-pressed')) === 'true') {
+      await viewToggle.click();
+    }
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    const cvLink = page.locator('[data-testid="hero-cv-link"]');
+    const projectsBtn = page.locator('[data-testid="hero-projects-link"]');
+    const scrollBtn = page.locator('[data-testid="hero-scroll-button"]');
+
+    await expect(cvLink).toBeVisible();
+    await expect(projectsBtn).toBeVisible();
+    await expect(scrollBtn).toBeVisible();
+    await expect(scrollBtn).toHaveAttribute('aria-label', /scroll to about/i);
+
+    const position = await scrollBtn.evaluate((el) => window.getComputedStyle(el).position);
+    expect(position).toBe('static');
+
+    const cvBox = await cvLink.boundingBox();
+    const projectsBox = await projectsBtn.boundingBox();
+    const scrollBox = await scrollBtn.boundingBox();
+    expect(cvBox).not.toBeNull();
+    expect(projectsBox).not.toBeNull();
+    expect(scrollBox).not.toBeNull();
+
+    if (cvBox && projectsBox && scrollBox) {
+      expect(scrollBox.y).toBeGreaterThanOrEqual(cvBox.y + cvBox.height);
+      expect(scrollBox.y).toBeGreaterThanOrEqual(projectsBox.y + projectsBox.height);
+    }
+
+    await scrollBtn.click();
+    await expect(page.locator('#about')).toBeInViewport();
   });
 
   test('skills section should not overflow horizontally at 390px and 320px viewports', async ({

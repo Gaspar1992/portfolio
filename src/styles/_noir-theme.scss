@@ -92,13 +92,23 @@
     border-color: var(--accent-gold);
   }
 
-  .portrait-frame {
+  &.film-container .portrait-frame {
     border-color: var(--accent-gold);
     background: var(--surface-inverse);
+
+    &::after {
+      background: radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.42) 100%);
+    }
   }
 
-  .portrait-image {
-    filter: grayscale(85%) contrast(1.12);
+  &.film-container .portrait-image {
+    filter: grayscale(100%) contrast(1.15) brightness(0.96);
+  }
+
+  &.film-container .portrait-frame:hover .portrait-image,
+  &.film-container .portrait-frame:focus .portrait-image,
+  &.film-container .portrait-frame:focus-within .portrait-image {
+    filter: none;
   }
 
   &.film-container .diploma {
