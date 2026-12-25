@@ -1423,4 +1423,42 @@ describe('KeyboardNavigationService', () => {
     expect(scrollToSpy).not.toHaveBeenCalled();
     expect(viewport.scrollTop).toBe(0);
   });
+
+  it('should support #projects/<slug> hash navigation without overwriting the subfragment', () => {
+    const mockLocation = { pathname: '/', search: '', hash: '#projects/angular-nx-platform' };
+    const replaceStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, replaceState: replaceStateSpy },
+    });
+
+    triggerEvent('hashchange', new Event('hashchange'));
+
+    expect(service.getCurrentSection()?.id).toBe('projects');
+    expect(service.activeHashSubPath()).toBe('angular-nx-platform');
+    expect(mockLocation.hash).toBe('#projects/angular-nx-platform');
+
+    // Re-navigating to projects without explicit subPath preserves the existing subfragment
+    service.navigateToSectionById('projects', 'instant');
+    expect(mockLocation.hash).toBe('#projects/angular-nx-platform');
+
+    // Updating subfragment via setSectionSubHash reflects new slug
+    service.setSectionSubHash('projects', 'ai-systems-mcps');
+    expect(service.activeHashSubPath()).toBe('ai-systems-mcps');
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/#projects/ai-systems-mcps');
+    expect(mockLocation.hash).toBe('#projects/ai-systems-mcps');
+
+    // Navigating to a different section replaces hash with that section and clears subPath
+    service.navigateToSectionById('contact', 'instant');
+    expect(service.getCurrentSection()?.id).toBe('contact');
+    expect(service.activeHashSubPath()).toBeNull();
+    expect(mockLocation.hash).toBe('#contact');
+  });
 });

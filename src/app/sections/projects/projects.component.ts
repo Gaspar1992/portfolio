@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   type ElementRef,
   effect,
   inject,
@@ -8,16 +9,21 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
+  ContactContextService,
   DateRangePipe,
   KeyboardNavigationService,
   type LinkedInProfile,
   normalizeSkillName,
+  type ProfileProjectDecision,
+  type ProfileProjectLayer,
   ProfileService,
   SectionHighlightService,
   ViewModeService,
 } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
+import { ProjectAdrPanelComponent } from './project-adr-panel.component';
+import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
 
 type Project = LinkedInProfile['projects'][number];
 
@@ -27,6 +33,8 @@ type Project = LinkedInProfile['projects'][number];
     DateRangePipe,
     DisclosurePanelComponent,
     ModalDialogComponent,
+    ProjectAdrPanelComponent,
+    ProjectBlueprintComponent,
     SectionCopyLinkComponent,
   ],
   template: `
@@ -93,8 +101,19 @@ type Project = LinkedInProfile['projects'][number];
                     <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
                   </div>
 
-                  <div class="spotlight-body" [class.has-preview]="!!project.preview">
-                    @if (project.preview) {
+                  <div class="spotlight-body" [class.has-preview]="hasVisualDiagram(project)">
+                    @if (hasInteractiveBlueprint(project)) {
+                      <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
+                        <app-project-blueprint
+                          [projectName]="project.name"
+                          [subtitle]="project.blueprintSubtitle ?? 'Architecture Blueprint'"
+                          [variant]="getBlueprintVariant(project)"
+                          [layers]="project.layers ?? []"
+                          [activeLayerId]="getActiveLayer(project)?.id ?? null"
+                          (layerSelected)="selectLayer(project.id, $event)"
+                          (expandRequested)="openLightbox(project, $event)" />
+                      </div>
+                    } @else if (project.preview) {
                       <div class="spotlight-media" data-testid="project-preview">
                         <button
                           type="button"
@@ -130,7 +149,15 @@ type Project = LinkedInProfile['projects'][number];
 
                     <div class="spotlight-content">
                       <header class="project-header">
-                        <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
+                        <div class="project-title-row">
+                          <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
+                          @if (project.slug) {
+                            <app-section-copy-link
+                              [sectionId]="'projects/' + project.slug"
+                              [sectionLabel]="project.name"
+                              buttonTestId="project-copy-link" />
+                          }
+                        </div>
                         <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
                       </header>
 
@@ -144,6 +171,15 @@ type Project = LinkedInProfile['projects'][number];
                         <p class="project-description" data-testid="project-description">{{ project.description }}</p>
                       }
 
+                      @if (getActiveDecision(project); as activeAdr) {
+                        <app-project-adr-panel
+                          class="spotlight-adr"
+                          [decision]="activeAdr"
+                          [layer]="getActiveLayer(project)"
+                          [artifacts]="project.artifacts ?? []"
+                          panelTestId="project-adr-panel" />
+                      }
+
                       @if (project.technologies.length > 0) {
                         <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
@@ -152,8 +188,8 @@ type Project = LinkedInProfile['projects'][number];
                         </ul>
                       }
 
-                      @if (project.url) {
-                        <div class="project-links" data-testid="project-links">
+                      <div class="project-links" data-testid="project-links">
+                        @if (project.url) {
                           <a
                             [href]="project.url"
                             target="_blank"
@@ -162,18 +198,42 @@ type Project = LinkedInProfile['projects'][number];
                             data-testid="project-link">
                             <span>{{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                           </a>
-                        </div>
-                      } @else {
-                        <div class="project-links" data-testid="project-links">
+                          @if (hasInteractiveBlueprint(project)) {
+                            <button
+                              type="button"
+                              class="btn-deco btn-gold"
+                              (click)="discussArchitecture(project)"
+                              data-testid="project-discuss-btn">
+                              <span>Discuss This Architecture<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                            </button>
+                          }
+                        } @else {
                           <button
                             type="button"
-                            class="btn-deco"
-                            (click)="navigateToContact()"
+                            class="btn-deco btn-gold"
+                            (click)="discussArchitecture(project)"
                             data-testid="project-discuss-btn">
                             <span>Discuss This Architecture<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                           </button>
-                        </div>
-                      }
+                        }
+
+                        @if (hasInteractiveBlueprint(project)) {
+                          <button
+                            type="button"
+                            class="btn-deco btn-brief-copy"
+                            (click)="copyProjectBrief(project)"
+                            data-testid="project-copy-brief">
+                            <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Brief' }}</span>
+                          </button>
+                        }
+                      </div>
+
+                      <span
+                        class="sr-only"
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        data-testid="project-brief-status">{{ briefStatusMessage() }}</span>
                     </div>
                   </div>
                 </article>
@@ -250,19 +310,55 @@ type Project = LinkedInProfile['projects'][number];
       </div>
 
       <app-modal-dialog
+        class="projects-diagram-modal"
+        [class.projects-diagram-modal--wide]="isLightboxInteractive()"
         variant="centered"
         dialogTestId="diagram-lightbox"
         closeButtonTestId="diagram-lightbox-close"
         titleId="diagram-lightbox-title"
-        [describedBy]="lightboxProject()?.preview ? 'diagram-lightbox-caption' : null"
-        kicker="Architecture Diagram"
+        [describedBy]="lightboxDescribedBy()"
+        kicker="Architecture Blueprint & ADR Inspector"
         [title]="lightboxProject()?.name ?? 'Project Architecture'"
         closeLabel="Close diagram lightbox"
         [open]="isLightboxOpen"
         [triggerElement]="lightboxTrigger()"
         (closed)="closeLightbox()">
         @if (lightboxProject(); as modalProject) {
-          @if (modalProject.preview) {
+          @if (hasInteractiveBlueprint(modalProject)) {
+            <div class="lightbox-blueprint-layout" data-testid="diagram-lightbox-blueprint">
+              <app-project-blueprint
+                [projectName]="modalProject.name"
+                [subtitle]="modalProject.blueprintSubtitle ?? 'Architecture Blueprint'"
+                [variant]="getBlueprintVariant(modalProject)"
+                [layers]="modalProject.layers ?? []"
+                [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
+                [expandable]="false"
+                [expanded]="true"
+                (layerSelected)="selectLayer(modalProject.id, $event)" />
+
+              <div class="lightbox-adr-column">
+                <app-project-adr-panel
+                  [decision]="getActiveDecision(modalProject)"
+                  [layer]="getActiveLayer(modalProject)"
+                  [artifacts]="modalProject.artifacts ?? []"
+                  [expanded]="true"
+                  panelTestId="diagram-lightbox-adr" />
+
+                <div class="lightbox-actions">
+                  <button
+                    type="button"
+                    class="btn-deco btn-gold"
+                    (click)="discussArchitectureFromLightbox(modalProject)"
+                    data-testid="lightbox-discuss-btn">
+                    <span>Discuss This Architecture</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p id="diagram-lightbox-caption" class="lightbox-caption">
+              Select any architectural layer with click or arrow keys to inspect its ADR decision, tradeoffs, and verifiable evidence.
+            </p>
+          } @else if (modalProject.preview) {
             <div class="lightbox-media">
               <img
                 [src]="getPreviewSrc(modalProject.preview)"
@@ -371,6 +467,47 @@ type Project = LinkedInProfile['projects'][number];
       box-shadow: var(--shadow-sm);
     }
 
+    .spotlight-media--blueprint {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .project-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .spotlight-adr {
+      margin-bottom: 1.1rem;
+    }
+
+    .projects-diagram-modal--wide {
+      --modal-max-width: 920px;
+    }
+
+    .lightbox-blueprint-layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 5fr) minmax(0, 6fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .lightbox-adr-column {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
     .diagram-trigger {
       display: flex;
       flex-direction: column;
@@ -437,7 +574,13 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
-    .project-links { margin-top: 0.25rem; }
+    .project-links {
+      margin-top: 0.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
 
     .projects-archive-disclosure { margin-top: 1.5rem; }
 
@@ -507,6 +650,10 @@ type Project = LinkedInProfile['projects'][number];
     .lightbox-diagram { display: block; width: auto; max-width: 100%; max-height: 68vh; height: auto; }
     .lightbox-caption { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--ink-secondary); text-align: center; }
 
+    @media (max-width: 760px) {
+      .lightbox-blueprint-layout { grid-template-columns: 1fr; }
+    }
+
     @container section-container (max-width: 640px) {
       .reel-tablist, .spotlight-body.has-preview, .archive-grid { grid-template-columns: 1fr; }
       .reel-tab { text-align: left; }
@@ -524,20 +671,57 @@ type Project = LinkedInProfile['projects'][number];
   ],
 })
 export class ProjectsComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
+  private readonly contactContextService = inject(ContactContextService);
   profile = inject(ProfileService).profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
+  private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
+  private briefAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed = false;
 
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
+  readonly selectedLayerByProject = signal<Record<string, string>>({});
   readonly lightboxProject = signal<Project | null>(null);
   readonly lightboxTrigger = signal<HTMLElement | null>(null);
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
+  readonly isLightboxInteractive = computed(() => {
+    const project = this.lightboxProject();
+    return project ? this.hasInteractiveBlueprint(project) : false;
+  });
+  readonly lightboxDescribedBy = computed(() => {
+    const project = this.lightboxProject();
+    if (!project) return null;
+    return project.preview || this.hasInteractiveBlueprint(project)
+      ? 'diagram-lightbox-caption'
+      : null;
+  });
+  readonly briefCopied = signal(false);
+  readonly briefStatusMessage = signal('');
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+      this.clearBriefTimers();
+    });
+
+    effect(() => {
+      const subPath = this.keyboardNav.activeHashSubPath?.();
+      if (!subPath) return;
+
+      const normalized = subPath.toLowerCase();
+      const matchedIndex = this.featuredProjects().findIndex(
+        (project) => project.slug?.toLowerCase() === normalized
+      );
+      if (matchedIndex !== -1 && this.selectedTabIndex() !== matchedIndex) {
+        this.selectedTabIndex.set(matchedIndex);
+      }
+    });
+
     effect(() => {
       const highlighted = this.highlightService.highlightedProjectIds();
       if (highlighted.size === 0) return;
@@ -612,16 +796,170 @@ export class ProjectsComponent {
   });
 
   selectTab(index: number, focusTab = false): void {
-    const count = this.featuredProjects().length;
+    const featured = this.featuredProjects();
+    const count = featured.length;
     if (count === 0) return;
 
     const nextIndex = ((index % count) + count) % count;
     this.selectedTabIndex.set(nextIndex);
 
+    const selectedProject = featured[nextIndex];
+    if (selectedProject?.slug) {
+      this.keyboardNav.setSectionSubHash?.('projects', selectedProject.slug);
+    }
+
     if (focusTab) {
       queueMicrotask(() => {
         this.tabButtons()[nextIndex]?.nativeElement.focus();
       });
+    }
+  }
+
+  hasInteractiveBlueprint(project: Project): boolean {
+    return Array.isArray(project.layers) && project.layers.length > 0;
+  }
+
+  hasVisualDiagram(project: Project): boolean {
+    return this.hasInteractiveBlueprint(project) || Boolean(project.preview);
+  }
+
+  getBlueprintVariant(project: Project): BlueprintVariant {
+    if (
+      project.blueprintVariant === 'worker-sandbox' ||
+      project.blueprintVariant === 'nx-monorepo' ||
+      project.blueprintVariant === 'agentic-mcp'
+    ) {
+      return project.blueprintVariant;
+    }
+    return 'nx-monorepo';
+  }
+
+  getActiveLayer(project: Project): ProfileProjectLayer | null {
+    const layers = project.layers;
+    if (!layers || layers.length === 0) return null;
+
+    const selectedId = this.selectedLayerByProject()[project.id];
+    if (selectedId) {
+      const matched = layers.find((layer) => layer.id === selectedId);
+      if (matched) return matched;
+    }
+
+    if (project.defaultLayerId) {
+      const defaultLayer = layers.find((layer) => layer.id === project.defaultLayerId);
+      if (defaultLayer) return defaultLayer;
+    }
+
+    return layers[0] ?? null;
+  }
+
+  getActiveDecision(project: Project): ProfileProjectDecision | null {
+    const decisions = project.decisions;
+    if (!decisions || decisions.length === 0) return null;
+
+    const activeLayer = this.getActiveLayer(project);
+    if (activeLayer) {
+      const matched = decisions.find(
+        (decision) => decision.id === activeLayer.decisionId || decision.layerId === activeLayer.id
+      );
+      if (matched) return matched;
+    }
+
+    return decisions[0] ?? null;
+  }
+
+  selectLayer(projectId: string, layerId: string): void {
+    this.selectedLayerByProject.update((current) => ({
+      ...current,
+      [projectId]: layerId,
+    }));
+  }
+
+  buildArchitectureBrief(project: Project): string {
+    const layer = this.getActiveLayer(project);
+    const adr = this.getActiveDecision(project);
+    const summary = project.narrative?.architecture || project.description || '';
+    const parts = [project.name];
+    if (adr) {
+      parts.push(`${adr.code} (${adr.title})`);
+    } else if (layer) {
+      parts.push(`Layer ${layer.code} (${layer.title})`);
+    }
+    const header = parts.join(' — ');
+    if (adr) {
+      return `${header}: ${adr.decision} Tradeoff: ${adr.tradeoff}`;
+    }
+    return summary ? `${header}: ${summary}` : header;
+  }
+
+  async copyProjectBrief(project: Project): Promise<void> {
+    const brief = this.buildArchitectureBrief(project);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(brief);
+        if (this.isDestroyed) return;
+        this.briefCopied.set(true);
+        this.announceBriefStatus(`Architecture brief for ${project.name} copied to clipboard`);
+      } catch {
+        if (this.isDestroyed) return;
+        this.briefCopied.set(false);
+        this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+      }
+      return;
+    }
+
+    this.briefCopied.set(false);
+    this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+  }
+
+  discussArchitecture(project: Project): void {
+    const layer = this.getActiveLayer(project);
+    const adr = this.getActiveDecision(project);
+    this.contactContextService.setContext({
+      projectId: project.id,
+      projectSlug: project.slug ?? null,
+      projectName: project.name,
+      projectCategory: project.category ?? null,
+      layerCode: layer?.code ?? null,
+      layerTitle: layer?.title ?? null,
+      adrCode: adr?.code ?? null,
+      adrTitle: adr?.title ?? null,
+      briefText: this.buildArchitectureBrief(project),
+    });
+    this.navigateToContact();
+  }
+
+  discussArchitectureFromLightbox(project: Project): void {
+    this.closeLightbox();
+    this.discussArchitecture(project);
+  }
+
+  private announceBriefStatus(message: string): void {
+    this.clearBriefTimers();
+    if (this.briefStatusMessage() === message) {
+      this.briefStatusMessage.set('');
+      this.briefAnnounceTimerId = setTimeout(() => {
+        this.briefAnnounceTimerId = null;
+        this.briefStatusMessage.set(message);
+      }, 0);
+    } else {
+      this.briefStatusMessage.set(message);
+    }
+
+    this.briefResetTimerId = setTimeout(() => {
+      this.briefResetTimerId = null;
+      this.briefCopied.set(false);
+      this.briefStatusMessage.set('');
+    }, 2000);
+  }
+
+  private clearBriefTimers(): void {
+    if (this.briefAnnounceTimerId !== null) {
+      clearTimeout(this.briefAnnounceTimerId);
+      this.briefAnnounceTimerId = null;
+    }
+    if (this.briefResetTimerId !== null) {
+      clearTimeout(this.briefResetTimerId);
+      this.briefResetTimerId = null;
     }
   }
 
@@ -648,7 +986,7 @@ export class ProjectsComponent {
   }
 
   openLightbox(project: Project, trigger: EventTarget | null): void {
-    if (!project.preview) return;
+    if (!this.hasVisualDiagram(project)) return;
     this.lightboxTrigger.set(trigger instanceof HTMLElement ? trigger : null);
     this.lightboxProject.set(project);
   }

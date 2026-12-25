@@ -328,6 +328,7 @@
   "projects": [
     {
       "id": "proj-004",
+      "slug": "angular-helpers",
       "name": "Angular-helpers",
       "featured": true,
       "badge": "Feature Premiere",
@@ -345,6 +346,109 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "worker-sandbox",
+      "blueprintSubtitle": "Worker Isolation & Browser API Guardrails",
+      "defaultLayerId": "ah-layer-2",
+      "layers": [
+        {
+          "id": "ah-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "MAIN THREAD ANGULAR FACADE",
+          "subtitle": "Signal-Friendly Services · Non-Blocking Callers",
+          "nodes": [
+            {
+              "title": "REGEX FACADE",
+              "subtitle": "Typed Request Envelope"
+            },
+            {
+              "title": "BROWSER API ADAPTERS",
+              "subtitle": "SSR-Safe Token Guards"
+            }
+          ],
+          "decisionId": "ah-adr-01"
+        },
+        {
+          "id": "ah-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "WEB WORKER SANDBOX",
+          "subtitle": "Off-Thread Execution · Timeout Watchdog Termination",
+          "decisionId": "ah-adr-02"
+        },
+        {
+          "id": "ah-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "PERMISSIONS & ERROR CONTRACT",
+          "subtitle": "Feature Detection · Structured Fallback Results",
+          "nodes": [
+            {
+              "title": "SAFE REGEX RESULT",
+              "subtitle": "Bounded Execution"
+            },
+            {
+              "title": "PERMISSION GUARD",
+              "subtitle": "Typed Error Bus"
+            }
+          ],
+          "decisionId": "ah-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "ah-adr-01",
+          "layerId": "ah-layer-1",
+          "code": "ADR-01",
+          "title": "THIN ANGULAR INJECTION FACADE",
+          "context": "Enterprise apps invoke regex validation and browser APIs from both interactive forms and SSR-rendered views.",
+          "decision": "Expose tree-shakeable Angular services with InjectionToken boundaries so browser globals are never accessed directly during SSR or tests.",
+          "tradeoff": "Requires async Observable/Promise return contracts instead of synchronous regex matching.",
+          "alternatives": [
+            "Synchronous RegExp.prototype.test on main thread",
+            "Global window polyfills in SSR"
+          ],
+          "evidence": "Public modular libraries in Gaspar1992/angular-helpers verified by unit and Playwright browser suites.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        },
+        {
+          "id": "ah-adr-02",
+          "layerId": "ah-layer-2",
+          "code": "ADR-02",
+          "title": "WEB WORKER REDOS SANDBOX",
+          "context": "User-supplied or complex regular expressions can trigger catastrophic backtracking and freeze the browser tab.",
+          "decision": "Dispatch untrusted regex evaluations to a dedicated Web Worker guarded by a strict timeout watchdog that terminates stalled workers automatically.",
+          "tradeoff": "Adds structured-clone messaging overhead (~1-2ms) in exchange for guaranteed main-thread responsiveness.",
+          "alternatives": [
+            "Static regex complexity heuristics only",
+            "Server-side regex validation round-trips"
+          ],
+          "evidence": "Zero main-thread freeze under pathological backtracking inputs verified in automated Playwright tests.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        },
+        {
+          "id": "ah-adr-03",
+          "layerId": "ah-layer-3",
+          "code": "ADR-03",
+          "title": "STRUCTURED PERMISSION & ERROR BUS",
+          "context": "Clipboard, Geolocation, and other Web APIs fail inconsistently across browsers and permission states.",
+          "decision": "Normalize permission probing, feature detection, and rejection handling into discriminated result unions with actionable error codes.",
+          "tradeoff": "Callers must branch on explicit result status rather than catching raw DOMException strings.",
+          "alternatives": [
+            "Uncaught native Promise rejections",
+            "Silent null fallbacks hiding denial reasons"
+          ],
+          "evidence": "Deterministic error contracts documented and covered across Chromium permission scenarios.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Open-Source Repository",
+          "summary": "Gaspar1992/angular-helpers monorepo with worker sandbox and browser API wrappers.",
+          "url": "https://github.com/Gaspar1992/angular-helpers"
+        }
+      ],
       "ctaLabel": "Explore on GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
       "startDate": "2026-03-22",
@@ -354,6 +458,7 @@
     },
     {
       "id": "proj-005",
+      "slug": "angular-nx-platform",
       "name": "Angular & Nx Platform",
       "featured": true,
       "badge": "Enterprise Architecture",
@@ -371,6 +476,109 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "nx-monorepo",
+      "blueprintSubtitle": "Monorepo Topology & Boundary Diagram",
+      "defaultLayerId": "nx-layer-2",
+      "layers": [
+        {
+          "id": "nx-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "THIN HOST SHELLS",
+          "subtitle": "Routing Composition · Environment Bootstrapping",
+          "nodes": [
+            {
+              "title": "HOST SHELL A",
+              "subtitle": "Enterprise Portal"
+            },
+            {
+              "title": "HOST SHELL B",
+              "subtitle": "Operations Suite"
+            }
+          ],
+          "decisionId": "nx-adr-01"
+        },
+        {
+          "id": "nx-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "NX DOMAIN LIBRARIES",
+          "subtitle": "Enforced Lint Boundaries · Feature / Data-Access",
+          "decisionId": "nx-adr-02"
+        },
+        {
+          "id": "nx-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "SHARED UI & AFFECTED CI GATE",
+          "subtitle": "Design System Primitives · Graph-Scoped Pipelines",
+          "nodes": [
+            {
+              "title": "03 · SHARED UI",
+              "subtitle": "Design System Primitives"
+            },
+            {
+              "title": "AFFECTED CI GATE",
+              "subtitle": "Graph-Scoped PRs"
+            }
+          ],
+          "decisionId": "nx-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "nx-adr-01",
+          "layerId": "nx-layer-1",
+          "code": "ADR-01",
+          "title": "THIN HOST SHELLS",
+          "context": "Multiple enterprise portals share authentication, telemetry, and navigation while evolving on independent release cadences.",
+          "decision": "Keep host applications as thin shells responsible strictly for route composition, environment tokens, and shell chrome.",
+          "tradeoff": "Requires disciplined feature composition and library entry points instead of app-local business logic.",
+          "alternatives": [
+            "Monolithic single Angular app for all business units",
+            "Separate polyrepos with duplicated shell setup"
+          ],
+          "evidence": "Multi-app standalone routing topology with lazy feature boundaries and zero cross-host imports."
+        },
+        {
+          "id": "nx-adr-02",
+          "layerId": "nx-layer-2",
+          "code": "ADR-02",
+          "title": "ENFORCED NX BOUNDARIES",
+          "context": "Autonomous teams risk introducing circular dependencies and tight coupling across business domains as the workspace grows.",
+          "decision": "Enforce strict Nx module-boundary lint tags separating scope (domain) and type (feature, ui, data-access, util).",
+          "tradeoff": "Higher initial scaffolding cost in exchange for affected-only CI and zero cross-domain leaks.",
+          "alternatives": [
+            "Manual code-review conventions without lint gates",
+            "Runtime Module Federation for every internal feature"
+          ],
+          "evidence": "Automated lint rules block illegal cross-domain imports in pull requests before merge."
+        },
+        {
+          "id": "nx-adr-03",
+          "layerId": "nx-layer-3",
+          "code": "ADR-03",
+          "title": "SHARED UI & AFFECTED CI",
+          "context": "Full-workspace builds and regressions in shared primitives slow down delivery as library count scales.",
+          "decision": "Publish internal design-system primitives as pure UI libraries and run Nx affected-only lint, test, and build gates on every PR.",
+          "tradeoff": "Breaking changes to core UI tokens require coordinated migration schematics across consuming shells.",
+          "alternatives": [
+            "Rebuilding and testing all apps on every commit",
+            "Forking UI components per product squad"
+          ],
+          "evidence": "Graph-scoped CI validates only impacted libraries while preserving single-source UI consistency."
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Nx Boundary Matrix",
+          "summary": "Scope/type tag rules (domain -> feature -> ui/data-access -> util) enforced at lint time."
+        },
+        {
+          "label": "Affected Pipeline Blueprint",
+          "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache."
+        }
+      ],
       "ctaLabel": "Platform Case Study",
       "associatedWith": "Private Enterprise Platform",
       "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
@@ -381,6 +589,7 @@
     },
     {
       "id": "proj-006",
+      "slug": "ai-systems-mcps",
       "name": "AI Systems & MCPs",
       "featured": true,
       "badge": "AI Engineering",
@@ -398,6 +607,110 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "agentic-mcp",
+      "blueprintSubtitle": "Skills, MCP Tooling & Verification Subagents",
+      "defaultLayerId": "ai-layer-2",
+      "layers": [
+        {
+          "id": "ai-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "VERSIONED ENGINEERING SKILLS",
+          "subtitle": "Repo Conventions · Accessibility & Architecture Playbooks",
+          "nodes": [
+            {
+              "title": "ANGULAR SKILLS",
+              "subtitle": "Signals & Standalone"
+            },
+            {
+              "title": "A11Y & QA RULES",
+              "subtitle": "WCAG AA Checklists"
+            }
+          ],
+          "decisionId": "ai-adr-01"
+        },
+        {
+          "id": "ai-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "MCP CONTEXT & TOOL BROKER",
+          "subtitle": "Deterministic Repo, Design & Issue Tooling",
+          "decisionId": "ai-adr-02"
+        },
+        {
+          "id": "ai-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "SPECIALIZED SUBAGENT GATES",
+          "subtitle": "Isolated Context Windows · Human-in-the-Loop Verification",
+          "nodes": [
+            {
+              "title": "PLAN & BUILD",
+              "subtitle": "Scoped Context"
+            },
+            {
+              "title": "VERIFY & AUDIT",
+              "subtitle": "Tests & Lint Gates"
+            }
+          ],
+          "decisionId": "ai-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "ai-adr-01",
+          "layerId": "ai-layer-1",
+          "code": "ADR-01",
+          "title": "VERSIONED DOMAIN SKILLS",
+          "context": "Ad-hoc chat prompts drift across developers and produce inconsistent Angular patterns, styling, and tests.",
+          "decision": "Codify team architecture rules, testing recipes, and review criteria as version-controlled Markdown skills loaded on demand.",
+          "tradeoff": "Requires maintaining skill documents alongside framework upgrades, like living ADRs.",
+          "alternatives": [
+            "Unstructured per-developer system prompts",
+            "Giant monolithic instruction files bloating every prompt"
+          ],
+          "evidence": "Repeatable scaffolding and audit playbooks reviewed in git alongside application code."
+        },
+        {
+          "id": "ai-adr-02",
+          "layerId": "ai-layer-2",
+          "code": "ADR-02",
+          "title": "MCP TOOL PROTOCOL LAYER",
+          "context": "Copy-pasting tickets, schemas, and design tokens into chats loses fidelity and leaks stale context.",
+          "decision": "Connect assistants to read-only/scoped MCP servers for design specs, repository structure, and CI diagnostics.",
+          "tradeoff": "Adds lightweight server configuration and explicit tool permission boundaries per workspace.",
+          "alternatives": [
+            "Manual clipboard context assembly",
+            "Unrestricted shell access without structured schemas"
+          ],
+          "evidence": "Structured tool contracts keep design references, code diffs, and CI logs synchronized."
+        },
+        {
+          "id": "ai-adr-03",
+          "layerId": "ai-layer-3",
+          "code": "ADR-03",
+          "title": "CONTEXT-SAVING SUBAGENT GATES",
+          "context": "Long single-thread agent sessions accumulate noise and degrade verification accuracy.",
+          "decision": "Delegate exploration, implementation, and accessibility/test auditing to focused subagents gated by automated lint, unit, and E2E checks.",
+          "tradeoff": "Slightly higher orchestration latency in exchange for deterministic verification and cleaner diffs.",
+          "alternatives": [
+            "Single monolithic prompt session for all tasks",
+            "Merging AI-generated diffs without automated browser gates"
+          ],
+          "evidence": "Every change passes deterministic TypeScript, Biome, Vitest, and Playwright verification gates."
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Agentic Verification Protocol",
+          "summary": "Plan -> Implement -> Lint/Unit/E2E gate workflow with isolated subagent contexts."
+        },
+        {
+          "label": "Portfolio Live Reference",
+          "summary": "Applied directly in Gaspar1992/portfolio with automated WCAG AA, Biome, and Playwright gates.",
+          "url": "https://github.com/Gaspar1992/portfolio"
+        }
+      ],
       "ctaLabel": "Engineering Workflow Case Study",
       "associatedWith": "Applied AI Systems",
       "technologies": ["AI Workflows", "MCPs", "Subagents", "Custom Skills"],
