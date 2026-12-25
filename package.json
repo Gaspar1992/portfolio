@@ -4,8 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
-    "build:prod": "ng build --configuration production --base-href /portfolio/",
+    "build": "ng build && node scripts/hash-cinema-stylesheet.mjs",
+    "build:prod": "ng build --configuration production --base-href /portfolio/ && node scripts/hash-cinema-stylesheet.mjs",
     "build:compressed": "pnpm run build:prod && node scripts/compress-assets.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test && pnpm run test:scripts",
