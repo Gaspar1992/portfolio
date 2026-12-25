@@ -49,7 +49,9 @@ export function normalizeHonors(rawList, fallback) {
   return normalizeHonorsCore(rawList, fallback).value;
 }
 export function mapApifyProfile(raw, existing, options = {}) {
-  return parseLinkedInProfile(mapApifyProfileCore(raw, existing, options).profile);
+  return parseLinkedInProfile(
+    sanitizeSyncedProfile(mapApifyProfileCore(raw, existing, options).profile)
+  );
 }
 
 const __filename = fileURLToPath(import.meta.url);

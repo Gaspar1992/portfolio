@@ -55,9 +55,10 @@ describe('import-linkedin-export', () => {
     expect(result[0].endorsements).toBeGreaterThan(0);
   });
 
-  it('replaces missing required dates with a safe default and rejects unparseable dates', () => {
-    expect(parseRequiredLinkedInDate('', 'experience[0].startDate')).toBe('1970-01-01');
-    expect(parseRequiredLinkedInDate(null, 'projects[0].startDate')).toBe('1970-01-01');
+  it('returns null for missing required dates and rejects unparseable dates', () => {
+    expect(parseRequiredLinkedInDate('', 'experience[0].startDate')).toBeNull();
+    expect(parseRequiredLinkedInDate(null, 'projects[0].startDate')).toBeNull();
+    expect(parseRequiredLinkedInDate('', 'projects[0].startDate', '1970-01-01')).toBeNull();
     expect(parseRequiredLinkedInDate('Mar 2020', 'certifications[0].issueDate')).toBe('2020-03-01');
     expect(() => parseRequiredLinkedInDate('not-a-valid-date', 'experience[0].startDate')).toThrow(
       /Invalid required date/
@@ -138,8 +139,8 @@ describe('import-linkedin-export', () => {
       { name: 'jQuery', expert: false, endorsements: 0 },
     ]);
     expect(result.experience[0].startDate).toBe('2022-07-01');
-    expect(result.education[0].startDate).toBe('1970-01-01');
-    expect(result.certifications[0].issueDate).toBe('1970-01-01');
+    expect(result.education[0].startDate).toBeNull();
+    expect(result.certifications[0].issueDate).toBeNull();
     expect(result.projects[0]).toMatchObject({
       id: 'proj-002',
       name: 'Vesper',
@@ -149,7 +150,8 @@ describe('import-linkedin-export', () => {
       technologies: ['C++', 'OpenGL'],
     });
     expect(result.profilePictureUrl).toBe('profile-photo-medium.webp');
-    expect(result.email).toBe('gaspar@example.com');
+    expect(result.email).toBeNull();
+    expect(result.contactInfo.email).toBeNull();
     expect(result.contactInfo.github).toBe('https://github.com/Gaspar1992');
     expect(result.interests).toEqual(['Open Source']);
     expect(result.honors).toEqual([{ title: 'Honors', description: 'Top graduate' }]);
@@ -170,5 +172,82 @@ describe('import-linkedin-export', () => {
     });
 
     expect(() => transformLinkedInExport({ exportDir })).toThrow(/Invalid required date/);
+  });
+
+  it('sanitizes raw Twitter handles, schemeless URLs, unsafe schemes, and legacy 1970 project dates before validation', () => {
+    const exportDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+        'Email Address': 'private@example.com',
+        'Twitter Handles': '@gaspar1992',
+        Websites: [{ url: 'gaspar.dev' }],
+        'Public Profile URL': 'https://linkedin.com/in/grodriguez1992',
+      },
+      'Certifications.json': [
+        {
+          Name: 'Unsafe Cert',
+          Authority: 'Example',
+          'Started On': '',
+          'Certification URL': 'javascript:alert(1)',
+        },
+      ],
+      'Projects.json': [
+        {
+          Name: 'Legacy Date Project',
+          URL: 'example.com/project',
+          'Start Date': '',
+        },
+      ],
+    });
+
+    const existingProfile = {
+      email: 'gaspar@example.com',
+      projects: [
+        {
+          id: 'proj-legacy',
+          name: 'Legacy Date Project',
+          startDate: '1970-01-01',
+          technologies: ['TypeScript'],
+        },
+      ],
+      contactInfo: {
+        email: 'gaspar@example.com',
+        website: 'mailto:gaspar@example.com',
+        github: 'javascript:alert(1)',
+        twitter: '@gaspar1992',
+      },
+    };
+
+    const result = transformLinkedInExport({ exportDir, existingProfile });
+
+    expect(result.email).toBeNull();
+    expect(result.contactInfo).toEqual({
+      email: null,
+      website: null,
+      github: null,
+      twitter: null,
+    });
+    expect(result.certifications[0].credentialUrl).toBeNull();
+    expect(result.certifications[0].issueDate).toBeNull();
+    expect(result.projects[0].url).toBeNull();
+    expect(result.projects[0].startDate).toBeNull();
+  });
+
+  it('still rejects unmodeled keys during Zod validation', () => {
+    const exportDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+    });
+
+    const existingProfile = {
+      honors: [{ title: 'Award', description: 'Desc', unmodeledKey: true }],
+    };
+
+    expect(() => transformLinkedInExport({ exportDir, existingProfile })).toThrow(
+      /Invalid LinkedIn profile data/
+    );
   });
 });
