@@ -21,7 +21,8 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       data-testid="about-section"
     >
       <div class="container">
-        <div class="corner-deco card-deco about-card">
+        <div class="corner-deco about-shell">
+          <div class="card-deco about-card">
           <div class="section-heading-row">
             <h2 class="text-center" id="about-title">The Artist</h2>
             <app-section-copy-link
@@ -114,12 +115,17 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
               </div>
             </article>
           </div>
+          </div>
         </div>
       </div>
     </section>
   `,
   styles: [
     `
+      .about-shell {
+        position: relative;
+      }
+
       .about-card {
         padding: clamp(1.5rem, 5vw, 3rem);
       }
@@ -137,9 +143,17 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         object-fit: cover;
         object-position: center top;
         display: block;
+        filter: sepia(0.42) saturate(0.7) contrast(1.05) brightness(0.98);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .portrait-image {
+          transition: filter 0.35s ease;
+        }
       }
 
       .portrait-frame {
+        position: relative;
         width: 180px;
         height: 270px;
         overflow: hidden;
@@ -149,6 +163,24 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         box-shadow:
           0 0 0 1px var(--color-gold),
           inset 0 0 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .portrait-frame::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 52%,
+          rgba(42, 30, 14, 0.28) 100%
+        );
+      }
+
+      .portrait-frame:hover .portrait-image,
+      .portrait-frame:focus .portrait-image,
+      .portrait-frame:focus-within .portrait-image {
+        filter: none;
       }
 
       .portrait-placeholder {
