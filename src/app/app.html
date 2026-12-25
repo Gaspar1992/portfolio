@@ -116,6 +116,8 @@
         tabindex="0"
         role="region"
         aria-label="Portfolio presentation screen"
+        [attr.data-overflow-top]="viewportOverflowTop() ? 'true' : null"
+        [attr.data-overflow-bottom]="viewportOverflowBottom() ? 'true' : null"
       >
         <!-- biome-ignore-end lint/a11y/useSemanticElements: end -->
         <!-- biome-ignore-end lint/a11y/noNoninteractiveTabindex: end -->
@@ -134,6 +136,24 @@
           aria-label="About"
           data-testid="about-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="about"
+          aria-label="About"
+          data-testid="about-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>About section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -148,6 +168,24 @@
           aria-label="Experience"
           data-testid="experience-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="experience"
+          aria-label="Experience"
+          data-testid="experience-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Experience section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -162,6 +200,24 @@
           aria-label="Projects"
           data-testid="projects-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="projects"
+          aria-label="Projects"
+          data-testid="projects-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Projects section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -176,6 +232,24 @@
           aria-label="Skills"
           data-testid="skills-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="skills"
+          aria-label="Skills"
+          data-testid="skills-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Skills section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -190,6 +264,24 @@
           aria-label="Education"
           data-testid="education-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="education"
+          aria-label="Education"
+          data-testid="education-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Education section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -204,6 +296,24 @@
           aria-label="Certifications"
           data-testid="certifications-section"
         ></section>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="certifications"
+          aria-label="Certifications"
+          data-testid="certifications-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Certifications section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -220,6 +330,24 @@
             data-testid="contact-section"
           ></section>
         </div>
+        } @error {
+        <section
+          class="cinema-slide section-error"
+          id="contact"
+          aria-label="Contact"
+          data-testid="contact-section"
+        >
+          <div class="section-error-card" role="alert">
+            <h2>Contact section unavailable</h2>
+            <p>
+              This section could not be loaded. Check your connection and reload the page to try
+              again.
+            </p>
+            <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
+              Reload page
+            </button>
+          </div>
+        </section>
         }
 
         <!-- The End - Diapositiva final de clausura cinematográfica (solo activa en modo cine) -->
@@ -248,6 +376,16 @@
         } }
       </div>
       @if (isDesktopCinema()) {
+      <div
+        class="cinema-scroll-cue cinema-scroll-cue-top"
+        [class.visible]="viewportOverflowTop()"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="cinema-scroll-cue cinema-scroll-cue-bottom"
+        [class.visible]="viewportOverflowBottom()"
+        aria-hidden="true"
+      ></div>
       <div class="cinema-screen-vignette" aria-hidden="true"></div>
       }
     </div>

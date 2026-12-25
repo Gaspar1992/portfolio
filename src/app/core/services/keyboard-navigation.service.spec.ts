@@ -829,6 +829,7 @@ describe('KeyboardNavigationService', () => {
     viewport.appendChild(theEndSlide);
     document.body.appendChild(viewport);
 
+    viewModeService.cinemaStylesLoaded.set(true);
     flushRenderAndEffects();
 
     // Initially hero is active -> the-end is inert
@@ -1071,5 +1072,355 @@ describe('KeyboardNavigationService', () => {
       behavior: 'instant',
       block: 'start',
     });
+  });
+
+  it('should never mark slides inert when cinema-stage.css is not loaded, when intersecting, or when containing activeElement', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    const tabButton = document.createElement('button');
+    projectsSlide.appendChild(tabButton);
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+
+    viewport.append(heroSlide, projectsSlide, contactSlide);
+    document.body.appendChild(viewport);
+
+    // 1. cinema-stage.css not loaded -> zero slides marked inert
+    viewModeService.cinemaStylesLoaded.set(false);
+    flushRenderAndEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+    expect(contactSlide.hasAttribute('inert')).toBe(false);
+
+    // 2. cinema-stage.css loaded -> off-screen slides become inert, intersecting slides stay interactive
+    viewModeService.cinemaStylesLoaded.set(true);
+    TestBed.flushEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(projectsSlide.hasAttribute('inert')).toBe(true);
+    expect(contactSlide.hasAttribute('inert')).toBe(true);
+
+    const observer = observerInstances[observerInstances.length - 1];
+    observer.callback(
+      [
+        createEntry(heroSlide, {
+          top: 0,
+          height: 600,
+          intersectionRatio: 0.9,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+        createEntry(projectsSlide, {
+          top: 520,
+          height: 600,
+          intersectionRatio: 0.15,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+    expect(contactSlide.hasAttribute('inert')).toBe(true);
+
+    // 3. Slide containing document.activeElement never becomes inert even if not intersecting
+    observer.callback(
+      [
+        createEntry(projectsSlide, {
+          isIntersecting: false,
+          intersectionRatio: 0,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+    expect(projectsSlide.hasAttribute('inert')).toBe(true);
+
+    projectsSlide.inert = false;
+    projectsSlide.removeAttribute('inert');
+    tabButton.focus();
+    service.syncCinemaSlideInertState();
+
+    expect(document.activeElement).toBe(tabButton);
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+  });
+
+  it('should reconcile scroll position via ResizeObserver when pendingNavSectionId is active and disconnect on cleanup', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 1000;
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (typeof options?.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    let projectsOffsetTop = 1200;
+    Object.defineProperty(projectsSlide, 'offsetTop', {
+      get: () => projectsOffsetTop,
+      configurable: true,
+    });
+    Object.defineProperty(projectsSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    viewport.appendChild(projectsSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    flushRenderAndEffects();
+    expect(resizeObservers.length).toBe(1);
+
+    // Jump to #projects (sets pendingNavSectionId = 'projects')
+    service.navigateToSection(3);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
+
+    // Simulate deferred section above #projects expanding and shifting offsetTop
+    scrollToSpy.mockClear();
+    projectsOffsetTop = 1540;
+    resizeCallbacks[0](
+      [{ target: projectsSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1540, behavior: 'instant' });
+
+    // Cleanup disconnects ResizeObserver
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+    expect(resizeObservers[0].disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('should ignore transient intersection shifts inside the currently focused section', () => {
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    const tab2 = document.createElement('button');
+    projectsSlide.appendChild(tab2);
+
+    const certsSlide = document.createElement('section');
+    certsSlide.className = 'cinema-slide';
+    certsSlide.id = 'certifications';
+
+    document.body.append(projectsSlide, certsSlide);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    service.currentSectionIndex.set(3); // 'projects'
+    tab2.focus();
+
+    const observer = observerInstances[observerInstances.length - 1];
+    observer.callback(
+      [
+        createEntry(projectsSlide, {
+          top: 0,
+          height: 600,
+          intersectionRatio: 0.75,
+          rootTop: 0,
+          rootHeight: 600,
+          time: 100,
+        }),
+        createEntry(certsSlide, {
+          top: 290,
+          height: 600,
+          intersectionRatio: 0.5,
+          rootTop: 0,
+          rootHeight: 600,
+          time: 200,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
+    // Must stay on #projects because focus is inside #projects and it still straddles midpoint
+    expect(service.currentSectionIndex()).toBe(3);
+  });
+
+  it('should track active slide top and bottom overflow boundaries in Desktop Cinema Mode', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 1000;
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+    Object.defineProperty(contactSlide, 'offsetTop', { value: 1000, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetParent', { value: viewport, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetHeight', { value: 850, configurable: true });
+    Object.defineProperty(contactSlide, 'scrollHeight', { value: 850, configurable: true });
+
+    viewport.appendChild(contactSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    flushRenderAndEffects();
+    service.currentSectionIndex.set(7); // 'contact'
+
+    // At top of tall Contact slide -> bottom cue visible, top cue hidden
+    service.updateActiveSlideOverflow();
+    expect(service.activeSlideOverflowTop()).toBe(false);
+    expect(service.activeSlideOverflowBottom()).toBe(true);
+
+    // Mid-slide -> both top and bottom cues visible
+    viewport.scrollTop = 1120;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(service.activeSlideOverflowTop()).toBe(true);
+    expect(service.activeSlideOverflowBottom()).toBe(true);
+
+    // At bottom of Contact slide (1250 + 600 === 1850) -> bottom cue cleared, top cue visible
+    viewport.scrollTop = 1250;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(service.activeSlideOverflowTop()).toBe(true);
+    expect(service.activeSlideOverflowBottom()).toBe(false);
+  });
+
+  it('should cancel pending navigation instead of snapping back when viewport scrolls away from target', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    // Smooth scroll in real browsers does not jump scrollTop synchronously
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (options?.behavior === 'instant' && typeof options.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+    let experienceOffsetTop = 1200;
+    Object.defineProperty(experienceSlide, 'offsetTop', {
+      get: () => experienceOffsetTop,
+      configurable: true,
+    });
+    Object.defineProperty(experienceSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    viewport.appendChild(experienceSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    flushRenderAndEffects();
+
+    // 1. Navigate to #experience (smooth scroll starts at scrollTop = 0 -> target = 1200)
+    service.navigateToSection(2);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
+    scrollToSpy.mockClear();
+
+    // 2. ResizeObserver callback with unchanged targetScrollTop must NOT snap viewport mid-scroll
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    // 3. Smooth scroll progresses toward target (0 -> 700), then user/test jumps back to top (0)
+    viewport.scrollTop = 700;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // 4. Even if layout subsequently shifts #experience's offsetTop, pending nav was cancelled so it must NOT snap back
+    experienceOffsetTop = 1480;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(0);
+
+    // 5. Also verify ResizeObserver firing BEFORE a scroll event detects scroll-away and cancels without snapping back
+    experienceOffsetTop = 1200;
+    service.navigateToSection(2);
+    scrollToSpy.mockClear();
+
+    viewport.scrollTop = 700;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // Jump back to 0 without dispatching scroll event first
+    viewport.scrollTop = 0;
+    experienceOffsetTop = 1520;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(0);
   });
 });

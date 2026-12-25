@@ -60,7 +60,7 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     // Switch to Film Noir and ensure Projects reel is active (hydration can shift Cinema scroll)
     await page.locator('.noir-toggle').click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
-    await page.getByRole('button', { name: 'Go to Reel 06: Projects' }).click();
+    await page.getByRole('button', { name: 'Go to Reel 04: Projects' }).click();
     await expect(page.locator('.screen-indicator')).toContainText('PROJECTS');
 
     const tabs = page.locator('[data-testid="project-tab"]');
