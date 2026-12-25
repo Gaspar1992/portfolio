@@ -8,7 +8,9 @@ import {
   buildCvHtml,
   buildCvManifest,
   computeCvContentHash,
+  inspectCvPdf,
   resolveCvEmail,
+  resolvePortfolioUrl,
   verifyCvFreshness,
 } from './generate-cv-pdf.mjs';
 
@@ -22,6 +24,40 @@ const syncedProfile = JSON.parse(
 const editorialProfile = JSON.parse(
   readFileSync(join(ROOT, 'src/assets/data/profile.editorial.json'), 'utf8')
 );
+
+/**
+ * Builds a minimal synthetic PDF buffer with configurable pages, per-page text ops,
+ * and clickable /Subtype /Link URI annotations for regression testing.
+ */
+function buildSyntheticPdf({ pageTextOps = [60, 60], links = [] } = {}) {
+  const parts = ['%PDF-1.4\n'];
+  let nextId = 1;
+  const pageIds = [];
+  const objBlocks = [];
+
+  for (const opCount of pageTextOps) {
+    const contentId = nextId++;
+    const pageId = nextId++;
+    pageIds.push(pageId);
+
+    const lines = Array.from({ length: opCount }, (_, i) => `(Line ${i + 1}) Tj`).join('\n');
+    const stream = `BT\n${lines}\nET`;
+    objBlocks.push(
+      `${contentId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+    );
+    objBlocks.push(`${pageId} 0 obj\n<< /Type /Page /Contents ${contentId} 0 R >>\nendobj\n`);
+  }
+
+  for (const url of links) {
+    const annotId = nextId++;
+    objBlocks.push(
+      `${annotId} 0 obj\n<< /Type /Annot /Subtype /Link /A << /S /URI /URI (${url}) >> >>\nendobj\n`
+    );
+  }
+
+  parts.push(...objBlocks, '%%EOF\n');
+  return Buffer.from(parts.join(''), 'latin1');
+}
 
 describe('generate-cv-pdf', () => {
   const originalCvContactEmail = process.env.CV_CONTACT_EMAIL;
@@ -119,20 +155,31 @@ describe('generate-cv-pdf', () => {
     expect(html).not.toContain('MySQL y Prestashop');
   });
 
-  it('renders valueProposition, GitHub link, Languages, and Angular-helpers narrative in buildCvHtml', () => {
+  it('renders MCMXXVI emblem, clickable links, featuredSkills, Selected Productions on page 1, and full Education fields', () => {
     const merged = mergeProfileData(syncedProfile, editorialProfile);
     const html = buildCvHtml(merged);
 
+    // Unified Art Deco emblem
+    expect(html).toContain('MCMXXVI · Career start: 2016');
+    expect(html).not.toContain('MCMXCII');
+
+    // Clickable contact links (LinkedIn, GitHub, canonical portfolio URL)
     expect(html).toContain(editorialProfile.headline.replaceAll('&', '&amp;'));
     expect(html).toContain(editorialProfile.valueProposition);
+    expect(html).toContain('href="https://linkedin.com/in/grodriguez1992"');
+    expect(html).toContain('href="https://github.com/Gaspar1992"');
+    expect(html).toContain('href="https://gaspar1992.github.io/portfolio/"');
     expect(html).toContain('github.com/Gaspar1992');
 
-    expect(html).toContain('<h2>Languages</h2>');
-    expect(html).toContain('Spanish');
-    expect(html).toContain('Native or bilingual proficiency');
-    expect(html).toContain('English');
+    // Featured skills strip (all 6 skills)
+    expect(html).toContain('class="featured-skills"');
+    for (const skill of editorialProfile.featuredSkills) {
+      expect(html).toContain(`<li>${skill}</li>`);
+    }
 
+    // Selected Productions with clickable project link on Page 1
     expect(html).toContain('<h2>Selected Productions</h2>');
+    expect(html).toContain('href="https://github.com/Gaspar1992/angular-helpers"');
     expect(html).toContain('Angular-helpers');
     expect(html).toContain('Angular &amp; Nx Platform');
     expect(html).toContain('AI Systems &amp; MCPs');
@@ -143,6 +190,26 @@ describe('generate-cv-pdf', () => {
     expect(html).toContain('<dt>Impact</dt>');
     expect(html).toContain(editorialProfile.projects[0].narrative.impact);
 
+    // Page 1 vs Page 2 ordering: Selected Productions & recent roles before Page 2 Earlier Career
+    const pageTwoIdx = html.indexOf('class="cv-page cv-page--two"');
+    expect(pageTwoIdx).toBeGreaterThan(0);
+    expect(html.indexOf('<h2>Selected Productions</h2>')).toBeLessThan(pageTwoIdx);
+    expect(html.indexOf('knowmad mood')).toBeLessThan(pageTwoIdx);
+    expect(html.indexOf('Tasafy')).toBeLessThan(pageTwoIdx);
+    expect(html.indexOf('Accenture España')).toBeLessThan(pageTwoIdx);
+    expect(html.indexOf('Teralco (CONVOTIS Iberia)')).toBeGreaterThan(pageTwoIdx);
+
+    // Education renders both degree and fieldOfStudy
+    expect(html).toContain('<h2>Education</h2>');
+    expect(html).toContain('Master&#39;s degree — Application Development and Web Services');
+    expect(html).toContain('Degree — Multimedia Engineering, Graphic Design and Programming');
+
+    // Languages & curated Credentials
+    expect(html).toContain('<h2>Languages</h2>');
+    expect(html).toContain('Spanish');
+    expect(html).toContain('Native or bilingual proficiency');
+    expect(html).toContain('English');
+
     expect(html).toContain('<h2>Credentials</h2>');
     expect(html).toContain('Advanced Angular Architecture (MEAN Stack)');
     expect(html).toContain('Redux State Management in Angular with NgRx');
@@ -152,6 +219,26 @@ describe('generate-cv-pdf', () => {
     expect(html).not.toContain('Angular Avanzado');
     expect(html).not.toContain('<span>IA</span>');
     expect(html).toContain('<span>AI</span>');
+  });
+
+  it('renders mailto link when email is configured and prefers contactInfo.website over canonical fallback', () => {
+    const profileWithEmailAndWebsite = {
+      ...baseProfile,
+      contactInfo: {
+        email: 'gaspar@example.com',
+        website: 'https://custom-portfolio.example.com/',
+        github: 'https://github.com/Gaspar1992',
+        twitter: null,
+      },
+    };
+
+    const html = buildCvHtml(profileWithEmailAndWebsite);
+    expect(html).toContain('href="mailto:gaspar@example.com"');
+    expect(html).toContain('href="https://custom-portfolio.example.com/"');
+    expect(resolvePortfolioUrl(profileWithEmailAndWebsite)).toBe(
+      'https://custom-portfolio.example.com/'
+    );
+    expect(resolvePortfolioUrl(baseProfile)).toBe('https://gaspar1992.github.io/portfolio/');
   });
 
   it('resolves CV email with priority CV_CONTACT_EMAIL > CV_EMAIL > contactInfo.email > email', () => {
@@ -199,44 +286,104 @@ describe('generate-cv-pdf', () => {
 
     const html = buildCvHtml(minimalProfile);
     expect(html).not.toContain('class="value-proposition"');
+    expect(html).not.toContain('class="featured-skills"');
     expect(html).not.toContain('<h2>Languages</h2>');
     expect(html).not.toContain('<h2>Selected Productions</h2>');
+    expect(html).not.toContain('<h2>Honors &amp; Awards</h2>');
+    expect(html).not.toContain('class="cv-page cv-page--two"');
     expect(html).not.toContain('github.com/');
+    expect(html).toContain('★ END OF REEL ★ FIN ★');
   });
 
-  it('verifies CV freshness against committed PDF and manifest and detects drift', () => {
+  it('verifies committed CV PDF has exact 2 pages, no orphan final page, and all clickable link annotations', () => {
     const repoCheck = verifyCvFreshness();
     expect(repoCheck.ok).toBe(true);
     expect(repoCheck.errors).toEqual([]);
+    expect(repoCheck.pdfInspection.pageCount).toBe(2);
+    expect(repoCheck.pdfInspection.hasOrphanFinalPage).toBe(false);
+    expect(repoCheck.pdfInspection.linkAnnotationCount).toBeGreaterThanOrEqual(4);
+    expect(repoCheck.pdfInspection.links).toEqual(
+      expect.arrayContaining([
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ])
+    );
     expect(repoCheck.expectedManifest.featuredProjects).toEqual([
       'Angular-helpers',
       'Angular & Nx Platform',
       'AI Systems & MCPs',
     ]);
+  });
 
+  it('detects stale manifest, >2 pages, orphan final page, and missing clickable links in verifyCvFreshness', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'cv-check-'));
     try {
       const pdfPath = join(tempDir, 'cv.pdf');
       const manifestPath = join(tempDir, 'cv-manifest.json');
-      writeFileSync(pdfPath, '%PDF-1.4\n%%EOF\n', 'utf8');
+      const merged = mergeProfileData(syncedProfile, editorialProfile);
+      const html = buildCvHtml(merged);
+      const freshManifest = buildCvManifest(merged, html);
+      expect(freshManifest.contentHash).toBe(computeCvContentHash(html));
+
+      const requiredLinks = [
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ];
+
+      // 1. Stale manifest hash
+      writeFileSync(pdfPath, buildSyntheticPdf({ pageTextOps: [80, 80], links: requiredLinks }));
       writeFileSync(
         manifestPath,
         JSON.stringify({ contentHash: 'stale-hash', featuredProjects: [] }),
         'utf8'
       );
-
       const staleCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
       expect(staleCheck.ok).toBe(false);
       expect(staleCheck.errors.some((err) => err.includes('content hash mismatch'))).toBe(true);
 
-      const merged = mergeProfileData(syncedProfile, editorialProfile);
-      const html = buildCvHtml(merged);
-      const freshManifest = buildCvManifest(merged, html);
-      expect(freshManifest.contentHash).toBe(computeCvContentHash(html));
+      // Write fresh manifest for subsequent structural PDF regression checks
       writeFileSync(manifestPath, JSON.stringify(freshManifest), 'utf8');
 
+      // 2. Valid 2-page PDF with all links passes
       const freshCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
       expect(freshCheck.ok).toBe(true);
+
+      // 3. Exceeding 2-page budget fails
+      writeFileSync(
+        pdfPath,
+        buildSyntheticPdf({ pageTextOps: [80, 80, 80], links: requiredLinks })
+      );
+      const overflowCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(overflowCheck.ok).toBe(false);
+      expect(overflowCheck.errors.some((err) => err.includes('exceeds maximum page budget'))).toBe(
+        true
+      );
+
+      // 4. Orphan/nearly empty final page fails
+      writeFileSync(pdfPath, buildSyntheticPdf({ pageTextOps: [80, 3], links: requiredLinks }));
+      const orphanCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(orphanCheck.ok).toBe(false);
+      expect(
+        orphanCheck.errors.some((err) => err.includes('orphan or nearly empty final page'))
+      ).toBe(true);
+      expect(inspectCvPdf(readFileSync(pdfPath)).hasOrphanFinalPage).toBe(true);
+
+      // 5. Missing clickable /Subtype /Link annotations fails
+      writeFileSync(pdfPath, buildSyntheticPdf({ pageTextOps: [80, 80], links: [] }));
+      const noLinksCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(noLinksCheck.ok).toBe(false);
+      expect(
+        noLinksCheck.errors.some((err) => err.includes('0 clickable /Subtype /Link annotations'))
+      ).toBe(true);
+      expect(
+        noLinksCheck.errors.some((err) =>
+          err.includes('https://github.com/Gaspar1992/angular-helpers')
+        )
+      ).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
