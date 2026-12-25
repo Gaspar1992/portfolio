@@ -1,5 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { KeyboardNavigationService, OverlayFocusDirective, ViewModeService } from '@core';
+import {
+  KeyboardNavigationService,
+  type Locale,
+  LocaleService,
+  OverlayFocusDirective,
+  ViewModeService,
+} from '@core';
 
 @Component({
   selector: 'app-navigation',
@@ -10,7 +16,11 @@ import { KeyboardNavigationService, OverlayFocusDirective, ViewModeService } fro
 export class NavigationComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly viewModeService = inject(ViewModeService);
+  protected readonly localeService = inject(LocaleService);
 
+  readonly locale = this.localeService.locale;
+  readonly copy = this.localeService.copy;
+  readonly cvPath = this.localeService.cvPath;
   readonly mobileMenuOpen = signal(false);
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());
@@ -28,8 +38,16 @@ export class NavigationComponent {
   );
   readonly activeSectionLabel = computed(() => {
     const currentSections = this.sections();
-    return currentSections[this.activeSectionIndex()]?.label ?? currentSections[0]?.label ?? 'Home';
+    return (
+      currentSections[this.activeSectionIndex()]?.label ??
+      currentSections[0]?.label ??
+      this.copy().sections.hero
+    );
   });
+
+  setLocale(locale: Locale): void {
+    this.localeService.setLocale(locale);
+  }
 
   toggleViewMode(): void {
     this.viewModeService.toggleMode();

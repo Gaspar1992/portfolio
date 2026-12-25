@@ -1,4 +1,6 @@
-import { Pipe, type PipeTransform } from '@angular/core';
+import { inject, Pipe, type PipeTransform } from '@angular/core';
+import { type Locale, UI_COPY } from '../i18n/ui-copy';
+import { LocaleService } from '../services/locale.service';
 
 function parseValidYear(dateStr: string | null | undefined): number | null {
   if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
@@ -10,12 +12,22 @@ function parseValidYear(dateStr: string | null | undefined): number | null {
 
 @Pipe({
   name: 'dateRange',
+  pure: false,
 })
 export class DateRangePipe implements PipeTransform {
+  private readonly localeService = (() => {
+    try {
+      return inject(LocaleService, { optional: true });
+    } catch {
+      return null;
+    }
+  })();
+
   transform(
     startDate: string | null | undefined,
     endDate: string | null | undefined,
-    isCurrent = false
+    isCurrent = false,
+    localeOverride?: Locale
   ): string {
     const startYear = parseValidYear(startDate);
     if (startYear === null) {
@@ -23,7 +35,8 @@ export class DateRangePipe implements PipeTransform {
     }
 
     if (isCurrent || !endDate?.trim()) {
-      return `${startYear} — Present`;
+      const activeLocale = localeOverride ?? this.localeService?.locale() ?? 'en';
+      return `${startYear} — ${UI_COPY[activeLocale].dateRange.present}`;
     }
 
     const endYear = parseValidYear(endDate);

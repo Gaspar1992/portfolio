@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core';
+import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
   selector: 'app-hero',
@@ -21,14 +21,14 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
       class="hero-section"
       [class.hero-offscreen]="!isHeroVisible()"
       id="hero"
-      aria-label="Main presentation"
+      [attr.aria-label]="copy().hero.sectionAriaLabel"
       data-testid="hero-section"
     >
       <div class="container">
         <div class="hero-content text-center">
           <div class="film-badge mb-4" aria-hidden="true">
             <span class="film-year">MCMXXVI</span>
-            <span class="film-label">PRESENTS</span>
+            <span class="film-label">{{ copy().hero.presents }}</span>
           </div>
 
           <h1 class="hero-title" data-testid="hero-title">
@@ -72,12 +72,12 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
             <a
-              href="cv-gaspar-rodriguez.pdf"
+              [href]="cvPath()"
               download
               class="btn-deco btn-gold"
               data-testid="hero-cv-link"
             >
-              <span>Download CV<span class="sr-only"> (PDF)</span></span>
+              <span>{{ copy().hero.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
             </a>
             <button
               type="button"
@@ -85,7 +85,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
               class="btn-deco"
               data-testid="hero-projects-link"
             >
-              <span>Explore Projects</span>
+              <span>{{ copy().hero.exploreProjects }}</span>
             </button>
           </div>
         </div>
@@ -99,7 +99,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
           <span class="focus-bracket focus-bracket--br"></span>
           <div class="recording-symbol">▶</div>
         </div>
-        <span>SCROLL</span>
+        <span>{{ copy().hero.scroll }}</span>
       </div>
     </section>
   `,
@@ -325,6 +325,9 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
   ],
 })
 export class HeroComponent implements AfterViewInit {
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
+  readonly cvPath = this.localeService.cvPath;
   profile = inject(ProfileService).profile;
   readonly locationDisplay = computed(() => {
     const p = this.profile();

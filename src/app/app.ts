@@ -3,6 +3,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
+  LocaleService,
   ProfileService,
   UpperCasePipe,
   ViewModeService,
@@ -45,6 +46,8 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 export class App {
   protected profileService = inject(ProfileService);
   protected profile = this.profileService.profile;
+  protected readonly localeService = inject(LocaleService);
+  protected readonly copy = this.localeService.copy;
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly viewMode = this.viewModeService.mode;
   protected readonly isDesktopCinema = this.viewModeService.isDesktopCinema;
@@ -64,9 +67,10 @@ export class App {
   );
   protected readonly screenHint = computed(() => {
     const themeLabel = this.theme().toUpperCase();
+    const appCopy = this.copy().app;
     return this.singleKeyShortcutsEnabled()
-      ? `${themeLabel} • KEYS 1-${this.sections().length} • ?`
-      : `${themeLabel} • SHORTCUTS OFF`;
+      ? `${themeLabel} • ${appCopy.keysHintPrefix}${this.sections().length} • ?`
+      : `${themeLabel} • ${appCopy.shortcutsOff}`;
   });
   protected readonly totalReelsFormatted = computed(() =>
     this.formatReelNumber(this.sections().length)
@@ -83,8 +87,9 @@ export class App {
   constructor() {
     effect(() => {
       const data = this.profile();
+      const locale = this.localeService.locale();
       if (data) {
-        this.updatePageMetadata(data);
+        this.updatePageMetadata(data, locale);
       }
     });
   }
@@ -114,7 +119,7 @@ export class App {
     }
   }
 
-  private updatePageMetadata(profile: LinkedInProfile): void {
+  private updatePageMetadata(profile: LinkedInProfile, locale: 'en' | 'es'): void {
     const name = profile.fullName;
     const headline = profile.headline?.trim() || 'Developer';
     const title = `${name} | ${headline}`;
@@ -126,6 +131,10 @@ export class App {
     this.metaService.updateTag({ name: 'description', content: description });
     this.metaService.updateTag({ property: 'og:title', content: title });
     this.metaService.updateTag({ property: 'og:description', content: description });
+    this.metaService.updateTag({
+      property: 'og:locale',
+      content: locale === 'es' ? 'es_ES' : 'en_US',
+    });
     this.metaService.updateTag({ name: 'twitter:title', content: title });
     this.metaService.updateTag({ name: 'twitter:description', content: description });
   }

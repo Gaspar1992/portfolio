@@ -22,6 +22,9 @@ const syncedProfile = JSON.parse(
 const editorialProfile = JSON.parse(
   readFileSync(join(ROOT, 'src/assets/data/profile.editorial.json'), 'utf8')
 );
+const editorialEsProfile = JSON.parse(
+  readFileSync(join(ROOT, 'src/assets/data/profile.editorial.es.json'), 'utf8')
+);
 
 describe('generate-cv-pdf', () => {
   const originalCvContactEmail = process.env.CV_CONTACT_EMAIL;
@@ -236,6 +239,73 @@ describe('generate-cv-pdf', () => {
       writeFileSync(manifestPath, JSON.stringify(freshManifest), 'utf8');
 
       const freshCheck = verifyCvFreshness({ outputPath: pdfPath, manifestPath });
+      expect(freshCheck.ok).toBe(true);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('renders localized Spanish CV HTML with lang="es", Actualidad, Spanish headings, and Alcance/Impacto/Reto/Arquitectura labels', () => {
+    const mergedEs = {
+      ...mergeProfileData(syncedProfile, editorialEsProfile),
+      honors: [{ title: 'Premio Extraordinario', description: 'Reconocimiento académico.' }],
+    };
+    const htmlEs = buildCvHtml(mergedEs, 'es');
+
+    expect(htmlEs).toContain('<html lang="es">');
+    expect(htmlEs).toContain('<h2>Experiencia Profesional</h2>');
+    expect(htmlEs).toContain('<h2>Formación</h2>');
+    expect(htmlEs).toContain('<h2>Idiomas</h2>');
+    expect(htmlEs).toContain('<h2>Certificaciones</h2>');
+    expect(htmlEs).toContain('<h2>Reconocimientos y Premios</h2>');
+    expect(htmlEs).toContain('<h2>Proyectos Destacados</h2>');
+    expect(htmlEs).toContain('Actualidad');
+    expect(htmlEs).toContain('<strong>Alcance:</strong>');
+    expect(htmlEs).toContain('<strong>Impacto:</strong>');
+    expect(htmlEs).toContain('<dt>Reto</dt>');
+    expect(htmlEs).toContain('<dt>Arquitectura</dt>');
+    expect(htmlEs).toContain('<dt>Impacto</dt>');
+    expect(htmlEs).toContain('Arquitecto Front End');
+  });
+
+  it('verifies dual EN and ES CV freshness and detects ES drift', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'cv-dual-check-'));
+    try {
+      const pdfEnPath = join(tempDir, 'cv-en.pdf');
+      const pdfEsPath = join(tempDir, 'cv-es.pdf');
+      const manifestPath = join(tempDir, 'cv-manifest.json');
+      writeFileSync(pdfEnPath, '%PDF-1.4\n%%EOF\n', 'utf8');
+      writeFileSync(pdfEsPath, '%PDF-1.4\n%%EOF\n', 'utf8');
+
+      const mergedEn = mergeProfileData(syncedProfile, editorialProfile);
+      const mergedEs = mergeProfileData(syncedProfile, editorialEsProfile);
+      const htmlEn = buildCvHtml(mergedEn, 'en');
+      const htmlEs = buildCvHtml(mergedEs, 'es');
+
+      const staleEsManifest = {
+        ...buildCvManifest(mergedEn, htmlEn, htmlEs),
+        contentHashEs: 'stale-es-hash',
+      };
+      writeFileSync(manifestPath, JSON.stringify(staleEsManifest), 'utf8');
+
+      const staleCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(staleCheck.ok).toBe(false);
+      expect(
+        staleCheck.errors.some((err) => err.includes('CV PDF (ES) content hash mismatch'))
+      ).toBe(true);
+
+      const freshManifest = buildCvManifest(mergedEn, htmlEn, htmlEs);
+      writeFileSync(manifestPath, JSON.stringify(freshManifest), 'utf8');
+
+      const freshCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
       expect(freshCheck.ok).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

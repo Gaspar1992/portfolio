@@ -5,9 +5,9 @@
   [attr.data-effects-paused]="effectsPaused()"
 >
   <!-- Skip link for accessibility -->
-  <a href="#main-content" class="skip-link" (click)="skipToMainContent($event)"
-    >Skip to main content</a
-  >
+  <a href="#main-content" class="skip-link" (click)="skipToMainContent($event)">{{
+    copy().app.skipToMain
+  }}</a>
 
   <!-- Film effects -->
   @if (isDesktopCinema()) {
@@ -72,7 +72,7 @@
     id="main-content"
     tabindex="-1"
     class="cinema-stage-wrapper"
-    aria-label="Portfolio of Gaspar Rodriguez Valero"
+    [attr.aria-label]="copy().app.mainAriaLabel"
   >
     <div class="cinema-screen-frame">
       @if (isDesktopCinema()) {
@@ -85,18 +85,18 @@
       </div>
       <div class="cinema-screen-header">
         <span class="screen-indicator" role="status" aria-live="polite" aria-atomic="true">
-          REEL {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
+          {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
           {{ currentSectionLabel() | uppercase }}
         </span>
 
-        <nav class="screen-chapters" aria-label="Film reel chapters">
+        <nav class="screen-chapters" [attr.aria-label]="copy().app.chaptersAriaLabel">
           @for (section of sections(); track section.id; let i = $index) {
           <button
             type="button"
             class="screen-chapter-btn"
             [class.active]="currentSectionIndex() === i"
             [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
-            [attr.aria-label]="'Go to Reel ' + formatReelNumber(i + 1) + ': ' + section.label"
+            [attr.aria-label]="copy().app.goToReelPrefix + formatReelNumber(i + 1) + ': ' + section.label"
             [attr.title]="formatReelNumber(i + 1) + ' • ' + section.label"
             (click)="navigateToSection(i)"
           >
@@ -115,7 +115,7 @@
         class="cinema-screen-viewport"
         tabindex="0"
         role="region"
-        aria-label="Portfolio presentation screen"
+        [attr.aria-label]="copy().app.presentationScreenAriaLabel"
         [attr.data-overflow-top]="viewportOverflowTop() ? 'true' : null"
         [attr.data-overflow-bottom]="viewportOverflowBottom() ? 'true' : null"
       >
@@ -133,24 +133,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="about"
-          aria-label="About"
+          [attr.aria-label]="copy().sections.about"
           data-testid="about-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="about"
-          aria-label="About"
+          [attr.aria-label]="copy().sections.about"
           data-testid="about-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>About section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.about }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -165,24 +162,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="experience"
-          aria-label="Experience"
+          [attr.aria-label]="copy().sections.experience"
           data-testid="experience-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="experience"
-          aria-label="Experience"
+          [attr.aria-label]="copy().sections.experience"
           data-testid="experience-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Experience section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.experience }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -197,24 +191,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="projects"
-          aria-label="Projects"
+          [attr.aria-label]="copy().sections.projects"
           data-testid="projects-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="projects"
-          aria-label="Projects"
+          [attr.aria-label]="copy().sections.projects"
           data-testid="projects-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Projects section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.projects }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -229,24 +220,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="skills"
-          aria-label="Skills"
+          [attr.aria-label]="copy().sections.skills"
           data-testid="skills-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="skills"
-          aria-label="Skills"
+          [attr.aria-label]="copy().sections.skills"
           data-testid="skills-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Skills section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.skills }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -261,24 +249,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="education"
-          aria-label="Education"
+          [attr.aria-label]="copy().sections.education"
           data-testid="education-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="education"
-          aria-label="Education"
+          [attr.aria-label]="copy().sections.education"
           data-testid="education-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Education section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.education }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -293,24 +278,21 @@
         <section
           class="cinema-slide section-placeholder"
           id="certifications"
-          aria-label="Certifications"
+          [attr.aria-label]="copy().sections.certifications"
           data-testid="certifications-section"
         ></section>
         } @error {
         <section
           class="cinema-slide section-error"
           id="certifications"
-          aria-label="Certifications"
+          [attr.aria-label]="copy().sections.certifications"
           data-testid="certifications-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Certifications section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.certifications }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -326,7 +308,7 @@
           <section
             class="section-placeholder-anchor"
             id="contact"
-            aria-label="Contact"
+            [attr.aria-label]="copy().sections.contact"
             data-testid="contact-section"
           ></section>
         </div>
@@ -334,17 +316,14 @@
         <section
           class="cinema-slide section-error"
           id="contact"
-          aria-label="Contact"
+          [attr.aria-label]="copy().sections.contact"
           data-testid="contact-section"
         >
           <div class="section-error-card" role="alert">
-            <h2>Contact section unavailable</h2>
-            <p>
-              This section could not be loaded. Check your connection and reload the page to try
-              again.
-            </p>
+            <h2>{{ copy().sections.contact }}{{ copy().app.sectionUnavailableSuffix }}</h2>
+            <p>{{ copy().app.sectionLoadError }}</p>
             <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-              Reload page
+              {{ copy().app.reloadPage }}
             </button>
           </div>
         </section>
@@ -355,21 +334,24 @@
         <section
           class="cinema-slide cinema-the-end-slide"
           id="the-end"
-          aria-label="End of film presentation"
+          [attr.aria-label]="copy().app.endSlideAriaLabel"
         >
           <div class="the-end-frame">
-            <span class="the-end-badge" aria-hidden="true">MCMXXVI • REEL FINALE</span>
-            <h2 class="the-end-title">THE END</h2>
+            <span class="the-end-badge" aria-hidden="true">{{ copy().app.endBadge }}</span>
+            <h2 class="the-end-title">{{ copy().app.endTitle }}</h2>
             <div class="divider-deco mb-4" aria-hidden="true">
               <div class="divider-icon">
                 <span>✦</span>
               </div>
             </div>
             <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
-            <p class="the-end-credits">Designed in the style of the Golden Age of Cinema</p>
+            <p class="the-end-credits">{{ copy().app.endCredits }}</p>
             <button class="btn-rewind" type="button" (click)="rewindToStart()">
               <span aria-hidden="true">↺</span>
-              <span>Rewind Reel<span class="sr-only"> to beginning of film</span></span>
+              <span
+                >{{ copy().app.rewindReel
+                }}<span class="sr-only">{{ copy().app.rewindReelSr }}</span></span
+              >
             </button>
           </div>
         </section>

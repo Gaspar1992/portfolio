@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import rawProfileData from '../../../assets/data/profile.synced.json';
 import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
+import { LOCALE_STORAGE_KEY, LocaleService } from './locale.service';
 import { type LinkedInProfile, ProfileService } from './profile.service';
 
 describe('ProfileService', () => {
@@ -289,5 +290,29 @@ describe('ProfileService', () => {
     expect(() => parseLinkedInProfile(traversalPreviewNoir)).toThrow(
       /projects\.0\.preview\.srcNoir/
     );
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+  });
+
+  it('should lazy-load Spanish editorial overrides when LocaleService switches to es and format dates in es-ES', async () => {
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('es');
+    TestBed.flushEffects();
+
+    const spanishProfile = await service.loadProfile();
+    expect(spanishProfile.headline).toContain('Arquitecto Front End');
+    expect(spanishProfile.email).toBeNull();
+    expect(spanishProfile.contactInfo.email).toBeNull();
+    expect(spanishProfile.location.country).toBe('España');
+
+    service.profile.set(mockProfile);
+    const syncedAtEs = service.getLastSyncedAt();
+    expect(syncedAtEs).toContain('2024');
+    expect(syncedAtEs?.toLowerCase()).toContain('enero');
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
   });
 });

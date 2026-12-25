@@ -1,4 +1,6 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import { LocaleService } from '../services/locale.service';
 import { DateRangePipe } from './date-range.pipe';
 
 describe('DateRangePipe', () => {
@@ -6,6 +8,24 @@ describe('DateRangePipe', () => {
 
   it('formats current role with Present', () => {
     expect(pipe.transform('2022-03-01', null, true)).toBe('2022 — Present');
+  });
+
+  it('formats current role with Actualidad when Spanish locale is specified', () => {
+    expect(pipe.transform('2022-03-01', null, true, 'es')).toBe('2022 — Actualidad');
+    expect(pipe.transform('2021-01-15', null, false, 'es')).toBe('2021 — Actualidad');
+  });
+
+  it('reacts to LocaleService when instantiated inside Angular DI', () => {
+    TestBed.configureTestingModule({});
+    const localeService = TestBed.inject(LocaleService);
+    const diPipe = TestBed.runInInjectionContext(() => new DateRangePipe());
+
+    localeService.setLocale('en');
+    expect(diPipe.transform('2022-03-01', null, true)).toBe('2022 — Present');
+
+    localeService.setLocale('es');
+    expect(diPipe.transform('2022-03-01', null, true)).toBe('2022 — Actualidad');
+    localeService.setLocale('en');
   });
 
   it('formats missing endDate as Present even when isCurrent is false', () => {

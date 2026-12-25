@@ -255,12 +255,15 @@ describe('CertificationsComponent', () => {
 
     const archive = fixture.nativeElement.querySelector(
       '[data-testid="certifications-archive"]'
-    ) as HTMLDetailsElement;
+    ) as HTMLElement;
+    const archiveToggle = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-archive-toggle"]'
+    ) as HTMLButtonElement;
     expect(archive).toBeTruthy();
-    expect(archive.querySelector('summary')?.textContent).toContain('1 Additional Credentials');
+    expect(archiveToggle).toBeTruthy();
+    expect(archiveToggle.textContent).toContain('1 Additional Credentials');
 
-    archive.open = true;
-    archive.dispatchEvent(new Event('toggle'));
+    archiveToggle.click();
     fixture.detectChanges();
 
     const archivedNames = Array.from(

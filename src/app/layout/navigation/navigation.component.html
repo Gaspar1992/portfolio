@@ -1,7 +1,7 @@
 <nav
   class="main-nav"
   [class.mobile-open]="mobileMenuOpen()"
-  aria-label="Main navigation"
+  [attr.aria-label]="copy().nav.mainNavAriaLabel"
   [appOverlayFocus]="mobileMenuOpen"
   [overlayTrigger]="mobileMenuToggle"
   [overlayRestoreFocusOnClose]="false"
@@ -15,7 +15,7 @@
     (click)="toggleMobileMenu()"
     [attr.aria-expanded]="mobileMenuOpen()"
     aria-controls="nav-list"
-    aria-label="Toggle navigation menu"
+    [attr.aria-label]="copy().nav.toggleMenuAriaLabel"
   >
     <span class="hamburger-line"></span>
     <span class="hamburger-line"></span>
@@ -32,9 +32,10 @@
     data-testid="mobile-reel-indicator"
   >
     <span class="mobile-reel-text">
-      REEL {{ currentReelNumber() }} / {{ totalReelsFormatted() }} • {{ activeSectionLabel() }}
+      {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
+      {{ activeSectionLabel() }}
     </span>
-    <span class="sr-only"> — Toggle chapter navigation</span>
+    <span class="sr-only">{{ copy().nav.toggleChapterNavSr }}</span>
   </button>
 
   <ul id="nav-list" class="nav-list">
@@ -45,7 +46,9 @@
         [class.active]="activeSection() === 'hero'"
         [attr.aria-current]="activeSection() === 'hero' ? 'location' : null"
         (click)="navigateToSection('hero', $event)"
-        >Home</a
+        >{{
+          copy().sections.hero
+        }}</a
       >
     </li>
     <li>
@@ -55,7 +58,9 @@
         [class.active]="activeSection() === 'about'"
         [attr.aria-current]="activeSection() === 'about' ? 'location' : null"
         (click)="navigateToSection('about', $event)"
-        >About</a
+        >{{
+          copy().sections.about
+        }}</a
       >
     </li>
     <li>
@@ -65,7 +70,9 @@
         [class.active]="activeSection() === 'experience'"
         [attr.aria-current]="activeSection() === 'experience' ? 'location' : null"
         (click)="navigateToSection('experience', $event)"
-        >Experience</a
+        >{{
+          copy().sections.experience
+        }}</a
       >
     </li>
     <li>
@@ -75,7 +82,9 @@
         [class.active]="activeSection() === 'projects'"
         [attr.aria-current]="activeSection() === 'projects' ? 'location' : null"
         (click)="navigateToSection('projects', $event)"
-        >Projects</a
+        >{{
+          copy().sections.projects
+        }}</a
       >
     </li>
     <li>
@@ -85,7 +94,9 @@
         [class.active]="activeSection() === 'skills'"
         [attr.aria-current]="activeSection() === 'skills' ? 'location' : null"
         (click)="navigateToSection('skills', $event)"
-        >Skills</a
+        >{{
+          copy().sections.skills
+        }}</a
       >
     </li>
     <li>
@@ -95,7 +106,9 @@
         [class.active]="activeSection() === 'education'"
         [attr.aria-current]="activeSection() === 'education' ? 'location' : null"
         (click)="navigateToSection('education', $event)"
-        >Education</a
+        >{{
+          copy().sections.education
+        }}</a
       >
     </li>
     <li>
@@ -105,7 +118,9 @@
         [class.active]="activeSection() === 'certifications'"
         [attr.aria-current]="activeSection() === 'certifications' ? 'location' : null"
         (click)="navigateToSection('certifications', $event)"
-        >Certifications</a
+        >{{
+          copy().sections.certifications
+        }}</a
       >
     </li>
     <li>
@@ -115,33 +130,106 @@
         [class.active]="activeSection() === 'contact'"
         [attr.aria-current]="activeSection() === 'contact' ? 'location' : null"
         (click)="navigateToSection('contact', $event)"
-        >Contact</a
+        >{{
+          copy().sections.contact
+        }}</a
       >
+    </li>
+    <li class="nav-drawer-locale-item">
+      <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
+      <div
+        class="lang-switcher lang-switcher--drawer"
+        role="group"
+        [attr.aria-label]="copy().nav.languageSwitcherAriaLabel"
+        data-testid="drawer-lang-switcher"
+      >
+        <button
+          type="button"
+          class="lang-btn"
+          [class.is-active]="locale() === 'en'"
+          [attr.aria-pressed]="locale() === 'en'"
+          [attr.title]="copy().nav.switchToEnglishAriaLabel"
+          (click)="setLocale('en')"
+          data-testid="drawer-lang-switch-en"
+        >
+          EN<span class="sr-only"> — English</span>
+        </button>
+        <span class="lang-sep" aria-hidden="true">|</span>
+        <button
+          type="button"
+          class="lang-btn"
+          [class.is-active]="locale() === 'es'"
+          [attr.aria-pressed]="locale() === 'es'"
+          [attr.title]="copy().nav.switchToSpanishAriaLabel"
+          (click)="setLocale('es')"
+          data-testid="drawer-lang-switch-es"
+        >
+          ES<span class="sr-only"> — Español</span>
+        </button>
+      </div>
     </li>
     <li class="nav-drawer-cv-item">
       <a
         href="cv-gaspar-rodriguez.pdf"
+        [attr.href]="cvPath()"
         download
         class="nav-link nav-drawer-cv-link"
         data-testid="nav-drawer-cv-link"
         (click)="closeMobileMenu()"
-        >Download CV<span class="sr-only"> (PDF)</span></a
+        >{{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></a
       >
     </li>
   </ul>
 
-  <!-- Cinema / Classic View Mode Switcher -->
+  <!-- Language, CV & View Mode Controls -->
   <div class="nav-view-mode">
-    <a href="cv-gaspar-rodriguez.pdf" download class="nav-cv-link" data-testid="nav-cv-link">
-      Download CV<span class="sr-only"> (PDF)</span>
+    <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
+    <div
+      class="lang-switcher nav-lang-switcher"
+      role="group"
+      [attr.aria-label]="copy().nav.languageSwitcherAriaLabel"
+      data-testid="lang-switcher"
+    >
+      <button
+        type="button"
+        class="lang-btn"
+        [class.is-active]="locale() === 'en'"
+        [attr.aria-pressed]="locale() === 'en'"
+        [attr.title]="copy().nav.switchToEnglishAriaLabel"
+        (click)="setLocale('en')"
+        data-testid="lang-switch-en"
+      >
+        EN<span class="sr-only"> — English</span>
+      </button>
+      <span class="lang-sep" aria-hidden="true">|</span>
+      <button
+        type="button"
+        class="lang-btn"
+        [class.is-active]="locale() === 'es'"
+        [attr.aria-pressed]="locale() === 'es'"
+        [attr.title]="copy().nav.switchToSpanishAriaLabel"
+        (click)="setLocale('es')"
+        data-testid="lang-switch-es"
+      >
+        ES<span class="sr-only"> — Español</span>
+      </button>
+    </div>
+    <a
+      href="cv-gaspar-rodriguez.pdf"
+      [attr.href]="cvPath()"
+      download
+      class="nav-cv-link"
+      data-testid="nav-cv-link"
+    >
+      {{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span>
     </a>
     <button
       class="effects-toggle"
       type="button"
       (click)="toggleEffects()"
       [attr.aria-pressed]="effectsPaused()"
-      aria-label="Pause ambient effects"
-      title="Pause ambient effects"
+      [attr.aria-label]="copy().nav.pauseEffects"
+      [attr.title]="copy().nav.pauseEffects"
     >
       <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
     </button>
@@ -150,23 +238,25 @@
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
+      [attr.title]="isNoir() ? copy().nav.switchToSepia : copy().nav.switchToNoir"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">Noir<span class="sr-only"> theme</span></span>
+      <span class="view-mode-label"
+        >{{ copy().nav.noirLabel }}<span class="sr-only">{{ copy().nav.noirThemeSr }}</span></span
+      >
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
       [attr.aria-pressed]="isCinemaMode()"
-      [attr.title]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
+      [attr.title]="isCinemaMode() ? copy().nav.switchToClassic : copy().nav.switchToCinema"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>
-      <span class="view-mode-label">Cinema Mode</span>
+      <span class="view-mode-label">{{ copy().nav.cinemaModeLabel }}</span>
     </button>
   </div>
 </nav>

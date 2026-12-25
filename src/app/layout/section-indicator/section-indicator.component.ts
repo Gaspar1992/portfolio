@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { KeyboardNavigationService } from '@core';
+import { KeyboardNavigationService, LocaleService } from '@core';
 
 @Component({
   selector: 'app-section-indicator',
@@ -8,6 +8,7 @@ import { KeyboardNavigationService } from '@core';
 })
 export class SectionIndicatorComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  readonly copy = inject(LocaleService).copy;
 
   currentIndex = this.keyboardNav.currentSectionIndex;
   totalSections = computed(() => this.keyboardNav.getTotalSections());

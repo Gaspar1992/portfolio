@@ -1,5 +1,5 @@
-import { Component, input, output } from '@angular/core';
-import { DateRangePipe, type ProfileExperience, type ProfileProject } from '@core';
+import { Component, inject, input, output } from '@angular/core';
+import { DateRangePipe, LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 
 export interface SkillEvidence {
   experiences: ProfileExperience[];
@@ -19,11 +19,11 @@ export interface SkillEvidence {
       data-testid="skill-evidence-panel">
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
-          <h4 id="skill-evidence-title" class="evidence-panel-title">Evidence for {{ skillName() }}</h4>
+          <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ skillName() }}</h4>
           <button
             type="button"
             class="evidence-close-btn"
-            aria-label="Close evidence panel"
+            [attr.aria-label]="copy().skillEvidence.closeAriaLabel"
             (click)="panelClose.emit()"
             data-testid="evidence-close-btn">
             <span aria-hidden="true">×</span>
@@ -32,7 +32,7 @@ export interface SkillEvidence {
 
         @if (evidence().experiences.length > 0) {
           <div class="evidence-subsection" data-testid="evidence-experience-group">
-            <p class="evidence-subsection-label">EXPERIENCE ({{ evidence().experiences.length }})</p>
+            <p class="evidence-subsection-label">{{ copy().skillEvidence.experienceHeading }} ({{ evidence().experiences.length }})</p>
             <ul class="evidence-list" role="list">
               @for (exp of evidence().experiences; track exp.id) {
                 <li class="evidence-list-item">
@@ -56,7 +56,7 @@ export interface SkillEvidence {
                 class="evidence-jump-btn"
                 (click)="viewAllExperiences.emit()"
                 data-testid="evidence-view-experience">
-                View in Experience →
+                {{ copy().skillEvidence.viewInExperience }}
               </button>
             </div>
           </div>
@@ -64,7 +64,7 @@ export interface SkillEvidence {
 
         @if (evidence().projects.length > 0) {
           <div class="evidence-subsection" data-testid="evidence-projects-group">
-            <p class="evidence-subsection-label">PROJECTS ({{ evidence().projects.length }})</p>
+            <p class="evidence-subsection-label">{{ copy().skillEvidence.projectsHeading }} ({{ evidence().projects.length }})</p>
             <ul class="evidence-list" role="list">
               @for (project of evidence().projects; track project.id) {
                 <li class="evidence-list-item">
@@ -88,7 +88,7 @@ export interface SkillEvidence {
                 class="evidence-jump-btn"
                 (click)="viewAllProjects.emit()"
                 data-testid="evidence-view-projects">
-                View in Projects →
+                {{ copy().skillEvidence.viewInProjects }}
               </button>
             </div>
           </div>
@@ -96,7 +96,7 @@ export interface SkillEvidence {
 
         @if (evidence().experiences.length === 0 && evidence().projects.length === 0) {
           <p class="evidence-empty" data-testid="evidence-empty">
-            No linked roles or projects recorded for {{ skillName() }} yet.
+            {{ copy().skillEvidence.emptyPrefix }}{{ skillName() }}{{ copy().skillEvidence.emptySuffix }}
           </p>
         }
       </div>
@@ -298,6 +298,9 @@ export interface SkillEvidence {
   ],
 })
 export class SkillEvidencePanelComponent {
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
+
   readonly skillName = input.required<string>();
   readonly evidence = input.required<SkillEvidence>();
 
@@ -329,6 +332,6 @@ export class SkillEvidencePanelComponent {
         // Ignore malformed URLs
       }
     }
-    return project.associatedWith ?? 'Featured Production';
+    return project.associatedWith ?? this.copy().skillEvidence.featuredProductionFallback;
   }
 }

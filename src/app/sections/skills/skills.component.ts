@@ -2,6 +2,7 @@ import { Component, computed, DOCUMENT, inject, signal } from '@angular/core';
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
+  LocaleService,
   markHeadliners,
   normalizeSkillName,
   type ProfileExperience,
@@ -159,10 +160,10 @@ function scoreSkill(
       data-testid="skills-section">
       <div class="container">
         <div class="section-heading-row">
-          <h2 class="text-center" id="skills-title">Technical Repertoire</h2>
+          <h2 class="text-center" id="skills-title">{{ copy().skills.title }}</h2>
           <app-section-copy-link
             sectionId="skills"
-            sectionLabel="Technical Repertoire" />
+            [sectionLabel]="copy().skills.title" />
         </div>
 
         <div class="divider-deco mb-6" aria-hidden="true">
@@ -176,12 +177,12 @@ function scoreSkill(
           <div class="skills-group skills-group-headliners">
             <h3 class="skills-subtitle skills-subtitle-headliners">
               <span class="subtitle-line" aria-hidden="true"></span>
-              <span class="subtitle-text">LEADING ROLES</span>
+              <span class="subtitle-text">{{ copy().skills.leadingRoles }}</span>
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
             <ul
               class="skills-grid skills-headliners"
-              aria-label="Leading skills — most consistent and current"
+              [attr.aria-label]="copy().skills.leadingAriaLabel"
               data-testid="headliner-skills-list">
               @for (skill of headlinerSkills(); track skill.name) {
                 <li
@@ -197,7 +198,7 @@ function scoreSkill(
                     (click)="toggleSkill(skill.name, 'headliners')"
                     data-testid="skill-btn-headliner">
                     <span class="skill-name">{{ skill.name }}</span>
-                    <span class="skill-meta">{{ skill.totalYears }}+ yrs · {{ skill.count }} {{ skill.count === 1 ? 'role' : 'roles' }}</span>
+                    <span class="skill-meta">{{ skill.totalYears }}+ {{ copy().skills.yrsLabel }} · {{ skill.count }} {{ skill.count === 1 ? copy().skills.roleSingular : copy().skills.rolePlural }}</span>
                   </button>
                 </li>
               }
@@ -223,10 +224,10 @@ function scoreSkill(
           <div class="skills-group skills-group-expert">
             <h3 class="skills-subtitle">
               <span class="subtitle-line" aria-hidden="true"></span>
-              <span class="subtitle-text">STARRING</span>
+              <span class="subtitle-text">{{ copy().skills.starring }}</span>
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
-            <ul class="skills-grid" aria-label="Core expertise skills" data-testid="skills-list">
+            <ul class="skills-grid" [attr.aria-label]="copy().skills.starringAriaLabel" data-testid="skills-list">
               @for (skill of expertSkills(); track skill.name) {
                 <li class="skill-item" data-testid="skill-item-expert">
                   <button
@@ -240,7 +241,7 @@ function scoreSkill(
                     data-testid="skill-btn-expert">
                     <span class="skill-name">{{ skill.name }}</span>
                     @if (skill.totalYears > 0) {
-                      <span class="skill-years">{{ skill.totalYears }}y</span>
+                      <span class="skill-years">{{ skill.totalYears }}{{ copy().skills.yearShort }}</span>
                     }
                   </button>
                 </li>
@@ -267,10 +268,10 @@ function scoreSkill(
           <div class="skills-group skills-group-additional">
             <h3 class="skills-subtitle">
               <span class="subtitle-line" aria-hidden="true"></span>
-              <span class="subtitle-text">ALSO FEATURING</span>
+              <span class="subtitle-text">{{ copy().skills.alsoFeaturing }}</span>
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
-            <ul class="skills-grid skills-additional" aria-label="Additional skills" data-testid="additional-skills-list">
+            <ul class="skills-grid skills-additional" [attr.aria-label]="copy().skills.additionalAriaLabel" data-testid="additional-skills-list">
               @for (skill of additionalSkills(); track skill.name) {
                 <li class="skill-item" data-testid="skill-item">
                   <button
@@ -530,8 +531,10 @@ function scoreSkill(
 export class SkillsComponent {
   private readonly document = inject(DOCUMENT);
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly localeService = inject(LocaleService);
 
   profile = inject(ProfileService).profile;
+  readonly copy = this.localeService.copy;
 
   private readonly currentYear = new Date().getFullYear();
 
