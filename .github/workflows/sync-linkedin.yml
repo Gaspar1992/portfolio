@@ -39,7 +39,7 @@ jobs:
         run: |
           if [ -z "$APIFY_TOKEN" ]; then
             echo "::error::APIFY_TOKEN secret is not configured. LinkedIn sync cannot run."
-            node scripts/sync-linkedin-apify.mjs --report-missing-credentials
+            node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
             exit 1
           fi
           echo "has_token=true" >> "$GITHUB_OUTPUT"
@@ -198,6 +198,10 @@ jobs:
           git checkout -B chore/sync-linkedin-profile
           git add src/assets/data/profile.synced.json public/cv-gaspar-rodriguez.pdf
           git commit -m "chore(profile): sync LinkedIn profile and regenerate CV PDF"
+          if git ls-remote --exit-code --heads origin chore/sync-linkedin-profile >/dev/null 2>&1; then
+            git remote set-branches --add origin chore/sync-linkedin-profile
+            git fetch --no-tags --depth=1 origin chore/sync-linkedin-profile
+          fi
           git push --force-with-lease origin chore/sync-linkedin-profile
 
           CHANGED_FIELDS=$(node -e "const fs = require('node:fs'); const p = process.env.SYNC_REPORT_PATH; const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {}; console.log((r.changedFields || []).join(', ') || 'profile metadata');")

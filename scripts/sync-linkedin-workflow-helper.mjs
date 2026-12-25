@@ -8,7 +8,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -23,7 +23,7 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.json');
+const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 
 function parseMaxAgeDays(rawValue) {
   if (!rawValue) return DEFAULT_MAX_PROFILE_AGE_DAYS;
@@ -31,19 +31,16 @@ function parseMaxAgeDays(rawValue) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_PROFILE_AGE_DAYS;
 }
 
-function loadOrBuildReport() {
-  const reportPath = process.env.SYNC_REPORT_PATH?.trim();
-  const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
-  const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
+function writeReport(reportPath, report) {
+  if (!reportPath) return;
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+}
 
-  if (reportPath && existsSync(reportPath)) {
-    return JSON.parse(readFileSync(reportPath, 'utf8'));
-  }
-
-  const profile = JSON.parse(readFileSync(profilePath, 'utf8'));
+function buildErrorReport({ status, profile, maxAgeDays, errors }) {
   return {
     ok: false,
-    status: 'workflow-failed',
+    status,
     hasChanges: false,
     changedFields: [],
     matchedHandle: null,
@@ -56,11 +53,29 @@ function loadOrBuildReport() {
     },
     freshness: evaluateProfileFreshness(profile, { maxAgeDays }),
     verifiedAt: null,
-    errors: ['Sync step did not produce a report before workflow termination.'],
+    errors,
     pullRequestOpened: false,
     pullRequestNumber: null,
     alertAction: null,
   };
+}
+
+function loadOrBuildReport() {
+  const reportPath = process.env.SYNC_REPORT_PATH?.trim();
+  const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
+  const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
+
+  if (reportPath && existsSync(reportPath)) {
+    return JSON.parse(readFileSync(reportPath, 'utf8'));
+  }
+
+  const profile = JSON.parse(readFileSync(profilePath, 'utf8'));
+  return buildErrorReport({
+    status: 'workflow-failed',
+    profile,
+    maxAgeDays,
+    errors: ['Sync step did not produce a report before workflow termination.'],
+  });
 }
 
 function runGh(args) {
@@ -133,7 +148,26 @@ function manageAlertIssue(report, { shouldAlert, runUrl }) {
 }
 
 function main() {
-  const reportPath = process.env.SYNC_REPORT_PATH?.trim();
+  const args = new Set(process.argv.slice(2));
+  const reportPath = process.env.SYNC_REPORT_PATH?.trim() || null;
+
+  if (args.has('--report-missing-credentials')) {
+    const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
+    const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
+    const profile = JSON.parse(readFileSync(profilePath, 'utf8'));
+    const report = buildErrorReport({
+      status: 'missing-credentials',
+      profile,
+      maxAgeDays,
+      errors: [
+        'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.',
+      ],
+    });
+    writeReport(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
   const report = loadOrBuildReport();
 
   const verifyOutcome = process.env.VERIFY_OUTCOME?.trim() || '';
@@ -176,9 +210,7 @@ function main() {
     console.error('Failed to manage sync alert issue:', message);
   }
 
-  if (reportPath) {
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  }
+  writeReport(reportPath, report);
 
   const summary = formatSyncSummary(report);
   console.log(summary);
