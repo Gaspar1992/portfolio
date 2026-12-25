@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Genera el CV en PDF a partir de profile.synced.json + profile.editorial.json.
- * Usa Playwright (Chromium headless) para renderizar HTML y exportar A4.
+ * Usa Playwright (Chromium headless) para renderizar HTML y exportar A4 en 2 páginas.
  * Output: public/cv-gaspar-rodriguez.pdf
  *
  * Uso:
@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import {
   getAchievements,
@@ -26,8 +27,14 @@ const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 const SYNCED_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.synced.json');
 const EDITORIAL_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.editorial.json');
+const INDEX_HTML_PATH = join(ROOT, 'src/index.html');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
 const MANIFEST_PATH = join(ROOT, 'public/cv-manifest.json');
+const FALLBACK_PORTFOLIO_URL = 'https://gaspar1992.github.io/portfolio/';
+const MAX_CV_PAGES = 2;
+const RECENT_ROLES_COUNT = 3;
+const FALLBACK_CERTS_LIMIT = 4;
+const MIN_SUBSTANTIVE_PAGE_TEXT_OPS = 30;
 
 // ========================================================================
 // 1. Helpers
@@ -39,12 +46,42 @@ export const resolveCvEmail = (profile) =>
   profile?.email?.trim() ||
   null;
 
+const isSafeHttpUrl = (value) => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return /^https?:\/\/\S+$/i.test(trimmed);
+};
+
+export const readCanonicalPortfolioUrl = (indexHtmlPath = INDEX_HTML_PATH) => {
+  try {
+    if (existsSync(indexHtmlPath)) {
+      const html = readFileSync(indexHtmlPath, 'utf-8');
+      const match = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i);
+      if (match && isSafeHttpUrl(match[1])) {
+        return match[1].trim();
+      }
+    }
+  } catch {
+    // Fall back to default canonical URL
+  }
+  return FALLBACK_PORTFOLIO_URL;
+};
+
+export const resolvePortfolioUrl = (profile, indexHtmlPath = INDEX_HTML_PATH) => {
+  const website = profile?.contactInfo?.website?.trim();
+  if (isSafeHttpUrl(website)) {
+    return website;
+  }
+  return readCanonicalPortfolioUrl(indexHtmlPath);
+};
+
 const formatDisplayUrl = (url = '') =>
   String(url)
     .trim()
     .replace(/^https?:\/\//i, '')
     .replace(/^www\./i, '')
     .replace(/\/+$/, '');
+
 const fmtDate = (iso, isCurrent) => {
   if (isCurrent) return 'Present';
   if (!iso) return '';
@@ -60,24 +97,32 @@ const escapeHtml = (s = '') =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 
-// ========================================================================
-// 2. Construir HTML con estética Art-Decó
-// ========================================================================
-export function buildCvHtml(profile) {
-  const experienceHtml = (profile.experience || [])
-    .map((exp) => {
-      const summary = exp.summary?.trim() || getFirstParagraph(exp.description);
-      const achievements = Array.isArray(exp.highlights)
-        ? exp.highlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
-        : getAchievements(exp.description);
-      const scope = exp.scope?.trim() || '';
-      const impact = exp.impact?.trim() || '';
-      const prioritizedSkills = sortSkillsByPriority(exp.skills || []).slice(0, 8);
-      return `
-      <article class="exp">
+const formatEducationHeading = (ed) => {
+  const degree = ed?.degree?.trim() || '';
+  const fieldOfStudy = ed?.fieldOfStudy?.trim() || '';
+  if (degree && fieldOfStudy) {
+    return `${degree} — ${fieldOfStudy}`;
+  }
+  return degree || fieldOfStudy || '';
+};
+
+const renderExperienceArticle = (exp, { compact = false } = {}) => {
+  const summary = exp.summary?.trim() || getFirstParagraph(exp.description);
+  const achievements = Array.isArray(exp.highlights)
+    ? exp.highlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
+    : getAchievements(exp.description);
+  const scope = exp.scope?.trim() || '';
+  const impact = exp.impact?.trim() || '';
+  const maxSkills = compact ? 6 : 7;
+  const prioritizedSkills = sortSkillsByPriority(exp.skills || []).slice(0, maxSkills);
+
+  return `
+      <article class="exp${compact ? ' exp--compact' : ''}">
         <header class="exp-header">
-          <h3>${escapeHtml(exp.title)}</h3>
-          <span class="exp-company">${escapeHtml(exp.company)}</span>
+          <div class="exp-title-group">
+            <h3>${escapeHtml(exp.title)}</h3>
+            <span class="exp-company">${escapeHtml(exp.company)}</span>
+          </div>
           <time>${fmtDate(exp.startDate)} — ${fmtDate(exp.endDate, exp.isCurrent)}</time>
         </header>
         ${summary ? `<p class="exp-desc">${escapeHtml(summary)}</p>` : ''}
@@ -89,51 +134,137 @@ export function buildCvHtml(profile) {
             : ''
         }
         ${
-          scope || impact
+          !compact && (scope || impact)
             ? `<div class="exp-notes">
                 ${scope ? `<p class="exp-note"><strong>Scope:</strong> ${escapeHtml(scope)}</p>` : ''}
                 ${impact ? `<p class="exp-note"><strong>Impact:</strong> ${escapeHtml(impact)}</p>` : ''}
               </div>`
+            : compact && impact
+              ? `<div class="exp-notes exp-notes--compact">
+                  <p class="exp-note"><strong>Impact:</strong> ${escapeHtml(impact)}</p>
+                </div>`
+              : ''
+        }
+        ${
+          prioritizedSkills.length
+            ? `<div class="exp-skills">${prioritizedSkills
+                .map((s) => `<span>${escapeHtml(s)}</span>`)
+                .join('')}</div>`
             : ''
         }
-        <div class="exp-skills">${prioritizedSkills
-          .map((s) => `<span>${escapeHtml(s)}</span>`)
-          .join('')}</div>
       </article>`;
-    })
+};
+
+// ========================================================================
+// 2. Construir HTML con estética Art-Decó ejecutiva en 2 páginas A4
+// ========================================================================
+export function buildCvHtml(profile) {
+  const experiences = profile.experience || [];
+  const recentExperience = experiences.slice(0, RECENT_ROLES_COUNT);
+  const earlierExperience = experiences.slice(RECENT_ROLES_COUNT);
+
+  const recentExperienceHtml = recentExperience
+    .map((exp) => renderExperienceArticle(exp, { compact: false }))
     .join('');
 
+  const earlierExperienceHtml = earlierExperience
+    .map((exp) => renderExperienceArticle(exp, { compact: true }))
+    .join('');
+
+  const featuredSkills = Array.isArray(profile.featuredSkills)
+    ? profile.featuredSkills
+        .filter((skill) => typeof skill === 'string' && skill.trim().length > 0)
+        .map((skill) => skill.trim())
+    : [];
+
+  const featuredSkillsHtml = featuredSkills.length
+    ? `<section class="featured-skills" aria-label="Core Stack">
+        <span class="featured-skills-label">Core Stack</span>
+        <ul class="featured-skills-list">
+          ${featuredSkills.map((skill) => `<li>${escapeHtml(skill)}</li>`).join('')}
+        </ul>
+      </section>`
+    : '';
+
   const educationHtml = (profile.education || [])
-    .map(
-      (ed) => `
+    .map((ed) => {
+      const heading = formatEducationHeading(ed);
+      const activities = ed?.activities?.trim() || '';
+      return `
       <article class="edu">
-        <h3>${escapeHtml(ed.degree || ed.fieldOfStudy || '')}</h3>
-        <span class="edu-school">${escapeHtml(ed.school || '')}</span>
-        <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
-      </article>`
-    )
+        <div class="edu-header">
+          <div>
+            <h3>${escapeHtml(heading)}</h3>
+            <span class="edu-school">${escapeHtml(ed.school || '')}</span>
+          </div>
+          <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
+        </div>
+        ${activities ? `<p class="edu-activities">${escapeHtml(activities)}</p>` : ''}
+      </article>`;
+    })
     .join('');
 
   const allCerts = profile.certifications || [];
   const hasFeaturedCerts = allCerts.some((c) => c?.featured === true);
   const selectedCerts = hasFeaturedCerts
     ? allCerts.filter((c) => c?.featured === true)
-    : allCerts.slice(0, 8);
+    : allCerts.slice(0, FALLBACK_CERTS_LIMIT);
 
   const certsHtml = selectedCerts
-    .map(
-      (c) => `
+    .map((c) => {
+      const certTitle = isSafeHttpUrl(c.credentialUrl)
+        ? `<a href="${escapeHtml(c.credentialUrl.trim())}">${escapeHtml(c.name)}</a>`
+        : escapeHtml(c.name);
+      return `
       <li>
-        <strong>${escapeHtml(c.name)}</strong>
+        <strong>${certTitle}</strong>
         <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate)}</span>
-      </li>`
-    )
+      </li>`;
+    })
     .join('');
 
   const cvEmail = resolveCvEmail(profile);
-  const githubDisplay = profile.contactInfo?.github
-    ? formatDisplayUrl(profile.contactInfo.github)
-    : '';
+  const linkedInUrl = isSafeHttpUrl(profile.linkedInUrl) ? profile.linkedInUrl.trim() : null;
+  const linkedInDisplay = profile.vanityName?.trim()
+    ? `linkedin.com/in/${profile.vanityName.trim()}`
+    : linkedInUrl
+      ? formatDisplayUrl(linkedInUrl)
+      : '';
+  const githubUrl = isSafeHttpUrl(profile.contactInfo?.github)
+    ? profile.contactInfo.github.trim()
+    : null;
+  const githubDisplay = githubUrl ? formatDisplayUrl(githubUrl) : '';
+  const portfolioUrl = resolvePortfolioUrl(profile);
+  const portfolioDisplay = formatDisplayUrl(portfolioUrl);
+
+  const contactItems = [];
+  if (cvEmail) {
+    contactItems.push(
+      `<a class="contact-link" href="mailto:${escapeHtml(cvEmail)}">${escapeHtml(cvEmail)}</a>`
+    );
+  }
+  if (profile.location?.city) {
+    const locationText = profile.location.country
+      ? `${profile.location.city}, ${profile.location.country}`
+      : profile.location.city;
+    contactItems.push(`<span class="contact-item">${escapeHtml(locationText)}</span>`);
+  }
+  if (linkedInUrl) {
+    contactItems.push(
+      `<a class="contact-link" href="${escapeHtml(linkedInUrl)}">${escapeHtml(linkedInDisplay)}</a>`
+    );
+  }
+  if (githubUrl) {
+    contactItems.push(
+      `<a class="contact-link" href="${escapeHtml(githubUrl)}">${escapeHtml(githubDisplay)}</a>`
+    );
+  }
+  if (portfolioUrl) {
+    contactItems.push(
+      `<a class="contact-link" href="${escapeHtml(portfolioUrl)}">${escapeHtml(portfolioDisplay)}</a>`
+    );
+  }
+
   const languagesHtml = (profile.languages || [])
     .filter((l) => l?.language?.trim())
     .map(
@@ -184,15 +315,60 @@ export function buildCvHtml(profile) {
           </dl>`
         : '';
 
+      const projectUrl = isSafeHttpUrl(p.url) ? p.url.trim() : null;
+      const projectTitleHtml = projectUrl
+        ? `<a class="project-link" href="${escapeHtml(projectUrl)}">${escapeHtml(p.name)}</a>`
+        : escapeHtml(p.name);
+      const projectUrlBadge = projectUrl
+        ? `<a class="project-url" href="${escapeHtml(projectUrl)}">${escapeHtml(formatDisplayUrl(projectUrl))}</a>`
+        : '';
+
       return `
         <li class="project-item">
-          <strong>${escapeHtml(p.name)}</strong>
+          <div class="project-head">
+            <strong>${projectTitleHtml}</strong>
+            ${projectUrlBadge}
+          </div>
           ${p.description ? `<p class="project-desc">${escapeHtml(p.description)}</p>` : ''}
           ${narrativeHtml}
           ${p.technologies?.length ? `<span class="project-tech">${escapeHtml(p.technologies.slice(0, 5).join(' · '))}</span>` : ''}
         </li>`;
     })
     .join('');
+
+  const hasPageTwoContent = Boolean(
+    earlierExperienceHtml || educationHtml || certsHtml || languagesHtml || honorsHtml
+  );
+
+  const careerStartYear = new Date(
+    experiences[experiences.length - 1]?.startDate || Date.now()
+  ).getFullYear();
+
+  const footerHtml = '<footer class="footer">★ END OF REEL ★ FIN ★</footer>';
+
+  const pageTwoHtml = hasPageTwoContent
+    ? `
+    <section class="cv-page cv-page--two" aria-label="Curriculum Vitae — Page 2">
+      <div class="page-folio">
+        <span>${escapeHtml((profile.fullName || '').toUpperCase())}</span>
+        <span>CURRICULUM VITAE · REEL II / II</span>
+      </div>
+
+      <div class="page-two-content">
+        ${earlierExperienceHtml ? `<h2>Earlier Career</h2>${earlierExperienceHtml}` : ''}
+
+        ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
+
+        ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
+
+        ${languagesHtml ? `<h2>Languages</h2><ul class="languages">${languagesHtml}</ul>` : ''}
+
+        ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
+      </div>
+
+      ${footerHtml}
+    </section>`
+    : '';
 
   return /* html */ `
 <!doctype html>
@@ -207,87 +383,131 @@ export function buildCvHtml(profile) {
       :root {
         --cream: #f5e6d3;
         --cream-light: #fff8f0;
+        --cream-card: #fcf2e6;
         --gold: #9a7b2d;
         --gold-light: #c9a962;
         --bronze: #6b5a3e;
         --black: #0d0d0d;
         --black-soft: #2a2a2a;
       }
+      @page {
+        size: A4;
+        margin: 0;
+      }
       * { box-sizing: border-box; margin: 0; padding: 0; }
       html, body {
         background: var(--cream-light);
         color: var(--black);
         font-family: 'Libre Baskerville', Georgia, serif;
-        font-size: 10.5pt;
-        line-height: 1.55;
+        font-size: 8.2pt;
+        line-height: 1.38;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
-      body { padding: 20mm 18mm; }
       h1, h2, h3, .display { font-family: 'Cinzel', serif; }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      /* Strict A4 page framing */
+      .cv-page {
+        width: 210mm;
+        min-height: 297mm;
+        padding: 8.5mm 12mm 8mm;
+        background: var(--cream-light);
+        display: flex;
+        flex-direction: column;
+      }
+      .cv-page--one.has-next-page {
+        height: 297mm;
+        break-after: page;
+        page-break-after: always;
+      }
+      .cv-page--two {
+        height: 297mm;
+        padding: 10mm 13mm 9mm;
+      }
+      .page-two-content {
+        flex: 1 1 auto;
+      }
+
+      /* Page 2 subtle running folio */
+      .page-folio {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: 'Cinzel', serif;
+        font-size: 7.2pt;
+        letter-spacing: 0.18em;
+        color: var(--bronze);
+        border-bottom: 1.5px double var(--gold);
+        padding-bottom: 4pt;
+        margin-bottom: 6pt;
+      }
 
       /* Header "film title" */
       .header {
         text-align: center;
         border-top: 3px double var(--gold);
         border-bottom: 3px double var(--gold);
-        padding: 14pt 0;
-        margin-bottom: 18pt;
+        padding: 6pt 0 5.5pt;
+        margin-bottom: 5.5pt;
       }
       .header .year {
         font-family: 'Cinzel', serif;
-        font-size: 9pt;
-        letter-spacing: 0.3em;
+        font-size: 7.2pt;
+        letter-spacing: 0.26em;
         color: var(--gold);
         border: 1px solid var(--gold);
         display: inline-block;
-        padding: 2pt 10pt;
-        margin-bottom: 6pt;
+        padding: 1pt 8pt;
+        margin-bottom: 3.5pt;
       }
       .header h1 {
-        font-size: 28pt;
-        letter-spacing: 0.15em;
+        font-size: 19.5pt;
+        letter-spacing: 0.14em;
         font-weight: 900;
         color: var(--black);
+        line-height: 1.1;
       }
       .header .accent { color: var(--gold); }
       .header .headline {
         font-family: 'Playfair Display', serif;
         font-style: italic;
-        font-size: 12pt;
+        font-size: 10pt;
         color: var(--black-soft);
-        margin-top: 6pt;
+        margin-top: 2pt;
       }
       .header .value-proposition {
-        font-size: 9.5pt;
+        font-size: 7.8pt;
         color: var(--black-soft);
-        max-width: 155mm;
-        margin: 5pt auto 0;
+        max-width: 170mm;
+        margin: 2pt auto 0;
       }
       .header .contact {
         font-family: 'Cinzel', serif;
-        font-size: 8.5pt;
-        letter-spacing: 0.12em;
+        font-size: 7.1pt;
+        letter-spacing: 0.08em;
         color: var(--bronze);
-        margin-top: 8pt;
+        margin-top: 4.5pt;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 2pt 0;
       }
-      .header .contact span + span::before { content: ' · '; color: var(--gold); }
-
-      /* Section titles */
-      h2 {
-        font-size: 13pt;
-        letter-spacing: 0.2em;
+      .header .contact > * + *::before {
+        content: ' · ';
         color: var(--gold);
-        text-align: center;
-        margin: 18pt 0 10pt;
-        position: relative;
-      }
-      h2::before, h2::after {
-        content: '';
+        margin: 0 3.5pt;
+        text-decoration: none;
         display: inline-block;
-        width: 40pt;
-        height: 1px;
-        background: var(--gold);
-        vertical-align: middle;
-        margin: 0 8pt;
+      }
+      .header .contact a.contact-link {
+        color: var(--bronze);
+        border-bottom: 0.5pt solid var(--gold-light);
+        padding-bottom: 0.5pt;
       }
 
       /* Summary */
@@ -295,163 +515,384 @@ export function buildCvHtml(profile) {
         font-style: italic;
         text-align: center;
         color: var(--black-soft);
-        max-width: 160mm;
-        margin: 0 auto 6pt;
+        font-size: 7.6pt;
+        line-height: 1.34;
+        max-width: 184mm;
+        margin: 0 auto 5pt;
+      }
+
+      /* Core Stack (featuredSkills) */
+      .featured-skills {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 3.5pt 5.5pt;
+        padding: 4pt 8pt;
+        margin-bottom: 5pt;
+        background: var(--cream-card);
+        border-top: 1px solid var(--gold-light);
+        border-bottom: 1px solid var(--gold-light);
+      }
+      .featured-skills-label {
+        font-family: 'Cinzel', serif;
+        font-size: 7pt;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin-right: 2pt;
+      }
+      .featured-skills-list {
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 3pt 4pt;
+      }
+      .featured-skills-list li {
+        font-family: 'Cinzel', serif;
+        font-size: 6.9pt;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--black);
+        border: 0.8pt solid var(--gold);
+        background: var(--cream-light);
+        padding: 1pt 5pt;
+      }
+
+      /* Section titles */
+      h2 {
+        font-size: 9.8pt;
+        letter-spacing: 0.2em;
+        color: var(--gold);
+        text-align: center;
+        margin: 5.5pt 0 4.5pt;
+        position: relative;
+      }
+      h2::before, h2::after {
+        content: '';
+        display: inline-block;
+        width: 34pt;
+        height: 1px;
+        background: var(--gold);
+        vertical-align: middle;
+        margin: 0 7pt;
+      }
+
+      /* Selected Productions (3-column executive playbill grid) */
+      .projects {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5.5pt;
+        margin-bottom: 4.5pt;
+      }
+      .project-item {
+        background: var(--cream-card);
+        border: 0.75pt solid var(--gold-light);
+        border-top: 2pt solid var(--gold);
+        padding: 4.5pt 5.5pt;
+        display: flex;
+        flex-direction: column;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .project-head {
+        margin-bottom: 2pt;
+      }
+      .project-item strong {
+        display: block;
+        font-family: 'Cinzel', serif;
+        font-size: 8.1pt;
+        letter-spacing: 0.05em;
+        color: var(--black);
+        line-height: 1.18;
+      }
+      .project-link {
+        color: var(--black);
+        border-bottom: 0.6pt solid var(--gold);
+      }
+      .project-url {
+        display: block;
+        font-family: 'Cinzel', serif;
+        font-size: 6pt;
+        letter-spacing: 0.04em;
+        color: var(--gold);
+        margin-top: 1pt;
+        word-break: break-all;
+      }
+      .project-desc {
+        font-size: 6.7pt;
+        line-height: 1.24;
+        color: var(--black-soft);
+        margin-bottom: 2.5pt;
+      }
+      .project-narrative {
+        margin: 0 0 3pt;
+        border-left: 1.2pt solid var(--gold-light);
+        padding-left: 4pt;
+        flex: 1 1 auto;
+      }
+      .project-narrative-item {
+        margin-bottom: 1.6pt;
+        font-size: 6.45pt;
+        line-height: 1.22;
+      }
+      .project-narrative-item:last-child { margin-bottom: 0; }
+      .project-narrative-item dt {
+        display: inline;
+        font-family: 'Cinzel', serif;
+        font-size: 6.2pt;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: var(--gold);
+      }
+      .project-narrative-item dt::after { content: ': '; }
+      .project-narrative-item dd { display: inline; color: var(--black-soft); }
+      .project-tech {
+        display: block;
+        margin-top: auto;
+        padding-top: 2pt;
+        border-top: 0.5pt dashed var(--gold-light);
+        color: var(--bronze);
+        font-family: 'Cinzel', serif;
+        font-size: 6pt;
+        letter-spacing: 0.05em;
       }
 
       /* Experience */
-      .exp { margin-bottom: 14pt; page-break-inside: avoid; }
+      .exp {
+        margin-bottom: 5.5pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .exp:last-of-type {
+        margin-bottom: 0;
+      }
+      .exp--compact {
+        margin-bottom: 7pt;
+      }
       .exp-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8pt;
         border-bottom: 1px dashed var(--gold);
-        padding-bottom: 4pt;
-        margin-bottom: 5pt;
+        padding-bottom: 1.5pt;
+        margin-bottom: 2.5pt;
+      }
+      .exp-title-group {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0 6pt;
       }
       .exp-header h3 {
-        font-size: 12pt;
+        font-size: 9pt;
         font-weight: 600;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
       }
       .exp-company {
-        display: inline-block;
         font-family: 'Cinzel', serif;
-        font-size: 9pt;
-        letter-spacing: 0.12em;
+        font-size: 7.6pt;
+        letter-spacing: 0.1em;
         color: var(--gold);
       }
-      .exp-header time {
-        float: right;
-        font-family: 'Cinzel', serif;
-        font-size: 8.5pt;
+      .exp-company::before {
+        content: '· ';
         color: var(--bronze);
       }
-      .exp-desc { margin-bottom: 4pt; }
-      .exp-achievements { padding-left: 14pt; margin-bottom: 4pt; }
-      .exp-achievements li { margin-bottom: 2pt; font-size: 9.8pt; }
+      .exp-header time {
+        font-family: 'Cinzel', serif;
+        font-size: 7.3pt;
+        color: var(--bronze);
+        white-space: nowrap;
+      }
+      .exp-desc {
+        font-size: 7.45pt;
+        line-height: 1.3;
+        margin-bottom: 2pt;
+      }
+      .exp-achievements {
+        padding-left: 11pt;
+        margin-bottom: 2pt;
+      }
+      .exp-achievements li {
+        margin-bottom: 1pt;
+        font-size: 7.25pt;
+        line-height: 1.28;
+      }
       .exp-achievements li::marker { color: var(--gold); content: '▸ '; }
       .exp-notes {
-        border-left: 2px solid var(--gold);
-        padding-left: 7pt;
-        margin: 3pt 0 5pt;
+        border-left: 1.5pt solid var(--gold);
+        padding-left: 5.5pt;
+        margin: 1.5pt 0 2.5pt;
       }
       .exp-note {
-        font-size: 9.2pt;
-        line-height: 1.4;
+        font-size: 7.05pt;
+        line-height: 1.26;
         color: var(--black-soft);
-        margin-bottom: 1.5pt;
+        margin-bottom: 0.8pt;
       }
+      .exp-note:last-child { margin-bottom: 0; }
       .exp-note strong {
         font-family: 'Cinzel', serif;
-        font-size: 8pt;
-        letter-spacing: 0.08em;
+        font-size: 6.5pt;
+        letter-spacing: 0.07em;
         text-transform: uppercase;
         color: var(--gold);
       }
-      .exp-skills { margin-top: 3pt; }
+      .exp-skills { margin-top: 1.5pt; }
       .exp-skills span {
         display: inline-block;
         font-family: 'Cinzel', serif;
-        font-size: 7.5pt;
-        letter-spacing: 0.08em;
-        border: 1px solid var(--bronze);
+        font-size: 6.3pt;
+        letter-spacing: 0.06em;
+        border: 0.6pt solid var(--bronze);
         color: var(--black-soft);
-        padding: 1pt 5pt;
-        margin: 1pt 2pt 1pt 0;
+        padding: 0.6pt 3.8pt;
+        margin: 1pt 2pt 0 0;
       }
 
       /* Education */
-      .edu { margin-bottom: 8pt; }
-      .edu h3 { font-size: 11pt; }
-      .edu-school { color: var(--gold); font-family: 'Cinzel', serif; font-size: 9pt; letter-spacing: 0.1em; }
-      .edu time { float: right; font-family: 'Cinzel', serif; font-size: 8.5pt; color: var(--bronze); }
+      .edu {
+        margin-bottom: 7pt;
+        padding: 5pt 7pt;
+        background: var(--cream-card);
+        border-left: 2pt solid var(--gold);
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .edu-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8pt;
+      }
+      .edu h3 {
+        font-size: 8.8pt;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--black);
+      }
+      .edu-school {
+        display: block;
+        color: var(--gold);
+        font-family: 'Cinzel', serif;
+        font-size: 7.6pt;
+        letter-spacing: 0.09em;
+        margin-top: 1pt;
+      }
+      .edu time {
+        font-family: 'Cinzel', serif;
+        font-size: 7.4pt;
+        color: var(--bronze);
+        white-space: nowrap;
+      }
+      .edu-activities {
+        font-size: 7.3pt;
+        color: var(--black-soft);
+        margin-top: 2.5pt;
+      }
 
-      /* Certifications */
-      .certs { list-style: none; }
-      .certs li { margin-bottom: 4pt; font-size: 9.5pt; }
-      .certs strong { display: block; }
-      .certs span { color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8.5pt; letter-spacing: 0.1em; }
-
-      /* Honors */
-      .honors { list-style: none; }
-      .honors li { margin-bottom: 4pt; font-size: 9.5pt; }
-      .honors strong { display: block; }
-      .honors p { color: var(--bronze); font-size: 9pt; margin-top: 1pt; }
+      /* Certifications (2-column curated grid) */
+      .certs {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5pt 10pt;
+        margin-bottom: 4pt;
+      }
+      .certs li {
+        font-size: 7.8pt;
+        padding: 4pt 6pt;
+        border: 0.6pt solid var(--gold-light);
+        background: var(--cream-card);
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .certs strong {
+        display: block;
+        font-size: 7.8pt;
+        line-height: 1.3;
+      }
+      .certs strong a {
+        border-bottom: 0.5pt solid var(--gold-light);
+      }
+      .certs span {
+        display: block;
+        color: var(--bronze);
+        font-family: 'Cinzel', serif;
+        font-size: 6.9pt;
+        letter-spacing: 0.08em;
+        margin-top: 1.5pt;
+      }
 
       /* Languages */
       .languages {
         list-style: none;
         display: flex;
         flex-wrap: wrap;
-        gap: 6pt 16pt;
+        justify-content: center;
+        gap: 4pt 11pt;
+        padding: 5pt 6pt;
+        background: var(--cream-card);
+        border-top: 0.75pt solid var(--gold-light);
+        border-bottom: 0.75pt solid var(--gold-light);
       }
-      .languages li { font-size: 9.5pt; }
-      .languages strong { margin-right: 4pt; }
-      .languages span { color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8.2pt; letter-spacing: 0.08em; }
-
-      /* Selected Productions */
-      .projects { list-style: none; }
-      .project-item { margin-bottom: 8pt; page-break-inside: avoid; }
-      .project-item strong { display: block; font-family: 'Cinzel', serif; font-size: 10.5pt; letter-spacing: 0.06em; }
-      .project-desc { font-size: 9.5pt; margin-top: 2pt; color: var(--black-soft); }
-      .project-narrative { margin: 4pt 0 3pt 6pt; border-left: 1.5pt solid var(--gold-light); padding-left: 8pt; }
-      .project-narrative-item { margin-bottom: 2.5pt; font-size: 9pt; }
-      .project-narrative-item dt {
-        display: inline;
+      .languages li { font-size: 7.6pt; white-space: nowrap; }
+      .languages strong { margin-right: 3pt; }
+      .languages span {
+        color: var(--bronze);
         font-family: 'Cinzel', serif;
-        font-size: 8pt;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        color: var(--gold);
+        font-size: 6.4pt;
+        letter-spacing: 0.04em;
       }
-      .project-narrative-item dt::after { content: ': '; }
-      .project-narrative-item dd { display: inline; color: var(--black-soft); }
-      .project-tech { display: block; margin-top: 2pt; color: var(--bronze); font-family: 'Cinzel', serif; font-size: 8pt; letter-spacing: 0.1em; }
 
-      /* Footer */
+      /* Honors */
+      .honors { list-style: none; }
+      .honors li { margin-bottom: 4pt; font-size: 8pt; }
+      .honors strong { display: block; }
+      .honors p { color: var(--bronze); font-size: 7.5pt; margin-top: 1pt; }
+
+      /* Footer anchored at the bottom of the final page */
       .footer {
-        margin-top: 14pt;
-        padding-top: 10pt;
+        margin-top: auto;
+        padding-top: 7pt;
         border-top: 3px double var(--gold);
         text-align: center;
         font-family: 'Cinzel', serif;
-        font-size: 8pt;
-        letter-spacing: 0.3em;
+        font-size: 7.5pt;
+        letter-spacing: 0.28em;
         color: var(--gold);
       }
     </style>
   </head>
   <body>
-    <header class="header">
-      <div class="year">MCMXCII · Career start: ${new Date(profile.experience?.[profile.experience.length - 1]?.startDate || Date.now()).getFullYear()}</div>
-      <h1>
-        <span>${escapeHtml(profile.firstName?.toUpperCase() || '')}</span>
-        <span class="accent">${escapeHtml(profile.lastName?.toUpperCase() || '')}</span>
-      </h1>
-      <div class="headline">${escapeHtml(profile.headline || '')}</div>
-      ${profile.valueProposition?.trim() ? `<p class="value-proposition">${escapeHtml(profile.valueProposition.trim())}</p>` : ''}
-      <div class="contact">
-        ${cvEmail ? `<span>${escapeHtml(cvEmail)}</span>` : ''}
-        ${profile.location?.city ? `<span>${escapeHtml(profile.location.city)}, ${escapeHtml(profile.location.country || '')}</span>` : ''}
-        ${profile.linkedInUrl ? `<span>linkedin.com/in/${escapeHtml(profile.vanityName || '')}</span>` : ''}
-        ${githubDisplay ? `<span>${escapeHtml(githubDisplay)}</span>` : ''}
-      </div>
-    </header>
+    <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="Curriculum Vitae — Page 1">
+      <header class="header">
+        <div class="year">MCMXXVI · Career start: ${careerStartYear}</div>
+        <h1>
+          <span>${escapeHtml(profile.firstName?.toUpperCase() || '')}</span>
+          <span class="accent">${escapeHtml(profile.lastName?.toUpperCase() || '')}</span>
+        </h1>
+        <div class="headline">${escapeHtml(profile.headline || '')}</div>
+        ${profile.valueProposition?.trim() ? `<p class="value-proposition">${escapeHtml(profile.valueProposition.trim())}</p>` : ''}
+        <div class="contact">${contactItems.join('')}</div>
+      </header>
 
-    ${profile.summary ? `<p class="summary">&ldquo; ${escapeHtml(profile.summary)} &rdquo;</p>` : ''}
+      ${profile.summary ? `<p class="summary">&ldquo; ${escapeHtml(profile.summary)} &rdquo;</p>` : ''}
 
-    <h2>Professional Credits</h2>
-    ${experienceHtml}
+      ${featuredSkillsHtml}
 
-    ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
+      ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="projects">${featuredProjectsHtml}</ul>` : ''}
 
-    ${languagesHtml ? `<h2>Languages</h2><ul class="languages">${languagesHtml}</ul>` : ''}
+      ${recentExperienceHtml ? `<h2>Professional Credits</h2>${recentExperienceHtml}` : ''}
 
-    ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
-
-    ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
-
-    ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="projects">${featuredProjectsHtml}</ul>` : ''}
-
-    <footer class="footer">★ END OF REEL ★ FIN ★</footer>
+      ${hasPageTwoContent ? '' : footerHtml}
+    </section>
+    ${pageTwoHtml}
   </body>
 </html>`;
 }
@@ -472,28 +913,185 @@ export function buildCvManifest(profile, html) {
   };
 }
 
+// ========================================================================
+// 3. Inspección ligera de PDF sin dependencias externas
+// ========================================================================
+const extractStreamBody = (objectBody) => {
+  const match = objectBody.match(/stream\r?\n([\s\S]*?)\r?\n?endstream/);
+  if (!match) return '';
+  const rawStream = match[1];
+  if (/\/FlateDecode\b/.test(objectBody)) {
+    try {
+      return inflateSync(Buffer.from(rawStream, 'latin1')).toString('latin1');
+    } catch {
+      return rawStream;
+    }
+  }
+  return rawStream;
+};
+
+const unescapePdfString = (value = '') =>
+  value.replaceAll('\\(', '(').replaceAll('\\)', ')').replaceAll('\\\\', '\\');
+
+export function inspectCvPdf(pdfBuffer) {
+  const buf = Buffer.isBuffer(pdfBuffer) ? pdfBuffer : Buffer.from(pdfBuffer);
+  const isValidHeader = buf.length >= 5 && buf.subarray(0, 5).equals(Buffer.from('%PDF-'));
+  const raw = buf.toString('latin1');
+
+  const objects = new Map();
+  const objRegex = /(\d+)\s+0\s+obj\b([\s\S]*?)endobj/g;
+  for (const match of raw.matchAll(objRegex)) {
+    objects.set(Number(match[1]), match[2]);
+  }
+
+  const pages = [];
+  for (const [id, body] of objects) {
+    if (!/\/Type\s*\/Page\b(?!s)/.test(body)) continue;
+
+    const contentIds = [];
+    const singleRef = body.match(/\/Contents\s+(\d+)\s+0\s+R/);
+    const arrayRef = body.match(/\/Contents\s*\[([^\]]+)\]/);
+    if (singleRef) {
+      contentIds.push(Number(singleRef[1]));
+    } else if (arrayRef) {
+      for (const refMatch of arrayRef[1].matchAll(/(\d+)\s+0\s+R/g)) {
+        contentIds.push(Number(refMatch[1]));
+      }
+    }
+
+    let inflatedBytes = 0;
+    let textOpCount = 0;
+    for (const cid of contentIds) {
+      const contentObj = objects.get(cid);
+      if (!contentObj) continue;
+      const decoded = extractStreamBody(contentObj);
+      inflatedBytes += decoded.length;
+      textOpCount += (decoded.match(/\bTJ\b|\bTj\b/g) || []).length;
+    }
+
+    pages.push({ pageObj: id, inflatedBytes, textOpCount });
+  }
+
+  // Fallback page count for minimal/non-standard PDFs without numbered obj wrappers
+  const regexPageCount = (raw.match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+  const pageCount = pages.length > 0 ? pages.length : regexPageCount;
+
+  const linkAnnotationCount = (raw.match(/\/Subtype\s*\/Link\b/g) || []).length;
+  const links = [];
+  const uriRegex = /\/URI\s*\(((?:\\.|[^\\)])+)\)/g;
+  for (const match of raw.matchAll(uriRegex)) {
+    links.push(unescapePdfString(match[1]));
+  }
+
+  const lastPage = pages.length > 0 ? pages[pages.length - 1] : null;
+  const hasOrphanFinalPage =
+    pageCount > 1 && lastPage !== null && lastPage.textOpCount < MIN_SUBSTANTIVE_PAGE_TEXT_OPS;
+
+  return {
+    isValidHeader,
+    pageCount,
+    pages,
+    linkAnnotationCount,
+    links,
+    hasOrphanFinalPage,
+  };
+}
+
+export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
+  const expected = new Set();
+  const cvEmail = resolveCvEmail(profile);
+  if (cvEmail) {
+    expected.add(`mailto:${cvEmail}`);
+  }
+  if (isSafeHttpUrl(profile?.linkedInUrl)) {
+    expected.add(profile.linkedInUrl.trim());
+  }
+  if (isSafeHttpUrl(profile?.contactInfo?.github)) {
+    expected.add(profile.contactInfo.github.trim());
+  }
+  const portfolioUrl = resolvePortfolioUrl(profile, indexHtmlPath);
+  if (portfolioUrl) {
+    expected.add(portfolioUrl);
+  }
+  for (const project of profile?.projects || []) {
+    if (project?.featured !== false && isSafeHttpUrl(project?.url)) {
+      expected.add(project.url.trim());
+    }
+  }
+  return [...expected];
+}
+
 export function verifyCvFreshness({
   syncedProfilePath = SYNCED_PROFILE_PATH,
   editorialProfilePath = EDITORIAL_PROFILE_PATH,
   outputPath = OUTPUT_PATH,
   manifestPath = MANIFEST_PATH,
+  indexHtmlPath = INDEX_HTML_PATH,
+  maxPages = MAX_CV_PAGES,
 } = {}) {
   const errors = [];
-
-  if (!existsSync(outputPath)) {
-    errors.push(`Missing generated CV PDF at ${outputPath}`);
-  } else {
-    const pdfBuffer = readFileSync(outputPath);
-    if (pdfBuffer.length === 0 || !pdfBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-      errors.push(`Invalid or empty PDF file at ${outputPath}`);
-    }
-  }
 
   const syncedProfile = JSON.parse(readFileSync(syncedProfilePath, 'utf-8'));
   const editorialProfile = JSON.parse(readFileSync(editorialProfilePath, 'utf-8'));
   const profile = mergeProfileData(syncedProfile, editorialProfile);
   const expectedHtml = buildCvHtml(profile);
   const expectedManifest = buildCvManifest(profile, expectedHtml);
+
+  // HTML content checks: education fieldOfStudy & featuredSkills
+  for (const ed of profile.education || []) {
+    const fieldOfStudy = ed?.fieldOfStudy?.trim();
+    if (fieldOfStudy && !expectedHtml.includes(escapeHtml(fieldOfStudy))) {
+      errors.push(`Generated CV HTML is missing education fieldOfStudy: "${fieldOfStudy}"`);
+    }
+  }
+
+  for (const skill of profile.featuredSkills || []) {
+    const trimmed = typeof skill === 'string' ? skill.trim() : '';
+    if (trimmed && !expectedHtml.includes(escapeHtml(trimmed))) {
+      errors.push(`Generated CV HTML is missing featuredSkill: "${trimmed}"`);
+    }
+  }
+
+  let pdfInspection = null;
+  if (!existsSync(outputPath)) {
+    errors.push(`Missing generated CV PDF at ${outputPath}`);
+  } else {
+    const pdfBuffer = readFileSync(outputPath);
+    pdfInspection = inspectCvPdf(pdfBuffer);
+
+    if (!pdfInspection.isValidHeader) {
+      errors.push(`Invalid or empty PDF file at ${outputPath}`);
+    } else {
+      if (pdfInspection.pageCount === 0) {
+        errors.push(`CV PDF contains 0 pages at ${outputPath}`);
+      } else if (pdfInspection.pageCount > maxPages) {
+        errors.push(
+          `CV PDF exceeds maximum page budget of ${maxPages} pages (got ${pdfInspection.pageCount})`
+        );
+      }
+
+      if (pdfInspection.hasOrphanFinalPage) {
+        const last = pdfInspection.pages[pdfInspection.pages.length - 1];
+        errors.push(
+          `CV PDF has an orphan or nearly empty final page (page ${pdfInspection.pageCount}: ${last.textOpCount} text ops)`
+        );
+      }
+
+      const expectedUrls = getExpectedCvUrls(profile, indexHtmlPath);
+      if (expectedUrls.length > 0 && pdfInspection.linkAnnotationCount === 0) {
+        errors.push('CV PDF contains 0 clickable /Subtype /Link annotations');
+      }
+      for (const expectedUrl of expectedUrls) {
+        const normalizedExpected = expectedUrl.replace(/\/+$/, '');
+        const found = pdfInspection.links.some(
+          (link) => link === expectedUrl || link.replace(/\/+$/, '') === normalizedExpected
+        );
+        if (!found) {
+          errors.push(`CV PDF is missing clickable link annotation for ${expectedUrl}`);
+        }
+      }
+    }
+  }
 
   if (!existsSync(manifestPath)) {
     errors.push(`Missing CV freshness manifest at ${manifestPath}`);
@@ -514,11 +1112,12 @@ export function verifyCvFreshness({
     ok: errors.length === 0,
     errors,
     expectedManifest,
+    pdfInspection,
   };
 }
 
 // ========================================================================
-// 3. Renderizar con Chromium headless y exportar PDF (solo ejecución CLI)
+// 4. Renderizar con Chromium headless y exportar PDF (solo ejecución CLI)
 // ========================================================================
 async function generateCvPdf() {
   const syncedProfile = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf-8'));
@@ -552,6 +1151,17 @@ async function generateCvPdf() {
   const DEBUG_PATH = join(ROOT, 'scripts/.cv-debug.html');
   writeFileSync(DEBUG_PATH, html, 'utf-8');
   console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
+
+  const inspection = inspectCvPdf(readFileSync(OUTPUT_PATH));
+  console.log(
+    `[cv-pdf] Verified PDF: ${inspection.pageCount} page(s), ${inspection.linkAnnotationCount} clickable link(s).`
+  );
+  if (inspection.pageCount > MAX_CV_PAGES || inspection.hasOrphanFinalPage) {
+    console.error(
+      `[cv-pdf] Layout budget violation: ${inspection.pageCount} page(s), orphanFinalPage=${inspection.hasOrphanFinalPage}`
+    );
+    process.exit(1);
+  }
   console.log('[cv-pdf] Done.');
 }
 
@@ -561,7 +1171,7 @@ if (isMainModule) {
   if (process.argv.includes('--check')) {
     const result = verifyCvFreshness();
     if (!result.ok) {
-      console.error('[cv-pdf] CV PDF is out of sync with profile data:');
+      console.error('[cv-pdf] CV PDF is out of sync or failed structural verification:');
       for (const err of result.errors) {
         console.error(`  - ${err}`);
       }
@@ -569,7 +1179,7 @@ if (isMainModule) {
       process.exit(1);
     }
     console.log(
-      '[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf is in sync with profile data.'
+      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) is in sync with profile data.`
     );
   } else {
     await generateCvPdf();
