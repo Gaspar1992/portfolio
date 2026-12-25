@@ -138,7 +138,7 @@ describe('ProfileService', () => {
 
     const loaded = service.profile();
     expect(loaded).not.toBeNull();
-    expect(loaded?._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(loaded?._meta.profileId).toBe('grodriguez1992');
     expect(loaded?.skills.length).toBeGreaterThan(0);
     expect(loaded?.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
     expect(loaded?.projects.some((proj) => Array.isArray(proj.images))).toBe(true);

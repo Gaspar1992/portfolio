@@ -30,96 +30,6 @@ const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.synced.json');
 const DEFAULT_REQUIRED_DATE = '1970-01-01';
 
 /**
- * Calcula endorsements para skills basado en experiencia, certificaciones y educación
- */
-export function calculateSkillEndorsements(profileData) {
-  const { experience, certifications, education, skills } = profileData;
-  const skillScores = new Map();
-
-  // Inicializar todas las skills con score 0
-  skills.forEach((skill) => {
-    skillScores.set(skill.name, 0);
-  });
-
-  // Sumar puntos por experiencia (1 punto por año, max 5 por trabajo)
-  experience.forEach((exp) => {
-    const startDate = exp.startDate ? new Date(exp.startDate) : new Date();
-    const endDate = exp.endDate ? new Date(exp.endDate) : new Date();
-    const years = Math.max(0, (endDate - startDate) / (1000 * 60 * 60 * 24 * 365));
-    const yearsCapped = Math.min(Math.round(years), 5);
-
-    (exp.skills || []).forEach((skillName) => {
-      const current = skillScores.get(skillName) || 0;
-      skillScores.set(skillName, current + yearsCapped);
-    });
-  });
-
-  // Sumar puntos por certificaciones relacionadas
-  const certSkillMap = {
-    angular: [
-      'Angular',
-      'TypeScript',
-      'JavaScript',
-      'Front-End Development',
-      'Front-end Engineering',
-    ],
-    node: ['Node.js', 'JavaScript', 'TypeScript'],
-    ionic: ['Ionic Framework', 'Angular', 'TypeScript', 'JavaScript'],
-    flutter: ['Flutter', 'Dart'],
-    spring: ['Java', 'Spring', 'Back-End Development'],
-    redux: ['RxJS', 'Angular', 'TypeScript', 'JavaScript'],
-    pwa: ['PWA', 'JavaScript', 'TypeScript', 'Service Workers'],
-    javascript: ['JavaScript', 'TypeScript', 'Node.js'],
-    scrum: ['SCRUM', 'Agile', 'Team Management', 'Project Management'],
-    mongodb: ['MongoDB', 'NoSQL', 'Database'],
-    mysql: ['MySQL', 'SQL', 'Database'],
-  };
-
-  certifications.forEach((cert) => {
-    const certName = cert.name.toLowerCase();
-    Object.entries(certSkillMap).forEach(([keyword, relatedSkills]) => {
-      if (certName.includes(keyword)) {
-        relatedSkills.forEach((skillName) => {
-          if (skillScores.has(skillName)) {
-            const current = skillScores.get(skillName);
-            skillScores.set(skillName, current + 2); // +2 por certificación
-          }
-        });
-      }
-    });
-  });
-
-  // Bonus por educación relacionada
-  education.forEach((edu) => {
-    const field = (edu.fieldOfStudy || '').toLowerCase();
-    const activities = (edu.activities || '').toLowerCase();
-
-    const eduSkills = [];
-    if (field.includes('web') || activities.includes('web')) {
-      eduSkills.push('HTML', 'CSS', 'JavaScript', 'Front-End Development');
-    }
-    if (field.includes('programming') || field.includes('desarrollo')) {
-      eduSkills.push('JavaScript', 'TypeScript', 'Angular', 'Java');
-    }
-
-    eduSkills.forEach((skillName) => {
-      if (skillScores.has(skillName)) {
-        const current = skillScores.get(skillName);
-        skillScores.set(skillName, current + 1);
-      }
-    });
-  });
-
-  // Convertir scores a endorsements (multiplicador para hacerlos más visibles)
-  const multiplier = 3;
-  return skills.map((skill) => ({
-    name: skill.name,
-    expert: Boolean(skill.expert),
-    endorsements: Math.round((skillScores.get(skill.name) || 0) * multiplier),
-  }));
-}
-
-/**
  * Parsea un archivo CSV manejando campos entre comillas
  */
 export function parseCSV(content) {
@@ -339,14 +249,9 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
   const skillsList = (skills || [])
     .map((skill) => {
       const name = (skill.Name || skill.name || skill.Habilidad || '').trim();
-      const parsedEndorsements = Number.parseInt(
-        skill['Endorsement Count'] || skill.endorsements || skill['Número de validaciones'],
-        10
-      );
       return {
         name,
         expert: existingExpertMap.get(name.toLowerCase()) ?? Boolean(skill.expert),
-        endorsements: Number.isNaN(parsedEndorsements) ? 0 : Math.max(0, parsedEndorsements),
       };
     })
     .filter((s) => s.name);
@@ -462,7 +367,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
     honors: existingProfile?.honors ?? [],
   };
 
-  // Añadir skills de experiencias al objeto para cálculo
+  // Añadir skills de experiencias desde posiciones exportadas
   baseProfile.experience = baseProfile.experience.map((exp, index) => {
     const originalPos = positions?.[index];
     const skillsFromPos = originalPos?.Skills || originalPos?.skills || '';
@@ -477,13 +382,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
     return { ...exp, skills: skillsArray };
   });
 
-  // Calcular endorsements basados en experiencia, certificaciones y educación
-  const calculatedSkills = calculateSkillEndorsements(baseProfile);
-
-  return parseLinkedInProfile({
-    ...baseProfile,
-    skills: calculatedSkills,
-  });
+  return parseLinkedInProfile(baseProfile);
 }
 
 /**

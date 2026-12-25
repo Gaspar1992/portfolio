@@ -20,7 +20,6 @@ function createExistingProfile() {
       syncedAt: '2026-03-16T21:23:05.107Z',
       profileId: 'grodriguez1992',
       note: 'Official export',
-      endorsementsCalculatedAt: '2026-03-16T21:46:07.396Z',
     },
     firstName: 'Gaspar',
     lastName: 'Rodríguez Valero',
@@ -197,7 +196,6 @@ describe('LinkedIn Apify sync core', () => {
       expect(updated.contactInfo).toEqual(existing.contactInfo);
       expect(updated.interests).toEqual(['Architecture', 'Open Source']);
       expect(updated._meta.profileId).toBe('grodriguez1992');
-      expect(updated._meta.endorsementsCalculatedAt).toBe('2026-03-16T21:46:07.396Z');
       expect(updated._meta.lastVerifiedAt).toBe(fixedNow.toISOString());
 
       // Expert flags preserved for existing skills
