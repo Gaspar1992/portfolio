@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProfileService, UpperCasePipe } from '@core';
+import { getCareerStartYear, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
   selector: 'app-footer',
@@ -103,26 +103,5 @@ import { ProfileService, UpperCasePipe } from '@core';
 export class FooterComponent {
   profile = inject(ProfileService).profile;
 
-  careerStartYear = computed(() => {
-    const profileData = this.profile();
-    if (!profileData?.experience || profileData.experience.length === 0) {
-      return '2017'; // fallback to original hardcoded value
-    }
-
-    const validYears = profileData.experience
-      .map((exp) => {
-        if (!exp.startDate || typeof exp.startDate !== 'string' || !exp.startDate.trim()) {
-          return null;
-        }
-        const parsed = new Date(exp.startDate);
-        return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
-      })
-      .filter((year): year is number => year !== null);
-
-    if (validYears.length === 0) {
-      return '2017';
-    }
-
-    return Math.min(...validYears).toString();
-  });
+  careerStartYear = computed(() => getCareerStartYear(this.profile()?.experience));
 }

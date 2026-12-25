@@ -10,7 +10,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core';
+import {
+  formatLocationDisplay,
+  KeyboardNavigationService,
+  ProfileService,
+  UpperCasePipe,
+} from '@core';
 
 @Component({
   selector: 'app-hero',
@@ -326,15 +331,7 @@ import { KeyboardNavigationService, ProfileService, UpperCasePipe } from '@core'
 })
 export class HeroComponent implements AfterViewInit {
   profile = inject(ProfileService).profile;
-  readonly locationDisplay = computed(() => {
-    const p = this.profile();
-    if (!p) return '';
-    if (p.locationDisplay?.trim()) return p.locationDisplay.trim();
-    const parts = [p.location?.city, p.location?.country].filter((part): part is string =>
-      Boolean(part?.trim())
-    );
-    return parts.join(', ');
-  });
+  readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);

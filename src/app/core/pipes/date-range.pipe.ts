@@ -1,12 +1,5 @@
 import { Pipe, type PipeTransform } from '@angular/core';
-
-function parseValidYear(dateStr: string | null | undefined): number | null {
-  if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
-    return null;
-  }
-  const parsed = new Date(dateStr);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
-}
+import { parseValidUtcYear } from '../utils/profile-formatting.mjs';
 
 @Pipe({
   name: 'dateRange',
@@ -17,7 +10,7 @@ export class DateRangePipe implements PipeTransform {
     endDate: string | null | undefined,
     isCurrent = false
   ): string {
-    const startYear = parseValidYear(startDate);
+    const startYear = parseValidUtcYear(startDate);
     if (startYear === null) {
       return '';
     }
@@ -26,7 +19,7 @@ export class DateRangePipe implements PipeTransform {
       return `${startYear} — Present`;
     }
 
-    const endYear = parseValidYear(endDate);
+    const endYear = parseValidUtcYear(endDate);
     if (endYear === null) {
       return `${startYear}`;
     }

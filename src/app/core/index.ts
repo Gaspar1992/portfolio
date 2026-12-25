@@ -7,3 +7,4 @@ export * from './services/profile.service';
 export * from './services/section-highlight.service';
 export * from './services/view-mode.service';
 export * from './utils/profile-curation.mjs';
+export * from './utils/profile-formatting.mjs';
