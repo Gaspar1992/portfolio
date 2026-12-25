@@ -13,6 +13,7 @@ import {
   type LinkedInProfile,
   normalizeSkillName,
   ProfileService,
+  resolveSkillEvidenceKeys,
   SectionHighlightService,
   ViewModeService,
 } from '@core';
@@ -565,7 +566,7 @@ export class ProjectsComponent {
   isMatchingTechnology(projectId: string, tech: string): boolean {
     const activeSkill = this.highlightService.activeSkillName();
     if (!activeSkill || !this.isHighlighted(projectId)) return false;
-    return normalizeSkillName(tech) === normalizeSkillName(activeSkill);
+    return resolveSkillEvidenceKeys(tech).includes(normalizeSkillName(activeSkill));
   }
 
   readonly sortedProjects = computed<Project[]>(() => {

@@ -18,6 +18,8 @@ import {
   markHeadliners,
   normalizeSkillDisplayLabel,
   normalizeSkillName,
+  resolveSkillEvidenceKeys,
+  SKILL_TAXONOMY_ALIASES,
   type SkillScoreCandidate,
   sortSkillsByPriority,
 } from './profile-curation.mjs';
@@ -31,6 +33,34 @@ describe('profile-curation', () => {
       expect(normalizeSkillName('AI')).toBe('ai');
       expect(normalizeSkillName('Nx monorepo')).toBe('nx monorepo');
       expect(normalizeSkillName('')).toBe('');
+    });
+  });
+
+  describe('resolveSkillEvidenceKeys', () => {
+    it('maps specific AI project tags to canonical ai key while preserving self key', () => {
+      expect(SKILL_TAXONOMY_ALIASES['ai workflows']).toContain('ai');
+      expect(resolveSkillEvidenceKeys('AI Workflows')).toEqual(['ai workflows', 'ai']);
+      expect(resolveSkillEvidenceKeys('MCPs')).toEqual(['mcps', 'ai']);
+      expect(resolveSkillEvidenceKeys('Subagents')).toEqual(['subagents', 'ai']);
+      expect(resolveSkillEvidenceKeys('Custom Skills')).toEqual(['custom skills', 'ai']);
+    });
+
+    it('links Front-End Development and Front-end Engineering bidirectionally without duplicates', () => {
+      expect(resolveSkillEvidenceKeys('Front-End Development')).toEqual([
+        'front-end development',
+        'front-end engineering',
+      ]);
+      expect(resolveSkillEvidenceKeys('Front-end Engineering')).toEqual([
+        'front-end engineering',
+        'front-end development',
+      ]);
+    });
+
+    it('returns single normalized key for standard skills and empty array for empty input', () => {
+      expect(resolveSkillEvidenceKeys('Angular')).toEqual(['angular']);
+      expect(resolveSkillEvidenceKeys('IA')).toEqual(['ai']);
+      expect(resolveSkillEvidenceKeys('   ')).toEqual([]);
+      expect(resolveSkillEvidenceKeys('')).toEqual([]);
     });
   });
 

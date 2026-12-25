@@ -167,15 +167,25 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
 
     const enrichment = enrichmentMap.get(key) ?? editorialProjectMap.get(key);
     const baseTech = Array.isArray(cloned.technologies) ? cloned.technologies : [];
+    const baseRelatedSkills = Array.isArray(cloned.relatedSkills) ? cloned.relatedSkills : [];
 
     if (!enrichment) {
-      return { ...cloned, technologies: [...baseTech] };
+      const result = { ...cloned, technologies: [...baseTech] };
+      if (baseRelatedSkills.length > 0) {
+        result.relatedSkills = mergeUniqueStrings(baseRelatedSkills, []);
+      }
+      return result;
     }
 
     const merged = {
       ...cloned,
       technologies: mergeUniqueStrings(baseTech, enrichment.technologies),
     };
+
+    const mergedRelatedSkills = mergeUniqueStrings(baseRelatedSkills, enrichment.relatedSkills);
+    if (mergedRelatedSkills.length > 0) {
+      merged.relatedSkills = mergedRelatedSkills;
+    }
 
     if (Array.isArray(enrichment.images)) {
       merged.images = [...enrichment.images];
@@ -228,6 +238,9 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
 
     const cloned = structuredClone(proj);
     cloned.technologies = Array.isArray(cloned.technologies) ? [...cloned.technologies] : [];
+    if (Array.isArray(cloned.relatedSkills)) {
+      cloned.relatedSkills = mergeUniqueStrings(cloned.relatedSkills, []);
+    }
     appendedEditorial.push(cloned);
   }
 
