@@ -27,7 +27,6 @@ const __dirname = dirname(__filename);
 const EXPORT_DIR = join(__dirname, 'linkedin-export');
 const OUTPUT_DIR = join(__dirname, '..', 'src', 'assets', 'data');
 const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.synced.json');
-const DEFAULT_REQUIRED_DATE = '1970-01-01';
 
 /**
  * Calcula endorsements para skills basado en experiencia, certificaciones y educación
@@ -377,10 +376,14 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
     .map((proj, index) => {
       const name = (proj.Name || proj.name || proj.Nombre || '').trim();
       const existingProject = existingProjectsByName.get(name.toLowerCase());
+      const existingStartDate =
+        existingProject?.startDate && existingProject.startDate !== '1970-01-01'
+          ? existingProject.startDate
+          : null;
       const startDate = parseRequiredLinkedInDate(
         proj['Start Date'] || proj.startDate,
         `projects[${index}].startDate`,
-        existingProject?.startDate ?? DEFAULT_REQUIRED_DATE
+        existingStartDate
       );
       const endDate = parseLinkedInDate(proj['End Date'] || proj.endDate);
 
@@ -480,10 +483,12 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
   // Calcular endorsements basados en experiencia, certificaciones y educación
   const calculatedSkills = calculateSkillEndorsements(baseProfile);
 
-  return parseLinkedInProfile({
-    ...baseProfile,
-    skills: calculatedSkills,
-  });
+  return parseLinkedInProfile(
+    sanitizeSyncedProfile({
+      ...baseProfile,
+      skills: calculatedSkills,
+    })
+  );
 }
 
 /**
@@ -493,13 +498,13 @@ export { parseLinkedInDate };
  * Parsea una fecha obligatoria de LinkedIn.
  * Devuelve un valor por defecto seguro si falta, o lanza error si el valor presente no es parseable.
  */
-export function parseRequiredLinkedInDate(dateValue, fieldLabel, fallback = DEFAULT_REQUIRED_DATE) {
+export function parseRequiredLinkedInDate(dateValue, fieldLabel, fallback = null) {
   if (
     dateValue === null ||
     dateValue === undefined ||
     (typeof dateValue === 'string' && dateValue.trim() === '')
   ) {
-    return fallback;
+    return fallback === '1970-01-01' ? null : fallback;
   }
 
   const parsed = parseLinkedInDate(dateValue);
@@ -535,8 +540,7 @@ export async function main() {
       : null;
 
     // Transformar y validar datos
-    const profileData = transformLinkedInExport({ exportDir: EXPORT_DIR, existingProfile });
-    const validatedProfile = parseLinkedInProfile(sanitizeSyncedProfile(profileData));
+    const validatedProfile = transformLinkedInExport({ exportDir: EXPORT_DIR, existingProfile });
 
     // Crear directorio de salida si no existe
     if (!existsSync(OUTPUT_DIR)) {

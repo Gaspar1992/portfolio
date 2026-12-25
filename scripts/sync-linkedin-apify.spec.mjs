@@ -177,7 +177,8 @@ describe('sync-linkedin-apify', () => {
     expect(merged._meta.endorsementsCalculatedAt).toBe(existing._meta.endorsementsCalculatedAt);
     expect(merged.headline).toBe('Principal Frontend Architect');
     expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
-    expect(merged.email).toBe('gaspar@example.com');
+    expect(merged.email).toBeNull();
+    expect(merged.contactInfo.email).toBeNull();
     expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
     expect(merged.interests).toEqual(['Architecture']);
     expect(merged.honors).toEqual([{ title: 'Speaker Award', description: 'Angular Conf' }]);
@@ -201,5 +202,49 @@ describe('sync-linkedin-apify', () => {
     };
 
     expect(() => mapApifyProfile({}, existingWithDrift)).toThrow(/Invalid LinkedIn profile data/);
+  });
+
+  it('sanitizes raw Twitter handles, schemeless URLs, and unsafe URL schemes before validation', () => {
+    const existing = {
+      ...createBaseProfile(),
+      contactInfo: {
+        email: 'gaspar@example.com',
+        website: 'gaspar.dev',
+        github: 'javascript:alert(1)',
+        twitter: '@gaspar1992',
+      },
+    };
+
+    const merged = mapApifyProfile(
+      {
+        headline: 'Principal Frontend Architect',
+        certifications: [
+          {
+            name: 'Unsafe Cert',
+            authority: 'Example',
+            issueDate: '2024-01-01',
+            credentialUrl: 'mailto:gaspar@example.com',
+          },
+        ],
+        projects: [
+          {
+            title: 'Schemeless Project',
+            url: 'example.com/project',
+            startDate: '2024-02-01',
+          },
+        ],
+      },
+      existing
+    );
+
+    expect(merged.email).toBeNull();
+    expect(merged.contactInfo).toEqual({
+      email: null,
+      website: null,
+      github: null,
+      twitter: null,
+    });
+    expect(merged.certifications[0].credentialUrl).toBeNull();
+    expect(merged.projects[0].url).toBeNull();
   });
 });
