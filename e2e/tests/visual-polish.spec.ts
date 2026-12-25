@@ -48,7 +48,7 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     expect(pseudoGeometry.after.backgroundImage).toBe('none');
   });
 
-  test('Film Noir loads native Noir SVGs for all 3 featured projects without .diagram-auto-noir and styles .diploma', async ({
+  test('Film Noir renders native inline SVG blueprints for all 3 featured projects without .diagram-auto-noir and styles .diploma', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -66,23 +66,28 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     const tabs = page.locator('[data-testid="project-tab"]');
     await expect(tabs).toHaveCount(3);
 
-    const expectedSrcs = [
-      /angular-helpers-architecture-noir\.svg$/,
-      /angular-nx-platform-architecture-noir\.svg$/,
-      /ai-systems-mcps-architecture-noir\.svg$/,
-    ];
+    const expectedVariants = ['worker-sandbox', 'nx-monorepo', 'agentic-mcp'] as const;
 
-    for (let i = 0; i < expectedSrcs.length; i++) {
+    for (let i = 0; i < expectedVariants.length; i++) {
       await tabs.nth(i).click();
-      const previewImg = page.locator('[data-testid="project-preview"] img');
-      await expect(previewImg).toBeVisible();
-      await expect(previewImg).toHaveAttribute('src', expectedSrcs[i]);
-      await expect(previewImg).not.toHaveClass(/diagram-auto-noir/);
+      const preview = page.locator('[data-testid="project-preview"]');
+      const blueprint = preview.locator('[data-testid="project-blueprint"]');
+      const blueprintSvg = preview.locator('[data-testid="blueprint-svg"]');
 
-      // Ensure the SVG actually loaded
+      await expect(blueprint).toBeVisible();
+      await expect(blueprint).toHaveAttribute('data-variant', expectedVariants[i]);
+      await expect(blueprintSvg).toBeVisible();
+      await expect(blueprintSvg).not.toHaveClass(/diagram-auto-noir/);
+      await expect(preview.locator('.diagram-auto-noir')).toHaveCount(0);
+      await expect(blueprint.locator('[data-testid="blueprint-layer"]')).toHaveCount(3);
+
+      // Ensure the inline SVG blueprint renders with non-zero geometry
       await expect
         .poll(() =>
-          previewImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)
+          blueprintSvg.evaluate((svg) => {
+            const rect = svg.getBoundingClientRect();
+            return Math.min(rect.width, rect.height);
+          })
         )
         .toBeGreaterThan(0);
     }

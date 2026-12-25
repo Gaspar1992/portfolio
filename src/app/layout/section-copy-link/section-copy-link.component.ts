@@ -46,7 +46,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
         class="sr-only"
         aria-live="polite"
         aria-atomic="true"
-        data-testid="section-copy-link-status"
+        [attr.data-testid]="buttonTestId() + '-status'"
       >{{ statusMessage() }}</span>
     </span>
   `,
