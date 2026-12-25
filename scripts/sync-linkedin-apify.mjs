@@ -9,7 +9,7 @@
  *   APIFY_TOKEN=apify_api_xxx pnpm run sync:linkedin
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
@@ -48,6 +48,8 @@ export function normalizeProjects(rawList, fallback) {
 export function normalizeHonors(rawList, fallback) {
   return normalizeHonorsCore(rawList, fallback).value;
 }
+export { formatSyncSummary, processApifySync };
+
 export function mapApifyProfile(raw, existing, options = {}) {
   return parseLinkedInProfile(mapApifyProfileCore(raw, existing, options).profile);
 }
@@ -56,6 +58,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
+const DEFAULT_EDITORIAL_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.editorial.json'
+);
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
 function parseMaxAgeDays(rawValue) {
@@ -76,6 +86,7 @@ function writeReportIfConfigured(reportPath, report) {
     telemetry: report.telemetry,
     freshness: report.freshness,
     verifiedAt: report.verifiedAt,
+    orphanedEditorialKeys: report.orphanedEditorialKeys ?? null,
     errors: report.errors,
     pullRequestOpened: Boolean(report.pullRequestOpened),
     pullRequestNumber: report.pullRequestNumber ?? null,
@@ -101,6 +112,13 @@ function buildErrorReport({ status, existing, maxAgeDays, errors }) {
     },
     freshness: evaluateProfileFreshness(existing, { maxAgeDays }),
     verifiedAt: null,
+    orphanedEditorialKeys: {
+      experienceEnrichments: [],
+      projectEnrichments: [],
+      skills: [],
+      totalCount: 0,
+      hasOrphans: false,
+    },
     errors,
     pullRequestOpened: false,
     pullRequestNumber: null,
@@ -137,9 +155,13 @@ async function fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile 
 async function main() {
   const args = new Set(process.argv.slice(2));
   const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
+  const editorialPath = process.env.EDITORIAL_PATH?.trim() || DEFAULT_EDITORIAL_PATH;
   const reportPath = process.env.SYNC_REPORT_PATH?.trim() || null;
   const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
   const existing = JSON.parse(readFileSync(profilePath, 'utf8'));
+  const editorial = existsSync(editorialPath)
+    ? JSON.parse(readFileSync(editorialPath, 'utf8'))
+    : null;
 
   if (args.has('--report-missing-credentials')) {
     const report = buildErrorReport({
@@ -204,6 +226,7 @@ async function main() {
   const result = processApifySync(items, existing, {
     maxAgeDays,
     expectedProfileUrl: profileUrl,
+    editorial,
   });
 
   if (!result.ok) {

@@ -1,3 +1,8 @@
+import type {
+  OrphanedEditorialKeys,
+  ProfileEditorialOverrides,
+} from '../src/app/core/utils/profile-merge.mjs';
+
 export const DEFAULT_MAX_PROFILE_AGE_DAYS: number;
 export const ALERT_ISSUE_TITLE: string;
 export const ALERT_ISSUE_MARKER: string;
@@ -44,6 +49,7 @@ export interface SyncReport {
   telemetry: SyncTelemetry;
   freshness: FreshnessResult;
   verifiedAt: string | null;
+  orphanedEditorialKeys?: OrphanedEditorialKeys | null;
   errors: string[];
   pullRequestOpened?: boolean;
   pullRequestNumber?: number | string | null;
@@ -76,7 +82,12 @@ export function evaluateProfileFreshness(
 export function processApifySync(
   items: unknown,
   existing: Record<string, unknown>,
-  options?: { now?: Date; maxAgeDays?: number; expectedProfileUrl?: string | null }
+  options?: {
+    now?: Date;
+    maxAgeDays?: number;
+    expectedProfileUrl?: string | null;
+    editorial?: ProfileEditorialOverrides | null;
+  }
 ): SyncReport;
 
 export function formatSyncSummary(report: Partial<SyncReport>): string;

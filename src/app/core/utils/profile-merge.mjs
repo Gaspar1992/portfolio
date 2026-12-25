@@ -37,6 +37,92 @@ export function buildCertificationKey(cert) {
   return normalizeKeyPart(cert?.name);
 }
 
+/**
+ * Compares editorial override keys (`experienceEnrichments`, `projectEnrichments`,
+ * and `skills`) against synced LinkedIn data and returns any unmatched keys.
+ */
+export function findOrphanedEditorialKeys(synced, editorial = {}) {
+  const syncedExperienceKeys = new Set(
+    (synced?.experience ?? [])
+      .map((exp) => buildExperienceKey(exp))
+      .filter((key) => key && key !== '::')
+  );
+  const syncedProjectKeys = new Set(
+    (synced?.projects ?? []).map((proj) => buildProjectKey(proj)).filter(Boolean)
+  );
+  const syncedSkillKeys = new Set(
+    (synced?.skills ?? []).map((skill) => normalizeKeyPart(skill?.name)).filter(Boolean)
+  );
+
+  const experienceEnrichments = [];
+  for (const entry of editorial?.experienceEnrichments ?? []) {
+    const key = buildExperienceKey(entry?.match ?? entry);
+    if (!key || key === '::' || !syncedExperienceKeys.has(key)) {
+      experienceEnrichments.push(key && key !== '::' ? key : '<empty>');
+    }
+  }
+
+  const projectEnrichments = [];
+  for (const entry of editorial?.projectEnrichments ?? []) {
+    const key = buildProjectKey(entry?.match ?? entry);
+    if (!key || !syncedProjectKeys.has(key)) {
+      const label =
+        typeof entry?.match?.name === 'string' && entry.match.name.trim()
+          ? entry.match.name.trim()
+          : typeof entry?.name === 'string' && entry.name.trim()
+            ? entry.name.trim()
+            : '<empty>';
+      projectEnrichments.push(label);
+    }
+  }
+
+  const skills = [];
+  if (Array.isArray(editorial?.skills)) {
+    for (const item of editorial.skills) {
+      const key = normalizeKeyPart(item?.name);
+      if (!key || !syncedSkillKeys.has(key)) {
+        skills.push(
+          typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : '<empty>'
+        );
+      }
+    }
+  } else if (editorial?.skills && typeof editorial.skills === 'object') {
+    for (const name of Object.keys(editorial.skills)) {
+      const key = normalizeKeyPart(name);
+      if (!key || !syncedSkillKeys.has(key)) {
+        skills.push(name);
+      }
+    }
+  }
+
+  const totalCount = experienceEnrichments.length + projectEnrichments.length + skills.length;
+
+  return {
+    experienceEnrichments,
+    projectEnrichments,
+    skills,
+    totalCount,
+    hasOrphans: totalCount > 0,
+  };
+}
+
+/**
+ * Formats orphaned editorial keys into a readable bulleted error list.
+ */
+export function formatOrphanedEditorialKeys(orphans) {
+  const lines = [];
+  for (const key of orphans?.experienceEnrichments ?? []) {
+    lines.push(`  - experienceEnrichments: unmatched key "${key}"`);
+  }
+  for (const key of orphans?.projectEnrichments ?? []) {
+    lines.push(`  - projectEnrichments: unmatched key "${key}"`);
+  }
+  for (const key of orphans?.skills ?? []) {
+    lines.push(`  - skills: unmatched key "${key}"`);
+  }
+  return lines.join('\n');
+}
+
 function mergeUniqueStrings(primaryList, enrichmentList, normalizeLabel = (value) => value.trim()) {
   const result = [];
   const seen = new Set();

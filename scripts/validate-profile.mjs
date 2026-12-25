@@ -12,8 +12,15 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
-import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import {
+  parseLinkedInProfile,
+  parseProfileEditorial,
+} from '../src/app/core/schemas/profile.schema.ts';
+import {
+  findOrphanedEditorialKeys,
+  formatOrphanedEditorialKeys,
+  mergeProfileData,
+} from '../src/app/core/utils/profile-merge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -42,12 +49,29 @@ export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   return parseLinkedInProfile(parsed);
 }
 
+export function validateEditorialFile(filePath = DEFAULT_EDITORIAL_PATH) {
+  const raw = readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw);
+  return parseProfileEditorial(parsed);
+}
+
+export function validateOrphanedEditorialKeys(synced, editorial) {
+  const orphans = findOrphanedEditorialKeys(synced, editorial);
+  if (orphans.hasOrphans) {
+    throw new Error(
+      `Orphaned profile editorial keys detected (${orphans.totalCount}):\n${formatOrphanedEditorialKeys(orphans)}`
+    );
+  }
+  return orphans;
+}
+
 export function validateMergedProfile(
   syncedPath = DEFAULT_PROFILE_PATH,
   editorialPath = DEFAULT_EDITORIAL_PATH
 ) {
-  const synced = JSON.parse(readFileSync(syncedPath, 'utf8'));
-  const editorial = JSON.parse(readFileSync(editorialPath, 'utf8'));
+  const synced = validateProfileFile(syncedPath);
+  const editorial = validateEditorialFile(editorialPath);
+  validateOrphanedEditorialKeys(synced, editorial);
   return parseLinkedInProfile(mergeProfileData(synced, editorial));
 }
 
@@ -59,10 +83,9 @@ export function main(args = process.argv.slice(2)) {
     return profile;
   }
 
-  validateProfileFile(DEFAULT_PROFILE_PATH);
   const mergedProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
   console.log(
-    `Profile schema validation passed (synced + merged editorial): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
+    `Profile schema validation passed (synced + editorial + merged): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
   );
   return mergedProfile;
 }

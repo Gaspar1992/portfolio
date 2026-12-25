@@ -166,7 +166,10 @@ function main() {
     ];
   }
 
-  const shouldAlert = !report.ok || Boolean(report.freshness?.isStale);
+  const shouldAlert =
+    !report.ok ||
+    Boolean(report.freshness?.isStale) ||
+    Boolean(report.orphanedEditorialKeys?.hasOrphans);
 
   try {
     report.alertAction = manageAlertIssue(report, { shouldAlert, runUrl });

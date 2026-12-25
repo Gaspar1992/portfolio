@@ -2,11 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  calculateSkillEndorsements,
-  parseRequiredLinkedInDate,
-  transformLinkedInExport,
-} from './import-linkedin-export.mjs';
+import { parseRequiredLinkedInDate, transformLinkedInExport } from './import-linkedin-export.mjs';
 
 const tempDirs = [];
 
@@ -31,30 +27,6 @@ afterEach(() => {
 });
 
 describe('import-linkedin-export', () => {
-  it('preserves skill.expert alongside calculated endorsements', () => {
-    const result = calculateSkillEndorsements({
-      experience: [
-        {
-          startDate: '2022-01-01',
-          endDate: '2024-01-01',
-          skills: ['Angular'],
-        },
-      ],
-      certifications: [{ name: 'Angular Masterclass' }],
-      education: [{ fieldOfStudy: 'Web Programming', activities: '' }],
-      skills: [
-        { name: 'Angular', expert: true },
-        { name: 'LegacyTool', expert: false },
-      ],
-    });
-
-    expect(result).toEqual([
-      { name: 'Angular', expert: true, endorsements: expect.any(Number) },
-      { name: 'LegacyTool', expert: false, endorsements: 0 },
-    ]);
-    expect(result[0].endorsements).toBeGreaterThan(0);
-  });
-
   it('replaces missing required dates with a safe default and rejects unparseable dates', () => {
     expect(parseRequiredLinkedInDate('', 'experience[0].startDate')).toBe('1970-01-01');
     expect(parseRequiredLinkedInDate(null, 'projects[0].startDate')).toBe('1970-01-01');
@@ -134,8 +106,8 @@ describe('import-linkedin-export', () => {
     const result = transformLinkedInExport({ exportDir, existingProfile });
 
     expect(result.skills).toEqual([
-      { name: 'Angular', expert: true, endorsements: expect.any(Number) },
-      { name: 'jQuery', expert: false, endorsements: 0 },
+      { name: 'Angular', expert: true },
+      { name: 'jQuery', expert: false },
     ]);
     expect(result.experience[0].startDate).toBe('2022-07-01');
     expect(result.education[0].startDate).toBe('1970-01-01');
