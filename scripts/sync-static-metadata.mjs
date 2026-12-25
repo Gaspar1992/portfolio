@@ -155,14 +155,25 @@ function escapeJsonForHtml(json) {
   return json.replace(/[<>&\u2028\u2029]/g, (ch) => JSON_HTML_ESCAPE_MAP[ch]);
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizeMetaAttr(attrName) {
+  if (attrName === 'name') return 'name';
+  if (attrName === 'property') return 'property';
+  throw new Error(`Unsupported <meta> attribute name: "${attrName}"`);
+}
+
 function replaceMetaContent(html, attrName, attrValue, newContent) {
-  const escapedKey = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const safeAttr = normalizeMetaAttr(attrName);
+  const escapedKey = escapeRegExp(attrValue);
   const pattern = new RegExp(
-    `(<meta\\s+[^>]*${attrName}="${escapedKey}"[^>]*content=")([^"]*)("[^>]*>)`,
+    `(<meta\\s+[^>]*${safeAttr}="${escapedKey}"[^>]*content=")([^"]*)("[^>]*>)`,
     'i'
   );
   if (!pattern.test(html)) {
-    throw new Error(`Could not find <meta ${attrName}="${attrValue}"> in index.html`);
+    throw new Error(`Could not find <meta ${safeAttr}="${attrValue}"> in index.html`);
   }
   return html.replace(
     pattern,
@@ -171,9 +182,10 @@ function replaceMetaContent(html, attrName, attrValue, newContent) {
 }
 
 function extractMetaContent(html, attrName, attrValue) {
-  const escapedKey = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const safeAttr = normalizeMetaAttr(attrName);
+  const escapedKey = escapeRegExp(attrValue);
   const pattern = new RegExp(
-    `<meta\\s+[^>]*${attrName}="${escapedKey}"[^>]*content="([^"]*)"[^>]*>`,
+    `<meta\\s+[^>]*${safeAttr}="${escapedKey}"[^>]*content="([^"]*)"[^>]*>`,
     'i'
   );
   const match = html.match(pattern);
@@ -276,27 +288,27 @@ export function verifyStaticMetadata({
   }
 
   const metaChecks = [
-    ['name', 'description', expected.description],
-    ['name', 'keywords', expected.keywords],
-    ['property', 'og:title', expected.ogTitle],
-    ['property', 'og:description', expected.ogDescription],
-    ['property', 'og:image', expected.ogImage],
-    ['property', 'og:image:secure_url', expected.ogImageSecureUrl],
-    ['property', 'og:image:type', expected.ogImageType],
-    ['property', 'og:image:width', expected.ogImageWidth],
-    ['property', 'og:image:height', expected.ogImageHeight],
-    ['property', 'og:image:alt', expected.ogImageAlt],
-    ['name', 'twitter:title', expected.twitterTitle],
-    ['name', 'twitter:description', expected.twitterDescription],
-    ['name', 'twitter:image', expected.twitterImage],
-    ['name', 'twitter:image:alt', expected.twitterImageAlt],
+    { attr: 'name', key: 'description', expectedValue: expected.description },
+    { attr: 'name', key: 'keywords', expectedValue: expected.keywords },
+    { attr: 'property', key: 'og:title', expectedValue: expected.ogTitle },
+    { attr: 'property', key: 'og:description', expectedValue: expected.ogDescription },
+    { attr: 'property', key: 'og:image', expectedValue: expected.ogImage },
+    { attr: 'property', key: 'og:image:secure_url', expectedValue: expected.ogImageSecureUrl },
+    { attr: 'property', key: 'og:image:type', expectedValue: expected.ogImageType },
+    { attr: 'property', key: 'og:image:width', expectedValue: expected.ogImageWidth },
+    { attr: 'property', key: 'og:image:height', expectedValue: expected.ogImageHeight },
+    { attr: 'property', key: 'og:image:alt', expectedValue: expected.ogImageAlt },
+    { attr: 'name', key: 'twitter:title', expectedValue: expected.twitterTitle },
+    { attr: 'name', key: 'twitter:description', expectedValue: expected.twitterDescription },
+    { attr: 'name', key: 'twitter:image', expectedValue: expected.twitterImage },
+    { attr: 'name', key: 'twitter:image:alt', expectedValue: expected.twitterImageAlt },
   ];
 
-  for (const [attr, key, expectedVal] of metaChecks) {
+  for (const { attr, key, expectedValue } of metaChecks) {
     const actualVal = extractMetaContent(indexHtml, attr, key);
-    if (actualVal !== escapeHtmlAttr(expectedVal)) {
+    if (actualVal !== escapeHtmlAttr(expectedValue)) {
       errors.push(
-        `index.html <meta ${attr}="${key}"> mismatch: expected "${expectedVal}", got "${actualVal}"`
+        `index.html <meta ${attr}="${key}"> mismatch: expected "${expectedValue}", got "${actualVal}"`
       );
     }
   }
