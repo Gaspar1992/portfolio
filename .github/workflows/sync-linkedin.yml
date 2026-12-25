@@ -81,13 +81,22 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: node scripts/generate-favicon.mjs
 
-      - name: Regenerate CV PDF
+      - name: Sync static metadata
+        id: metadata
+        if: steps.diff.outputs.changed == 'true'
+        run: pnpm run sync:metadata
+
+      - name: Regenerate CV PDF and manifest
         id: cv
         if: steps.diff.outputs.changed == 'true'
         run: |
           pnpm run cv
           if [ ! -s public/cv-gaspar-rodriguez.pdf ]; then
             echo "::error::Generated CV PDF is missing or empty: public/cv-gaspar-rodriguez.pdf"
+            exit 1
+          fi
+          if [ ! -s public/cv-manifest.json ]; then
+            echo "::error::Generated CV manifest is missing or empty: public/cv-manifest.json"
             exit 1
           fi
 
@@ -119,7 +128,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: pnpm run build:prod
 
-      - name: Upload synced profile and CV artifacts
+      - name: Upload synced profile, CV, and metadata artifacts
         if: steps.diff.outputs.changed == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -127,6 +136,9 @@ jobs:
           path: |
             src/assets/data/profile.synced.json
             public/cv-gaspar-rodriguez.pdf
+            public/cv-manifest.json
+            src/index.html
+            public/manifest.json
           if-no-files-found: error
           retention-days: 1
 
@@ -170,7 +182,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download synced profile and CV artifacts
+      - name: Download synced profile, CV, and metadata artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: linkedin-sync-outputs
@@ -187,6 +199,9 @@ jobs:
         run: |
           cp /tmp/linkedin-sync-outputs/src/assets/data/profile.synced.json src/assets/data/profile.synced.json
           cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez.pdf public/cv-gaspar-rodriguez.pdf
+          cp /tmp/linkedin-sync-outputs/public/cv-manifest.json public/cv-manifest.json
+          cp /tmp/linkedin-sync-outputs/src/index.html src/index.html
+          cp /tmp/linkedin-sync-outputs/public/manifest.json public/manifest.json
 
       - name: Push branch and open or update Pull Request
         id: pr
@@ -196,8 +211,22 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/sync-linkedin-profile
-          git add src/assets/data/profile.synced.json public/cv-gaspar-rodriguez.pdf
-          git commit -m "chore(profile): sync LinkedIn profile and regenerate CV PDF"
+          git add \
+            src/assets/data/profile.synced.json \
+            public/cv-gaspar-rodriguez.pdf \
+            public/cv-manifest.json \
+            src/index.html \
+            public/manifest.json
+
+          if git diff --cached --quiet; then
+            echo "No staged changes to commit."
+            echo "opened=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          UPDATED_FILES=$(git diff --cached --name-only | sed 's/^/- `/; s/$/`/')
+
+          git commit -m "chore(profile): sync LinkedIn profile, CV, and static metadata"
           git push --force-with-lease origin chore/sync-linkedin-profile
 
           CHANGED_FIELDS=$(node -e "const fs = require('node:fs'); const p = process.env.SYNC_REPORT_PATH; const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {}; console.log((r.changedFields || []).join(', ') || 'profile metadata');")
@@ -207,10 +236,10 @@ jobs:
           **Changed fields:** ${CHANGED_FIELDS}
 
           ### Updated files
-          - \`src/assets/data/profile.synced.json\`
-          - \`public/cv-gaspar-rodriguez.pdf\`
+          ${UPDATED_FILES}
 
           ### Verification
+          - Static metadata sync (\`pnpm run sync:metadata\`) passed
           - Profile schema (\`pnpm run validate:profile\`) passed
           - Biome lint & format (\`pnpm run check:fix\`) passed
           - HTML lint (\`pnpm run lint:html\`) passed
