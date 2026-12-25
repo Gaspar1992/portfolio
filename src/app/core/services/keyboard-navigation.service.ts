@@ -84,6 +84,7 @@ export class KeyboardNavigationService {
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
   readonly activeSlideOverflowTop = signal(false);
   readonly activeSlideOverflowBottom = signal(false);
+  readonly activeHashSubPath = signal<string | null>(null);
 
   constructor() {
     this.setupKeyboardNavigation();
@@ -1007,22 +1008,42 @@ export class KeyboardNavigationService {
     }
   }
 
+  private parseSectionHash(rawHash: string | undefined): {
+    sectionId: string;
+    subPath: string | null;
+  } | null {
+    const cleaned = rawHash?.replace(/^#/, '').trim();
+    if (!cleaned) return null;
+
+    const slashIndex = cleaned.indexOf('/');
+    if (slashIndex === -1) {
+      return { sectionId: cleaned, subPath: null };
+    }
+
+    const sectionId = cleaned.slice(0, slashIndex).trim();
+    const subPath = cleaned.slice(slashIndex + 1).trim();
+    if (!sectionId) return null;
+    return { sectionId, subPath: subPath.length > 0 ? subPath : null };
+  }
+
   private setupHashNavigation(): void {
     if (typeof window === 'undefined') return;
 
     const navigateToCurrentHash = () => {
-      const hash = window.location?.hash?.replace(/^#/, '');
-      if (!hash) return;
+      const parsed = this.parseSectionHash(window.location?.hash);
+      if (!parsed) return;
 
-      const index = this.sections().findIndex((section) => section.id === hash);
+      const index = this.sections().findIndex((section) => section.id === parsed.sectionId);
       if (index !== -1) {
-        this.navigateToSection(index, 'instant');
+        this.activeHashSubPath.set(parsed.subPath);
+        this.navigateToSection(index, 'instant', parsed.subPath);
       }
     };
 
-    const initialHash = window.location?.hash?.replace(/^#/, '');
-    if (initialHash && this.sectionIndexById().has(initialHash)) {
-      this.setPendingNavigation(initialHash);
+    const initialParsed = this.parseSectionHash(window.location?.hash);
+    if (initialParsed && this.sectionIndexById().has(initialParsed.sectionId)) {
+      this.activeHashSubPath.set(initialParsed.subPath);
+      this.setPendingNavigation(initialParsed.sectionId);
       this.initialHashRafId = requestAnimationFrame(() => {
         this.initialHashRafId = null;
         navigateToCurrentHash();
@@ -1073,7 +1094,11 @@ export class KeyboardNavigationService {
     return true;
   }
 
-  navigateToSection(index: number, behavior: ScrollBehavior = 'smooth'): void {
+  navigateToSection(
+    index: number,
+    behavior: ScrollBehavior = 'smooth',
+    subPath?: string | null
+  ): void {
     const activeSections = this.sections();
     if (index < 0 || index >= activeSections.length) return;
 
@@ -1097,13 +1122,19 @@ export class KeyboardNavigationService {
 
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
-    this.syncLocationHash(section.id);
+    this.syncLocationHash(section.id, subPath);
     this.setPendingNavigation(section.id);
     this.scrollToSectionElement(section.id, behavior);
     this.updateActiveSlideOverflow();
   }
 
-  private syncLocationHash(sectionId: string): void {
+  setSectionSubHash(sectionId: string, subPath: string | null): void {
+    const normalizedSubPath = subPath?.replace(/^\/+/, '').trim() || null;
+    this.activeHashSubPath.set(normalizedSubPath);
+    this.syncLocationHash(sectionId, normalizedSubPath);
+  }
+
+  private syncLocationHash(sectionId: string, explicitSubPath?: string | null): void {
     if (
       typeof window === 'undefined' ||
       !window.location ||
@@ -1113,7 +1144,18 @@ export class KeyboardNavigationService {
       return;
     }
 
-    const nextHash = `#${sectionId}`;
+    const currentParsed = this.parseSectionHash(window.location.hash);
+    let resolvedSubPath: string | null = null;
+
+    if (explicitSubPath !== undefined) {
+      resolvedSubPath = explicitSubPath?.replace(/^\/+/, '').trim() || null;
+    } else if (currentParsed?.sectionId === sectionId && currentParsed.subPath) {
+      resolvedSubPath = currentParsed.subPath;
+    } else if (currentParsed?.sectionId !== sectionId && this.activeHashSubPath() !== null) {
+      this.activeHashSubPath.set(null);
+    }
+
+    const nextHash = resolvedSubPath ? `#${sectionId}/${resolvedSubPath}` : `#${sectionId}`;
     if (window.location.hash === nextHash) {
       return;
     }

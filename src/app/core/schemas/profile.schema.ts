@@ -98,8 +98,51 @@ export const profileProjectPreviewSchema = strictObject({
   height: number().check(int(), nonnegative()),
 });
 
+export const profileProjectBlueprintNodeSchema = strictObject({
+  title: nonEmptyString,
+  subtitle: optional(string()),
+});
+
+export const profileProjectLayerSchema = strictObject({
+  id: nonEmptyString,
+  order: number().check(int(), nonnegative()),
+  code: nonEmptyString,
+  title: nonEmptyString,
+  subtitle: nonEmptyString,
+  nodes: optional(array(profileProjectBlueprintNodeSchema)),
+  decisionId: nonEmptyString,
+});
+
+export const profileProjectDecisionSchema = strictObject({
+  id: nonEmptyString,
+  layerId: nonEmptyString,
+  code: nonEmptyString,
+  title: nonEmptyString,
+  context: nonEmptyString,
+  decision: nonEmptyString,
+  tradeoff: nonEmptyString,
+  alternatives: array(nonEmptyString),
+  evidence: nonEmptyString,
+  evidenceUrl: optional(nullable(safeHttpUrlSchema)),
+});
+
+export const profileProjectArtifactSchema = strictObject({
+  label: nonEmptyString,
+  summary: nonEmptyString,
+  url: optional(nullable(safeHttpUrlSchema)),
+});
+
+const blueprintVariantValues = new Set(['worker-sandbox', 'nx-monorepo', 'agentic-mcp']);
+const blueprintVariantSchema = string().check(
+  refine(
+    (value) => blueprintVariantValues.has(value),
+    'Must be one of: worker-sandbox, nx-monorepo, agentic-mcp'
+  )
+);
+
 export const profileProjectSchema = strictObject({
   id: nonEmptyString,
+  slug: optional(nullable(nonEmptyString)),
   name: string(),
   description: nullable(string()),
   url: nullable(safeHttpUrlSchema),
@@ -114,6 +157,12 @@ export const profileProjectSchema = strictObject({
   ctaLabel: optional(nullable(string())),
   narrative: optional(nullable(profileProjectNarrativeSchema)),
   preview: optional(nullable(profileProjectPreviewSchema)),
+  blueprintVariant: optional(nullable(blueprintVariantSchema)),
+  blueprintSubtitle: optional(nullable(nonEmptyString)),
+  defaultLayerId: optional(nullable(nonEmptyString)),
+  layers: optional(array(profileProjectLayerSchema)),
+  decisions: optional(array(profileProjectDecisionSchema)),
+  artifacts: optional(array(profileProjectArtifactSchema)),
 });
 
 export const profileLanguageSchema = strictObject({
@@ -166,6 +215,10 @@ export type ProfileExperience = ZodInfer<typeof profileExperienceSchema>;
 export type ProfileEducation = ZodInfer<typeof profileEducationSchema>;
 export type ProfileSkill = ZodInfer<typeof profileSkillSchema>;
 export type ProfileCertification = ZodInfer<typeof profileCertificationSchema>;
+export type ProfileProjectBlueprintNode = ZodInfer<typeof profileProjectBlueprintNodeSchema>;
+export type ProfileProjectLayer = ZodInfer<typeof profileProjectLayerSchema>;
+export type ProfileProjectDecision = ZodInfer<typeof profileProjectDecisionSchema>;
+export type ProfileProjectArtifact = ZodInfer<typeof profileProjectArtifactSchema>;
 export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
 export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;

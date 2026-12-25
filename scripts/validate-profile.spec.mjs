@@ -42,6 +42,19 @@ describe('validate-profile', () => {
       expect(exp.scope).toBeTruthy();
       expect(exp.impact).toBeTruthy();
     }
+
+    const featuredProjects = merged.projects.filter((project) => project.featured === true);
+    expect(featuredProjects).toHaveLength(3);
+    const slugs = new Set();
+    for (const project of featuredProjects) {
+      expect(project.slug).toBeTruthy();
+      slugs.add(project.slug);
+      expect(project.blueprintVariant).toBeTruthy();
+      expect(project.layers?.length).toBeGreaterThanOrEqual(3);
+      expect(project.decisions?.length).toBeGreaterThanOrEqual(3);
+      expect(project.artifacts?.length).toBeGreaterThanOrEqual(1);
+    }
+    expect(slugs.size).toBe(3);
   });
 
   it('fails when a required field is missing', () => {

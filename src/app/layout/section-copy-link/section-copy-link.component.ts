@@ -11,7 +11,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
         (click)="copySectionLink()"
         [attr.aria-label]="'Copy link to ' + sectionLabel()"
         [attr.title]="copied() ? 'Link copied!' : 'Copy link'"
-        data-testid="section-copy-link"
+        [attr.data-testid]="buttonTestId()"
       >
         @if (copied()) {
           <svg
@@ -46,7 +46,7 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
         class="sr-only"
         aria-live="polite"
         aria-atomic="true"
-        data-testid="section-copy-link-status"
+        [attr.data-testid]="buttonTestId() + '-status'"
       >{{ statusMessage() }}</span>
     </span>
   `,
@@ -110,6 +110,7 @@ export class SectionCopyLinkComponent {
 
   readonly sectionId = input.required<string>();
   readonly sectionLabel = input.required<string>();
+  readonly buttonTestId = input<string>('section-copy-link');
 
   readonly copied = signal(false);
   readonly statusMessage = signal('');

@@ -36,6 +36,24 @@ describe('SectionCopyLinkComponent', () => {
     expect(status?.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('should scope both button and status data-testid when custom buttonTestId is provided', () => {
+    fixture.componentRef.setInput('buttonTestId', 'project-copy-link');
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    const status = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link-status"]'
+    ) as HTMLElement | null;
+
+    expect(button).toBeTruthy();
+    expect(status).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="section-copy-link-status"]')
+    ).toBeNull();
+  });
+
   it('should copy full URL with section hash and announce confirmation', async () => {
     vi.useFakeTimers();
     const writeText = vi.fn().mockResolvedValue(undefined);

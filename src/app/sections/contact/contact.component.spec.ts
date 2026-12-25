@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { ContactContextService, type LinkedInProfile, ProfileService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
@@ -403,5 +403,74 @@ describe('ContactComponent', () => {
     expect(languages.textContent.trim()).toBe(
       'Languages: Spanish (Native or bilingual proficiency) · Catalan (Limited working proficiency) · English (Limited working proficiency)'
     );
+  });
+
+  it('should display contextual inquiry banner, copy architecture brief, and clear context', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const contactContext = TestBed.inject(ContactContextService);
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+
+    contactContext.setContext({
+      projectId: 'proj-005',
+      projectSlug: 'angular-nx-platform',
+      projectName: 'Angular & Nx Platform',
+      projectCategory: 'Nx Monorepo · Platform Scale',
+      layerCode: '02',
+      layerTitle: 'NX DOMAIN LIBRARIES',
+      adrCode: 'ADR-02',
+      adrTitle: 'ENFORCED NX BOUNDARIES',
+      briefText:
+        'Angular & Nx Platform — ADR-02 (ENFORCED NX BOUNDARIES): Strict lint boundary tags.',
+    });
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]');
+    expect(banner).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-topic"]').textContent
+    ).toContain('Angular & Nx Platform');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-topic"]').textContent
+    ).toContain('ADR-02: ENFORCED NX BOUNDARIES');
+
+    // Email remains hidden when null
+    expect(fixture.nativeElement.querySelector('a[href^="mailto:"]')).toBeNull();
+
+    // Copy architecture brief
+    const copyBriefBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-brief"]'
+    ) as HTMLButtonElement;
+    copyBriefBtn.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledWith(
+      'Angular & Nx Platform — ADR-02 (ENFORCED NX BOUNDARIES): Strict lint boundary tags.'
+    );
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-brief-copy-status"]').textContent
+    ).toContain('Architecture brief copied to clipboard');
+
+    // Clear context returns to general contact mode
+    const clearBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-clear-context"]'
+    ) as HTMLButtonElement;
+    clearBtn.click();
+    fixture.detectChanges();
+
+    expect(contactContext.context()).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
+    ).toBeNull();
   });
 });

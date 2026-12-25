@@ -217,6 +217,34 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
       merged.preview = enrichment.preview ? structuredClone(enrichment.preview) : null;
     }
 
+    if (enrichment.slug !== undefined) {
+      merged.slug = enrichment.slug;
+    }
+
+    if (enrichment.blueprintVariant !== undefined) {
+      merged.blueprintVariant = enrichment.blueprintVariant;
+    }
+
+    if (enrichment.blueprintSubtitle !== undefined) {
+      merged.blueprintSubtitle = enrichment.blueprintSubtitle;
+    }
+
+    if (enrichment.defaultLayerId !== undefined) {
+      merged.defaultLayerId = enrichment.defaultLayerId;
+    }
+
+    if (Array.isArray(enrichment.layers)) {
+      merged.layers = structuredClone(enrichment.layers);
+    }
+
+    if (Array.isArray(enrichment.decisions)) {
+      merged.decisions = structuredClone(enrichment.decisions);
+    }
+
+    if (Array.isArray(enrichment.artifacts)) {
+      merged.artifacts = structuredClone(enrichment.artifacts);
+    }
+
     return merged;
   });
 

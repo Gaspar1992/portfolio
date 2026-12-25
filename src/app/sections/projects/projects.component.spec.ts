@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  ContactContextService,
   KeyboardNavigationService,
   type LinkedInProfile,
   ProfileService,
@@ -453,5 +454,263 @@ describe('ProjectsComponent', () => {
     expect(img).toBeTruthy();
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
+  });
+
+  describe('Interactive SVG Blueprints, ADRs, Deep Links & Contact Handoff', () => {
+    const interactiveProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          featured: true,
+          description: 'Worker sandbox helpers',
+          url: 'https://github.com/Gaspar1992/angular-helpers',
+          technologies: ['Angular', 'TypeScript', 'Web Workers'],
+          startDate: '2026-03-22',
+          endDate: null,
+          blueprintVariant: 'worker-sandbox',
+          blueprintSubtitle: 'Worker Isolation',
+          defaultLayerId: 'ah-l2',
+          layers: [
+            {
+              id: 'ah-l1',
+              order: 1,
+              code: '01',
+              title: 'MAIN THREAD FACADE',
+              subtitle: 'Signal Services',
+              decisionId: 'ah-adr-1',
+            },
+            {
+              id: 'ah-l2',
+              order: 2,
+              code: '02',
+              title: 'WEB WORKER SANDBOX',
+              subtitle: 'Timeout Watchdog',
+              decisionId: 'ah-adr-2',
+            },
+            {
+              id: 'ah-l3',
+              order: 3,
+              code: '03',
+              title: 'PERMISSIONS CONTRACT',
+              subtitle: 'Structured Errors',
+              decisionId: 'ah-adr-3',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-1',
+              layerId: 'ah-l1',
+              code: 'ADR-01',
+              title: 'THIN FACADE',
+              context: 'SSR safety',
+              decision: 'Use InjectionTokens',
+              tradeoff: 'Async API',
+              alternatives: ['Direct window access'],
+              evidence: 'Verified in unit tests',
+            },
+            {
+              id: 'ah-adr-2',
+              layerId: 'ah-l2',
+              code: 'ADR-02',
+              title: 'WORKER SANDBOX',
+              context: 'ReDoS protection',
+              decision: 'Run regex in Web Worker',
+              tradeoff: 'Message passing overhead',
+              alternatives: ['Main thread regex'],
+              evidence: 'Zero UI freeze',
+            },
+            {
+              id: 'ah-adr-3',
+              layerId: 'ah-l3',
+              code: 'ADR-03',
+              title: 'ERROR BUS',
+              context: 'Permission variance',
+              decision: 'Return typed unions',
+              tradeoff: 'Explicit branching',
+              alternatives: ['Uncaught promises'],
+              evidence: 'Playwright coverage',
+            },
+          ],
+          artifacts: [
+            {
+              label: 'GitHub Repo',
+              summary: 'Public monorepo',
+              url: 'https://github.com/Gaspar1992/angular-helpers',
+            },
+          ],
+        },
+        {
+          id: 'proj-005',
+          slug: 'angular-nx-platform',
+          name: 'Angular & Nx Platform',
+          featured: true,
+          description: 'Nx monorepo platform',
+          url: null,
+          technologies: ['Angular', 'Nx Monorepo'],
+          startDate: '2025-06-01',
+          endDate: null,
+          blueprintVariant: 'nx-monorepo',
+          blueprintSubtitle: 'Monorepo Topology',
+          defaultLayerId: 'nx-l2',
+          layers: [
+            {
+              id: 'nx-l1',
+              order: 1,
+              code: '01',
+              title: 'THIN HOST SHELLS',
+              subtitle: 'Routing Composition',
+              decisionId: 'nx-adr-1',
+            },
+            {
+              id: 'nx-l2',
+              order: 2,
+              code: '02',
+              title: 'NX DOMAIN LIBRARIES',
+              subtitle: 'Enforced Lint Boundaries',
+              decisionId: 'nx-adr-2',
+            },
+            {
+              id: 'nx-l3',
+              order: 3,
+              code: '03',
+              title: 'SHARED UI & CI GATE',
+              subtitle: 'Affected Pipelines',
+              decisionId: 'nx-adr-3',
+            },
+          ],
+          decisions: [
+            {
+              id: 'nx-adr-1',
+              layerId: 'nx-l1',
+              code: 'ADR-01',
+              title: 'THIN HOST SHELLS',
+              context: 'Multi-app portals',
+              decision: 'Keep hosts thin',
+              tradeoff: 'Feature composition discipline',
+              alternatives: ['Monolith'],
+              evidence: 'Zero cross-host imports',
+            },
+            {
+              id: 'nx-adr-2',
+              layerId: 'nx-l2',
+              code: 'ADR-02',
+              title: 'ENFORCED NX BOUNDARIES',
+              context: 'Autonomous squads',
+              decision: 'Strict lint boundary tags',
+              tradeoff: 'Higher scaffolding cost',
+              alternatives: ['Manual conventions'],
+              evidence: 'Automated PR lint gate',
+            },
+            {
+              id: 'nx-adr-3',
+              layerId: 'nx-l3',
+              code: 'ADR-03',
+              title: 'AFFECTED CI',
+              context: 'Build scalability',
+              decision: 'Run affected-only pipelines',
+              tradeoff: 'Coordinated UI versioning',
+              alternatives: ['Full rebuilds'],
+              evidence: 'Graph-scoped CI',
+            },
+          ],
+          artifacts: [
+            {
+              label: 'Nx Boundary Matrix',
+              summary: 'Scope/type lint rules',
+            },
+          ],
+        },
+      ],
+    };
+
+    it('should render interactive SVG layers and update ADR panel on click and keyboard navigation', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const layers: SVGGElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+      );
+      expect(layers.length).toBe(3);
+      expect(layers[1].getAttribute('aria-pressed')).toBe('true');
+
+      const adrTitle = fixture.nativeElement.querySelector('[data-testid="adr-title"]');
+      expect(adrTitle.textContent).toContain('ADR-02 · WORKER SANDBOX');
+
+      // Keyboard ArrowDown moves selection from layer 2 -> layer 3
+      const keyEvent = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      });
+      layers[1].dispatchEvent(keyEvent);
+      fixture.detectChanges();
+
+      expect(keyEvent.defaultPrevented).toBe(true);
+      expect(layers[2].getAttribute('aria-pressed')).toBe('true');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="adr-title"]').textContent
+      ).toContain('ADR-03 · ERROR BUS');
+
+      // Click layer 1 updates ADR to ADR-01
+      layers[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(layers[0].getAttribute('aria-pressed')).toBe('true');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="adr-title"]').textContent
+      ).toContain('ADR-01 · THIN FACADE');
+    });
+
+    it('should sync active tab with activeHashSubPath and update hash subPath on tab switch', () => {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const subHashSpy = vi.spyOn(keyboardNav, 'setSectionSubHash');
+
+      keyboardNav.activeHashSubPath.set('angular-nx-platform');
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      expect(component.activeTabIndex()).toBe(1);
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="project-name"]').textContent
+      ).toContain('Angular & Nx Platform');
+
+      const tabs: HTMLButtonElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="project-tab"]')
+      );
+      tabs[0].click();
+      fixture.detectChanges();
+
+      expect(subHashSpy).toHaveBeenCalledWith('projects', 'angular-helpers');
+    });
+
+    it('should hand off active project and ADR context to ContactContextService on Discuss This Architecture', () => {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const navSpy = vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+      const contactContext = TestBed.inject(ContactContextService);
+
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      // Switch to Angular & Nx Platform
+      const tabs = fixture.nativeElement.querySelectorAll('[data-testid="project-tab"]');
+      tabs[1].click();
+      fixture.detectChanges();
+
+      const discussBtn = fixture.nativeElement.querySelector(
+        '[data-testid="project-discuss-btn"]'
+      ) as HTMLButtonElement;
+      discussBtn.click();
+
+      expect(navSpy).toHaveBeenCalledWith('contact');
+      const ctx = contactContext.context();
+      expect(ctx).toBeTruthy();
+      expect(ctx?.projectSlug).toBe('angular-nx-platform');
+      expect(ctx?.adrCode).toBe('ADR-02');
+      expect(ctx?.adrTitle).toBe('ENFORCED NX BOUNDARIES');
+      expect(ctx?.briefText).toContain('Strict lint boundary tags');
+    });
   });
 });
