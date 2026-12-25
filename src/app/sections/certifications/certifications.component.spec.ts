@@ -179,18 +179,24 @@ describe('CertificationsComponent', () => {
     );
     const archive = fixture.nativeElement.querySelector(
       '[data-testid="certifications-archive"]'
-    ) as HTMLDetailsElement;
+    ) as HTMLElement;
+    const archiveToggle = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-archive-toggle"]'
+    ) as HTMLButtonElement;
 
     expect(featured.length).toBe(4);
     expect(archive).toBeTruthy();
-    expect(archive.querySelector('summary')?.textContent).toContain('2 Additional Credentials');
-    // Archived cards stay unmounted while <details> is closed
+    expect(archiveToggle).toBeTruthy();
+    expect(archiveToggle.tagName).toBe('BUTTON');
+    expect(archiveToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(archiveToggle.textContent).toContain('2 Additional Credentials');
+    // Archived cards stay unmounted while disclosure is closed
     expect(archive.querySelectorAll('.cert-item').length).toBe(0);
 
-    // Opening <details> mounts all archived cards
-    archive.open = true;
-    archive.dispatchEvent(new Event('toggle'));
+    // Clicking button mounts all archived cards
+    archiveToggle.click();
     fixture.detectChanges();
+    expect(archiveToggle.getAttribute('aria-expanded')).toBe('true');
     expect(archive.querySelectorAll('.cert-item').length).toBe(2);
 
     const featuredList = fixture.nativeElement.querySelector(
@@ -203,10 +209,10 @@ describe('CertificationsComponent', () => {
     expect(archivedList?.querySelectorAll(':scope > li > article').length).toBe(2);
     expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
 
-    // Closing <details> unmounts archived cards again
-    archive.open = false;
-    archive.dispatchEvent(new Event('toggle'));
+    // Clicking button again unmounts archived cards
+    archiveToggle.click();
     fixture.detectChanges();
+    expect(archiveToggle.getAttribute('aria-expanded')).toBe('false');
     expect(archive.querySelectorAll('.cert-item').length).toBe(0);
   });
 

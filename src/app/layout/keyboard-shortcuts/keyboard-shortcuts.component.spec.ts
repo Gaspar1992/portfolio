@@ -46,6 +46,7 @@ describe('KeyboardShortcutsComponent', () => {
 
     fixture = TestBed.createComponent(KeyboardShortcutsComponent);
     component = fixture.componentInstance;
+    fixture.detectChanges();
 
     dialogEl = fixture.nativeElement.querySelector('#keyboard-panel') as HTMLDialogElement;
     showModalSpy = vi.fn(() => {
@@ -57,8 +58,6 @@ describe('KeyboardShortcutsComponent', () => {
     });
     dialogEl.showModal = showModalSpy as unknown as HTMLDialogElement['showModal'];
     dialogEl.close = closeSpy as unknown as HTMLDialogElement['close'];
-
-    fixture.detectChanges();
   });
 
   it('should create', () => {
@@ -257,5 +256,34 @@ describe('KeyboardShortcutsComponent', () => {
     // Tab from last focusable wraps back to close button
     dialogEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
     expect(document.activeElement).toBe(closeBtn);
+  });
+
+  it('should dismiss #keyboard-panel on backdrop click and block stray shortcut keydowns', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#keyboard-panel button.shortcuts-switch'
+    ) as HTMLButtonElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(component.isPanelOpen()).toBe(true);
+
+    const windowListener = vi.fn();
+    window.addEventListener('keydown', windowListener);
+    try {
+      for (const key of ['1', 'c', 't', 'p']) {
+        switchBtn.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      expect(windowListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', windowListener);
+    }
+
+    dialogEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(component.isPanelOpen()).toBe(false);
+    expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+    expect(document.activeElement).toBe(toggleBtn);
   });
 });

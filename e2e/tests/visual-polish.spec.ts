@@ -220,7 +220,7 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     await expect
       .poll(() =>
         page
-          .locator('.archive-chevron.expanded')
+          .locator('[data-testid="projects-archive-toggle"] .disclosure-chevron.expanded')
           .evaluate((el) => window.getComputedStyle(el).transform)
       )
       .toContain('matrix(-1,');

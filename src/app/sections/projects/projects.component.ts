@@ -5,7 +5,6 @@ import {
   effect,
   inject,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import {
@@ -13,18 +12,23 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   normalizeSkillName,
-  OverlayFocusDirective,
   ProfileService,
   SectionHighlightService,
   ViewModeService,
 } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
+import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
 
 type Project = LinkedInProfile['projects'][number];
 
 @Component({
   selector: 'app-projects',
-  imports: [DateRangePipe, OverlayFocusDirective, SectionCopyLinkComponent],
+  imports: [
+    DateRangePipe,
+    DisclosurePanelComponent,
+    ModalDialogComponent,
+    SectionCopyLinkComponent,
+  ],
   template: `
     <section
       class="section-transition projects-section"
@@ -178,148 +182,103 @@ type Project = LinkedInProfile['projects'][number];
           }
 
           @if (archivedProjects().length > 0) {
-            <div class="projects-archive" data-testid="projects-archive">
-              <button
-                type="button"
-                id="projects-archive-toggle"
-                class="archive-toggle"
-                [attr.aria-expanded]="archiveExpanded()"
-                aria-controls="projects-archive-panel"
-                (click)="toggleArchive()"
-                data-testid="projects-archive-toggle">
-                <span class="archive-toggle-label">
-                  Early Works &amp; University Archive{{ archiveYearRange() ? ' (' + archiveYearRange() + ')' : '' }} · {{ archivedProjects().length }} {{ archivedProjects().length === 1 ? 'Production' : 'Productions' }}
-                </span>
-                <svg
-                  class="archive-chevron"
-                  [class.expanded]="archiveExpanded()"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  aria-hidden="true">
-                  <path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" />
-                </svg>
-              </button>
+            <app-disclosure-panel
+              class="projects-archive-disclosure"
+              [label]="archiveToggleLabel()"
+              toggleId="projects-archive-toggle"
+              panelId="projects-archive-panel"
+              containerTestId="projects-archive"
+              toggleTestId="projects-archive-toggle"
+              panelTestId="projects-archive-panel"
+              [(expanded)]="archiveExpanded">
+              <ul class="archive-grid" role="list" aria-label="Archived university projects">
+                @for (project of archivedProjects(); track project.id) {
+                  <li class="archive-list-item">
+                    <article
+                      class="archive-item"
+                      [id]="'project-item-' + project.id"
+                      [class.is-highlighted]="isHighlighted(project.id)"
+                      [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
+                      [attr.aria-labelledby]="'project-' + project.id"
+                      data-testid="archive-project-card">
+                      <header class="archive-item-header">
+                        <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
+                        @if (project.startDate) {
+                          <span class="archive-date" data-testid="archive-project-date">
+                            {{ project.startDate | dateRange: project.endDate : false }}
+                          </span>
+                        }
+                      </header>
 
-              @if (archiveExpanded()) {
-                <div
-                  id="projects-archive-panel"
-                  class="archive-panel"
-                  role="region"
-                  aria-labelledby="projects-archive-toggle"
-                  data-testid="projects-archive-panel">
-                  <ul class="archive-grid" role="list" aria-label="Archived university projects">
-                    @for (project of archivedProjects(); track project.id) {
-                      <li class="archive-list-item">
-                        <article
-                          class="archive-item"
-                          [id]="'project-item-' + project.id"
-                          [class.is-highlighted]="isHighlighted(project.id)"
-                          [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
-                          [attr.aria-labelledby]="'project-' + project.id"
-                          data-testid="archive-project-card">
-                          <header class="archive-item-header">
-                            <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
-                            @if (project.startDate) {
-                              <span class="archive-date" data-testid="archive-project-date">
-                                {{ project.startDate | dateRange: project.endDate : false }}
-                              </span>
-                            }
-                          </header>
+                      @if (project.description) {
+                        <p class="archive-description" data-testid="archive-project-description">{{ project.description }}</p>
+                      }
 
-                          @if (project.description) {
-                            <p class="archive-description" data-testid="archive-project-description">{{ project.description }}</p>
+                      @if (project.technologies.length > 0) {
+                        <ul
+                          class="archive-tags"
+                          role="list"
+                          aria-label="Archived project technologies"
+                          data-testid="archive-project-tags">
+                          @for (tech of project.technologies.slice(0, 3); track tech) {
+                            <li class="archive-tag">{{ tech }}</li>
                           }
+                        </ul>
+                      }
 
-                          @if (project.technologies.length > 0) {
-                            <ul
-                              class="archive-tags"
-                              role="list"
-                              aria-label="Archived project technologies"
-                              data-testid="archive-project-tags">
-                              @for (tech of project.technologies.slice(0, 3); track tech) {
-                                <li class="archive-tag">{{ tech }}</li>
-                              }
-                            </ul>
-                          }
-
-                          <div class="archive-footer">
-                            @if (project.url) {
-                              <a
-                                [href]="project.url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="archive-link"
-                                data-testid="project-link">
-                                {{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span>
-                              </a>
-                            } @else {
-                              <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
-                            }
-                          </div>
-                        </article>
-                      </li>
-                    }
-                  </ul>
-                </div>
-              }
-            </div>
+                      <div class="archive-footer">
+                        @if (project.url) {
+                          <a
+                            [href]="project.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="archive-link"
+                            data-testid="project-link">
+                            {{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span>
+                          </a>
+                        } @else {
+                          <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
+                        }
+                      </div>
+                    </article>
+                  </li>
+                }
+              </ul>
+            </app-disclosure-panel>
           }
         }
       </div>
 
-      <dialog
-        #diagramLightbox
-        class="diagram-lightbox"
-        aria-labelledby="diagram-lightbox-title"
-        aria-describedby="diagram-lightbox-caption"
-        data-testid="diagram-lightbox"
-        [appOverlayFocus]="isLightboxOpen"
-        [overlayTrigger]="lightboxTrigger()"
-        [overlayInitialFocus]="lightboxCloseBtn"
-        (overlayEscape)="closeLightbox()"
-        (cancel)="onLightboxCancel($event)"
-        (close)="onLightboxClose()"
-        (click)="onLightboxBackdropClick($event)"
-        (keydown)="onLightboxKeydown($event)">
-        <div class="lightbox-frame">
-          <header class="lightbox-header">
-            <div class="lightbox-heading">
-              <span class="lightbox-kicker">Architecture Diagram</span>
-              <h3 id="diagram-lightbox-title" class="lightbox-title">
-                {{ lightboxProject()?.name ?? 'Project Architecture' }}
-              </h3>
+      <app-modal-dialog
+        variant="centered"
+        dialogTestId="diagram-lightbox"
+        closeButtonTestId="diagram-lightbox-close"
+        titleId="diagram-lightbox-title"
+        [describedBy]="lightboxProject()?.preview ? 'diagram-lightbox-caption' : null"
+        kicker="Architecture Diagram"
+        [title]="lightboxProject()?.name ?? 'Project Architecture'"
+        closeLabel="Close diagram lightbox"
+        [open]="isLightboxOpen"
+        [triggerElement]="lightboxTrigger()"
+        (closed)="closeLightbox()">
+        @if (lightboxProject(); as modalProject) {
+          @if (modalProject.preview) {
+            <div class="lightbox-media">
+              <img
+                [src]="getPreviewSrc(modalProject.preview)"
+                [alt]="modalProject.preview.alt"
+                [attr.width]="modalProject.preview.width"
+                [attr.height]="modalProject.preview.height"
+                class="lightbox-diagram"
+                [class.diagram-auto-noir]="!modalProject.preview.srcNoir"
+                data-testid="diagram-lightbox-image" />
             </div>
-            <button
-              #lightboxCloseBtn
-              type="button"
-              class="lightbox-close"
-              (click)="closeLightbox()"
-              aria-label="Close diagram lightbox"
-              data-testid="diagram-lightbox-close">
-              Close ×
-            </button>
-          </header>
-
-          @if (lightboxProject(); as modalProject) {
-            @if (modalProject.preview) {
-              <div class="lightbox-media">
-                <img
-                  [src]="getPreviewSrc(modalProject.preview)"
-                  [alt]="modalProject.preview.alt"
-                  [attr.width]="modalProject.preview.width"
-                  [attr.height]="modalProject.preview.height"
-                  class="lightbox-diagram"
-                  [class.diagram-auto-noir]="!modalProject.preview.srcNoir"
-                  data-testid="diagram-lightbox-image" />
-              </div>
-              <p id="diagram-lightbox-caption" class="lightbox-caption">
-                {{ modalProject.preview.alt }}
-              </p>
-            }
+            <p id="diagram-lightbox-caption" class="lightbox-caption">
+              {{ modalProject.preview.alt }}
+            </p>
           }
-        </div>
-      </dialog>
+        }
+      </app-modal-dialog>
     </section>
   `,
   styles: [
@@ -329,7 +288,7 @@ type Project = LinkedInProfile['projects'][number];
       --gold-line: color-mix(in srgb, var(--color-gold), transparent 60%);
     }
 
-    .projects-marquee, .project-card, .spotlight-content, .lightbox-heading {
+    .projects-marquee, .project-card, .spotlight-content {
       display: flex;
       flex-direction: column;
     }
@@ -345,8 +304,8 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
-    .narrative-label, .archive-toggle, .archive-date, .archive-tag,
-    .archive-link, .archive-badge, .lightbox-kicker, .lightbox-close {
+    .narrative-label, .archive-date, .archive-tag,
+    .archive-link, .archive-badge {
       font-family: var(--font-display);
       text-transform: uppercase;
     }
@@ -391,7 +350,7 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .playbill-number, .playbill-platform, .narrative-label,
-    .archive-date, .archive-link, .lightbox-kicker { color: var(--color-gold-text); }
+    .archive-date, .archive-link { color: var(--color-gold-text); }
 
     .playbill-platform {
       border: 1px solid var(--gold-border);
@@ -480,34 +439,7 @@ type Project = LinkedInProfile['projects'][number];
     .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
     .project-links { margin-top: 0.25rem; }
 
-    .projects-archive { margin-top: 1.5rem; border: 1px solid var(--gold-border); background: var(--surface-card); }
-
-    .archive-toggle {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.9rem 1.35rem;
-      border: 0;
-      background: transparent;
-      color: var(--ink-primary);
-      cursor: pointer;
-      font-size: 0.76rem;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      text-align: left;
-    }
-
-    .archive-chevron {
-      width: 1rem;
-      height: 1rem;
-      flex-shrink: 0;
-      transition: transform 0.25s ease;
-      &.expanded { transform: rotate(180deg); }
-    }
-
-    .archive-panel { border-top: 1px solid var(--gold-line); padding: 1.1rem 1.35rem; }
+    .projects-archive-disclosure { margin-top: 1.5rem; }
 
     .archive-grid {
       list-style: none;
@@ -564,48 +496,6 @@ type Project = LinkedInProfile['projects'][number];
 
     .archive-badge { font-size: 0.62rem; letter-spacing: 0.11em; color: var(--color-text-muted); }
 
-    .diagram-lightbox {
-      margin: auto;
-      padding: 0;
-      border: 2px solid var(--color-gold);
-      background: var(--surface-card);
-      color: var(--ink-primary);
-      width: min(92vw, 760px);
-      max-height: 92vh;
-      overflow-y: auto;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-      &::backdrop { background: rgba(10, 10, 12, 0.78); backdrop-filter: blur(4px); }
-    }
-
-    .lightbox-frame { padding: 1.25rem 1.4rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
-
-    .lightbox-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding-bottom: 0.85rem;
-      border-bottom: 1px solid var(--gold-line);
-    }
-
-    .lightbox-heading { gap: 0.2rem; }
-    .lightbox-kicker { font-size: 0.64rem; font-weight: 600; letter-spacing: 0.18em; }
-    .lightbox-title { margin: 0; font-size: clamp(1rem, 2vw, 1.3rem); letter-spacing: 0.14em; text-transform: uppercase; }
-
-    .lightbox-close {
-      border: 1px solid var(--color-gold);
-      background: var(--color-cream-light);
-      color: var(--ink-primary);
-      padding: 0.4rem 0.8rem;
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background-color var(--transition-fast), color var(--transition-fast);
-      &:hover, &:focus-visible { background: var(--surface-inverse); color: var(--color-on-dark); }
-    }
-
     .lightbox-media {
       display: flex;
       justify-content: center;
@@ -640,7 +530,6 @@ export class ProjectsComponent {
   profile = inject(ProfileService).profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
-  private readonly diagramLightbox = viewChild<ElementRef<HTMLDialogElement>>('diagramLightbox');
 
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
@@ -665,21 +554,6 @@ export class ProjectsComponent {
       );
       if (hasArchivedMatch && !this.archiveExpanded()) {
         this.archiveExpanded.set(true);
-      }
-    });
-
-    effect(() => {
-      const dialog = this.diagramLightbox()?.nativeElement;
-      if (!dialog) {
-        return;
-      }
-
-      if (this.isLightboxOpen()) {
-        if (!dialog.open && typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        }
-      } else if (dialog.open && typeof dialog.close === 'function') {
-        dialog.close();
       }
     });
   }
@@ -730,6 +604,13 @@ export class ProjectsComponent {
     return minYear === maxYear ? `${minYear}` : `${minYear}–${maxYear}`;
   });
 
+  readonly archiveToggleLabel = computed<string>(() => {
+    const count = this.archivedProjects().length;
+    const range = this.archiveYearRange();
+    const unit = count === 1 ? 'Production' : 'Productions';
+    return `Early Works & University Archive${range ? ` (${range})` : ''} · ${count} ${unit}`;
+  });
+
   selectTab(index: number, focusTab = false): void {
     const count = this.featuredProjects().length;
     if (count === 0) return;
@@ -774,30 +655,6 @@ export class ProjectsComponent {
 
   closeLightbox(): void {
     this.lightboxProject.set(null);
-  }
-
-  onLightboxCancel(event: Event): void {
-    event.preventDefault();
-    this.closeLightbox();
-  }
-
-  onLightboxClose(): void {
-    if (this.isLightboxOpen()) {
-      this.closeLightbox();
-    }
-  }
-
-  onLightboxBackdropClick(event: MouseEvent): void {
-    const dialog = this.diagramLightbox()?.nativeElement;
-    if (dialog && event.target === dialog) {
-      this.closeLightbox();
-    }
-  }
-
-  onLightboxKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' && event.key !== 'Tab') {
-      event.stopPropagation();
-    }
   }
 
   toggleArchive(): void {

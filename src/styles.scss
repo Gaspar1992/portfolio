@@ -717,75 +717,6 @@
       var(--shadow-lg);
   }
 
-  .directors-cut {
-    margin-block: 1rem;
-    border: 1px solid var(--color-gold);
-    background: color-mix(in srgb, var(--color-cream-dark) 55%, transparent);
-  }
-
-  .directors-cut-toggle {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.55rem 0.9rem;
-    border: 0;
-    background: color-mix(in srgb, var(--color-cream-dark) 80%, transparent);
-    color: var(--color-text);
-    font: 600 0.7rem / 1.3 var(--font-display);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    text-align: start;
-    cursor: pointer;
-    transition: background-color var(--transition-fast);
-
-    &:hover {
-      background: var(--color-cream-dark);
-    }
-
-    &[aria-expanded="true"] {
-      border-block-end: 1px solid color-mix(in srgb, var(--color-gold) 65%, transparent);
-    }
-  }
-
-  .directors-cut-chevron {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    color: var(--color-gold-text);
-    transition: transform var(--transition-fast);
-
-    &.expanded {
-      transform: rotate(180deg);
-    }
-  }
-
-  .directors-cut-panel {
-    padding: 0.7rem 0.9rem;
-    display: grid;
-    gap: 0.45rem;
-
-    &[hidden] {
-      display: none;
-    }
-  }
-
-  .directors-cut-row {
-    margin: 0;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    color: var(--color-text);
-  }
-
-  .directors-cut-label {
-    font: 600 0.7rem / 1 var(--font-display);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--color-gold-text);
-    margin-inline-end: 0.5rem;
-  }
-
   @container section-container (max-width: 720px) {
     .film-strip {
       padding: 1.5rem 2.2rem;
@@ -802,16 +733,10 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tag-deco--toggle,
-    .tag-deco--toggle:hover,
-    .directors-cut-toggle,
-    .directors-cut-chevron {
+    .tag-deco--toggle:hover {
       transform: none;
       transition: none;
       animation: none;
-    }
-
-    .directors-cut-chevron.expanded {
-      transform: rotate(180deg);
     }
   }
 
@@ -908,6 +833,14 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: var(--focus-ring-offset);
   }
+}
+
+/* Lock viewport scrolling while any Art Deco modal dialog is open */
+html.modal-scroll-locked,
+.snap-container.modal-scroll-locked,
+.cinema-screen-viewport.modal-scroll-locked {
+  overflow-y: hidden;
+  overscroll-behavior: none;
 }
 
 /* Visually hidden utility for screen-reader-only context */
