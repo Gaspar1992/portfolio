@@ -478,5 +478,27 @@ describe('ExperienceComponent', () => {
       expect(bullets).toEqual(['Fallback bullet 1', 'Fallback bullet 2']);
       expect(notesToggle).toBeNull();
     });
+
+    it('should render normalized English AI, CSS, and single Front-End Development skill chips', () => {
+      profileService.profile.set({
+        ...mockProfile,
+        experience: [
+          {
+            ...mockProfile.experience[0],
+            id: 'exp-normalized',
+            skills: ['Angular', 'TypeScript', 'AI', 'CSS', 'Front-End Development'],
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      const tags = Array.from(
+        fixture.nativeElement.querySelectorAll('.timeline-tags li.tag-deco')
+      ).map((el) => (el as HTMLElement).textContent?.trim());
+      expect(tags).toEqual(['Angular', 'TypeScript', 'AI', 'CSS', 'Front-End Development']);
+      expect(tags).not.toContain('IA');
+      expect(tags).not.toContain('Cascading Style Sheets (CSS)');
+      expect(tags).not.toContain('Front-end Engineering');
+    });
   });
 });

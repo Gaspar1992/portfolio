@@ -16,6 +16,7 @@ import {
   getSkillPriority,
   isGenericSkill,
   markHeadliners,
+  normalizeSkillDisplayLabel,
   normalizeSkillName,
   type SkillScoreCandidate,
   sortSkillsByPriority,
@@ -30,6 +31,20 @@ describe('profile-curation', () => {
       expect(normalizeSkillName('AI')).toBe('ai');
       expect(normalizeSkillName('Nx monorepo')).toBe('nx monorepo');
       expect(normalizeSkillName('')).toBe('');
+    });
+  });
+
+  describe('normalizeSkillDisplayLabel', () => {
+    it('maps Spanish, verbose CSS, and duplicate frontend labels to canonical English display labels', () => {
+      expect(normalizeSkillDisplayLabel('IA')).toBe('AI');
+      expect(normalizeSkillDisplayLabel('ia')).toBe('AI');
+      expect(normalizeSkillDisplayLabel('AI')).toBe('AI');
+      expect(normalizeSkillDisplayLabel('Cascading Style Sheets (CSS)')).toBe('CSS');
+      expect(normalizeSkillDisplayLabel('Cascading Style Sheets')).toBe('CSS');
+      expect(normalizeSkillDisplayLabel('Front-end Engineering')).toBe('Front-End Development');
+      expect(normalizeSkillDisplayLabel('Front-End Development')).toBe('Front-End Development');
+      expect(normalizeSkillDisplayLabel('  Angular  ')).toBe('Angular');
+      expect(normalizeSkillDisplayLabel('')).toBe('');
     });
   });
 
@@ -76,7 +91,7 @@ describe('profile-curation', () => {
         'Architectural Design',
         'Design Patterns',
       ]);
-      expect(sorted[5]).toBe('IA');
+      expect(sorted[5]).toBe('AI');
       expect(sorted.length).toBe(exp001.skills.length);
       // Does not mutate input array
       expect(exp001.skills).toEqual(originalSnapshot);

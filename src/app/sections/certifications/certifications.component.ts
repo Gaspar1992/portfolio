@@ -45,8 +45,6 @@ import { SectionCopyLinkComponent } from '@layout';
                         <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
                         @if (cert.expirationDate) {
                           — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
-                        } @else {
-                          <span class="cert-valid"> — Valid indefinitely</span>
                         }
                       </span>
                     </div>
@@ -91,8 +89,6 @@ import { SectionCopyLinkComponent } from '@layout';
                             <time [attr.datetime]="cert.issueDate">{{ formatDate(cert.issueDate) }}</time>
                             @if (cert.expirationDate) {
                               — <time [attr.datetime]="cert.expirationDate">{{ formatDate(cert.expirationDate) }}</time>
-                            } @else {
-                              <span class="cert-valid"> — Valid indefinitely</span>
                             }
                           </span>
                         </div>
@@ -339,11 +335,17 @@ import { SectionCopyLinkComponent } from '@layout';
 export class CertificationsComponent {
   profile = inject(ProfileService).profile;
 
-  readonly featuredCertifications = computed(() =>
-    (this.profile()?.certifications ?? []).slice(0, 4)
-  );
+  readonly featuredCertifications = computed(() => {
+    const certs = this.profile()?.certifications ?? [];
+    const featured = certs.filter((cert) => cert.featured === true);
+    return featured.length > 0 ? featured : certs.slice(0, 4);
+  });
 
-  readonly archivedCertifications = computed(() => (this.profile()?.certifications ?? []).slice(4));
+  readonly archivedCertifications = computed(() => {
+    const certs = this.profile()?.certifications ?? [];
+    const hasFeatured = certs.some((cert) => cert.featured === true);
+    return hasFeatured ? certs.filter((cert) => cert.featured !== true) : certs.slice(4);
+  });
   readonly isArchiveOpen = signal(false);
 
   onArchiveToggle(event: Event): void {

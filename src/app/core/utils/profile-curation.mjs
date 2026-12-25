@@ -11,6 +11,14 @@ export const SKILL_ALIASES = Object.freeze({
   'cascading style sheets': 'css',
 });
 
+/** Etiquetas canónicas de visualización para alias, abreviaturas y categorías duplicadas */
+export const CANONICAL_SKILL_LABELS = Object.freeze({
+  ai: 'AI',
+  css: 'CSS',
+  'front-end development': 'Front-End Development',
+  'front-end engineering': 'Front-End Development',
+});
+
 /** Etiquetas genéricas de LinkedIn excluidas del podio LEADING ROLES */
 export const GENERIC_PODIUM_SKILLS = new Set([
   'front-end development',
@@ -47,6 +55,22 @@ export function normalizeSkillName(raw) {
     value = value.replace(/\s*\([^)]*\)\s*/g, '').trim();
   }
   return SKILL_ALIASES[value] ?? value;
+}
+
+/**
+ * Devuelve la etiqueta canónica de visualización para una habilidad.
+ * Normaliza alias en español ("IA" -> "AI"), etiquetas verbosas ("Cascading Style Sheets (CSS)" -> "CSS")
+ * y categorías genéricas duplicadas ("Front-end Engineering" / "Front-End Development").
+ */
+export function normalizeSkillDisplayLabel(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const normalized = normalizeSkillName(trimmed);
+  if (Object.hasOwn(CANONICAL_SKILL_LABELS, normalized)) {
+    return CANONICAL_SKILL_LABELS[normalized];
+  }
+  return trimmed;
 }
 
 /** Indica si una habilidad es una categoría genérica excluida del podio */

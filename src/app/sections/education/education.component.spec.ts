@@ -151,4 +151,34 @@ describe('EducationComponent', () => {
     expect(grade.getAttribute('aria-label')).toBeNull();
     expect(grade.querySelector('.sr-only')?.textContent).toBe('Grade: ');
   });
+
+  it('should render complete diploma header copy with recipient name and fallback when fullName is empty', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const presents = fixture.nativeElement.querySelector('[data-testid="education-presents"]');
+    expect(presents.textContent.trim()).toBe('Awarded to John Doe');
+    expect(presents.textContent).not.toContain('This certifies that');
+
+    profileService.profile.set({ ...mockProfile, fullName: '' });
+    fixture.detectChanges();
+
+    const fallbackPresents = fixture.nativeElement.querySelector(
+      '[data-testid="education-presents"]'
+    );
+    expect(fallbackPresents.textContent.trim()).toBe('Academic Record');
+  });
+
+  it('should render activities when populated and omit when null', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll('.diploma');
+    const firstActivities = cards[0].querySelector('[data-testid="education-activities"]');
+    expect(firstActivities).toBeTruthy();
+    expect(firstActivities.textContent).toContain('Research Assistant');
+
+    const secondActivities = cards[1].querySelector('[data-testid="education-activities"]');
+    expect(secondActivities).toBeNull();
+  });
 });

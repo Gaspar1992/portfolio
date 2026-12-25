@@ -292,7 +292,7 @@ describe('ViewModeService', () => {
     expect(desktopService.isDesktopCinema()).toBe(true);
   });
 
-  it('should handle stylesheet load errors safely without hanging mode switching', async () => {
+  it('should fall back to standard mode on stylesheet load error without overwriting localStorage', async () => {
     mockStorage['portfolio_view_mode'] = 'standard';
     const desktopQuery = createMockMediaQuery(true);
     vi.stubGlobal(
@@ -311,8 +311,60 @@ describe('ViewModeService', () => {
     link?.dispatchEvent(new Event('error'));
     await Promise.resolve();
 
-    expect(desktopService.mode()).toBe('cinema');
+    expect(desktopService.mode()).toBe('standard');
+    expect(desktopService.isDesktopCinema()).toBe(false);
+    expect(desktopService.cinemaStylesLoaded()).toBe(false);
+    expect(window.localStorage.getItem('portfolio_view_mode')).toBe('standard');
     expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+  });
+
+  it('should fall back to standard mode on startup stylesheet error while preserving cinema preference in localStorage', async () => {
+    mockStorage['portfolio_view_mode'] = 'cinema';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    expect(desktopService.mode()).toBe('cinema');
+    expect(desktopService.cinemaStylesLoaded()).toBe(false);
+
+    const loadPromise = desktopService.ensureCinemaStylesLoaded();
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(link).toBeTruthy();
+
+    link?.dispatchEvent(new Event('error'));
+    const loaded = await loadPromise;
+
+    expect(loaded).toBe(false);
+    expect(desktopService.mode()).toBe('standard');
+    expect(desktopService.isDesktopCinema()).toBe(false);
+    expect(desktopService.cinemaStylesLoaded()).toBe(false);
+    expect(window.localStorage.getItem('portfolio_view_mode')).toBe('cinema');
+  });
+
+  it('should resolve ensureCinemaStylesLoaded true and set cinemaStylesLoaded signal on load', async () => {
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    const loadPromise = desktopService.ensureCinemaStylesLoaded();
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    link?.dispatchEvent(new Event('load'));
+
+    const loaded = await loadPromise;
+    expect(loaded).toBe(true);
+    expect(desktopService.cinemaStylesLoaded()).toBe(true);
   });
 
   it('should invoke registered afterModeRender callbacks after rendering mode switches', () => {
