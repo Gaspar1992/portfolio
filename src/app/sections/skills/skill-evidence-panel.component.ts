@@ -290,6 +290,28 @@ export interface SkillEvidence {
         }
       }
 
+      @media (max-width: 1024px), (pointer: coarse) {
+        .evidence-close-btn {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          width: var(--touch-target-min, 44px);
+          height: var(--touch-target-min, 44px);
+        }
+
+        .evidence-entry-btn {
+          min-height: var(--touch-target-min, 44px);
+        }
+
+        .evidence-jump-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          padding: 0.5rem 0.75rem;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .evidence-panel,
         .evidence-close-btn,

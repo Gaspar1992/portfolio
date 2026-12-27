@@ -396,6 +396,11 @@ function scoreSkill(
         background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
         box-shadow: inset 0 0 15px color-mix(in srgb, var(--color-gold), transparent 95%);
 
+        @media (max-width: 1024px), (pointer: coarse) {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+        }
+
         &::before {
           border-style: solid;
           border-width: 1px;
@@ -444,6 +449,12 @@ function scoreSkill(
         min-height: auto;
         background: transparent;
         border-color: color-mix(in srgb, var(--color-gold), transparent 40%);
+
+        @media (max-width: 1024px), (pointer: coarse) {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          padding: 0.55rem 0.95rem;
+        }
 
         &::before {
           display: none;

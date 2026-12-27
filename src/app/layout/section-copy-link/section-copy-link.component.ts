@@ -1,6 +1,8 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { LocaleService } from '@core';
 
+export type CopyLinkState = 'idle' | 'copied' | 'failed';
+
 @Component({
   selector: 'app-section-copy-link',
   template: `
@@ -8,13 +10,20 @@ import { LocaleService } from '@core';
       <button
         type="button"
         class="section-copy-link-btn"
-        [class.is-copied]="copied()"
+        [class.is-copied]="copyState() === 'copied'"
+        [class.is-failed]="copyState() === 'failed'"
         (click)="copySectionLink()"
         [attr.aria-label]="copy().sectionCopyLink.copyLinkAriaPrefix + sectionLabel()"
-        [attr.title]="copied() ? copy().sectionCopyLink.copiedTitle : copy().sectionCopyLink.copyLinkTitle"
+        [attr.title]="
+          copyState() === 'copied'
+            ? copy().sectionCopyLink.copiedTitle
+            : copyState() === 'failed'
+              ? copy().sectionCopyLink.failedTitle
+              : copy().sectionCopyLink.copyLinkTitle
+        "
         [attr.data-testid]="buttonTestId()"
       >
-        @if (copied()) {
+        @if (copyState() === 'copied') {
           <svg
             class="copy-link-icon"
             viewBox="0 0 24 24"
@@ -26,6 +35,20 @@ import { LocaleService } from '@core';
             aria-hidden="true"
           >
             <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        } @else if (copyState() === 'failed') {
+          <svg
+            class="copy-link-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         } @else {
           <svg
@@ -43,6 +66,19 @@ import { LocaleService } from '@core';
           </svg>
         }
       </button>
+      @if (copyState() !== 'idle') {
+        <span
+          class="copy-link-feedback"
+          [class.is-copied]="copyState() === 'copied'"
+          [class.is-failed]="copyState() === 'failed'"
+          [attr.data-testid]="buttonTestId() + '-feedback'"
+          aria-hidden="true"
+        >{{
+          copyState() === 'copied'
+            ? copy().sectionCopyLink.copiedBadge
+            : copy().sectionCopyLink.failedBadge
+        }}</span>
+      }
       <span
         class="sr-only"
         aria-live="polite"
@@ -56,7 +92,9 @@ import { LocaleService } from '@core';
       .section-copy-link-wrapper {
         display: inline-flex;
         align-items: center;
+        gap: 0.5rem;
         flex-shrink: 0;
+        max-width: 100%;
       }
 
       .section-copy-link-btn {
@@ -66,6 +104,7 @@ import { LocaleService } from '@core';
         width: 2rem;
         height: 2rem;
         padding: 0;
+        flex-shrink: 0;
         background: var(--surface-elevated);
         border: 1px solid var(--accent-gold);
         color: var(--ink-accent);
@@ -87,6 +126,21 @@ import { LocaleService } from '@core';
           color: var(--ink-on-accent);
           border-color: var(--accent-gold-strong);
         }
+
+        &.is-failed {
+          background: var(--color-error);
+          color: var(--color-on-dark);
+          border-color: var(--color-error);
+        }
+      }
+
+      @media (max-width: 1024px), (pointer: coarse) {
+        .section-copy-link-btn {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          width: var(--touch-target-min, 44px);
+          height: var(--touch-target-min, 44px);
+        }
       }
 
       .copy-link-icon {
@@ -95,15 +149,60 @@ import { LocaleService } from '@core';
         display: block;
       }
 
+      .copy-link-feedback {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.25rem 0.6rem;
+        font-family: var(--font-display);
+        font-size: 0.625rem;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        line-height: 1.2;
+        text-transform: uppercase;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        box-shadow: var(--shadow-sm);
+        animation: copyFeedbackReveal 0.12s ease;
+
+        &.is-copied {
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+          border-color: var(--accent-gold-strong);
+        }
+
+        &.is-failed {
+          background: var(--color-error);
+          color: var(--color-on-dark);
+          border-color: var(--color-error);
+        }
+      }
+
+      @keyframes copyFeedbackReveal {
+        from {
+          opacity: 0;
+          transform: translateX(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
-        .section-copy-link-btn {
+        .section-copy-link-btn,
+        .copy-link-feedback {
           transition: none;
+          animation: none;
         }
       }
     `,
   ],
 })
 export class SectionCopyLinkComponent {
+  private static readonly SUCCESS_DISMISS_MS = 2000;
+  private static readonly FAILURE_DISMISS_MS = 4000;
+
   private readonly destroyRef = inject(DestroyRef);
   readonly copy = inject(LocaleService).copy;
   private resetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -114,7 +213,7 @@ export class SectionCopyLinkComponent {
   readonly sectionLabel = input.required<string>();
   readonly buttonTestId = input<string>('section-copy-link');
 
-  readonly copied = signal(false);
+  readonly copyState = signal<CopyLinkState>('idle');
   readonly statusMessage = signal('');
 
   constructor() {
@@ -132,22 +231,27 @@ export class SectionCopyLinkComponent {
       try {
         await navigator.clipboard.writeText(targetUrl);
         if (this.isDestroyed) return;
-        this.copied.set(true);
+        this.copyState.set('copied');
         const t = this.copy().sectionCopyLink;
-        this.announceStatus(`${t.copiedStatusPrefix}${this.sectionLabel()}${t.copiedStatusSuffix}`);
+        this.announceStatus(
+          `${t.copiedStatusPrefix}${this.sectionLabel()}${t.copiedStatusSuffix}`,
+          SectionCopyLinkComponent.SUCCESS_DISMISS_MS
+        );
       } catch {
         if (this.isDestroyed) return;
-        this.copied.set(false);
+        this.copyState.set('failed');
         this.announceStatus(
-          `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`
+          `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`,
+          SectionCopyLinkComponent.FAILURE_DISMISS_MS
         );
       }
       return;
     }
 
-    this.copied.set(false);
+    this.copyState.set('failed');
     this.announceStatus(
-      `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`
+      `${this.copy().sectionCopyLink.copyErrorStatusPrefix}${this.sectionLabel()}`,
+      SectionCopyLinkComponent.FAILURE_DISMISS_MS
     );
   }
 
@@ -165,7 +269,7 @@ export class SectionCopyLinkComponent {
     }
   }
 
-  private announceStatus(message: string): void {
+  private announceStatus(message: string, dismissMs: number): void {
     this.clearTimers();
 
     if (this.statusMessage() === message) {
@@ -180,9 +284,9 @@ export class SectionCopyLinkComponent {
 
     this.resetTimerId = setTimeout(() => {
       this.resetTimerId = null;
-      this.copied.set(false);
+      this.copyState.set('idle');
       this.statusMessage.set('');
-    }, 2000);
+    }, dismissMs);
   }
 
   private clearTimers(): void {

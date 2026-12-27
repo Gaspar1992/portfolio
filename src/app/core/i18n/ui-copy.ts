@@ -233,7 +233,10 @@ export interface UiCopy {
   sectionCopyLink: {
     copyLinkAriaPrefix: string;
     copiedTitle: string;
+    failedTitle: string;
     copyLinkTitle: string;
+    copiedBadge: string;
+    failedBadge: string;
     copiedStatusPrefix: string;
     copiedStatusSuffix: string;
     copyErrorStatusPrefix: string;
@@ -480,7 +483,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     sectionCopyLink: {
       copyLinkAriaPrefix: 'Copy link to ',
       copiedTitle: 'Link copied!',
+      failedTitle: 'Copy failed',
       copyLinkTitle: 'Copy link',
+      copiedBadge: 'Copied',
+      failedBadge: 'Copy failed',
       copiedStatusPrefix: 'Link to ',
       copiedStatusSuffix: ' copied to clipboard',
       copyErrorStatusPrefix: 'Unable to copy link to ',
@@ -725,7 +731,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     sectionCopyLink: {
       copyLinkAriaPrefix: 'Copiar enlace a ',
       copiedTitle: '¡Enlace copiado!',
+      failedTitle: 'Error al copiar',
       copyLinkTitle: 'Copiar enlace',
+      copiedBadge: 'Copiado',
+      failedBadge: 'Error al copiar',
       copiedStatusPrefix: 'Enlace a ',
       copiedStatusSuffix: ' copiado al portapapeles',
       copyErrorStatusPrefix: 'No se pudo copiar el enlace a ',

@@ -101,11 +101,127 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(copyBtn).toBeVisible();
     await copyBtn.click();
 
+    const feedback = page.locator('#projects [data-testid="section-copy-link-feedback"]');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveText('Copied');
+    await expect(feedback).toHaveClass(/is-copied/);
+
     const status = page.locator('#projects [data-testid="section-copy-link-status"]');
     await expect(status).toContainText('Link to Featured Productions copied to clipboard');
 
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboardText).toMatch(/#projects$/);
+  });
+
+  test('should display visible Copy failed badge when clipboard write rejects', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: () => Promise.reject(new Error('Clipboard blocked')),
+        },
+        configurable: true,
+      });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#certifications');
+
+    const copyBtn = page.locator('#certifications [data-testid="section-copy-link"]');
+    await expect(copyBtn).toBeVisible();
+    await copyBtn.click();
+
+    const feedback = page.locator('#certifications [data-testid="section-copy-link-feedback"]');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveText('Copy failed');
+    await expect(feedback).toHaveClass(/is-failed/);
+
+    const status = page.locator('#certifications [data-testid="section-copy-link-status"]');
+    await expect(status).toContainText('Unable to copy link to Credentials');
+  });
+
+  test('should enforce 44x44px minimum touch targets on mobile and tablet viewports without horizontal overflow', async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/#certifications');
+
+      // Ensure all deferred sections render by scrolling through the page
+      for (const id of [
+        'about',
+        'experience',
+        'projects',
+        'skills',
+        'education',
+        'certifications',
+        'contact',
+      ]) {
+        const section = page.locator(`#${id}`);
+        await section.scrollIntoViewIfNeeded();
+        await expect(section).toBeVisible();
+      }
+
+      // Open skill evidence panel so overlay controls are measured too
+      const angularBtn = page.locator('#skill-btn-angular');
+      await angularBtn.scrollIntoViewIfNeeded();
+      await expect(angularBtn).toBeVisible();
+      if ((await angularBtn.getAttribute('aria-expanded')) !== 'true') {
+        await angularBtn.click();
+      }
+      await expect(page.locator('[data-testid="skill-evidence-panel"]')).toBeVisible();
+
+      // Open keyboard shortcuts overlay so .shortcuts-switch is measured too
+      await page.keyboard.press('Shift+?');
+      await expect(page.locator('#keyboard-panel')).toBeVisible();
+
+      const selectors = [
+        '[data-testid="section-copy-link"]',
+        '[data-testid="project-copy-link"]',
+        '[data-testid="evidence-close-btn"]',
+        '[data-testid="evidence-view-experience"]',
+        '[data-testid="evidence-view-projects"]',
+        'button.shortcuts-switch',
+        '[data-testid="experience-skills-toggle"]',
+        '[data-testid="skill-btn-additional"]',
+        '[data-testid="certification-link"]',
+      ];
+
+      const undersized = await page.evaluate((sels) => {
+        const failures: { selector: string; width: number; height: number }[] = [];
+        for (const selector of sels) {
+          for (const el of Array.from(document.querySelectorAll(selector))) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            if (rect.width < 43.9 || rect.height < 43.9) {
+              failures.push({
+                selector,
+                width: Math.round(rect.width * 10) / 10,
+                height: Math.round(rect.height * 10) / 10,
+              });
+            }
+          }
+        }
+        return failures;
+      }, selectors);
+
+      expect(undersized, `Undersized controls at ${viewport.width}x${viewport.height}`).toEqual([]);
+
+      const hasHorizontalOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(
+        hasHorizontalOverflow,
+        `Horizontal overflow at ${viewport.width}x${viewport.height}`
+      ).toBe(false);
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#keyboard-panel')).toBeHidden();
+    }
   });
 
   test('should display and update compact mobile reel indicator below 1024px', async ({ page }) => {

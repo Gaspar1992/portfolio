@@ -253,6 +253,38 @@ import { DisclosurePanelComponent } from '@shared/ui';
       color: var(--color-gold-text);
     }
 
+    @media (max-width: 1024px), (pointer: coarse) {
+      .cert-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--touch-target-min, 44px);
+        min-height: var(--touch-target-min, 44px);
+        margin-block-start: 0.75rem;
+        padding: 0.6rem 1.25rem;
+        border: 1px solid var(--accent-gold);
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        transition:
+          background-color var(--transition-fast),
+          color var(--transition-fast),
+          border-color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+          border-color: var(--accent-gold-strong);
+        }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cert-link {
+        transition: none;
+      }
+    }
+
     .certs-archive {
       max-width: 960px;
       margin: 1.5rem auto 0;
