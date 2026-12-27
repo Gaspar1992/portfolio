@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatSyncSummary,
   mapApifyProfile,
   normalizeHonors,
   normalizeProjects,
   normalizeSkills,
+  processApifySync,
 } from './sync-linkedin-apify.mjs';
 
 function createBaseProfile() {
@@ -13,7 +15,6 @@ function createBaseProfile() {
       syncedAt: '2026-03-16T21:23:05.107Z',
       profileId: 'grodriguez1992',
       note: 'Initial export',
-      endorsementsCalculatedAt: '2026-03-16T21:46:07.396Z',
     },
     firstName: 'Gaspar',
     lastName: 'Rodríguez Valero',
@@ -174,10 +175,11 @@ describe('sync-linkedin-apify', () => {
     );
 
     expect(merged._meta.source).toBe('apify-linkedin');
-    expect(merged._meta.endorsementsCalculatedAt).toBe(existing._meta.endorsementsCalculatedAt);
+    expect(merged._meta.profileId).toBe(existing._meta.profileId);
     expect(merged.headline).toBe('Principal Frontend Architect');
     expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
-    expect(merged.email).toBe('gaspar@example.com');
+    expect(merged.email).toBeNull();
+    expect(merged.contactInfo.email).toBeNull();
     expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
     expect(merged.interests).toEqual(['Architecture']);
     expect(merged.honors).toEqual([{ title: 'Speaker Award', description: 'Angular Conf' }]);
@@ -201,5 +203,142 @@ describe('sync-linkedin-apify', () => {
     };
 
     expect(() => mapApifyProfile({}, existingWithDrift)).toThrow(/Invalid LinkedIn profile data/);
+  });
+
+  it('sanitizes raw Twitter handles, schemeless URLs, and unsafe URL schemes before validation', () => {
+    const existing = {
+      ...createBaseProfile(),
+      contactInfo: {
+        email: 'gaspar@example.com',
+        website: 'gaspar.dev',
+        github: 'javascript:alert(1)',
+        twitter: '@gaspar1992',
+      },
+    };
+
+    const merged = mapApifyProfile(
+      {
+        headline: 'Principal Frontend Architect',
+        certifications: [
+          {
+            name: 'Unsafe Cert',
+            authority: 'Example',
+            issueDate: '2024-01-01',
+            credentialUrl: 'mailto:gaspar@example.com',
+          },
+        ],
+        projects: [
+          {
+            title: 'Schemeless Project',
+            url: 'example.com/project',
+            startDate: '2024-02-01',
+          },
+        ],
+      },
+      existing
+    );
+
+    expect(merged.email).toBeNull();
+    expect(merged.contactInfo).toEqual({
+      email: null,
+      website: null,
+      github: null,
+      twitter: null,
+    });
+    expect(merged.certifications[0].credentialUrl).toBeNull();
+    expect(merged.projects[0].url).toBeNull();
+  });
+
+  it('includes orphan-key warnings in formatSyncSummary when synced data renames a company or start date', () => {
+    const existing = createBaseProfile();
+    const editorial = {
+      skills: {
+        Angular: true,
+        RxJS: false,
+      },
+      experienceEnrichments: [
+        {
+          match: {
+            company: 'knowmad mood',
+            startDate: '2022-07-01',
+          },
+          skills: ['Angular', 'TypeScript'],
+        },
+      ],
+      projectEnrichments: [
+        {
+          match: {
+            name: 'Vesper',
+          },
+          technologies: ['C++'],
+        },
+      ],
+    };
+
+    const renamedCompanyPayload = [
+      {
+        publicIdentifier: 'grodriguez1992',
+        linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+        firstName: 'Gaspar',
+        lastName: 'Rodríguez Valero',
+        fullName: 'Gaspar Rodríguez Valero',
+        headline: 'Principal Frontend Architect',
+        experiences: [
+          {
+            title: 'Front End Architect',
+            company: 'Knowmad Mood S.L.',
+            startDate: '2022-07-01',
+            isCurrent: true,
+          },
+        ],
+        skills: ['Angular'],
+      },
+    ];
+
+    const renamedCompanyResult = processApifySync(renamedCompanyPayload, existing, {
+      now: new Date('2026-12-23T12:00:00.000Z'),
+      editorial,
+    });
+
+    expect(renamedCompanyResult.ok).toBe(true);
+    expect(renamedCompanyResult.orphanedEditorialKeys.hasOrphans).toBe(true);
+    expect(renamedCompanyResult.orphanedEditorialKeys.experienceEnrichments).toEqual([
+      'knowmad mood::2022-07',
+    ]);
+    expect(renamedCompanyResult.orphanedEditorialKeys.skills).toEqual(['RxJS']);
+
+    const renamedCompanySummary = formatSyncSummary(renamedCompanyResult);
+    expect(renamedCompanySummary).toContain('Orphaned editorial keys (warning):');
+    expect(renamedCompanySummary).toContain('experienceEnrichments: knowmad mood::2022-07');
+    expect(renamedCompanySummary).toContain('skills: RxJS');
+
+    const changedStartDatePayload = [
+      {
+        publicIdentifier: 'grodriguez1992',
+        linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+        firstName: 'Gaspar',
+        lastName: 'Rodríguez Valero',
+        fullName: 'Gaspar Rodríguez Valero',
+        headline: 'Principal Frontend Architect',
+        experiences: [
+          {
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            startDate: '2022-08-01',
+            isCurrent: true,
+          },
+        ],
+        skills: ['Angular', 'RxJS'],
+      },
+    ];
+
+    const changedStartDateResult = processApifySync(changedStartDatePayload, existing, {
+      now: new Date('2026-12-23T12:00:00.000Z'),
+      editorial,
+    });
+
+    const changedStartDateSummary = formatSyncSummary(changedStartDateResult);
+    expect(changedStartDateSummary).toContain('Orphaned editorial keys (warning):');
+    expect(changedStartDateSummary).toContain('experienceEnrichments: knowmad mood::2022-07');
   });
 });
