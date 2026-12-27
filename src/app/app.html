@@ -366,11 +366,53 @@
               </div>
             </div>
             <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
+            @if (profile()?.headline; as headline) {
+            <p class="the-end-headline">{{ headline }}</p>
+            }
             <p class="the-end-credits">Designed in the style of the Golden Age of Cinema</p>
-            <button class="btn-rewind" type="button" (click)="rewindToStart()">
-              <span aria-hidden="true">↺</span>
-              <span>Rewind Reel<span class="sr-only"> to beginning of film</span></span>
-            </button>
+            <div class="the-end-actions" data-testid="the-end-actions">
+              <a
+                href="cv-gaspar-rodriguez.pdf"
+                download
+                class="btn-deco btn-gold the-end-cta"
+                data-testid="the-end-cv-link"
+              >
+                <span>Download CV<span class="sr-only"> (PDF)</span></span>
+              </a>
+              @if (profile()?.linkedInUrl; as linkedInUrl) {
+              <a
+                href="{{ linkedInUrl }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-deco the-end-cta"
+                data-testid="the-end-linkedin-link"
+              >
+                <span>LinkedIn<span class="sr-only"> profile</span></span>
+              </a>
+              }
+              <button
+                type="button"
+                class="btn-deco the-end-cta"
+                (click)="copyRecruiterBrief()"
+                data-testid="the-end-copy-brief"
+              >
+                <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Recruiter Brief' }}</span>
+              </button>
+              <button class="btn-rewind" type="button" (click)="rewindToStart()">
+                <span aria-hidden="true">↺</span>
+                <span>Rewind Reel<span class="sr-only"> to beginning of film</span></span>
+              </button>
+            </div>
+            <span
+              class="sr-only"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-testid="the-end-brief-status"
+              >{{
+                briefStatusMessage()
+              }}</span
+            >
           </div>
         </section>
         } }

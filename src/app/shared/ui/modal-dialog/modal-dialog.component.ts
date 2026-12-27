@@ -92,7 +92,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 
     .art-deco-modal--centered {
       margin: auto;
-      width: min(92vw, 760px);
+      width: min(92vw, var(--modal-max-width, 760px));
       max-height: 92vh;
     }
 

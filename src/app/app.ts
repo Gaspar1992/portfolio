@@ -1,9 +1,10 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
   ProfileService,
+  RecruiterBriefService,
   UpperCasePipe,
   ViewModeService,
 } from '@core';
@@ -79,6 +80,14 @@ export class App {
   );
   private titleService = inject(Title);
   private metaService = inject(Meta);
+  private readonly recruiterBriefService = inject(RecruiterBriefService);
+  private readonly destroyRef = inject(DestroyRef);
+  private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private isDestroyed = false;
+
+  protected readonly briefCopied = signal(false);
+  protected readonly briefStatusMessage = signal('');
 
   constructor() {
     effect(() => {
@@ -86,6 +95,11 @@ export class App {
       if (data) {
         this.updatePageMetadata(data);
       }
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+      this.clearBriefTimers();
     });
   }
 
@@ -106,6 +120,47 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  async copyRecruiterBrief(): Promise<void> {
+    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    if (this.isDestroyed) return;
+
+    this.briefCopied.set(copied);
+    this.announceBriefStatus(
+      copied ? 'Recruiter brief copied to clipboard' : 'Unable to copy recruiter brief'
+    );
+  }
+
+  private announceBriefStatus(message: string): void {
+    this.clearBriefTimers();
+
+    if (this.briefStatusMessage() === message) {
+      this.briefStatusMessage.set('');
+      this.briefAnnounceTimeoutId = setTimeout(() => {
+        this.briefAnnounceTimeoutId = null;
+        this.briefStatusMessage.set(message);
+      }, 0);
+    } else {
+      this.briefStatusMessage.set(message);
+    }
+
+    this.briefResetTimeoutId = setTimeout(() => {
+      this.briefResetTimeoutId = null;
+      this.briefCopied.set(false);
+      this.briefStatusMessage.set('');
+    }, 2000);
+  }
+
+  private clearBriefTimers(): void {
+    if (this.briefAnnounceTimeoutId !== null) {
+      clearTimeout(this.briefAnnounceTimeoutId);
+      this.briefAnnounceTimeoutId = null;
+    }
+    if (this.briefResetTimeoutId !== null) {
+      clearTimeout(this.briefResetTimeoutId);
+      this.briefResetTimeoutId = null;
+    }
   }
 
   reloadPage(): void {

@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  computeHeroProofMetrics,
   formatLocationDisplay,
   KeyboardNavigationService,
   ProfileService,
@@ -73,6 +74,24 @@ import {
               <span class="location-icon" aria-hidden="true">◆</span>
               <span>{{ locationText }}</span>
             </div>
+          }
+
+          @if (proofMetrics().length > 0) {
+            <ul
+              class="hero-proof-strip"
+              aria-label="Career highlights"
+              data-testid="hero-proof-strip"
+            >
+              @for (metric of proofMetrics(); track metric.id) {
+                <li
+                  class="hero-proof-item"
+                  [attr.data-testid]="'hero-proof-' + metric.id"
+                >
+                  <span class="hero-proof-value">{{ metric.value }}</span>
+                  <span class="hero-proof-label">{{ metric.label }}</span>
+                </li>
+              }
+            </ul>
           }
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
@@ -189,10 +208,59 @@ import {
 
       .hero-location {
         font-family: var(--font-display);
-        font-size: 0.9rem;
-        letter-spacing: 0.2em;
+        font-size: 0.85rem;
+        letter-spacing: 0.22em;
         color: var(--color-bronze);
-        margin-top: 1rem;
+        margin-top: 0.75rem;
+      }
+
+      .hero-proof-strip {
+        list-style: none;
+        padding: 0.75rem 0;
+        margin: 1rem auto 0;
+        max-width: 38rem;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-block: 1px solid color-mix(in srgb, var(--color-gold), transparent 40%);
+      }
+
+      .hero-proof-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        padding-inline: 0.75rem;
+        position: relative;
+
+        &:not(:first-child)::before {
+          content: "";
+          position: absolute;
+          inset-inline-start: 0;
+          inset-block: 0.2rem;
+          width: 1px;
+          background: color-mix(in srgb, var(--color-gold), transparent 60%);
+        }
+      }
+
+      .hero-proof-value {
+        font-family: var(--font-display);
+        font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.06em;
+        color: var(--color-gold-text);
+      }
+
+      .hero-proof-label {
+        font-family: var(--font-display);
+        font-size: 0.62rem;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--color-bronze);
+        line-height: 1.3;
       }
 
       .hero-actions {
@@ -200,7 +268,7 @@ import {
         gap: 1rem;
         justify-content: center;
         flex-wrap: wrap;
-        margin-top: 2rem;
+        margin-top: 1.35rem;
       }
 
       .scroll-indicator {
@@ -336,7 +404,24 @@ import {
 
       @media (max-width: 480px) {
         .hero-section {
-          padding: 6rem 1rem 2rem;
+          padding: 5.5rem 1rem 2rem;
+        }
+
+        .hero-proof-strip {
+          padding: 0.65rem 0;
+        }
+
+        .hero-proof-item {
+          padding-inline: 0.35rem;
+        }
+
+        .hero-proof-value {
+          font-size: 1.2rem;
+        }
+
+        .hero-proof-label {
+          font-size: 0.55rem;
+          letter-spacing: 0.1em;
         }
 
         h1 {
@@ -349,6 +434,7 @@ import {
 export class HeroComponent implements AfterViewInit {
   profile = inject(ProfileService).profile;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
+  readonly proofMetrics = computed(() => computeHeroProofMetrics(this.profile()));
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);

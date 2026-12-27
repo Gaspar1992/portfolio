@@ -41,11 +41,19 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     );
     await expect(spotlight.locator('[data-testid="project-narrative"]')).toContainText('Impact:');
 
-    const previewImg = spotlight.locator('[data-testid="project-preview"] img');
-    await expect(previewImg).toBeVisible();
-    await expect(previewImg).toHaveAttribute('loading', 'lazy');
-    await expect(previewImg).toHaveAttribute('width', '480');
-    await expect(previewImg).toHaveAttribute('height', '540');
+    const blueprint = spotlight.locator('[data-testid="project-blueprint"]');
+    await expect(blueprint).toBeVisible();
+    await expect(blueprint).toHaveAttribute('data-variant', 'worker-sandbox');
+    const blueprintLayers = blueprint.locator('[data-testid="blueprint-layer"]');
+    await expect(blueprintLayers).toHaveCount(3);
+    await expect(blueprintLayers.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(spotlight.locator('[data-testid="adr-title"]')).toContainText('ADR-02');
+
+    // Interactive SVG layer selection via keyboard updates ADR panel
+    await blueprintLayers.nth(1).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(blueprintLayers.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(spotlight.locator('[data-testid="adr-title"]')).toContainText('ADR-03');
 
     const tags = spotlight.locator('[data-testid="project-tags"] .tag-deco');
     await expect(tags).toHaveCount(4);
@@ -58,8 +66,13 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await tabs.nth(0).focus();
     await page.keyboard.press('ArrowRight');
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#projects\/angular-nx-platform$/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular & Nx Platform'
+    );
+    await expect(spotlight.locator('[data-testid="project-blueprint"]')).toHaveAttribute(
+      'data-variant',
+      'nx-monorepo'
     );
     await expect(spotlight.locator('[data-testid="project-narrative"]')).toContainText(
       'Nx monorepo'
@@ -73,8 +86,13 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
 
     await page.keyboard.press('End');
     await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#projects\/ai-systems-mcps$/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'AI Systems & MCPs'
+    );
+    await expect(spotlight.locator('[data-testid="project-blueprint"]')).toHaveAttribute(
+      'data-variant',
+      'agentic-mcp'
     );
     await expect(spotlight.locator('[data-testid="project-narrative"]')).toContainText('MCP');
     await expect(spotlight.locator('[data-testid="project-discuss-btn"]')).toContainText(
@@ -83,18 +101,23 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
 
     await page.keyboard.press('Home');
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/#projects\/angular-helpers$/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular-helpers'
     );
 
-    // Native <dialog> SVG Lightbox: open, verify image/alt, close with Escape, restore focus
+    // Native <dialog> Interactive Blueprint & ADR Inspector: open, switch layer, close with Escape, restore focus
     const inspectTrigger = spotlight.locator('[data-testid="inspect-diagram-btn"]');
     await inspectTrigger.click();
 
     const lightbox = page.locator('[data-testid="diagram-lightbox"]');
     await expect(lightbox).toBeVisible();
     await expect(lightbox).toHaveAttribute('open', '');
-    await expect(lightbox.locator('[data-testid="diagram-lightbox-image"]')).toBeVisible();
+    await expect(lightbox.locator('[data-testid="diagram-lightbox-blueprint"]')).toBeVisible();
+    await expect(lightbox.locator('[data-testid="diagram-lightbox-adr"]')).toBeVisible();
+    const modalLayers = lightbox.locator('[data-testid="blueprint-layer"]');
+    await modalLayers.nth(0).click();
+    await expect(lightbox.locator('[data-testid="adr-title"]')).toContainText('ADR-01');
 
     await page.keyboard.press('Escape');
     await expect(lightbox).not.toBeVisible();
@@ -172,24 +195,23 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(page.locator('[data-testid="projects-section"]')).toBeVisible();
     await expect(page.locator('[data-testid="project-tab"]')).toHaveCount(3);
     await expect(page.locator('[data-testid="project-card"]')).toHaveCount(1);
-    const previewImg = page.locator('[data-testid="project-preview"] img');
-    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture\.svg$/);
+    const blueprint = page.locator('[data-testid="project-blueprint"]');
+    await expect(blueprint).toBeVisible();
+    await expect(blueprint.locator('[data-testid="blueprint-layer"]')).toHaveCount(3);
 
     // Switch to Film Noir in Cinema mode and verify lightbox opens cleanly
     const noirToggle = page.locator('.noir-toggle');
     await noirToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
-    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture-noir\.svg$/);
+    await expect(blueprint).toBeVisible();
     await expect(page.locator('[data-testid="projects-archive-toggle"]')).toHaveAttribute(
       'aria-expanded',
       'false'
     );
     await page.locator('[data-testid="inspect-diagram-btn"]').click();
     await expect(page.locator('[data-testid="diagram-lightbox"]')).toBeVisible();
-    await expect(page.locator('[data-testid="diagram-lightbox-image"]')).toHaveAttribute(
-      'src',
-      /angular-helpers-architecture-noir\.svg$/
-    );
+    await expect(page.locator('[data-testid="diagram-lightbox-blueprint"]')).toBeVisible();
+    await expect(page.locator('[data-testid="diagram-lightbox-adr"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="diagram-lightbox"]')).not.toBeVisible();
 
@@ -198,13 +220,54 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await viewToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
     await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
-    await expect(previewImg).toBeVisible();
-    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture-noir\.svg$/);
+    await expect(blueprint).toBeVisible();
 
     // Switch back to Sepia in Classic mode
     await noirToggle.click();
     await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'sepia');
-    await expect(previewImg).toHaveAttribute('src', /angular-helpers-architecture\.svg$/);
+    await expect(blueprint).toBeVisible();
     await expect(page.locator('[data-testid="projects-archive-toggle"]')).toBeVisible();
+  });
+
+  test('should support #projects/<slug> deep links and contextual handoff to Contact', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Direct load of #projects/angular-nx-platform activates tab 2 and preserves hash
+    await page.goto('/#projects/angular-nx-platform');
+    await page.waitForSelector('[data-testid="projects-section"]');
+    await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
+
+    const tabs = page.locator('[data-testid="project-tab"]');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-testid="project-name"]')).toContainText(
+      'Angular & Nx Platform'
+    );
+    await expect(page).toHaveURL(/#projects\/angular-nx-platform$/);
+    await expect(page.locator('[data-testid="project-copy-link"]')).toBeVisible();
+
+    // Direct load of #projects/ai-systems-mcps activates tab 3 and preserves hash
+    await page.goto('/#projects/ai-systems-mcps');
+    await page.waitForSelector('[data-testid="projects-section"]');
+    await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
+    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-testid="project-name"]')).toContainText('AI Systems & MCPs');
+    await expect(page).toHaveURL(/#projects\/ai-systems-mcps$/);
+
+    // Discuss This Architecture scrolls to Contact with contextual inquiry banner
+    await page.locator('[data-testid="project-discuss-btn"]').click();
+    await page.waitForSelector('[data-testid="contact-section"]');
+    const inquiryBanner = page.locator('[data-testid="contact-inquiry-context"]');
+    await expect(inquiryBanner).toBeVisible();
+    await expect(page.locator('[data-testid="contact-inquiry-topic"]')).toContainText(
+      'AI Systems & MCPs'
+    );
+    await expect(page.locator('[data-testid="contact-inquiry-topic"]')).toContainText('ADR-02');
+    await expect(page.locator('[data-testid="contact-copy-brief"]')).toBeVisible();
+
+    // Clear Context returns to general contact mode
+    await page.locator('[data-testid="contact-clear-context"]').click();
+    await expect(inquiryBanner).toHaveCount(0);
   });
 });

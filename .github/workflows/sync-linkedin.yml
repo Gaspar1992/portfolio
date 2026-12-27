@@ -137,6 +137,8 @@ jobs:
             src/assets/data/profile.synced.json
             public/cv-gaspar-rodriguez.pdf
             public/cv-manifest.json
+            public/og-card.png
+            public/og-card-manifest.json
             src/index.html
             public/manifest.json
           if-no-files-found: error
@@ -200,6 +202,8 @@ jobs:
           cp /tmp/linkedin-sync-outputs/src/assets/data/profile.synced.json src/assets/data/profile.synced.json
           cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez.pdf public/cv-gaspar-rodriguez.pdf
           cp /tmp/linkedin-sync-outputs/public/cv-manifest.json public/cv-manifest.json
+          cp /tmp/linkedin-sync-outputs/public/og-card.png public/og-card.png
+          cp /tmp/linkedin-sync-outputs/public/og-card-manifest.json public/og-card-manifest.json
           cp /tmp/linkedin-sync-outputs/src/index.html src/index.html
           cp /tmp/linkedin-sync-outputs/public/manifest.json public/manifest.json
 
@@ -215,6 +219,8 @@ jobs:
             src/assets/data/profile.synced.json \
             public/cv-gaspar-rodriguez.pdf \
             public/cv-manifest.json \
+            public/og-card.png \
+            public/og-card-manifest.json \
             src/index.html \
             public/manifest.json
 

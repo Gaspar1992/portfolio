@@ -435,4 +435,39 @@ describe('App', () => {
     expect(topCue?.classList.contains('visible')).toBe(true);
     expect(bottomCue?.classList.contains('visible')).toBe(false);
   });
+
+  it('should render Download CV, LinkedIn, Copy Recruiter Brief, and Rewind Reel in #the-end and announce copy status', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+    });
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="the-end-cv-link"]')?.getAttribute('href')).toBe(
+      'cv-gaspar-rodriguez.pdf'
+    );
+    expect(host.querySelector('[data-testid="the-end-linkedin-link"]')?.getAttribute('href')).toBe(
+      'https://linkedin.com/in/grodriguez1992'
+    );
+    const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="the-end-copy-brief"]');
+    const statusRegion = host.querySelector<HTMLElement>('[data-testid="the-end-brief-status"]');
+    expect(copyBtn).toBeTruthy();
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+
+    await component.copyRecruiterBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
+    expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
 });

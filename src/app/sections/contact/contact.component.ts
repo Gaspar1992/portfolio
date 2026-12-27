@@ -1,5 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { formatLocationDisplay, ProfileService } from '@core';
+import {
+  ContactContextService,
+  formatLocationDisplay,
+  ProfileService,
+  RecruiterBriefService,
+} from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
 @Component({
@@ -28,6 +33,48 @@ import { SectionCopyLinkComponent } from '@layout';
                 <span aria-hidden="true">✉</span>
               </div>
             </div>
+
+            @if (inquiryContext(); as ctx) {
+              <div class="contact-inquiry-banner" data-testid="contact-inquiry-context">
+                <div class="inquiry-banner-header">
+                  <span class="inquiry-kicker">Architecture Inquiry Context</span>
+                  <button
+                    type="button"
+                    class="inquiry-clear-btn"
+                    (click)="clearInquiryContext()"
+                    data-testid="contact-clear-context"
+                  >
+                    Clear Context
+                  </button>
+                </div>
+                <h3 class="inquiry-topic" data-testid="contact-inquiry-topic">
+                  {{ ctx.projectName }}
+                  @if (ctx.adrCode && ctx.adrTitle) {
+                    <span class="inquiry-adr-ref">· {{ ctx.adrCode }}: {{ ctx.adrTitle }}</span>
+                  }
+                </h3>
+                <p class="inquiry-brief-preview" data-testid="contact-inquiry-brief">
+                  {{ ctx.briefText }}
+                </p>
+                <div class="inquiry-actions">
+                  <button
+                    type="button"
+                    class="btn-deco btn-gold inquiry-copy-btn"
+                    (click)="copyInquiryBrief(ctx.briefText)"
+                    data-testid="contact-copy-brief"
+                  >
+                    <span>{{ inquiryBriefCopied() ? 'Architecture Brief Copied' : 'Copy Architecture Brief' }}</span>
+                  </button>
+                </div>
+                <span
+                  class="sr-only"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  data-testid="contact-brief-copy-status"
+                >{{ inquiryBriefStatusMessage() }}</span>
+              </div>
+            }
 
             <p class="text-center contact-text">
               Open to collaborations on challenging projects. Currently
@@ -73,10 +120,27 @@ import { SectionCopyLinkComponent } from '@layout';
             </div>
 
             @if (!profile()?.contactInfo?.email) {
-              <p class="contact-email-fallback" data-testid="contact-email-fallback">
-                Direct email is shared upon request. Send a direct message on LinkedIn or explore
-                open-source code on GitHub below.
-              </p>
+              <div class="contact-email-fallback-box">
+                <p class="contact-email-fallback" data-testid="contact-email-fallback">
+                  Direct email is shared upon request. Send a direct message on LinkedIn or explore
+                  open-source code on GitHub below.
+                </p>
+                <button
+                  type="button"
+                  class="btn-deco contact-brief-btn"
+                  (click)="copyRecruiterBrief()"
+                  data-testid="contact-copy-recruiter-brief"
+                >
+                  <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Recruiter Brief' }}</span>
+                </button>
+                <span
+                  class="sr-only"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  data-testid="contact-brief-status"
+                >{{ briefStatusMessage() }}</span>
+              </div>
             }
 
             <ul
@@ -195,6 +259,89 @@ import { SectionCopyLinkComponent } from '@layout';
         color: var(--color-black-soft);
       }
 
+      .contact-inquiry-banner {
+        margin-block-end: 1.25rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--color-gold);
+        background: var(--surface-elevated);
+      }
+
+      .inquiry-banner-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding-bottom: 0.5rem;
+        margin-bottom: 0.6rem;
+        border-bottom: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+      }
+
+      .inquiry-kicker {
+        font-family: var(--font-display);
+        font-size: 0.64rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--ink-accent);
+      }
+
+      .inquiry-clear-btn {
+        border: 1px solid var(--border-control);
+        background: transparent;
+        color: var(--ink-primary);
+        padding: 0.2rem 0.55rem;
+        font-family: var(--font-display);
+        font-size: 0.6rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          border-color: var(--accent-gold-strong);
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+        }
+      }
+
+      .inquiry-topic {
+        margin: 0 0 0.45rem;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-primary);
+      }
+
+      .inquiry-adr-ref {
+        font-weight: 600;
+        color: var(--ink-accent);
+      }
+
+      .inquiry-brief-preview {
+        margin: 0 0 0.8rem;
+        font-size: 0.88rem;
+        line-height: 1.5;
+        color: var(--ink-secondary);
+      }
+
+      .inquiry-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .inquiry-copy-btn {
+        width: 100%;
+        justify-content: center;
+        font-size: 0.72rem;
+        padding: 0.65rem 1rem;
+      }
+
       .contact-meta-strip {
         margin-block: 1.15rem;
         padding-block: 0.7rem;
@@ -248,8 +395,15 @@ import { SectionCopyLinkComponent } from '@layout';
         flex-shrink: 0;
       }
 
-      .contact-email-fallback {
+      .contact-email-fallback-box {
         margin-block: 1rem 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .contact-email-fallback {
+        margin-block: 0;
         padding: 0.75rem 1rem;
         border: 1px dashed var(--border-control);
         background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
@@ -257,6 +411,21 @@ import { SectionCopyLinkComponent } from '@layout';
         font-size: 0.85rem;
         line-height: 1.45;
         color: var(--ink-muted);
+      }
+
+      .contact-brief-btn {
+        width: 100%;
+        min-height: 44px;
+        padding: 0.7rem 1.25rem;
+        font-size: 0.76rem;
+        letter-spacing: 0.16em;
+        justify-content: center;
+        isolation: isolate;
+
+        span {
+          position: relative;
+          z-index: 1;
+        }
       }
 
       .contact-methods {
@@ -336,13 +505,24 @@ import { SectionCopyLinkComponent } from '@layout';
 })
 export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly recruiterBriefService = inject(RecruiterBriefService);
+  private readonly contactContextService = inject(ContactContextService);
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private inquiryBriefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private inquiryBriefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   profile = inject(ProfileService).profile;
+  readonly inquiryContext = this.contactContextService.context;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly copied = signal(false);
+  readonly briefCopied = signal(false);
+  readonly briefStatusMessage = signal('');
+  readonly inquiryBriefCopied = signal(false);
+  readonly inquiryBriefStatusMessage = signal('');
   readonly formattedLanguages = computed(() => {
     const languages = (this.profile()?.languages ?? []).filter((item) => item.language.trim());
     if (languages.length === 0) return '';
@@ -359,7 +539,76 @@ export class ContactComponent {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearCopyTimers();
+      this.clearBriefTimers();
+      this.clearInquiryBriefTimers();
     });
+  }
+
+  clearInquiryContext(): void {
+    this.clearInquiryBriefTimers();
+    this.inquiryBriefCopied.set(false);
+    this.inquiryBriefStatusMessage.set('');
+    this.contactContextService.clearContext();
+  }
+
+  async copyInquiryBrief(briefText: string): Promise<void> {
+    if (!briefText) return;
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(briefText);
+        if (this.isDestroyed) return;
+        this.inquiryBriefCopied.set(true);
+        this.announceInquiryBriefStatus('Architecture brief copied to clipboard');
+      } catch {
+        if (this.isDestroyed) return;
+        this.inquiryBriefCopied.set(false);
+        this.announceInquiryBriefStatus('Unable to copy architecture brief');
+      }
+      return;
+    }
+
+    this.inquiryBriefCopied.set(false);
+    this.announceInquiryBriefStatus('Unable to copy architecture brief');
+  }
+
+  private announceInquiryBriefStatus(message: string): void {
+    this.clearInquiryBriefTimers();
+    if (this.inquiryBriefStatusMessage() === message) {
+      this.inquiryBriefStatusMessage.set('');
+      this.inquiryBriefAnnounceTimeoutId = setTimeout(() => {
+        this.inquiryBriefAnnounceTimeoutId = null;
+        this.inquiryBriefStatusMessage.set(message);
+      }, 0);
+    } else {
+      this.inquiryBriefStatusMessage.set(message);
+    }
+    this.inquiryBriefResetTimeoutId = setTimeout(() => {
+      this.inquiryBriefResetTimeoutId = null;
+      this.inquiryBriefCopied.set(false);
+      this.inquiryBriefStatusMessage.set('');
+    }, 2000);
+  }
+
+  private clearInquiryBriefTimers(): void {
+    if (this.inquiryBriefAnnounceTimeoutId !== null) {
+      clearTimeout(this.inquiryBriefAnnounceTimeoutId);
+      this.inquiryBriefAnnounceTimeoutId = null;
+    }
+    if (this.inquiryBriefResetTimeoutId !== null) {
+      clearTimeout(this.inquiryBriefResetTimeoutId);
+      this.inquiryBriefResetTimeoutId = null;
+    }
+  }
+
+  async copyRecruiterBrief(): Promise<void> {
+    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    if (this.isDestroyed) return;
+
+    this.briefCopied.set(copied);
+    this.announceBriefStatus(
+      copied ? 'Recruiter brief copied to clipboard' : 'Unable to copy recruiter brief'
+    );
   }
 
   async copyEmail(email: string): Promise<void> {
@@ -412,6 +661,37 @@ export class ContactComponent {
     if (this.copyResetTimeoutId !== null) {
       clearTimeout(this.copyResetTimeoutId);
       this.copyResetTimeoutId = null;
+    }
+  }
+
+  private announceBriefStatus(message: string): void {
+    this.clearBriefTimers();
+
+    if (this.briefStatusMessage() === message) {
+      this.briefStatusMessage.set('');
+      this.briefAnnounceTimeoutId = setTimeout(() => {
+        this.briefAnnounceTimeoutId = null;
+        this.briefStatusMessage.set(message);
+      }, 0);
+    } else {
+      this.briefStatusMessage.set(message);
+    }
+
+    this.briefResetTimeoutId = setTimeout(() => {
+      this.briefResetTimeoutId = null;
+      this.briefCopied.set(false);
+      this.briefStatusMessage.set('');
+    }, 2000);
+  }
+
+  private clearBriefTimers(): void {
+    if (this.briefAnnounceTimeoutId !== null) {
+      clearTimeout(this.briefAnnounceTimeoutId);
+      this.briefAnnounceTimeoutId = null;
+    }
+    if (this.briefResetTimeoutId !== null) {
+      clearTimeout(this.briefResetTimeoutId);
+      this.briefResetTimeoutId = null;
     }
   }
 }
