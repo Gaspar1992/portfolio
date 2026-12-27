@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseRequiredLinkedInDate, transformLinkedInExport } from './import-linkedin-export.mjs';
+import {
+  parseCSV,
+  parseCSVRows,
+  parseLinkedInWebsite,
+  parseRequiredLinkedInDate,
+  transformLinkedInExport,
+} from './import-linkedin-export.mjs';
 
 const tempDirs = [];
 
@@ -221,5 +227,247 @@ describe('import-linkedin-export', () => {
     expect(() => transformLinkedInExport({ exportDir, existingProfile })).toThrow(
       /Invalid LinkedIn profile data/
     );
+  });
+
+  it('parses RFC 4180 CSV rows with UTF-8 BOM, CRLF endings, multiline quoted fields, escaped quotes, and trailing empty rows', () => {
+    const csv =
+      '\uFEFFFirst Name,Last Name,Summary,Industry,Geo Location,Websites\r\n' +
+      'Gaspar,"Rodríguez, Valero","Senior ""Frontend"" Architect\r\nBuilding Angular, TypeScript apps",Software Development,"Alicante, Spain",[PERSONAL:https://gaspar.dev]\r\n' +
+      '\r\n';
+
+    const rows = parseCSVRows(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual({
+      'First Name': 'Gaspar',
+      'Last Name': 'Rodríguez, Valero',
+      Summary: 'Senior "Frontend" Architect\nBuilding Angular, TypeScript apps',
+      Industry: 'Software Development',
+      'Geo Location': 'Alicante, Spain',
+      Websites: '[PERSONAL:https://gaspar.dev]',
+    });
+
+    expect(parseCSV(csv)).toEqual(rows[0]);
+    expect(parseCSVRows('Name,Authority\r\n')).toEqual([]);
+    expect(parseCSV('Name,Authority\r\n')).toBeNull();
+  });
+
+  it('parses multi-row CSV tables preserving all records', () => {
+    const csv = ['Name', 'Angular', 'TypeScript', '"RxJS, Signals"', ''].join('\n');
+    expect(parseCSVRows(csv)).toEqual([
+      { Name: 'Angular' },
+      { Name: 'TypeScript' },
+      { Name: 'RxJS, Signals' },
+    ]);
+  });
+
+  it('extracts the first safe http(s) URL from LinkedIn Websites in JSON, bracket CSV, and comma-separated formats', () => {
+    expect(parseLinkedInWebsite([{ url: 'https://gaspar.dev' }])).toBe('https://gaspar.dev');
+    expect(parseLinkedInWebsite([{ url: 'gaspar.dev' }, { url: 'http://example.com' }])).toBe(
+      'http://example.com'
+    );
+    expect(parseLinkedInWebsite('[PERSONAL:https://gaspar.dev]')).toBe('https://gaspar.dev');
+    expect(
+      parseLinkedInWebsite(
+        '[OTHER:javascript:alert(1),PERSONAL:https://gaspar.dev,BLOG:https://blog.gaspar.dev]'
+      )
+    ).toBe('https://gaspar.dev');
+    expect(parseLinkedInWebsite('https://first.example.com, https://second.example.com')).toBe(
+      'https://first.example.com'
+    );
+    expect(parseLinkedInWebsite('[PERSONAL:gaspar.dev]')).toBeNull();
+    expect(parseLinkedInWebsite('')).toBeNull();
+    expect(parseLinkedInWebsite(null)).toBeNull();
+  });
+
+  it('transforms a full official CSV LinkedIn export with multiline Summary, all six sections, and official CSV headers', () => {
+    const exportDir = createTempExportDir({
+      'Profile.csv':
+        '\uFEFFFirst Name,Last Name,Headline,Summary,Industry,Geo Location,Websites,Public Profile URL\r\n' +
+        'Gaspar,Rodríguez Valero,Front End Architect,"Line one of summary\r\nLine two, with ""quotes""",Information Technology,"Alicante, Spain","[PERSONAL:https://gaspar.dev,PORTFOLIO:https://portfolio.gaspar.dev]",https://linkedin.com/in/grodriguez1992\r\n',
+      'Positions.csv': [
+        'Company Name,Title,Description,Location,Started On,Finished On,Skills',
+        'knowmad mood,Front End Architect,"Led frontend architecture\nacross teams","Alicante, Spain",Jul 2022,,"Angular, TypeScript"',
+        'Acme Corp,Frontend Developer,"Built SPA modules",Madrid,Jan 2020,Jun 2022,"JavaScript; CSS"',
+      ].join('\r\n'),
+      'Education.csv': [
+        'School Name,Start Date,End Date,Notes,Degree Name,Activities',
+        "Universitat d'Alacant,2011,2016,,Computer Engineering,Robotics Club",
+      ].join('\n'),
+      'Skills.csv': ['Name', 'Angular', 'TypeScript', 'RxJS'].join('\n'),
+      'Certifications.csv': [
+        'Name,Url,Authority,Started On,Finished On,License Number',
+        'Angular Architect,https://certs.example.com/angular,Angular Training,Mar 2023,,LIC-123',
+      ].join('\n'),
+      'Projects.csv': [
+        'Title,Description,Url,Started On,Finished On',
+        'Portfolio,"Personal site, built with Angular",https://gaspar.dev,Jan 2024,',
+        'Vesper,University 3D game,https://example.com/vesper,Sep 2016,Jun 2017',
+      ].join('\n'),
+      'Languages.csv': [
+        'Name,Proficiency',
+        'Spanish,Native or bilingual proficiency',
+        'English,Full professional proficiency',
+      ].join('\n'),
+    });
+
+    const existingProfile = {
+      skills: [{ name: 'Angular', expert: true }],
+    };
+
+    const result = transformLinkedInExport({ exportDir, existingProfile });
+
+    expect(result.fullName).toBe('Gaspar Rodríguez Valero');
+    expect(result.summary).toBe('Line one of summary\nLine two, with "quotes"');
+    expect(result.industry).toBe('Information Technology');
+    expect(result.location).toEqual({ city: 'Alicante', country: 'Spain', countryCode: null });
+    expect(result.contactInfo.website).toBe('https://gaspar.dev');
+
+    expect(result.experience).toHaveLength(2);
+    expect(result.experience[0]).toMatchObject({
+      title: 'Front End Architect',
+      company: 'knowmad mood',
+      startDate: '2022-07-01',
+      endDate: null,
+      isCurrent: true,
+      description: 'Led frontend architecture\nacross teams',
+      skills: ['Angular', 'TypeScript'],
+    });
+    expect(result.experience[1]).toMatchObject({
+      title: 'Frontend Developer',
+      company: 'Acme Corp',
+      startDate: '2020-01-01',
+      endDate: '2022-06-01',
+      isCurrent: false,
+      skills: ['JavaScript', 'CSS'],
+    });
+
+    expect(result.education).toHaveLength(1);
+    expect(result.education[0]).toMatchObject({
+      school: "Universitat d'Alacant",
+      degree: 'Computer Engineering',
+      startDate: '2011-01-01',
+      endDate: '2016-01-01',
+      activities: 'Robotics Club',
+    });
+
+    expect(result.skills).toEqual([
+      { name: 'Angular', expert: true },
+      { name: 'TypeScript', expert: false },
+      { name: 'RxJS', expert: false },
+    ]);
+
+    expect(result.certifications).toHaveLength(1);
+    expect(result.certifications[0]).toMatchObject({
+      name: 'Angular Architect',
+      issuingOrganization: 'Angular Training',
+      issueDate: '2023-03-01',
+      expirationDate: null,
+      credentialUrl: 'https://certs.example.com/angular',
+    });
+
+    expect(result.projects).toHaveLength(2);
+    expect(result.projects[0]).toMatchObject({
+      name: 'Portfolio',
+      description: 'Personal site, built with Angular',
+      url: 'https://gaspar.dev',
+      startDate: '2024-01-01',
+      endDate: null,
+    });
+    expect(result.projects[1]).toMatchObject({
+      name: 'Vesper',
+      url: 'https://example.com/vesper',
+      startDate: '2016-09-01',
+      endDate: '2017-06-01',
+    });
+
+    expect(result.languages).toEqual([
+      { language: 'Spanish', proficiency: 'Native or bilingual proficiency' },
+      { language: 'English', proficiency: 'Full professional proficiency' },
+    ]);
+  });
+
+  it('preserves existingProfile sections when section files are missing and clears a section only when a header-only CSV is present', () => {
+    const existingProfile = {
+      experience: [
+        {
+          id: 'exp-0',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'Alicante, Spain',
+          employmentType: null,
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Existing role',
+          skills: ['Angular', 'TypeScript'],
+        },
+      ],
+      education: [
+        {
+          id: 'edu-0',
+          school: "Universitat d'Alacant",
+          degree: 'Computer Engineering',
+          fieldOfStudy: null,
+          startDate: '2011-01-01',
+          endDate: '2016-01-01',
+          grade: null,
+          activities: null,
+        },
+      ],
+      skills: [{ name: 'Angular', expert: true }],
+      certifications: [
+        {
+          id: 'cert-0',
+          name: 'Existing Cert',
+          issuingOrganization: 'Udemy',
+          issueDate: '2022-01-01',
+          expirationDate: null,
+          credentialUrl: 'https://example.com/cert',
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-0',
+          name: 'Vesper',
+          description: 'Existing project',
+          url: 'https://example.com/vesper',
+          technologies: ['C++'],
+          startDate: '2016-09-01',
+          endDate: null,
+        },
+      ],
+      languages: [{ language: 'Spanish', proficiency: 'Native' }],
+    };
+
+    const partialExportDir = createTempExportDir({
+      'Profile.csv': 'First Name,Last Name,Headline\nGaspar,Rodríguez Valero,Front End Architect\n',
+    });
+
+    const preserved = transformLinkedInExport({
+      exportDir: partialExportDir,
+      existingProfile,
+    });
+
+    expect(preserved.experience).toEqual(existingProfile.experience);
+    expect(preserved.education).toEqual(existingProfile.education);
+    expect(preserved.skills).toEqual(existingProfile.skills);
+    expect(preserved.certifications).toEqual(existingProfile.certifications);
+    expect(preserved.projects).toEqual(existingProfile.projects);
+    expect(preserved.languages).toEqual(existingProfile.languages);
+
+    const headerOnlyExportDir = createTempExportDir({
+      'Profile.csv': 'First Name,Last Name,Headline\nGaspar,Rodríguez Valero,Front End Architect\n',
+      'Certifications.csv': 'Name,Url,Authority,Started On,Finished On\n',
+    });
+
+    const clearedCerts = transformLinkedInExport({
+      exportDir: headerOnlyExportDir,
+      existingProfile,
+    });
+
+    expect(clearedCerts.certifications).toEqual([]);
+    expect(clearedCerts.experience).toEqual(existingProfile.experience);
+    expect(clearedCerts.skills).toEqual(existingProfile.skills);
   });
 });
