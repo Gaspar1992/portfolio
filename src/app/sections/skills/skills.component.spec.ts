@@ -619,6 +619,7 @@ describe('SkillsComponent', () => {
       const aliases: Record<string, string> = {
         ia: 'ai',
         'cascading style sheets': 'css',
+        'front-end engineering': 'front-end development',
       };
       const normalizeReference = (raw: string): string => {
         let value = raw.toLowerCase().trim();

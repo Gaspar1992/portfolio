@@ -58,6 +58,8 @@ export interface SyncReport {
 
 export function cleanString(value: unknown): string | null;
 export function sanitizeSecret(text: string, secret?: string): string;
+export function sanitizeDiagnosticText(text: unknown, maxLength?: number): string;
+export function wrapInCodeFence(text: string, language?: string): string;
 export function extractLinkedInHandle(value: unknown): string | null;
 export function toIsoDate(value: unknown): string | null;
 export function stripSyncTimestamp<T extends Record<string, unknown>>(profile: T): T;

@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ALERT_ISSUE_MARKER, ALERT_ISSUE_TITLE } from './linkedin-sync-core.mjs';
+import {
+  findExistingAlertIssue,
+  isTrustedAlertIssueAuthor,
+  TRUSTED_ALERT_ISSUE_AUTHOR,
+} from './sync-linkedin-workflow-helper.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -267,4 +281,482 @@ test('sync-linkedin.yml uses helper for missing-token reporting and fetches sync
     pushIndex !== -1 && setBranchesIndex < fetchIndex && fetchIndex < pushIndex,
     'Expected sync-linkedin.yml to register and fetch chore/sync-linkedin-profile before git push --force-with-lease'
   );
+});
+
+function extractPublishPrStepScript(workflowText) {
+  const stepHeader = '      - name: Push branch and open or update Pull Request\n';
+  const stepStart = workflowText.indexOf(stepHeader);
+  assert.ok(stepStart !== -1, 'Expected Push branch and open or update Pull Request step');
+
+  const runMarker = '        run: |\n';
+  const runStart = workflowText.indexOf(runMarker, stepStart);
+  assert.ok(runStart !== -1, 'Expected run block in publish-pr step');
+
+  const scriptLines = [];
+  for (const line of workflowText.slice(runStart + runMarker.length).split('\n')) {
+    if (line.length > 0 && !line.startsWith('          ')) {
+      break;
+    }
+    scriptLines.push(line.startsWith('          ') ? line.slice(10) : '');
+  }
+  return scriptLines.join('\n');
+}
+
+function runExtractedPublishPrStep({ prFixture, repositoryOwner = 'Gaspar1992' }) {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+  const stepScript = extractPublishPrStepScript(workflow);
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-sync-publish-pr-'));
+
+  try {
+    const bareRemote = join(tempDir, 'remote.git');
+    const workDir = join(tempDir, 'repo');
+    const binDir = join(tempDir, 'bin');
+    const fixturePath = join(tempDir, 'pr-fixture.json');
+    const ghLogPath = join(tempDir, 'gh.log');
+    const githubOutputPath = join(tempDir, 'github-output.txt');
+
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(fixturePath, JSON.stringify(prFixture), 'utf8');
+    writeFileSync(ghLogPath, '', 'utf8');
+    writeFileSync(githubOutputPath, '', 'utf8');
+
+    const trackedFiles = [
+      'src/assets/data/profile.synced.json',
+      'public/cv-gaspar-rodriguez.pdf',
+      'public/cv-gaspar-rodriguez-es.pdf',
+      'public/cv-manifest.json',
+      'public/og-card.png',
+      'public/og-card-manifest.json',
+      'src/index.html',
+      'public/manifest.json',
+    ];
+
+    runGit(['init', '--bare', bareRemote], tempDir);
+    runGit(['symbolic-ref', 'HEAD', 'refs/heads/main'], bareRemote);
+
+    runGit(['init', '-b', 'main', workDir], tempDir);
+    runGit(['config', 'user.name', 'Test Bot'], workDir);
+    runGit(['config', 'user.email', 'test@example.com'], workDir);
+    for (const relPath of trackedFiles) {
+      const fullPath = join(workDir, relPath);
+      mkdirSync(dirname(fullPath), { recursive: true });
+      writeFileSync(fullPath, 'v1\n', 'utf8');
+    }
+    runGit(['add', ...trackedFiles], workDir);
+    runGit(['commit', '-m', 'initial commit'], workDir);
+    runGit(['remote', 'add', 'origin', bareRemote], workDir);
+    runGit(['push', '-u', 'origin', 'main'], workDir);
+
+    // Modify one tracked file so the publish-pr step commits and pushes
+    writeFileSync(join(workDir, trackedFiles[0]), 'v2\n', 'utf8');
+
+    const ghStubPath = join(binDir, 'gh');
+    writeFileSync(
+      ghStubPath,
+      `#!/usr/bin/env bash
+set -euo pipefail
+printf 'gh' >> "$GH_LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >> "$GH_LOG"
+done
+printf '\\n' >> "$GH_LOG"
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "list" ]; then
+  jq_expr=""
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --jq)
+        jq_expr="$2"
+        shift 2
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  if [ -n "$jq_expr" ]; then
+    jq -r "$jq_expr" "$PR_FIXTURE_PATH"
+  else
+    cat "$PR_FIXTURE_PATH"
+  fi
+  exit 0
+fi
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "create" ]; then
+  echo "https://github.com/Gaspar1992/portfolio/pull/1000"
+  exit 0
+fi
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "edit" ]; then
+  exit 0
+fi
+
+echo "Unexpected gh invocation: $*" >&2
+exit 1
+`,
+      'utf8'
+    );
+    chmodSync(ghStubPath, 0o755);
+
+    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', stepScript], {
+      cwd: workDir,
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        GH_TOKEN: 'test-token',
+        GITHUB_REPOSITORY_OWNER: repositoryOwner,
+        GITHUB_OUTPUT: githubOutputPath,
+        GH_LOG: ghLogPath,
+        PR_FIXTURE_PATH: fixturePath,
+      },
+      encoding: 'utf8',
+    });
+
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      ghLog: readFileSync(ghLogPath, 'utf8'),
+      githubOutput: readFileSync(githubOutputPath, 'utf8'),
+    };
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+test('publish-pr step ignores external cross-repository fork PRs and creates a new same-repo PR', () => {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+  assert.match(
+    workflow,
+    /GITHUB_REPOSITORY_OWNER:\s*\$\{\{\s*github\.repository_owner\s*\}\}/,
+    'Expected publish-pr step env to expose GITHUB_REPOSITORY_OWNER'
+  );
+
+  const run = runExtractedPublishPrStep({
+    prFixture: [
+      {
+        number: 999,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'external-attacker' },
+      },
+      {
+        number: 998,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'Gaspar1992' },
+      },
+      {
+        number: 997,
+        isCrossRepository: false,
+        headRepositoryOwner: null,
+      },
+    ],
+  });
+
+  assert.equal(run.status, 0, `Expected publish-pr step to succeed, stderr: ${run.stderr}`);
+  assert.doesNotMatch(run.ghLog, /^gh pr edit 999 /m, 'Must not edit external fork PR #999');
+  assert.doesNotMatch(run.ghLog, /^gh pr edit /m, 'Must not edit any non-matching PR');
+  assert.doesNotMatch(run.githubOutput, /^number=999$/m, 'Must not export external fork PR #999');
+  assert.match(
+    run.ghLog,
+    /^gh pr create .*--head Gaspar1992:chore\/sync-linkedin-profile /m,
+    'Expected gh pr create to target same-repository head ref'
+  );
+  assert.match(run.githubOutput, /^opened=true$/m);
+  assert.match(run.githubOutput, /^number=1000$/m);
+});
+
+test('publish-pr step updates an existing same-repository PR with case-insensitive owner matching', () => {
+  const run = runExtractedPublishPrStep({
+    repositoryOwner: 'Gaspar1992',
+    prFixture: [
+      {
+        number: 999,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'external-attacker' },
+      },
+      {
+        number: 42,
+        isCrossRepository: false,
+        headRepositoryOwner: { login: 'gaspar1992' },
+      },
+    ],
+  });
+
+  assert.equal(run.status, 0, `Expected publish-pr step to succeed, stderr: ${run.stderr}`);
+  assert.doesNotMatch(run.ghLog, /^gh pr edit 999 /m, 'Must not edit external fork PR #999');
+  assert.doesNotMatch(run.ghLog, /^gh pr create /m, 'Must not create a duplicate PR');
+  assert.match(run.ghLog, /^gh pr edit 42 /m, 'Expected same-repository PR #42 to be updated');
+  assert.match(run.githubOutput, /^opened=true$/m);
+  assert.match(run.githubOutput, /^number=42$/m);
+});
+
+test('isTrustedAlertIssueAuthor accepts only GitHub Actions bot logins', () => {
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: 'app/github-actions' } }), true);
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: 'github-actions[bot]' } }), true);
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: 'APP/GITHUB-ACTIONS' } }), true);
+
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: 'external-user' } }), false);
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: 'Gaspar1992' } }), false);
+  assert.equal(isTrustedAlertIssueAuthor({ author: { login: '' } }), false);
+  assert.equal(isTrustedAlertIssueAuthor({ author: {} }), false);
+  assert.equal(isTrustedAlertIssueAuthor({ author: null }), false);
+  assert.equal(isTrustedAlertIssueAuthor({}), false);
+  assert.equal(isTrustedAlertIssueAuthor(null), false);
+});
+
+test('findExistingAlertIssue filters by trusted bot author in gh CLI args and parsed JSON', () => {
+  const capturedCalls = [];
+  const untrustedIssue = {
+    number: 999,
+    title: ALERT_ISSUE_TITLE,
+    body: `Hijacked issue ${ALERT_ISSUE_MARKER}`,
+    author: { login: 'external-user' },
+  };
+  const trustedIssue = {
+    number: 42,
+    title: 'Different title',
+    body: `Bot alert ${ALERT_ISSUE_MARKER}`,
+    author: { login: 'github-actions[bot]' },
+  };
+
+  const ignored = findExistingAlertIssue((args) => {
+    capturedCalls.push(args);
+    return JSON.stringify([untrustedIssue]);
+  });
+
+  assert.equal(ignored, null);
+  assert.equal(capturedCalls.length, 1);
+  const listArgs = capturedCalls[0];
+  const authorFlagIndex = listArgs.indexOf('--author');
+  assert.notEqual(authorFlagIndex, -1, 'Expected --author flag in gh issue list');
+  assert.equal(listArgs[authorFlagIndex + 1], TRUSTED_ALERT_ISSUE_AUTHOR);
+  const jsonFlagIndex = listArgs.indexOf('--json');
+  assert.notEqual(jsonFlagIndex, -1, 'Expected --json flag in gh issue list');
+  assert.equal(listArgs[jsonFlagIndex + 1], 'number,title,body,author');
+
+  const matched = findExistingAlertIssue(() => JSON.stringify([untrustedIssue, trustedIssue]));
+  assert.deepEqual(matched, trustedIssue);
+});
+
+function createMockGhEnv(tempDir, issuesFixture, { respectAuthorFilter = false } = {}) {
+  const binDir = join(tempDir, 'bin');
+  const logPath = join(tempDir, 'gh-calls.log');
+  const fixturePath = join(tempDir, 'issues.json');
+  const mockGhPath = join(binDir, 'gh');
+
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(fixturePath, JSON.stringify(issuesFixture), 'utf8');
+
+  const script = `#!/usr/bin/env node
+import { appendFileSync, readFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+appendFileSync(process.env.MOCK_GH_LOG, args.join(' ') + '\\n', 'utf8');
+
+if (args[0] === 'issue' && args[1] === 'list') {
+  let issues = JSON.parse(readFileSync(process.env.MOCK_GH_FIXTURE, 'utf8'));
+  if (process.env.MOCK_GH_RESPECT_AUTHOR === '1') {
+    const authorIndex = args.indexOf('--author');
+    if (authorIndex !== -1) {
+      const expectedAuthor = args[authorIndex + 1];
+      issues = issues.filter((issue) => issue.author?.login === expectedAuthor);
+    }
+  }
+  process.stdout.write(JSON.stringify(issues));
+  process.exit(0);
+}
+
+if (args[0] === 'issue' && args[1] === 'create') {
+  process.stdout.write('https://github.com/Gaspar1992/portfolio/issues/1001\\n');
+  process.exit(0);
+}
+
+if (args[0] === 'issue' && (args[1] === 'edit' || args[1] === 'close')) {
+  process.exit(0);
+}
+
+process.stderr.write('Unexpected gh invocation: ' + args.join(' ') + '\\n');
+process.exit(1);
+`;
+
+  writeFileSync(mockGhPath, script, 'utf8');
+  chmodSync(mockGhPath, 0o755);
+
+  return {
+    logPath,
+    env: createCleanEnv({
+      PATH: `${binDir}${delimiter}${process.env.PATH ?? ''}`,
+      GH_TOKEN: 'mock-local-token',
+      MOCK_GH_LOG: logPath,
+      MOCK_GH_FIXTURE: fixturePath,
+      MOCK_GH_RESPECT_AUTHOR: respectAuthorFilter ? '1' : '0',
+    }),
+  };
+}
+
+function buildSyncReport({ ok }) {
+  return {
+    ok,
+    status: ok ? 'unchanged' : 'validation-failed',
+    hasChanges: false,
+    changedFields: [],
+    matchedHandle: 'gasparrodriguez',
+    telemetry: {
+      liveFields: [],
+      fallbackFields: [],
+      liveCount: 0,
+      fallbackCount: 0,
+      totalTrackedFields: 14,
+    },
+    freshness: {
+      referenceTimestamp: '2026-12-20T00:00:00.000Z',
+      profileSyncedAt: '2026-12-20T00:00:00.000Z',
+      ageDays: 7,
+      maxAgeDays: 45,
+      isStale: false,
+      reason: null,
+    },
+    verifiedAt: ok ? '2026-12-20T00:00:00.000Z' : null,
+    errors: ok ? [] : ['Simulated Apify sync failure'],
+    pullRequestOpened: false,
+    pullRequestNumber: null,
+    alertAction: null,
+  };
+}
+
+test('CLI ignores external-user alert issue and creates a bot-owned issue on failure', () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-helper-untrusted-author-'));
+  try {
+    const reportPath = join(tempDir, 'sync-report.json');
+    writeFileSync(reportPath, JSON.stringify(buildSyncReport({ ok: false }), null, 2), 'utf8');
+
+    const { logPath, env } = createMockGhEnv(
+      tempDir,
+      [
+        {
+          number: 999,
+          title: ALERT_ISSUE_TITLE,
+          body: `External user spoofed alert\n${ALERT_ISSUE_MARKER}`,
+          author: { login: 'external-user' },
+        },
+      ],
+      { respectAuthorFilter: false }
+    );
+
+    const result = spawnSync(process.execPath, [HELPER_PATH], {
+      cwd: ROOT_DIR,
+      env: { ...env, SYNC_REPORT_PATH: reportPath },
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 0, `Expected exit code 0, got ${result.status}: ${result.stderr}`);
+
+    const calls = readFileSync(logPath, 'utf8').trim().split('\n');
+    assert.ok(
+      calls.some(
+        (line) => line.startsWith('issue list ') && line.includes('--author app/github-actions')
+      ),
+      `Expected gh issue list with --author app/github-actions, got:\n${calls.join('\n')}`
+    );
+    assert.ok(
+      calls.some((line) => line.startsWith('issue create ')),
+      `Expected gh issue create to be called, got:\n${calls.join('\n')}`
+    );
+    assert.ok(
+      !calls.some((line) => line.startsWith('issue edit 999')),
+      `Expected gh issue edit 999 NOT to be called, got:\n${calls.join('\n')}`
+    );
+
+    const updatedReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.equal(updatedReport.alertAction, 'created (#1001)');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI updates bot-authored alert issue on failure and closes it on recovery', () => {
+  for (const botLogin of ['app/github-actions', 'github-actions[bot]']) {
+    const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-helper-trusted-author-'));
+    try {
+      const reportPath = join(tempDir, 'sync-report.json');
+      const botIssue = {
+        number: 42,
+        title: ALERT_ISSUE_TITLE,
+        body: `Existing bot alert\n${ALERT_ISSUE_MARKER}`,
+        author: { login: botLogin },
+      };
+
+      // Failure -> edit existing bot issue
+      writeFileSync(reportPath, JSON.stringify(buildSyncReport({ ok: false }), null, 2), 'utf8');
+      const failMock = createMockGhEnv(tempDir, [botIssue], { respectAuthorFilter: false });
+      const failResult = spawnSync(process.execPath, [HELPER_PATH], {
+        cwd: ROOT_DIR,
+        env: { ...failMock.env, SYNC_REPORT_PATH: reportPath },
+        encoding: 'utf8',
+      });
+      assert.equal(failResult.status, 0, failResult.stderr);
+      const failCalls = readFileSync(failMock.logPath, 'utf8').trim().split('\n');
+      assert.ok(
+        failCalls.some((line) => line.startsWith('issue edit 42 ')),
+        `Expected gh issue edit 42 for ${botLogin}, got:\n${failCalls.join('\n')}`
+      );
+      assert.equal(JSON.parse(readFileSync(reportPath, 'utf8')).alertAction, 'updated (#42)');
+
+      // Recovery -> close existing bot issue
+      writeFileSync(reportPath, JSON.stringify(buildSyncReport({ ok: true }), null, 2), 'utf8');
+      const okMock = createMockGhEnv(tempDir, [botIssue], { respectAuthorFilter: false });
+      const okResult = spawnSync(process.execPath, [HELPER_PATH], {
+        cwd: ROOT_DIR,
+        env: { ...okMock.env, SYNC_REPORT_PATH: reportPath },
+        encoding: 'utf8',
+      });
+      assert.equal(okResult.status, 0, okResult.stderr);
+      const okCalls = readFileSync(okMock.logPath, 'utf8').trim().split('\n');
+      assert.ok(
+        okCalls.some((line) => line.startsWith('issue close 42 ')),
+        `Expected gh issue close 42 for ${botLogin}, got:\n${okCalls.join('\n')}`
+      );
+      assert.equal(JSON.parse(readFileSync(reportPath, 'utf8')).alertAction, 'closed (#42)');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('CLI does not close an external-user issue on recovery', () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-helper-untrusted-close-'));
+  try {
+    const reportPath = join(tempDir, 'sync-report.json');
+    writeFileSync(reportPath, JSON.stringify(buildSyncReport({ ok: true }), null, 2), 'utf8');
+
+    const { logPath, env } = createMockGhEnv(
+      tempDir,
+      [
+        {
+          number: 999,
+          title: ALERT_ISSUE_TITLE,
+          body: `External user spoofed alert\n${ALERT_ISSUE_MARKER}`,
+          author: { login: 'external-user' },
+        },
+      ],
+      { respectAuthorFilter: false }
+    );
+
+    const result = spawnSync(process.execPath, [HELPER_PATH], {
+      cwd: ROOT_DIR,
+      env: { ...env, SYNC_REPORT_PATH: reportPath },
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    const calls = readFileSync(logPath, 'utf8').trim().split('\n');
+    assert.ok(
+      !calls.some((line) => line.startsWith('issue close ')),
+      `Expected gh issue close NOT to be called, got:\n${calls.join('\n')}`
+    );
+    assert.equal(JSON.parse(readFileSync(reportPath, 'utf8')).alertAction, 'none');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });

@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
+import { isSafeHttpUrl } from '../src/app/core/utils/url-validation.mjs';
 import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,54 +30,131 @@ const OUTPUT_DIR = join(__dirname, '..', 'src', 'assets', 'data');
 const OUTPUT_FILE = join(OUTPUT_DIR, 'profile.synced.json');
 
 /**
- * Parsea un archivo CSV manejando campos entre comillas
+ * Parsea un archivo CSV completo según RFC 4180 (BOM UTF-8, CRLF/LF, comillas multilínea y comillas escapadas).
+ * Devuelve un array de objetos indexados por los nombres de cabecera.
  */
-export function parseCSV(content) {
-  const lines = content.trim().split('\n');
-  if (lines.length < 2) return null;
+export function parseCSVRows(content) {
+  if (typeof content !== 'string') return [];
 
-  // Función para parsear una línea CSV respetando comillas
-  function parseLine(line) {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
+  const normalized = content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+  if (!normalized.trim()) return [];
 
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      const nextChar = line[i + 1];
+  const rows = [];
+  let currentRow = [];
+  let currentField = '';
+  let inQuotes = false;
 
+  for (let i = 0; i < normalized.length; i += 1) {
+    const char = normalized[i];
+    const nextChar = normalized[i + 1];
+
+    if (inQuotes) {
       if (char === '"') {
-        if (inQuotes && nextChar === '"') {
-          // Comilla escapada
-          current += '"';
-          i++;
+        if (nextChar === '"') {
+          currentField += '"';
+          i += 1;
         } else {
-          inQuotes = !inQuotes;
+          inQuotes = false;
         }
-      } else if (char === ',' && !inQuotes) {
-        result.push(current.trim());
-        current = '';
+      } else if (char === '\r' && nextChar === '\n') {
+        currentField += '\n';
+        i += 1;
       } else {
-        current += char;
+        currentField += char;
       }
+      continue;
     }
-    result.push(current.trim());
-    return result;
+
+    if (char === '"' && currentField.trim() === '') {
+      currentField = '';
+      inQuotes = true;
+    } else if (char === ',') {
+      currentRow.push(currentField.trim());
+      currentField = '';
+    } else if (char === '\r' || char === '\n') {
+      if (char === '\r' && nextChar === '\n') {
+        i += 1;
+      }
+      currentRow.push(currentField.trim());
+      rows.push(currentRow);
+      currentRow = [];
+      currentField = '';
+    } else {
+      currentField += char;
+    }
   }
 
-  const headers = parseLine(lines[0]);
-  const values = parseLine(lines[1]);
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField.trim());
+    rows.push(currentRow);
+  }
 
-  const data = {};
-  headers.forEach((header, index) => {
-    data[header] = values[index] || '';
+  const nonEmptyRows = rows.filter((row) => row.some((cell) => cell !== ''));
+  if (nonEmptyRows.length === 0) return [];
+
+  const headers = nonEmptyRows[0];
+  return nonEmptyRows.slice(1).map((values) => {
+    const data = {};
+    headers.forEach((header, index) => {
+      if (header) {
+        data[header] = values[index] ?? '';
+      }
+    });
+    return data;
   });
-
-  return data;
 }
 
 /**
- * Lee un archivo CSV del export de LinkedIn
+ * Parsea un archivo CSV y devuelve la primera fila como objeto, o null si no hay filas de datos.
+ */
+export function parseCSV(content) {
+  const rows = parseCSVRows(content);
+  return rows[0] ?? null;
+}
+
+function extractFirstHttpUrl(value) {
+  if (typeof value !== 'string') return null;
+  const matches = value.match(/https?:\/\/[^\s,\]]+/gi);
+  if (!matches) return null;
+
+  for (const candidate of matches) {
+    if (isSafeHttpUrl(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Extrae la primera URL http(s) válida del campo Websites de LinkedIn.
+ * Soporta arrays JSON ([{ url }]), cadenas CSV ([PERSONAL:https://...]) y URLs separadas por comas.
+ */
+export function parseLinkedInWebsite(rawWebsites) {
+  if (!rawWebsites) return null;
+
+  if (typeof rawWebsites === 'string') {
+    return extractFirstHttpUrl(rawWebsites);
+  }
+
+  if (Array.isArray(rawWebsites)) {
+    for (const entry of rawWebsites) {
+      if (typeof entry === 'string') {
+        const url = extractFirstHttpUrl(entry);
+        if (url) return url;
+      } else if (entry && typeof entry === 'object') {
+        const candidate = entry.url ?? entry.URL ?? entry.Url;
+        const url = extractFirstHttpUrl(candidate);
+        if (url) return url;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Lee un archivo CSV del export de LinkedIn (primera fila)
  */
 function readLinkedInCSV(filename, exportDir = EXPORT_DIR) {
   const filePath = join(exportDir, filename);
@@ -116,29 +194,64 @@ function readLinkedInJSON(filename, exportDir = EXPORT_DIR) {
 }
 
 /**
+ * Lee una tabla de sección de LinkedIn desde <baseName>.json o, si no existe, desde <baseName>.csv.
+ * Devuelve null si ambos archivos faltan para distinguir ausencia de archivo de una tabla vacía ([]).
+ */
+function readLinkedInTable(baseName, exportDir = EXPORT_DIR) {
+  const jsonFilename = `${baseName}.json`;
+  const csvFilename = `${baseName}.csv`;
+  const jsonPath = join(exportDir, jsonFilename);
+  const csvPath = join(exportDir, csvFilename);
+
+  if (existsSync(jsonPath)) {
+    const data = readLinkedInJSON(jsonFilename, exportDir);
+    if (Array.isArray(data)) {
+      return data;
+    }
+  }
+
+  if (existsSync(csvPath)) {
+    try {
+      const content = readFileSync(csvPath, 'utf-8');
+      return parseCSVRows(content);
+    } catch (error) {
+      console.warn(`   ⚠️  Error leyendo ${csvFilename}: ${error.message}`);
+      return null;
+    }
+  }
+
+  console.warn(`   ⚠️  No encontrado: ${jsonFilename} / ${csvFilename}`);
+  return null;
+}
+
+/**
  * Transforma datos del export de LinkedIn al formato del portfolio
  */
 export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfile = null } = {}) {
   console.log('📁 Leyendo archivos exportados de LinkedIn...\n');
 
-  // Intentar leer CSV primero (formato básico)
-  const profileCSV = readLinkedInCSV('Profile.csv', exportDir);
+  const profileJSONPath = join(exportDir, 'Profile.json');
+  const profileCSVPath = join(exportDir, 'Profile.csv');
 
-  // Intentar leer JSON (formato completo si está disponible)
-  const profileJSON = readLinkedInJSON('Profile.json', exportDir);
-  const positions = readLinkedInJSON('Positions.json', exportDir);
-  const educations = readLinkedInJSON('Education.json', exportDir);
-  const skills = readLinkedInJSON('Skills.json', exportDir);
-  const certifications = readLinkedInJSON('Certifications.json', exportDir);
-  const projects = readLinkedInJSON('Projects.json', exportDir);
-  const languages = readLinkedInJSON('Languages.json', exportDir);
+  const profileJSON = existsSync(profileJSONPath)
+    ? readLinkedInJSON('Profile.json', exportDir)
+    : null;
+  const profileCSV =
+    !profileJSON && existsSync(profileCSVPath) ? readLinkedInCSV('Profile.csv', exportDir) : null;
 
-  // Usar datos disponibles (CSV o JSON)
+  const positions = readLinkedInTable('Positions', exportDir);
+  const educations = readLinkedInTable('Education', exportDir);
+  const skills = readLinkedInTable('Skills', exportDir);
+  const certifications = readLinkedInTable('Certifications', exportDir);
+  const projects = readLinkedInTable('Projects', exportDir);
+  const languages = readLinkedInTable('Languages', exportDir);
+
+  // Usar datos disponibles (JSON o CSV)
   const profile = profileJSON || profileCSV;
 
   if (!profile) {
     throw new Error(
-      'No se encontró Profile.json. Asegúrate de copiar los archivos exportados a scripts/linkedin-export/'
+      'No se encontró Profile.json ni Profile.csv. Asegúrate de copiar los archivos exportados a scripts/linkedin-export/'
     );
   }
 
@@ -176,163 +289,216 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
   const vanityName = vanityNameMatch?.[1] || existingProfile?.vanityName || 'grodriguez1992';
 
   // Transformar experiencias
-  const experience = (positions || []).map((pos, index) => {
-    const title = pos.Title || pos.title || pos['Job Title'] || pos.CreditType || 'Sin título';
-    const company =
-      pos['Company Name'] ||
-      pos.company?.name ||
-      pos.companyName ||
-      pos['Nombre de la organización'] ||
-      null;
-    const location = pos.Location || pos.location || pos.Locación || null;
-    const description =
-      pos.Description || pos.description || pos.Descripción || pos['Funciones adicionales'] || null;
+  const experience =
+    positions === null
+      ? (existingProfile?.experience ?? [])
+      : positions.map((pos, index) => {
+          const title =
+            pos.Title || pos.title || pos['Job Title'] || pos.CreditType || 'Sin título';
+          const company =
+            pos['Company Name'] ||
+            pos.company?.name ||
+            pos.companyName ||
+            pos['Nombre de la organización'] ||
+            null;
+          const location = pos.Location || pos.location || pos.Locación || null;
+          const description =
+            pos.Description ||
+            pos.description ||
+            pos.Descripción ||
+            pos['Funciones adicionales'] ||
+            null;
 
-    // Parsear fechas
-    const startDate = parseRequiredLinkedInDate(
-      pos['Started On'] || pos.startDate || pos.startedOn,
-      `experience[${index}].startDate`
-    );
-    const endDate = parseLinkedInDate(pos['Finished On'] || pos.endDate || pos.finishedOn);
-    const isCurrent = !endDate;
+          // Parsear fechas
+          const startDate = parseRequiredLinkedInDate(
+            pos['Started On'] || pos.startDate || pos.startedOn,
+            `experience[${index}].startDate`
+          );
+          const endDate = parseLinkedInDate(pos['Finished On'] || pos.endDate || pos.finishedOn);
+          const isCurrent = !endDate;
 
-    return {
-      id: `exp-${index}`,
-      title: title.trim(),
-      company: company?.trim() || null,
-      companyLogoUrl: null,
-      location: location?.trim() || null,
-      employmentType: null,
-      startDate,
-      endDate,
-      isCurrent,
-      description: description?.trim() || null,
-      skills: [],
-    };
-  });
+          const skillsFromPos = pos.Skills || pos.skills || '';
+          const skillsArray = Array.isArray(skillsFromPos)
+            ? skillsFromPos.map((s) => String(s).trim()).filter(Boolean)
+            : skillsFromPos
+              ? String(skillsFromPos)
+                  .split(/[,;]/)
+                  .map((s) => s.trim())
+                  .filter((s) => s)
+              : [];
+
+          return {
+            id: `exp-${index}`,
+            title: title.trim(),
+            company: company?.trim() || null,
+            companyLogoUrl: null,
+            location: location?.trim() || null,
+            employmentType: null,
+            startDate,
+            endDate,
+            isCurrent,
+            description: description?.trim() || null,
+            skills: skillsArray,
+          };
+        });
 
   // Transformar educación
-  const education = (educations || []).map((edu, index) => {
-    const school =
-      edu['School Name'] || edu.school?.name || edu.schoolName || edu.Institución || '';
-    const degree =
-      edu['Degree Name'] || edu.degree?.name || edu.degreeName || edu.Titulación || null;
-    const fieldOfStudy =
-      edu['Field Of Study'] ||
-      edu.fieldOfStudy ||
-      edu['Campo de estudio'] ||
-      edu.CampoDeEstudio ||
-      null;
-    const grade = edu.Grade || edu.grade || edu.Nota || null;
-    const activities = edu.Activities || edu.activities || edu['Actividades y sociedades'] || null;
+  const education =
+    educations === null
+      ? (existingProfile?.education ?? [])
+      : educations.map((edu, index) => {
+          const school =
+            edu['School Name'] || edu.school?.name || edu.schoolName || edu.Institución || '';
+          const degree =
+            edu['Degree Name'] || edu.degree?.name || edu.degreeName || edu.Titulación || null;
+          const fieldOfStudy =
+            edu['Field Of Study'] ||
+            edu.fieldOfStudy ||
+            edu['Campo de estudio'] ||
+            edu.CampoDeEstudio ||
+            null;
+          const grade = edu.Grade || edu.grade || edu.Nota || null;
+          const activities =
+            edu.Activities || edu.activities || edu['Actividades y sociedades'] || null;
 
-    const startDate = parseRequiredLinkedInDate(
-      edu['Start Date'] || edu.startDate || edu.fechaInicio,
-      `education[${index}].startDate`
-    );
-    const endDate = parseLinkedInDate(edu['End Date'] || edu.endDate || edu.fechaFin);
+          const startDate = parseRequiredLinkedInDate(
+            edu['Start Date'] || edu.startDate || edu.fechaInicio,
+            `education[${index}].startDate`
+          );
+          const endDate = parseLinkedInDate(edu['End Date'] || edu.endDate || edu.fechaFin);
 
-    return {
-      id: `edu-${index}`,
-      school: school.trim(),
-      degree: degree?.trim() || null,
-      fieldOfStudy: fieldOfStudy?.trim() || null,
-      startDate,
-      endDate,
-      grade: grade?.trim() || null,
-      activities: activities?.trim() || null,
-    };
-  });
+          return {
+            id: `edu-${index}`,
+            school: school.trim(),
+            degree: degree?.trim() || null,
+            fieldOfStudy: fieldOfStudy?.trim() || null,
+            startDate,
+            endDate,
+            grade: grade?.trim() || null,
+            activities: activities?.trim() || null,
+          };
+        });
 
   // Transformar skills
-  const skillsList = (skills || [])
-    .map((skill) => {
-      const name = (skill.Name || skill.name || skill.Habilidad || '').trim();
-      return {
-        name,
-        expert: existingExpertMap.get(name.toLowerCase()) ?? Boolean(skill.expert),
-      };
-    })
-    .filter((s) => s.name);
+  const skillsList =
+    skills === null
+      ? (existingProfile?.skills ?? [])
+      : skills
+          .map((skill) => {
+            const name = (skill.Name || skill.name || skill.Habilidad || '').trim();
+            return {
+              name,
+              expert: existingExpertMap.get(name.toLowerCase()) ?? Boolean(skill.expert),
+            };
+          })
+          .filter((s) => s.name);
 
   // Transformar certificaciones
-  const certsList = (certifications || [])
-    .map((cert, index) => ({
-      id: `cert-${index}`,
-      name: cert.Name || cert.name || cert.Nombre || '',
-      issuingOrganization:
-        cert.Authority ||
-        cert.authority ||
-        cert['Organización emisora'] ||
-        cert.issuingOrganization ||
-        '',
-      issueDate: parseRequiredLinkedInDate(
-        cert['Started On'] || cert.startDate || cert.issueDate,
-        `certifications[${index}].issueDate`
-      ),
-      expirationDate: parseLinkedInDate(cert['Finished On'] || cert.endDate || cert.expirationDate),
-      credentialUrl:
-        cert['Certification URL'] || cert.url || cert.URL || cert.credentialUrl || null,
-    }))
-    .filter((c) => c.name);
+  const certsList =
+    certifications === null
+      ? (existingProfile?.certifications ?? [])
+      : certifications
+          .map((cert, index) => ({
+            id: `cert-${index}`,
+            name: cert.Name || cert.name || cert.Nombre || '',
+            issuingOrganization:
+              cert.Authority ||
+              cert.authority ||
+              cert['Organización emisora'] ||
+              cert.issuingOrganization ||
+              '',
+            issueDate: parseRequiredLinkedInDate(
+              cert['Started On'] || cert.startDate || cert.issueDate,
+              `certifications[${index}].issueDate`
+            ),
+            expirationDate: parseLinkedInDate(
+              cert['Finished On'] || cert.endDate || cert.expirationDate
+            ),
+            credentialUrl:
+              cert['Certification URL'] ||
+              cert.Url ||
+              cert.url ||
+              cert.URL ||
+              cert.credentialUrl ||
+              null,
+          }))
+          .filter((c) => c.name);
 
   // Transformar proyectos
-  const projectsList = (projects || [])
-    .map((proj, index) => {
-      const name = (proj.Name || proj.name || proj.Nombre || '').trim();
-      const existingProject = existingProjectsByName.get(name.toLowerCase());
-      const existingStartDate =
-        existingProject?.startDate && existingProject.startDate !== '1970-01-01'
-          ? existingProject.startDate
-          : null;
-      const startDate = parseRequiredLinkedInDate(
-        proj['Start Date'] || proj.startDate,
-        `projects[${index}].startDate`,
-        existingStartDate
-      );
-      const endDate = parseLinkedInDate(proj['End Date'] || proj.endDate);
+  const projectsList =
+    projects === null
+      ? (existingProfile?.projects ?? [])
+      : projects
+          .map((proj, index) => {
+            const name = (
+              proj.Name ||
+              proj.Title ||
+              proj.name ||
+              proj.title ||
+              proj.Nombre ||
+              ''
+            ).trim();
+            const existingProject = existingProjectsByName.get(name.toLowerCase());
+            const existingStartDate =
+              existingProject?.startDate && existingProject.startDate !== '1970-01-01'
+                ? existingProject.startDate
+                : null;
+            const startDate = parseRequiredLinkedInDate(
+              proj['Start Date'] || proj['Started On'] || proj.startDate || proj.startedOn,
+              `projects[${index}].startDate`,
+              existingStartDate
+            );
+            const endDate = parseLinkedInDate(
+              proj['End Date'] || proj['Finished On'] || proj.endDate || proj.finishedOn
+            );
 
-      const normalizedProject = {
-        id: existingProject?.id ?? `proj-${index}`,
-        name,
-        description:
-          proj.Description ||
-          proj.description ||
-          proj.Descripción ||
-          existingProject?.description ||
-          null,
-        url: proj.URL || proj.url || existingProject?.url || null,
-        technologies: Array.isArray(proj.technologies)
-          ? proj.technologies.filter(Boolean)
-          : (existingProject?.technologies ?? []),
-        startDate,
-        endDate,
-      };
+            const normalizedProject = {
+              id: existingProject?.id ?? `proj-${index}`,
+              name,
+              description:
+                proj.Description ||
+                proj.description ||
+                proj.Descripción ||
+                existingProject?.description ||
+                null,
+              url: proj.URL || proj.Url || proj.url || existingProject?.url || null,
+              technologies: Array.isArray(proj.technologies)
+                ? proj.technologies.filter(Boolean)
+                : (existingProject?.technologies ?? []),
+              startDate,
+              endDate,
+            };
 
-      const associatedWith = proj.associatedWith ?? existingProject?.associatedWith;
-      if (associatedWith !== undefined) {
-        normalizedProject.associatedWith = associatedWith;
-      }
+            const associatedWith = proj.associatedWith ?? existingProject?.associatedWith;
+            if (associatedWith !== undefined) {
+              normalizedProject.associatedWith = associatedWith;
+            }
 
-      const images = Array.isArray(proj.images)
-        ? proj.images.filter(Boolean)
-        : existingProject?.images;
-      if (images !== undefined) {
-        normalizedProject.images = images;
-      }
+            const images = Array.isArray(proj.images)
+              ? proj.images.filter(Boolean)
+              : existingProject?.images;
+            if (images !== undefined) {
+              normalizedProject.images = images;
+            }
 
-      return normalizedProject;
-    })
-    .filter((p) => p.name);
+            return normalizedProject;
+          })
+          .filter((p) => p.name);
 
   // Transformar idiomas
-  const languagesList = (languages || [])
-    .map((lang) => ({
-      language: lang.Name || lang.name || lang.Idioma || '',
-      proficiency:
-        lang.Proficiency || lang.proficiency || lang['Nivel de dominio'] || 'Nativo o bilingüe',
-    }))
-    .filter((l) => l.language);
+  const languagesList =
+    languages === null
+      ? (existingProfile?.languages ?? [])
+      : languages
+          .map((lang) => ({
+            language: lang.Name || lang.name || lang.Idioma || '',
+            proficiency:
+              lang.Proficiency ||
+              lang.proficiency ||
+              lang['Nivel de dominio'] ||
+              'Nativo o bilingüe',
+          }))
+          .filter((l) => l.language);
 
   // Construir datos base del perfil
   const baseProfile = {
@@ -362,28 +528,14 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
     contactInfo: {
       email:
         profile['Email Address'] || profile.email || existingProfile?.contactInfo?.email || null,
-      website: profile.Websites?.[0]?.url || existingProfile?.contactInfo?.website || null,
+      website:
+        parseLinkedInWebsite(profile.Websites) || existingProfile?.contactInfo?.website || null,
       github: existingProfile?.contactInfo?.github ?? null,
       twitter: profile['Twitter Handles'] || existingProfile?.contactInfo?.twitter || null,
     },
     interests: existingProfile?.interests ?? [],
     honors: existingProfile?.honors ?? [],
   };
-
-  // Añadir skills de experiencias desde posiciones exportadas
-  baseProfile.experience = baseProfile.experience.map((exp, index) => {
-    const originalPos = positions?.[index];
-    const skillsFromPos = originalPos?.Skills || originalPos?.skills || '';
-    const skillsArray = Array.isArray(skillsFromPos)
-      ? skillsFromPos.map((s) => String(s).trim()).filter(Boolean)
-      : skillsFromPos
-        ? String(skillsFromPos)
-            .split(/[,;]/)
-            .map((s) => s.trim())
-            .filter((s) => s)
-        : [];
-    return { ...exp, skills: skillsArray };
-  });
 
   return parseLinkedInProfile(sanitizeSyncedProfile(baseProfile));
 }

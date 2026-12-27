@@ -9,8 +9,8 @@
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   ALERT_ISSUE_MARKER,
   ALERT_ISSUE_TITLE,
@@ -19,11 +19,22 @@ import {
   formatAlertIssueBody,
   formatSyncSummary,
   TRACKED_FIELDS,
+  wrapInCodeFence,
 } from './linkedin-sync-core.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
+
+export const TRUSTED_ALERT_ISSUE_AUTHOR = 'app/github-actions';
+const TRUSTED_ALERT_ISSUE_AUTHOR_LOGINS = new Set(['app/github-actions', 'github-actions[bot]']);
+
+export function isTrustedAlertIssueAuthor(issue) {
+  const login = issue?.author?.login;
+  return (
+    typeof login === 'string' && TRUSTED_ALERT_ISSUE_AUTHOR_LOGINS.has(login.trim().toLowerCase())
+  );
+}
 
 function parseMaxAgeDays(rawValue) {
   if (!rawValue) return DEFAULT_MAX_PROFILE_AGE_DAYS;
@@ -85,38 +96,42 @@ function runGh(args) {
   }).trim();
 }
 
-function findExistingAlertIssue() {
-  const rawJson = runGh([
+export function findExistingAlertIssue(ghRunner = runGh) {
+  const rawJson = ghRunner([
     'issue',
     'list',
     '--state',
     'open',
+    '--author',
+    TRUSTED_ALERT_ISSUE_AUTHOR,
     '--limit',
     '50',
     '--json',
-    'number,title,body',
+    'number,title,body,author',
   ]);
   const issues = JSON.parse(rawJson || '[]');
+  if (!Array.isArray(issues)) return null;
   return (
     issues.find(
       (issue) =>
-        issue.title === ALERT_ISSUE_TITLE ||
-        (typeof issue.body === 'string' && issue.body.includes(ALERT_ISSUE_MARKER))
+        isTrustedAlertIssueAuthor(issue) &&
+        (issue.title === ALERT_ISSUE_TITLE ||
+          (typeof issue.body === 'string' && issue.body.includes(ALERT_ISSUE_MARKER)))
     ) ?? null
   );
 }
 
-function manageAlertIssue(report, { shouldAlert, runUrl }) {
+export function manageAlertIssue(report, { shouldAlert, runUrl, ghRunner = runGh }) {
   if (!process.env.GH_TOKEN) {
     return 'skipped (no GH_TOKEN)';
   }
 
-  const existingIssue = findExistingAlertIssue();
+  const existingIssue = findExistingAlertIssue(ghRunner);
 
   if (shouldAlert) {
     const body = formatAlertIssueBody(report, { runUrl });
     if (existingIssue) {
-      runGh([
+      ghRunner([
         'issue',
         'edit',
         String(existingIssue.number),
@@ -128,7 +143,7 @@ function manageAlertIssue(report, { shouldAlert, runUrl }) {
       return `updated (#${existingIssue.number})`;
     }
 
-    const createdUrl = runGh(['issue', 'create', '--title', ALERT_ISSUE_TITLE, '--body', body]);
+    const createdUrl = ghRunner(['issue', 'create', '--title', ALERT_ISSUE_TITLE, '--body', body]);
     const match = createdUrl.match(/\/issues\/(\d+)/);
     return match ? `created (#${match[1]})` : 'created';
   }
@@ -140,7 +155,7 @@ function manageAlertIssue(report, { shouldAlert, runUrl }) {
     ]
       .filter(Boolean)
       .join('\n');
-    runGh(['issue', 'close', String(existingIssue.number), '--comment', resolvedComment]);
+    ghRunner(['issue', 'close', String(existingIssue.number), '--comment', resolvedComment]);
     return `closed (#${existingIssue.number})`;
   }
 
@@ -220,8 +235,17 @@ function main() {
 
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
   if (stepSummaryPath) {
-    appendFileSync(stepSummaryPath, `\`\`\`text\n${summary}\n\`\`\`\n`, 'utf8');
+    appendFileSync(stepSummaryPath, `${wrapInCodeFence(summary, 'text')}\n`, 'utf8');
   }
 }
 
-main();
+function isExecutedDirectly() {
+  if (!process.argv[1]) {
+    return false;
+  }
+  return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+}
+
+if (isExecutedDirectly()) {
+  main();
+}

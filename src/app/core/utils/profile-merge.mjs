@@ -6,7 +6,7 @@
  * such as scripts/generate-cv-pdf.mjs.
  */
 
-import { normalizeSkillDisplayLabel } from './profile-curation.mjs';
+import { normalizeSkillDisplayLabel, normalizeSkillName } from './profile-curation.mjs';
 
 export function normalizeKeyPart(value) {
   if (typeof value !== 'string') return '';
@@ -51,7 +51,7 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
     (synced?.projects ?? []).map((proj) => buildProjectKey(proj)).filter(Boolean)
   );
   const syncedSkillKeys = new Set(
-    (synced?.skills ?? []).map((skill) => normalizeKeyPart(skill?.name)).filter(Boolean)
+    (synced?.skills ?? []).map((skill) => normalizeSkillName(skill?.name)).filter(Boolean)
   );
 
   const experienceEnrichments = [];
@@ -79,7 +79,7 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
   const skills = [];
   if (Array.isArray(editorial?.skills)) {
     for (const item of editorial.skills) {
-      const key = normalizeKeyPart(item?.name);
+      const key = normalizeSkillName(item?.name);
       if (!key || !syncedSkillKeys.has(key)) {
         skills.push(
           typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : '<empty>'
@@ -88,7 +88,7 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
     }
   } else if (editorial?.skills && typeof editorial.skills === 'object') {
     for (const name of Object.keys(editorial.skills)) {
-      const key = normalizeKeyPart(name);
+      const key = normalizeSkillName(name);
       if (!key || !syncedSkillKeys.has(key)) {
         skills.push(name);
       }
@@ -147,7 +147,7 @@ function buildSkillExpertMap(editorialSkills) {
   if (Array.isArray(editorialSkills)) {
     for (const item of editorialSkills) {
       if (!item || typeof item.name !== 'string') continue;
-      const key = normalizeKeyPart(item.name);
+      const key = normalizeSkillName(item.name);
       if (key) {
         map.set(key, Boolean(item.expert));
       }
@@ -157,7 +157,7 @@ function buildSkillExpertMap(editorialSkills) {
 
   if (typeof editorialSkills === 'object') {
     for (const [name, value] of Object.entries(editorialSkills)) {
-      const key = normalizeKeyPart(name);
+      const key = normalizeSkillName(name);
       if (!key) continue;
       const expert = typeof value === 'boolean' ? value : Boolean(value?.expert);
       map.set(key, expert);
@@ -498,14 +498,30 @@ export function mergeProfileData(synced, editorial = {}) {
   const overrides = editorial ?? {};
 
   const skillExpertMap = buildSkillExpertMap(overrides.skills);
-  const mergedSkills = (base.skills ?? []).map((skill) => {
-    const key = normalizeKeyPart(skill.name);
-    const expert = skillExpertMap.has(key) ? skillExpertMap.get(key) : Boolean(skill.expert);
-    return {
-      name: skill.name,
-      expert,
+  const mergedSkills = [];
+  const seenSkills = new Map();
+
+  for (const skill of base.skills ?? []) {
+    if (!skill || typeof skill.name !== 'string') continue;
+    const key = normalizeSkillName(skill.name);
+    const displayName = normalizeSkillDisplayLabel(skill.name);
+    if (!key || !displayName) continue;
+
+    const existing = seenSkills.get(key);
+    if (existing) {
+      if (!skillExpertMap.has(key)) {
+        existing.expert = existing.expert || Boolean(skill.expert);
+      }
+      continue;
+    }
+
+    const entry = {
+      name: displayName,
+      expert: skillExpertMap.has(key) ? skillExpertMap.get(key) : Boolean(skill.expert),
     };
-  });
+    seenSkills.set(key, entry);
+    mergedSkills.push(entry);
+  }
 
   const baseContact = base.contactInfo ?? {};
   const editorialContact = overrides.contactInfo ?? {};

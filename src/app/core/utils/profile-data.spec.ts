@@ -304,6 +304,52 @@ describe('profile-merge and profile-sanitizer', () => {
       ]);
     });
 
+    it('normalizes and deduplicates top-level profile.skills with canonical editorial expert lookup', () => {
+      const syncedWithAliasSkills: LinkedInProfile = {
+        ...baseSynced,
+        skills: [
+          { name: 'IA', expert: false },
+          { name: 'AI', expert: false },
+          { name: 'Cascading Style Sheets (CSS)', expert: false },
+          { name: 'Front-end Engineering', expert: false },
+          { name: 'Front-End Development', expert: false },
+          { name: '  Angular  ', expert: false },
+          { name: 'angular', expert: true },
+          { name: '   ', expert: true },
+          { name: '' as string, expert: true },
+          { name: null as unknown as string, expert: true },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithAliasSkills, {
+        skills: {
+          AI: true,
+          CSS: true,
+          'Front-End Development': true,
+        },
+      });
+
+      expect(merged.skills).toEqual([
+        { name: 'AI', expert: true },
+        { name: 'CSS', expert: true },
+        { name: 'Front-End Development', expert: true },
+        { name: 'Angular', expert: true },
+      ]);
+
+      // Editorial false override takes precedence over duplicate synced expert: true flags
+      const mergedWithFalseOverride = mergeProfileData(syncedWithAliasSkills, {
+        skills: {
+          Angular: false,
+        },
+      });
+      expect(mergedWithFalseOverride.skills).toEqual([
+        { name: 'AI', expert: false },
+        { name: 'CSS', expert: false },
+        { name: 'Front-End Development', expert: false },
+        { name: 'Angular', expert: false },
+      ]);
+    });
+
     it('curates certifications with English titles, featured flags, and deterministic ordering', () => {
       const syncedWithCerts: LinkedInProfile = {
         ...baseSynced,
@@ -554,6 +600,14 @@ describe('profile-merge and profile-sanitizer', () => {
       }
       expect(merged.experience[0].skills).toContain('AI');
       expect(merged.experience[0].skills).toContain('CSS');
+
+      const mergedSkillNames = merged.skills.map((s) => s.name);
+      expect(mergedSkillNames).not.toContain('Front-end Engineering');
+      expect(mergedSkillNames.filter((name) => name === 'Front-End Development')).toHaveLength(1);
+      expect(merged.skills.find((s) => s.name === 'Front-End Development')?.expert).toBe(true);
+      expect(new Set(mergedSkillNames.map((name) => name.toLowerCase())).size).toBe(
+        mergedSkillNames.length
+      );
 
       const featuredCerts = merged.certifications.filter((c) => c.featured === true);
       expect(featuredCerts.length).toBe(4);
