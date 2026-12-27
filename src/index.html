@@ -5,6 +5,20 @@
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <script>
+    try {
+      if (localStorage.getItem('portfolio_theme') === 'noir') {
+        document.documentElement.setAttribute('data-theme', 'noir');
+      }
+    } catch {}
+    </script>
+    <style>
+    :root[data-theme="noir"] {
+      color-scheme: dark;
+      background-color: var(--surface-page, #111114);
+      scrollbar-color: var(--accent-gold, #c9a962) var(--surface-subtle, #1c1c22);
+    }
+    </style>
 
     <!-- ============================================ -->
     <!-- PRIMARY META -->
@@ -90,7 +104,12 @@
     <!-- ============================================ -->
     <!-- DESKTOP CINEMA STAGE STYLESHEET (media-gated) -->
     <!-- ============================================ -->
-    <link rel="stylesheet" href="cinema-stage.css" media="(min-width: 1024px)" data-cinema-stage>
+    <link
+      rel="stylesheet"
+      href="cinema-stage.css"
+      media="screen and (min-width: 1024px)"
+      data-cinema-stage
+    >
 
     <!-- ============================================ -->
     <!-- ICONS & PWA -->

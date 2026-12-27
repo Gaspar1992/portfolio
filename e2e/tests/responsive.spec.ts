@@ -308,4 +308,49 @@ test.describe('Responsive Design E2E Tests', () => {
       }
     }
   });
+
+  test('narrow-desktop navigation should not overflow in Cinema or Classic mode from 1024px to 1120px', async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 1024, height: 768 },
+      { width: 1048, height: 768 },
+      { width: 1120, height: 768 },
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.waitForSelector('nav.main-nav');
+
+      const mainNav = page.locator('nav.main-nav');
+      const viewModeToggle = page.locator('.view-mode-toggle');
+      await expect(mainNav).toBeVisible();
+      await expect(viewModeToggle).toBeVisible();
+
+      for (const mode of ['cinema', 'classic'] as const) {
+        const isCinema = (await viewModeToggle.getAttribute('aria-pressed')) === 'true';
+        if ((mode === 'cinema' && !isCinema) || (mode === 'classic' && isCinema)) {
+          await viewModeToggle.click();
+        }
+        await expect(page.locator('.film-container')).toHaveAttribute(
+          'data-view-mode',
+          mode === 'cinema' ? 'cinema' : 'standard'
+        );
+
+        const navMetrics = await mainNav.evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+        expect(navMetrics.scrollWidth).toBeLessThanOrEqual(navMetrics.clientWidth);
+
+        const toggleBox = await viewModeToggle.boundingBox();
+        expect(toggleBox).not.toBeNull();
+        if (toggleBox) {
+          expect(toggleBox.x).toBeGreaterThanOrEqual(0);
+          expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(viewport.width);
+        }
+      }
+    }
+  });
 });

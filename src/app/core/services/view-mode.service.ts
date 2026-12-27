@@ -16,6 +16,7 @@ interface ViewTransitionDocument {
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const CINEMA_STYLESHEET_MEDIA = 'screen and (min-width: 1024px)';
 const CINEMA_STYLESHEET_FILE = 'cinema-stage.css';
 const CINEMA_STYLESHEET_SELECTOR = 'link[data-cinema-stage]';
 
@@ -45,6 +46,7 @@ export class ViewModeService {
   readonly isDesktopCinema = computed(() => this.mode() === 'cinema' && this.isDesktop());
 
   constructor() {
+    this.syncDocumentTheme(this.theme());
     this.setupDesktopMediaListener();
   }
 
@@ -132,7 +134,7 @@ export class ViewModeService {
     const link = this.document.createElement('link');
     link.rel = 'stylesheet';
     link.href = this.resolveCinemaStylesheetUrl();
-    link.media = DESKTOP_MEDIA_QUERY;
+    link.media = CINEMA_STYLESHEET_MEDIA;
     link.setAttribute('data-cinema-stage', '');
 
     this.cinemaStylesPromise = new Promise<boolean>((resolve) => {
@@ -315,11 +317,13 @@ export class ViewModeService {
     this.writeStorage(this.THEME_STORAGE_KEY, theme);
 
     if (this.theme() === theme) {
+      this.syncDocumentTheme(theme);
       return;
     }
 
     this.runWithViewTransition(() => {
       this.theme.set(theme);
+      this.syncDocumentTheme(theme);
     });
   }
 
@@ -345,6 +349,10 @@ export class ViewModeService {
 
   isNoir(): boolean {
     return this.theme() === 'noir';
+  }
+
+  private syncDocumentTheme(theme: ThemeMode): void {
+    this.document?.documentElement?.setAttribute('data-theme', theme);
   }
 
   private runWithViewTransition(update: () => void, afterRender?: () => void): void {

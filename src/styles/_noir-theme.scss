@@ -4,6 +4,12 @@
 // Unlayered so it overrides both _cinema-stage and Angular component styles.
 // ==============================================================================
 
+:root[data-theme="noir"] {
+  color-scheme: dark;
+  background-color: var(--surface-page);
+  scrollbar-color: var(--accent-gold) var(--surface-subtle);
+}
+
 [data-theme="noir"] {
   color-scheme: dark;
   color: var(--ink-primary);
