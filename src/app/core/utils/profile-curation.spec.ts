@@ -31,6 +31,8 @@ describe('profile-curation', () => {
       expect(normalizeSkillName('Cascading Style Sheets (CSS)')).toBe('css');
       expect(normalizeSkillName('IA')).toBe('ai');
       expect(normalizeSkillName('AI')).toBe('ai');
+      expect(normalizeSkillName('Front-end Engineering')).toBe('front-end development');
+      expect(normalizeSkillName('Front-End Development')).toBe('front-end development');
       expect(normalizeSkillName('Nx monorepo')).toBe('nx monorepo');
       expect(normalizeSkillName('')).toBe('');
     });
@@ -45,15 +47,9 @@ describe('profile-curation', () => {
       expect(resolveSkillEvidenceKeys('Custom Skills')).toEqual(['custom skills', 'ai']);
     });
 
-    it('links Front-End Development and Front-end Engineering bidirectionally without duplicates', () => {
-      expect(resolveSkillEvidenceKeys('Front-End Development')).toEqual([
-        'front-end development',
-        'front-end engineering',
-      ]);
-      expect(resolveSkillEvidenceKeys('Front-end Engineering')).toEqual([
-        'front-end engineering',
-        'front-end development',
-      ]);
+    it('resolves Front-End Development and Front-end Engineering to the same canonical key without duplicates', () => {
+      expect(resolveSkillEvidenceKeys('Front-End Development')).toEqual(['front-end development']);
+      expect(resolveSkillEvidenceKeys('Front-end Engineering')).toEqual(['front-end development']);
     });
 
     it('returns single normalized key for standard skills and empty array for empty input', () => {

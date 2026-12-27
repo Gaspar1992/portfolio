@@ -9,6 +9,7 @@ export const HEADLINER_COUNT = 3;
 export const SKILL_ALIASES = Object.freeze({
   ia: 'ai',
   'cascading style sheets': 'css',
+  'front-end engineering': 'front-end development',
 });
 
 /**
@@ -20,8 +21,6 @@ export const SKILL_TAXONOMY_ALIASES = Object.freeze({
   mcps: Object.freeze(['ai']),
   subagents: Object.freeze(['ai']),
   'custom skills': Object.freeze(['ai']),
-  'front-end engineering': Object.freeze(['front-end development']),
-  'front-end development': Object.freeze(['front-end engineering']),
 });
 
 /** Etiquetas canónicas de visualización para alias, abreviaturas y categorías duplicadas */
@@ -29,7 +28,6 @@ export const CANONICAL_SKILL_LABELS = Object.freeze({
   ai: 'AI',
   css: 'CSS',
   'front-end development': 'Front-End Development',
-  'front-end engineering': 'Front-End Development',
 });
 
 /** Etiquetas genéricas de LinkedIn excluidas del podio LEADING ROLES */
