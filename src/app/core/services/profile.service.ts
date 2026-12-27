@@ -1,14 +1,14 @@
 /**
  * Servicio para consumir los datos del perfil sincronizados desde LinkedIn.
- * Los datos base en inglés se pre-combinan y validan en build time (profile.generated.json).
- * La edición en español (profile.editorial.es.json) se carga mediante importación
- * dinámica solo cuando el idioma activo es 'es' (sin Zod en runtime).
+ * Los datos base en inglés (profile.generated.json) y la edición en español
+ * (profile.generated.es.json) se pre-combinan y validan en build time desde
+ * profile.synced.json (cero Zod y cero merge en runtime). La edición ES se carga
+ * mediante importación dinámica solo cuando el idioma activo es 'es'.
  */
 
 import { computed, effect, Injectable, inject, signal } from '@angular/core';
 import generatedProfileData from '../../../assets/data/profile.generated.json';
 import type { LinkedInProfile } from '../schemas/profile.schema';
-import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 import { LocaleService } from './locale.service';
 
 export type {
@@ -35,10 +35,9 @@ async function loadSpanishProfileData(): Promise<LinkedInProfile> {
     return cachedSpanishProfileData;
   }
   if (!spanishProfilePromise) {
-    spanishProfilePromise = import('../../../assets/data/profile.editorial.es.json')
+    spanishProfilePromise = import('../../../assets/data/profile.generated.es.json')
       .then((module) => {
-        const editorialEs = (module.default ?? module) as ProfileEditorialOverrides;
-        cachedSpanishProfileData = mergeProfileData(englishProfileData, editorialEs);
+        cachedSpanishProfileData = (module.default ?? module) as unknown as LinkedInProfile;
         return cachedSpanishProfileData;
       })
       .catch((error) => {

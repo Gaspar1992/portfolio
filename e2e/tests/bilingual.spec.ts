@@ -27,6 +27,7 @@ test.describe('Bilingual EN/ES Support', () => {
       'href',
       'cv-gaspar-rodriguez.pdf'
     );
+    await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText('2022');
 
     // Switch to Spanish via click
     await page.locator('[data-testid="lang-switch-es"]').click();
@@ -57,11 +58,11 @@ test.describe('Bilingual EN/ES Support', () => {
     );
     await expect(page.locator('#nav-list a[href="#about"]')).toContainText('Sobre mí');
 
-    // Hero proof strip keeps all 3 metrics in Spanish (matching EN year 2020)
+    // Hero proof strip keeps all 3 metrics in Spanish (matching EN year 2022)
     const proofStrip = page.locator('[data-testid="hero-proof-strip"]');
     await expect(proofStrip).toContainText('Años de experiencia');
     await expect(proofStrip).toContainText('Arquitecto desde');
-    await expect(proofStrip).toContainText('2020');
+    await expect(proofStrip).toContainText('2022');
     await expect(proofStrip).toContainText('Proyectos destacados');
 
     // Scroll to Experience and verify Spanish heading + Actualidad date range
@@ -85,6 +86,13 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="project-adr-panel"]')).toContainText('Evidencia:');
     await expect(page.locator('[data-testid="project-copy-brief"]')).toContainText(
       'Copiar resumen'
+    );
+
+    // Scroll to Certifications and verify Spanish credential names (not EN fallback)
+    const certsAnchor = page.locator('#certifications');
+    await certsAnchor.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    await expect(page.locator('[data-testid="certifications-section"]')).toContainText(
+      'Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)'
     );
 
     // Scroll to Contact and verify ES CV download href

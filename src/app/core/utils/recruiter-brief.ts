@@ -87,7 +87,9 @@ export function computeHeroProofMetrics(
   }
 
   const architectYears = experience
-    .filter((exp) => typeof exp.title === 'string' && /architect|arquitect/i.test(exp.title))
+    .filter(
+      (exp) => typeof exp.title === 'string' && /\b(?:architect|arquitect[oa])\b/i.test(exp.title)
+    )
     .map((exp) => parseStartYear(exp.startDate))
     .filter((year): year is number => year !== null);
 

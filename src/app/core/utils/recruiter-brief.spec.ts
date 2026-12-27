@@ -183,7 +183,7 @@ describe('recruiter-brief utilities', () => {
       expect(buildRecruiterBrief(null)).toBe('');
     });
 
-    it('matches Spanish "Arquitecto Front End" title and localizes proof metrics and recruiter brief', () => {
+    it('matches Spanish "Arquitecto Front End" title without matching "Arquitectura" and localizes proof metrics and recruiter brief', () => {
       const esProfile: LinkedInProfile = {
         ...baseProfile,
         headline: 'Arquitecto Front End · Angular y Sistemas de IA',
@@ -191,6 +191,15 @@ describe('recruiter-brief utilities', () => {
           {
             ...baseProfile.experience[0],
             title: 'Arquitecto Front End',
+            startDate: '2022-07-01',
+          },
+          {
+            ...baseProfile.experience[0],
+            company: 'Accenture España',
+            title: 'Analista de Arquitectura de Negocio e Integración',
+            startDate: '2020-12-01',
+            endDate: '2021-11-01',
+            isCurrent: false,
           },
           ...baseProfile.experience.slice(1),
         ],

@@ -67,6 +67,15 @@ export const DEFAULT_GENERATED_PATH = join(
   'profile.generated.json'
 );
 
+export const DEFAULT_GENERATED_ES_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.generated.es.json'
+);
+
 export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
@@ -157,16 +166,26 @@ export function checkGeneratedProfile({
 export function main(args = process.argv.slice(2)) {
   if (args.includes('--write')) {
     const mergedProfile = buildGeneratedProfile();
+    const mergedEsProfile = buildGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+      outputPath: DEFAULT_GENERATED_ES_PATH,
+    });
     console.log(
-      `Generated validated profile artifact: ${DEFAULT_GENERATED_PATH} (${mergedProfile.fullName})`
+      `Generated validated profile artifacts: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH} (${mergedProfile.fullName} / ${mergedEsProfile.fullName})`
     );
     return mergedProfile;
   }
 
   if (args.includes('--check')) {
     const mergedProfile = checkGeneratedProfile();
+    checkGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+      outputPath: DEFAULT_GENERATED_ES_PATH,
+    });
     console.log(
-      `Generated profile artifact is up to date: ${DEFAULT_GENERATED_PATH} (${mergedProfile.fullName})`
+      `Generated profile artifacts are up to date: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH} (${mergedProfile.fullName})`
     );
     return mergedProfile;
   }
