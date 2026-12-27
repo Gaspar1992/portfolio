@@ -33,6 +33,7 @@ export class ViewModeService {
   private readonly destroyRef = inject(DestroyRef);
 
   private cinemaStylesPromise: Promise<boolean> | null = null;
+  private cinemaStylesheetHref: string | null = null;
   private modeTransitionId = 0;
   private readonly afterModeRenderCallbacks = new Set<(mode: ViewMode) => void>();
 
@@ -70,27 +71,60 @@ export class ViewModeService {
 
     const existingLink = head.querySelector<HTMLLinkElement>(CINEMA_STYLESHEET_SELECTOR);
     if (existingLink) {
-      if (existingLink.sheet || existingLink.dataset['loaded'] === 'true') {
+      this.rememberCinemaStylesheetHref(existingLink);
+
+      if (this.isStylesheetLoaded(existingLink)) {
         this.cinemaStylesLoaded.set(true);
         return Promise.resolve(true);
       }
 
+      if (this.hasDocumentLoadCompleted()) {
+        this.cinemaStylesLoaded.set(false);
+        existingLink.remove();
+        this.fallbackToStandardMode();
+        return Promise.resolve(false);
+      }
+
       this.cinemaStylesPromise = new Promise<boolean>((resolve) => {
+        let settled = false;
+        const cleanup = () => {
+          existingLink.removeEventListener('load', onLoad);
+          existingLink.removeEventListener('error', onError);
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('load', onWindowLoad);
+          }
+        };
         const onLoad = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
           existingLink.dataset['loaded'] = 'true';
           this.cinemaStylesLoaded.set(true);
           this.cinemaStylesPromise = null;
           resolve(true);
         };
         const onError = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
           this.cinemaStylesLoaded.set(false);
           this.cinemaStylesPromise = null;
           existingLink.remove();
           this.fallbackToStandardMode();
           resolve(false);
         };
+        const onWindowLoad = () => {
+          if (this.isStylesheetLoaded(existingLink)) {
+            onLoad();
+          } else {
+            onError();
+          }
+        };
         existingLink.addEventListener('load', onLoad, { once: true });
         existingLink.addEventListener('error', onError, { once: true });
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('load', onWindowLoad, { once: true });
+        }
       });
       return this.cinemaStylesPromise;
     }
@@ -98,16 +132,23 @@ export class ViewModeService {
     const link = this.document.createElement('link');
     link.rel = 'stylesheet';
     link.href = this.resolveCinemaStylesheetUrl();
+    link.media = DESKTOP_MEDIA_QUERY;
     link.setAttribute('data-cinema-stage', '');
 
     this.cinemaStylesPromise = new Promise<boolean>((resolve) => {
+      const cleanup = () => {
+        link.removeEventListener('load', onLoad);
+        link.removeEventListener('error', onError);
+      };
       const onLoad = () => {
+        cleanup();
         link.dataset['loaded'] = 'true';
         this.cinemaStylesLoaded.set(true);
         this.cinemaStylesPromise = null;
         resolve(true);
       };
       const onError = () => {
+        cleanup();
         this.cinemaStylesLoaded.set(false);
         this.cinemaStylesPromise = null;
         link.remove();
@@ -176,15 +217,55 @@ export class ViewModeService {
     });
   }
 
+  private isStylesheetLoaded(link: HTMLLinkElement): boolean {
+    if (link.dataset['loaded'] === 'true') {
+      return true;
+    }
+    const sheet = link.sheet;
+    if (!sheet) {
+      return false;
+    }
+    try {
+      // Chromium can expose a non-null opaque CSSStyleSheet for failed same-origin links
+      // whose cssRules getter throws SecurityError or returns an empty list.
+      if (!('cssRules' in sheet)) {
+        return true;
+      }
+      return sheet.cssRules.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private rememberCinemaStylesheetHref(link: HTMLLinkElement): void {
+    const rawHref = link.getAttribute('href')?.trim();
+    if (rawHref) {
+      this.cinemaStylesheetHref = rawHref;
+    } else if (link.href) {
+      this.cinemaStylesheetHref = link.href;
+    }
+  }
+
+  private hasDocumentLoadCompleted(): boolean {
+    if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
+      return false;
+    }
+    const [navigationEntry] = performance.getEntriesByType('navigation') as
+      | PerformanceNavigationTiming[]
+      | [];
+    return Boolean(navigationEntry && navigationEntry.loadEventStart > 0);
+  }
+
   private resolveCinemaStylesheetUrl(): string {
+    const stylesheetHref = this.cinemaStylesheetHref ?? CINEMA_STYLESHEET_FILE;
     try {
       if (this.document?.baseURI) {
-        return new URL(CINEMA_STYLESHEET_FILE, this.document.baseURI).href;
+        return new URL(stylesheetHref, this.document.baseURI).href;
       }
     } catch {
       // Fallback for non-hierarchical baseURI (e.g., about:blank in unit tests)
     }
-    return CINEMA_STYLESHEET_FILE;
+    return stylesheetHref;
   }
 
   registerAfterModeRender(callback: (mode: ViewMode) => void): () => void {

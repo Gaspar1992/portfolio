@@ -19,6 +19,11 @@ import {
   getFirstParagraph,
   sortSkillsByPriority,
 } from '../src/app/core/utils/profile-curation.mjs';
+import {
+  formatLocationDisplay,
+  formatUtcMonthYear,
+  getCareerStartYear,
+} from '../src/app/core/utils/profile-formatting.mjs';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,12 +50,6 @@ const formatDisplayUrl = (url = '') =>
     .replace(/^https?:\/\//i, '')
     .replace(/^www\./i, '')
     .replace(/\/+$/, '');
-const fmtDate = (iso, isCurrent) => {
-  if (isCurrent) return 'Present';
-  if (!iso) return '';
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-};
 
 const escapeHtml = (s = '') =>
   String(s)
@@ -78,7 +77,7 @@ export function buildCvHtml(profile) {
         <header class="exp-header">
           <h3>${escapeHtml(exp.title)}</h3>
           <span class="exp-company">${escapeHtml(exp.company)}</span>
-          <time>${fmtDate(exp.startDate)} — ${fmtDate(exp.endDate, exp.isCurrent)}</time>
+          <time>${formatUtcMonthYear(exp.startDate)} — ${formatUtcMonthYear(exp.endDate, exp.isCurrent)}</time>
         </header>
         ${summary ? `<p class="exp-desc">${escapeHtml(summary)}</p>` : ''}
         ${
@@ -104,14 +103,21 @@ export function buildCvHtml(profile) {
     .join('');
 
   const educationHtml = (profile.education || [])
-    .map(
-      (ed) => `
+    .map((ed) => {
+      const degree = ed.degree?.trim() || '';
+      const fieldOfStudy = ed.fieldOfStudy?.trim() || '';
+      const grade = ed.grade?.trim() || '';
+      const activities = ed.activities?.trim() || '';
+      return `
       <article class="edu">
-        <h3>${escapeHtml(ed.degree || ed.fieldOfStudy || '')}</h3>
+        <h3>${escapeHtml(degree || fieldOfStudy)}</h3>
         <span class="edu-school">${escapeHtml(ed.school || '')}</span>
-        <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
-      </article>`
-    )
+        <time>${formatUtcMonthYear(ed.startDate)} — ${formatUtcMonthYear(ed.endDate)}</time>
+        ${degree && fieldOfStudy ? `<p class="edu-field">${escapeHtml(fieldOfStudy)}</p>` : ''}
+        ${grade ? `<p class="edu-note"><strong>Grade:</strong> ${escapeHtml(grade)}</p>` : ''}
+        ${activities ? `<p class="edu-note"><strong>Coursework &amp; Activities:</strong> ${escapeHtml(activities)}</p>` : ''}
+      </article>`;
+    })
     .join('');
 
   const allCerts = profile.certifications || [];
@@ -125,12 +131,14 @@ export function buildCvHtml(profile) {
       (c) => `
       <li>
         <strong>${escapeHtml(c.name)}</strong>
-        <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate)}</span>
+        <span>${escapeHtml(c.issuingOrganization)} · ${formatUtcMonthYear(c.issueDate)}</span>
       </li>`
     )
     .join('');
 
   const cvEmail = resolveCvEmail(profile);
+  const locationDisplay = formatLocationDisplay(profile);
+  const careerStartYear = getCareerStartYear(profile.experience);
   const githubDisplay = profile.contactInfo?.github
     ? formatDisplayUrl(profile.contactInfo.github)
     : '';
@@ -359,10 +367,13 @@ export function buildCvHtml(profile) {
       }
 
       /* Education */
-      .edu { margin-bottom: 8pt; }
+      .edu { margin-bottom: 10pt; page-break-inside: avoid; }
       .edu h3 { font-size: 11pt; }
       .edu-school { color: var(--gold); font-family: 'Cinzel', serif; font-size: 9pt; letter-spacing: 0.1em; }
       .edu time { float: right; font-family: 'Cinzel', serif; font-size: 8.5pt; color: var(--bronze); }
+      .edu-field { clear: both; font-size: 9.5pt; color: var(--black-soft); margin-top: 2pt; }
+      .edu-note { clear: both; font-size: 9pt; line-height: 1.4; color: var(--bronze); margin-top: 2pt; }
+      .edu-note strong { font-family: 'Cinzel', serif; font-size: 8pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
 
       /* Certifications */
       .certs { list-style: none; }
@@ -421,7 +432,7 @@ export function buildCvHtml(profile) {
   </head>
   <body>
     <header class="header">
-      <div class="year">MCMXCII · Career start: ${new Date(profile.experience?.[profile.experience.length - 1]?.startDate || Date.now()).getFullYear()}</div>
+      <div class="year">MCMXCII · Career start: ${careerStartYear}</div>
       <h1>
         <span>${escapeHtml(profile.firstName?.toUpperCase() || '')}</span>
         <span class="accent">${escapeHtml(profile.lastName?.toUpperCase() || '')}</span>
@@ -430,7 +441,7 @@ export function buildCvHtml(profile) {
       ${profile.valueProposition?.trim() ? `<p class="value-proposition">${escapeHtml(profile.valueProposition.trim())}</p>` : ''}
       <div class="contact">
         ${cvEmail ? `<span>${escapeHtml(cvEmail)}</span>` : ''}
-        ${profile.location?.city ? `<span>${escapeHtml(profile.location.city)}, ${escapeHtml(profile.location.country || '')}</span>` : ''}
+        ${locationDisplay ? `<span>${escapeHtml(locationDisplay)}</span>` : ''}
         ${profile.linkedInUrl ? `<span>linkedin.com/in/${escapeHtml(profile.vanityName || '')}</span>` : ''}
         ${githubDisplay ? `<span>${escapeHtml(githubDisplay)}</span>` : ''}
       </div>
