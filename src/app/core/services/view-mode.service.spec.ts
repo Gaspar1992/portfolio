@@ -76,6 +76,7 @@ describe('ViewModeService', () => {
     for (const el of document.querySelectorAll('link[data-cinema-stage], base')) {
       el.remove();
     }
+    document.documentElement.removeAttribute('data-theme');
     delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
     vi.unstubAllGlobals();
   });
@@ -155,16 +156,31 @@ describe('ViewModeService', () => {
   it('should default theme to sepia and toggle to noir with persistence', () => {
     expect(service.theme()).toBe('sepia');
     expect(service.isNoir()).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('sepia');
 
     service.toggleTheme();
     expect(service.theme()).toBe('noir');
     expect(service.isNoir()).toBe(true);
     expect(window.localStorage.getItem('portfolio_theme')).toBe('noir');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('noir');
 
     service.setTheme('sepia');
     expect(service.theme()).toBe('sepia');
     expect(service.isNoir()).toBe(false);
     expect(window.localStorage.getItem('portfolio_theme')).toBe('sepia');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('sepia');
+  });
+
+  it('should initialize documentElement data-theme to noir when persisted in localStorage', () => {
+    mockStorage['portfolio_theme'] = 'noir';
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const reloadedService = TestBed.inject(ViewModeService);
+
+    expect(reloadedService.theme()).toBe('noir');
+    expect(reloadedService.isNoir()).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('noir');
   });
 
   it('should report isDesktop false and skip stylesheet injection on mobile viewports', async () => {

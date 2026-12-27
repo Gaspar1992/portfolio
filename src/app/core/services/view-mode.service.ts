@@ -45,6 +45,7 @@ export class ViewModeService {
   readonly isDesktopCinema = computed(() => this.mode() === 'cinema' && this.isDesktop());
 
   constructor() {
+    this.syncDocumentTheme(this.theme());
     this.setupDesktopMediaListener();
   }
 
@@ -315,11 +316,13 @@ export class ViewModeService {
     this.writeStorage(this.THEME_STORAGE_KEY, theme);
 
     if (this.theme() === theme) {
+      this.syncDocumentTheme(theme);
       return;
     }
 
     this.runWithViewTransition(() => {
       this.theme.set(theme);
+      this.syncDocumentTheme(theme);
     });
   }
 
@@ -345,6 +348,10 @@ export class ViewModeService {
 
   isNoir(): boolean {
     return this.theme() === 'noir';
+  }
+
+  private syncDocumentTheme(theme: ThemeMode): void {
+    this.document?.documentElement?.setAttribute('data-theme', theme);
   }
 
   private runWithViewTransition(update: () => void, afterRender?: () => void): void {
