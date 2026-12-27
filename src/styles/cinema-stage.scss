@@ -29,7 +29,7 @@
 // ------------------------------------------------------------------------------
 // 1. Activación del Modo Cine en Escritorio (>= 1024px)
 // ------------------------------------------------------------------------------
-@media (min-width: 1024px) {
+@media screen and (min-width: 1024px) {
   [data-view-mode="cinema"].film-container {
     height: 100vh;
     overflow: hidden;
@@ -1425,7 +1425,7 @@
 // ------------------------------------------------------------------------------
 // 6. Film Noir Overrides for Desktop Cinema Mode
 // ------------------------------------------------------------------------------
-@media (min-width: 1024px) {
+@media screen and (min-width: 1024px) {
   [data-theme="noir"][data-view-mode="cinema"] {
     --cinema-beam-color-core: rgba(210, 224, 245, 0.34);
     --cinema-beam-color-spread: rgba(160, 180, 210, 0.12);
@@ -1548,7 +1548,7 @@
 }
 
 // View Transitions entre Modo Cine y Modo Clásico
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 0.35s;

@@ -16,6 +16,7 @@ interface ViewTransitionDocument {
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const CINEMA_STYLESHEET_MEDIA = 'screen and (min-width: 1024px)';
 const CINEMA_STYLESHEET_FILE = 'cinema-stage.css';
 const CINEMA_STYLESHEET_SELECTOR = 'link[data-cinema-stage]';
 
@@ -132,7 +133,7 @@ export class ViewModeService {
     const link = this.document.createElement('link');
     link.rel = 'stylesheet';
     link.href = this.resolveCinemaStylesheetUrl();
-    link.media = DESKTOP_MEDIA_QUERY;
+    link.media = CINEMA_STYLESHEET_MEDIA;
     link.setAttribute('data-cinema-stage', '');
 
     this.cinemaStylesPromise = new Promise<boolean>((resolve) => {

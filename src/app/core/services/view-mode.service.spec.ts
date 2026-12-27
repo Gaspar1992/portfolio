@@ -210,6 +210,7 @@ describe('ViewModeService', () => {
     const links = document.querySelectorAll<HTMLLinkElement>('link[data-cinema-stage]');
     expect(links.length).toBe(1);
     expect(links[0].rel).toBe('stylesheet');
+    expect(links[0].media).toBe('screen and (min-width: 1024px)');
     expect(links[0].href).toBe('https://example.com/portfolio/cinema-stage.css');
 
     links[0].dispatchEvent(new Event('load'));

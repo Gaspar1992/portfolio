@@ -51,6 +51,29 @@
     background: #ffffff !important;
   }
 
+  app-hero .hero-section,
+  app-hero .hero-content,
+  .hero-content {
+    background: #ffffff !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+
+  .project-type,
+  .skill-marquee.headliner,
+  [data-theme="noir"] .project-type,
+  [data-theme="noir"] .skill-marquee.headliner {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #111111 !important;
+    box-shadow: none !important;
+  }
+
+  .skill-marquee.headliner .skill-name,
+  .skill-marquee.headliner::after {
+    color: #111111 !important;
+  }
+
   .cinema-screen-frame::before,
   .cinema-screen-frame::after,
   .film-grain,
@@ -58,13 +81,19 @@
   .cinema-stage-environment,
   .cinema-beam,
   .cinema-screen-header,
+  .cinema-scroll-cue,
   .cinema-screen-vignette,
   .cinema-the-end-slide,
   .skip-link,
   app-navigation,
   app-section-indicator,
+  app-section-copy-link,
   app-keyboard-shortcuts,
-  .diagram-lightbox,
+  app-modal-dialog,
+  .art-deco-modal,
+  .art-deco-modal::backdrop,
+  .scroll-indicator,
+  .hero-actions,
   .inspect-diagram-chip {
     display: none !important;
   }
