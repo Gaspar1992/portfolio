@@ -3,6 +3,7 @@
  * and reporting logic. Shared by scripts/sync-linkedin-apify.mjs and Vitest unit tests.
  */
 
+import { findOrphanedEditorialKeys } from '../src/app/core/utils/profile-merge.mjs';
 import {
   normalizeLocation as normalizeLocationCore,
   parseLinkedInDate,
@@ -778,6 +779,14 @@ export function processApifySync(items, existing, options = {}) {
     totalTrackedFields: TRACKED_FIELDS.length,
   };
 
+  const emptyOrphans = {
+    experienceEnrichments: [],
+    projectEnrichments: [],
+    skills: [],
+    totalCount: 0,
+    hasOrphans: false,
+  };
+
   const validation = validateApifyPayload(items, existing, expectedProfileUrl);
   if (!validation.valid) {
     const freshness = evaluateProfileFreshness(existing, { now, maxAgeDays });
@@ -791,6 +800,7 @@ export function processApifySync(items, existing, options = {}) {
       telemetry: emptyTelemetry,
       freshness,
       verifiedAt: null,
+      orphanedEditorialKeys: emptyOrphans,
       errors: validation.errors,
     };
   }
@@ -808,6 +818,7 @@ export function processApifySync(items, existing, options = {}) {
       telemetry: mapped.telemetry,
       freshness,
       verifiedAt: null,
+      orphanedEditorialKeys: emptyOrphans,
       errors: ['Scraped payload fell back to local values across all mapped sections.'],
     };
   }
@@ -817,6 +828,10 @@ export function processApifySync(items, existing, options = {}) {
     maxAgeDays,
     verifiedAt: nowIso,
   });
+
+  const orphanedEditorialKeys = options.editorial
+    ? findOrphanedEditorialKeys(mapped.profile, options.editorial)
+    : emptyOrphans;
 
   return {
     ok: true,
@@ -828,8 +843,30 @@ export function processApifySync(items, existing, options = {}) {
     telemetry: mapped.telemetry,
     freshness,
     verifiedAt: nowIso,
+    orphanedEditorialKeys,
     errors: [],
   };
+}
+
+function formatOrphanedEditorialSummaryParts(orphanedEditorialKeys) {
+  if (!orphanedEditorialKeys) return [];
+  const parts = [];
+  if (
+    Array.isArray(orphanedEditorialKeys.experienceEnrichments) &&
+    orphanedEditorialKeys.experienceEnrichments.length > 0
+  ) {
+    parts.push(`experienceEnrichments: ${orphanedEditorialKeys.experienceEnrichments.join(', ')}`);
+  }
+  if (
+    Array.isArray(orphanedEditorialKeys.projectEnrichments) &&
+    orphanedEditorialKeys.projectEnrichments.length > 0
+  ) {
+    parts.push(`projectEnrichments: ${orphanedEditorialKeys.projectEnrichments.join(', ')}`);
+  }
+  if (Array.isArray(orphanedEditorialKeys.skills) && orphanedEditorialKeys.skills.length > 0) {
+    parts.push(`skills: ${orphanedEditorialKeys.skills.join(', ')}`);
+  }
+  return parts;
 }
 
 export function formatSyncSummary(report) {
@@ -874,6 +911,10 @@ export function formatSyncSummary(report) {
   if (report.verifiedAt) {
     lines.push(`Last verified at: ${report.verifiedAt}`);
   }
+  const orphanParts = formatOrphanedEditorialSummaryParts(report.orphanedEditorialKeys);
+  if (orphanParts.length > 0) {
+    lines.push(`Orphaned editorial keys (warning): ${orphanParts.join(' | ')}`);
+  }
   if (report.alertAction) {
     lines.push(`Alert issue: ${report.alertAction}`);
   }
@@ -887,12 +928,22 @@ export function formatSyncSummary(report) {
 export function formatAlertIssueBody(report, options = {}) {
   const runUrl = cleanString(options.runUrl);
   const summaryText = formatSyncSummary(report);
+  const diagnosticItems = [];
+  if (Array.isArray(report.errors) && report.errors.length > 0) {
+    for (const err of report.errors) {
+      diagnosticItems.push(`- ${err}`);
+    }
+  } else if (report.freshness?.reason) {
+    diagnosticItems.push(`- ${report.freshness.reason}`);
+  }
+  const orphanParts = formatOrphanedEditorialSummaryParts(report.orphanedEditorialKeys);
+  for (const part of orphanParts) {
+    diagnosticItems.push(`- Orphaned editorial keys (${part})`);
+  }
   const errorLines =
-    Array.isArray(report.errors) && report.errors.length > 0
-      ? report.errors.map((err) => `- ${err}`).join('\n')
-      : report.freshness?.reason
-        ? `- ${report.freshness.reason}`
-        : '- Sync failed or profile exceeded freshness threshold.';
+    diagnosticItems.length > 0
+      ? diagnosticItems.join('\n')
+      : '- Sync failed or profile exceeded freshness threshold.';
 
   const sections = [
     ALERT_ISSUE_MARKER,

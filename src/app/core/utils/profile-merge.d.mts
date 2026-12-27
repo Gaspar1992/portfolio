@@ -69,10 +69,25 @@ export interface ProfileEditorialOverrides {
   honors?: LinkedInProfile['honors'];
 }
 
+export interface OrphanedEditorialKeys {
+  experienceEnrichments: string[];
+  projectEnrichments: string[];
+  skills: string[];
+  totalCount: number;
+  hasOrphans: boolean;
+}
+
 export function normalizeKeyPart(value: string | null | undefined): string;
 export function buildExperienceKey(exp: ExperienceMatchKey | null | undefined): string;
 export function buildProjectKey(project: { name?: string | null } | null | undefined): string;
 export function buildCertificationKey(cert: { name?: string | null } | null | undefined): string;
+export function findOrphanedEditorialKeys(
+  synced: LinkedInProfile | null | undefined,
+  editorial?: ProfileEditorialOverrides | null
+): OrphanedEditorialKeys;
+export function formatOrphanedEditorialKeys(
+  orphans: Partial<OrphanedEditorialKeys> | null | undefined
+): string;
 export function mergeProfileData(
   synced: LinkedInProfile,
   editorial?: ProfileEditorialOverrides

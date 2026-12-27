@@ -5,18 +5,27 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_EDITORIAL_PATH,
   DEFAULT_PROFILE_PATH,
+  validateEditorialFile,
   validateMergedProfile,
   validateProfileFile,
 } from './validate-profile.mjs';
 
 const tempDirs = [];
 
-function writeTempProfile(data) {
+function writeTempJson(data, filename = 'profile.json') {
   const dir = mkdtempSync(join(tmpdir(), 'validate-profile-test-'));
   tempDirs.push(dir);
-  const filePath = join(dir, 'profile.json');
+  const filePath = join(dir, filename);
   writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
   return filePath;
+}
+
+function writeTempProfile(data) {
+  return writeTempJson(data, 'profile.json');
+}
+
+function writeTempEditorial(data) {
+  return writeTempJson(data, 'profile.editorial.json');
 }
 
 afterEach(() => {
@@ -27,10 +36,16 @@ afterEach(() => {
 });
 
 describe('validate-profile', () => {
-  it('succeeds on the real src/assets/data/profile.json', () => {
+  it('succeeds on the real src/assets/data/profile.synced.json', () => {
     const profile = validateProfileFile(DEFAULT_PROFILE_PATH);
     expect(profile.fullName).toBe('Gaspar Rodríguez Valero');
-    expect(profile._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(profile._meta.profileId).toBe('grodriguez1992');
+  });
+
+  it('succeeds on the real src/assets/data/profile.editorial.json', () => {
+    const editorial = validateEditorialFile(DEFAULT_EDITORIAL_PATH);
+    expect(editorial.experienceEnrichments?.length).toBeGreaterThan(0);
+    expect(editorial.projectEnrichments?.length).toBeGreaterThan(0);
   });
 
   it('validates the merged synced + editorial profile with structured experience narratives', () => {
@@ -106,5 +121,78 @@ describe('validate-profile', () => {
     expect(() => validateProfileFile(writeTempProfile(badProfilePicture))).toThrow(
       /profilePictureUrl/
     );
+  });
+
+  it('rejects unknown keys in profile.editorial.json', () => {
+    const badTopLevel = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badTopLevel.unexpectedEditorialField = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badTopLevel))).toThrow(
+      /Unrecognized key|unexpectedEditorialField/i
+    );
+
+    const badExperienceEnrichment = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badExperienceEnrichment.experienceEnrichments[0].typoField = 'oops';
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExperienceEnrichment))
+    ).toThrow(/experienceEnrichments\.0|Unrecognized key/i);
+  });
+
+  it('rejects invalid URLs and unsafe asset paths in profile.editorial.json', () => {
+    const badPicture = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badPicture.profilePictureUrl = '../secret.png';
+    expect(() => validateEditorialFile(writeTempEditorial(badPicture))).toThrow(
+      /profilePictureUrl/
+    );
+
+    const badGithub = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badGithub.contactInfo.github = 'javascript:alert(1)';
+    expect(() => validateEditorialFile(writeTempEditorial(badGithub))).toThrow(
+      /contactInfo\.github/
+    );
+
+    const badProjectUrl = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badProjectUrl.projectEnrichments[0].url = 'ftp://example.com/project';
+    expect(() => validateEditorialFile(writeTempEditorial(badProjectUrl))).toThrow(
+      /projectEnrichments\.0\.url/
+    );
+
+    const badProjectImage = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badProjectImage.projectEnrichments[0].images = ['data:image/svg+xml,<svg/>'];
+    expect(() => validateEditorialFile(writeTempEditorial(badProjectImage))).toThrow(
+      /projectEnrichments\.0\.images\.0/
+    );
+
+    const badPreviewSrc = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badPreviewSrc.projects[0].preview.src = '../outside.svg';
+    expect(() => validateEditorialFile(writeTempEditorial(badPreviewSrc))).toThrow(
+      /projects\.0\.preview\.src/
+    );
+  });
+
+  it('fails validation when experienceEnrichments contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.experienceEnrichments[0].match.company = 'Renamed Company S.L.';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/experienceEnrichments.*renamed company s\.l\.::2022-07/i);
+  });
+
+  it('fails validation when projectEnrichments contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.projectEnrichments[0].match.name = 'Nonexistent Project';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/projectEnrichments.*Nonexistent Project/);
+  });
+
+  it('fails validation when editorial skills contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.skills['Deleted LinkedIn Skill'] = true;
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/skills.*Deleted LinkedIn Skill/);
   });
 });
