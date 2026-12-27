@@ -208,6 +208,7 @@ export interface UiCopy {
     showAriaLabel: string;
     hideAriaLabel: string;
     kicker: string;
+    standardKicker: string;
     title: string;
     closeLabel: string;
     singleKeyLabel: string;
@@ -216,11 +217,15 @@ export interface UiCopy {
     offLabel: string;
     navigationGroup: string;
     prevNextReel: string;
+    prevNextSection: string;
     jumpToReel: string;
+    jumpToSection: string;
     firstLastReel: string;
+    firstLastSection: string;
     focusItems: string;
     activate: string;
     projectionGroup: string;
+    controlsGroup: string;
     cinemaMode: string;
     sepiaNoir: string;
     pauseEffects: string;
@@ -233,7 +238,10 @@ export interface UiCopy {
   sectionCopyLink: {
     copyLinkAriaPrefix: string;
     copiedTitle: string;
+    failedTitle: string;
     copyLinkTitle: string;
+    copiedBadge: string;
+    failedBadge: string;
     copiedStatusPrefix: string;
     copiedStatusSuffix: string;
     copyErrorStatusPrefix: string;
@@ -455,6 +463,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       showAriaLabel: 'Show keyboard shortcuts',
       hideAriaLabel: 'Hide keyboard shortcuts',
       kicker: 'Projection Controls',
+      standardKicker: 'Keyboard Controls',
       title: 'Keyboard',
       closeLabel: 'Close keyboard shortcuts',
       singleKeyLabel: 'Single-key shortcuts',
@@ -463,11 +472,15 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       offLabel: 'OFF',
       navigationGroup: 'Navigation',
       prevNextReel: 'Prev / Next reel',
+      prevNextSection: 'Prev / Next section',
       jumpToReel: 'Jump to reel',
+      jumpToSection: 'Jump to section',
       firstLastReel: 'First / Last reel',
+      firstLastSection: 'First / Last section',
       focusItems: 'Focus items',
       activate: 'Activate',
       projectionGroup: 'Projection',
+      controlsGroup: 'Controls',
       cinemaMode: 'Cinema mode',
       sepiaNoir: 'Sepia / Noir',
       pauseEffects: 'Pause effects',
@@ -480,7 +493,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     sectionCopyLink: {
       copyLinkAriaPrefix: 'Copy link to ',
       copiedTitle: 'Link copied!',
+      failedTitle: 'Copy failed',
       copyLinkTitle: 'Copy link',
+      copiedBadge: 'Copied',
+      failedBadge: 'Copy failed',
       copiedStatusPrefix: 'Link to ',
       copiedStatusSuffix: ' copied to clipboard',
       copyErrorStatusPrefix: 'Unable to copy link to ',
@@ -700,6 +716,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       showAriaLabel: 'Mostrar atajos de teclado',
       hideAriaLabel: 'Ocultar atajos de teclado',
       kicker: 'Controles de Proyección',
+      standardKicker: 'Controles de Teclado',
       title: 'Teclado',
       closeLabel: 'Cerrar atajos de teclado',
       singleKeyLabel: 'Atajos de una tecla',
@@ -708,11 +725,15 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       offLabel: 'NO',
       navigationGroup: 'Navegación',
       prevNextReel: 'Carrete anterior / siguiente',
+      prevNextSection: 'Sección anterior / siguiente',
       jumpToReel: 'Ir al carrete',
+      jumpToSection: 'Ir a la sección',
       firstLastReel: 'Primer / último carrete',
+      firstLastSection: 'Primera / última sección',
       focusItems: 'Enfocar elementos',
       activate: 'Activar',
       projectionGroup: 'Proyección',
+      controlsGroup: 'Controles',
       cinemaMode: 'Modo cine',
       sepiaNoir: 'Sepia / Noir',
       pauseEffects: 'Pausar efectos',
@@ -725,7 +746,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     sectionCopyLink: {
       copyLinkAriaPrefix: 'Copiar enlace a ',
       copiedTitle: '¡Enlace copiado!',
+      failedTitle: 'Error al copiar',
       copyLinkTitle: 'Copiar enlace',
+      copiedBadge: 'Copiado',
+      failedBadge: 'Error al copiar',
       copiedStatusPrefix: 'Enlace a ',
       copiedStatusSuffix: ' copiado al portapapeles',
       copyErrorStatusPrefix: 'No se pudo copiar el enlace a ',

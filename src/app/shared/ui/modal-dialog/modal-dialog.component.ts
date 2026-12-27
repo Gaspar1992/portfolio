@@ -233,6 +233,7 @@ export class ModalDialogComponent {
   readonly closeLabel = input<string>('Close dialog');
   readonly triggerElement = input<HTMLElement | null>(null);
   readonly restoreFocusOnClose = input<boolean>(true);
+  readonly passthroughKeys = input<readonly string[]>([]);
 
   readonly closed = output<void>();
 
@@ -287,7 +288,11 @@ export class ModalDialogComponent {
   }
 
   onDialogKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' && event.key !== 'Tab') {
+    if (
+      event.key !== 'Escape' &&
+      event.key !== 'Tab' &&
+      !this.passthroughKeys().includes(event.key)
+    ) {
       event.stopPropagation();
     }
   }

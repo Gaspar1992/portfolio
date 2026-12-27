@@ -1,4 +1,16 @@
-import { Component, computed, input, model } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  Injector,
+  inject,
+  input,
+  model,
+} from '@angular/core';
+
+const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
+const SCROLL_BOTTOM_CLEARANCE_PX = 16;
 
 @Component({
   selector: 'app-disclosure-panel',
@@ -124,6 +136,9 @@ import { Component, computed, input, model } from '@angular/core';
   ],
 })
 export class DisclosurePanelComponent {
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   readonly label = input.required<string>();
   readonly panelId = input.required<string>();
   readonly toggleId = input<string | null>(null);
@@ -135,6 +150,66 @@ export class DisclosurePanelComponent {
   readonly resolvedToggleId = computed(() => this.toggleId() ?? `${this.panelId()}-toggle`);
 
   toggle(): void {
-    this.expanded.update((current) => !current);
+    const nextExpanded = !this.expanded();
+    this.expanded.set(nextExpanded);
+
+    if (nextExpanded) {
+      afterNextRender(
+        () => {
+          this.scrollRevealedContentIntoView();
+        },
+        { injector: this.injector }
+      );
+    }
+  }
+
+  private scrollRevealedContentIntoView(): void {
+    if (!this.expanded() || typeof window === 'undefined') {
+      return;
+    }
+
+    const host = this.elementRef.nativeElement;
+    const viewport = host.closest<HTMLElement>('.cinema-screen-viewport');
+    if (!viewport || typeof viewport.scrollBy !== 'function') {
+      return;
+    }
+
+    const panel = host.querySelector<HTMLElement>('.disclosure-panel');
+    const content = host.querySelector<HTMLElement>('.disclosure-content');
+    if (!panel || !content) {
+      return;
+    }
+
+    const viewportRect = viewport.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+
+    if (contentRect.bottom <= viewportRect.bottom) {
+      return;
+    }
+
+    const parsedScrollPaddingTop = Number.parseFloat(
+      window.getComputedStyle(viewport).scrollPaddingTop
+    );
+    const scrollPaddingTop = Number.isFinite(parsedScrollPaddingTop)
+      ? Math.max(0, parsedScrollPaddingTop)
+      : 0;
+
+    const desiredScroll = contentRect.bottom - viewportRect.bottom + SCROLL_BOTTOM_CLEARANCE_PX;
+    const maxScroll = Math.max(0, panelRect.top - (viewportRect.top + scrollPaddingTop));
+    const scrollDelta = Math.min(desiredScroll, maxScroll);
+
+    if (scrollDelta <= 0) {
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(REDUCED_MOTION_MEDIA_QUERY).matches;
+
+    viewport.scrollBy({
+      top: scrollDelta,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
   }
 }

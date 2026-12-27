@@ -54,7 +54,7 @@ describe('SectionCopyLinkComponent', () => {
     ).toBeNull();
   });
 
-  it('should copy full URL with section hash and announce confirmation', async () => {
+  it('should copy full URL with section hash, show visible Copied badge, and auto-dismiss after 2000ms', async () => {
     vi.useFakeTimers();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -68,15 +68,30 @@ describe('SectionCopyLinkComponent', () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     const copiedUrl = writeText.mock.calls[0][0] as string;
     expect(copiedUrl).toMatch(/#skills$/);
-    expect(component.copied()).toBe(true);
+    expect(component.copyState()).toBe('copied');
     expect(component.statusMessage()).toBe('Link to Technical Repertoire copied to clipboard');
 
-    vi.advanceTimersByTime(2000);
-    expect(component.copied()).toBe(false);
+    const badge = fixture.nativeElement.querySelector(
+      '[data-testid="section-copy-link-feedback"]'
+    ) as HTMLElement | null;
+    expect(badge).toBeTruthy();
+    expect(badge?.textContent?.trim()).toBe('Copied');
+    expect(badge?.classList.contains('is-copied')).toBe(true);
+
+    vi.advanceTimersByTime(1999);
+    expect(component.copyState()).toBe('copied');
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(component.copyState()).toBe('idle');
     expect(component.statusMessage()).toBe('');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="section-copy-link-feedback"]')
+    ).toBeNull();
   });
 
-  it('should announce error message when clipboard write fails', async () => {
+  it('should show visible Copy failed badge in error styling and auto-dismiss after 4000ms when clipboard write fails', async () => {
+    vi.useFakeTimers();
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -86,7 +101,45 @@ describe('SectionCopyLinkComponent', () => {
     await component.copySectionLink();
     fixture.detectChanges();
 
-    expect(component.copied()).toBe(false);
+    expect(component.copyState()).toBe('failed');
     expect(component.statusMessage()).toBe('Unable to copy link to Technical Repertoire');
+
+    const badge = fixture.nativeElement.querySelector(
+      '[data-testid="section-copy-link-feedback"]'
+    ) as HTMLElement | null;
+    expect(badge).toBeTruthy();
+    expect(badge?.textContent?.trim()).toBe('Copy failed');
+    expect(badge?.classList.contains('is-failed')).toBe(true);
+
+    vi.advanceTimersByTime(3999);
+    expect(component.copyState()).toBe('failed');
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(component.copyState()).toBe('idle');
+    expect(component.statusMessage()).toBe('');
+  });
+
+  it('should show Copy failed badge when clipboard API is unavailable and clear timers on destroy', async () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+
+    await component.copySectionLink();
+    fixture.detectChanges();
+
+    expect(component.copyState()).toBe('failed');
+    expect(component.statusMessage()).toBe('Unable to copy link to Technical Repertoire');
+
+    const badge = fixture.nativeElement.querySelector(
+      '[data-testid="section-copy-link-feedback"]'
+    ) as HTMLElement | null;
+    expect(badge?.textContent?.trim()).toBe('Copy failed');
+
+    fixture.destroy();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
   });
 });

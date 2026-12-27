@@ -673,13 +673,16 @@ describe('KeyboardNavigationService', () => {
     expect(observe).toHaveBeenCalledWith(hydratedEl);
   });
 
-  it('should navigate immediately to section on hashchange', () => {
+  it('should navigate immediately to section on hashchange without mutating history', () => {
+    const pushState = vi.fn();
+    const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.spyOn(document, 'querySelector').mockReturnValue(null);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, hash: '#projects' },
+      history: { state: null, pushState, replaceState },
     });
 
     triggerEvent('hashchange', new Event('hashchange'));
@@ -690,45 +693,116 @@ describe('KeyboardNavigationService', () => {
       behavior: 'instant',
       block: 'start',
     });
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it('should sync window.location.hash via history.replaceState on navigateToSection', () => {
+  it('should navigate to #hero on popstate with empty hash without mutating history', () => {
+    const pushState = vi.fn();
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(null);
+
+    const mockLocation = { ...window.location, pathname: '/', search: '', hash: '#hero' };
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState, replaceState },
+    });
+
+    service.navigateToSection(3); // 'projects'
+    expect(service.currentSectionIndex()).toBe(3);
+    pushState.mockClear();
+    replaceState.mockClear();
+    mockElement.scrollIntoView.mockClear();
+
+    mockLocation.hash = '';
+    triggerEvent('popstate', new PopStateEvent('popstate'));
+
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(document.getElementById).toHaveBeenCalledWith('hero');
+    expect(mockElement.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+
+    // If the browser also fires hashchange for the same traversal, skip redundant scrolling
+    triggerEvent('hashchange', new Event('hashchange'));
+    expect(mockElement.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('should sync window.location.hash via history.pushState on explicit navigateToSection', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/portfolio/', search: '', hash: '#hero' },
-      history: { state: { page: 1 }, replaceState },
+      history: { state: { page: 1 }, pushState, replaceState },
     });
 
     service.navigateToSection(4); // 'skills'
 
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    expect(replaceState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
+    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(pushState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it('should skip history.replaceState when hash already matches target section', () => {
+  it('should fall back to history.replaceState when pushState is absent and ignore SecurityError', () => {
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#hero' },
+      history: { state: null, replaceState },
+    });
+
+    service.navigateToSection(4); // 'skills'
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/#skills');
+
+    const throwingPushState = vi.fn(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#skills' },
+      history: { state: null, pushState: throwingPushState, replaceState },
+    });
+
+    expect(() => service.navigateToSection(5)).not.toThrow();
+    expect(throwingPushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('should skip history.pushState when hash already matches target section', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/', search: '', hash: '#skills' },
-      history: { state: null, replaceState },
+      history: { state: null, pushState, replaceState },
     });
 
     service.navigateToSection(4);
 
+    expect(pushState).not.toHaveBeenCalled();
     expect(replaceState).not.toHaveBeenCalled();
   });
 
   it('should sync window.location.hash via history.replaceState on IntersectionObserver scroll update', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/', search: '?ref=recruiter', hash: '' },
-      history: { state: null, replaceState },
+      history: { state: null, pushState, replaceState },
     });
 
     const skillsSection = document.createElement('section');
@@ -754,6 +828,7 @@ describe('KeyboardNavigationService', () => {
 
     expect(service.currentSectionIndex()).toBe(4);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?ref=recruiter#skills');
+    expect(pushState).not.toHaveBeenCalled();
   });
 
   it('should navigate by section id using navigateToSectionById', () => {
@@ -1502,5 +1577,232 @@ describe('KeyboardNavigationService', () => {
     expect(service.getCurrentSection()?.id).toBe('contact');
     expect(service.activeHashSubPath()).toBeNull();
     expect(mockLocation.hash).toBe('#contact');
+  });
+
+  it('should toggle view mode on c key only on desktop viewports (>= 1024px)', () => {
+    const toggleModeSpy = vi.spyOn(viewModeService, 'toggleMode');
+
+    // Desktop viewport (>= 1024px)
+    const desktopPrevent = vi.fn();
+    triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: desktopPrevent });
+    expect(desktopPrevent).toHaveBeenCalledTimes(1);
+    expect(toggleModeSpy).toHaveBeenCalledTimes(1);
+
+    // Narrow / mobile viewport (< 1024px)
+    toggleModeSpy.mockClear();
+    triggerMediaQueryChange(false);
+
+    const mobilePrevent = vi.fn();
+    triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: mobilePrevent });
+    expect(mobilePrevent).not.toHaveBeenCalled();
+    expect(toggleModeSpy).not.toHaveBeenCalled();
+  });
+
+  it('should toggle keyboard shortcuts panel open and closed on ? when single-key shortcuts are enabled', () => {
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    const openPrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: openPrevent });
+    expect(openPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(true);
+
+    const closePrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: closePrevent });
+    expect(closePrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    // Respects editable targets
+    const input = document.createElement('input');
+    const editablePrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: input, preventDefault: editablePrevent });
+    expect(editablePrevent).not.toHaveBeenCalled();
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+  });
+
+  it('should align to target item in Desktop Cinema mode, preserve target on ResizeObserver/MutationObserver, and cancel when user scrolls away', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: ResizeObserver[] = [];
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this as unknown as ResizeObserver);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const mutationCallbacks: MutationCallback[] = [];
+    const mutationObservers: MutationObserver[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+        mutationObservers.push(this as unknown as MutationObserver);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 5000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (typeof options?.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+    const experienceSlideTop = 1000;
+    Object.defineProperty(experienceSlide, 'offsetTop', {
+      get: () => experienceSlideTop,
+      configurable: true,
+    });
+    Object.defineProperty(experienceSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    const targetCard = document.createElement('article');
+    targetCard.id = 'experience-item-exp-004';
+    let cardOffsetTopWithinSlide = 1400;
+    Object.defineProperty(targetCard, 'offsetTop', {
+      get: () => cardOffsetTopWithinSlide,
+      configurable: true,
+    });
+    Object.defineProperty(targetCard, 'offsetParent', {
+      value: experienceSlide,
+      configurable: true,
+    });
+
+    experienceSlide.appendChild(targetCard);
+    viewport.appendChild(experienceSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(
+        () =>
+          ({
+            display: 'block',
+            overflowY: 'scroll',
+            scrollPaddingTop: '24px',
+          }) as CSSStyleDeclaration
+      )
+    );
+
+    flushRenderAndEffects();
+
+    // Navigate to experience target item -> offsetTop (1000 + 1400) - 24 = 2376
+    expect(service.navigateToSectionById('experience', 'smooth', ['experience-item-exp-004'])).toBe(
+      true
+    );
+    expect(service.getCurrentSection()?.id).toBe('experience');
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 2376, behavior: 'smooth' });
+    scrollToSpy.mockClear();
+
+    // DOM mutation with unchanged target position must NOT snap back to section top (1000)
+    mutationCallbacks[0]([], mutationObservers[0]);
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(2376);
+
+    // ResizeObserver after skill expansion shifts card down by 80px -> realigns to 2456, not 1000
+    cardOffsetTopWithinSlide = 1480;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0]
+    );
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 2456, behavior: 'instant' });
+    expect(viewport.scrollTop).toBe(2456);
+    scrollToSpy.mockClear();
+
+    // User manually scrolls away -> cancels pending navigation so later resizes do not snap back
+    viewport.scrollTop = 1800;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    cardOffsetTopWithinSlide = 1600;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0]
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(1800);
+  });
+
+  it('should clamp Desktop Cinema target scroll top to slide top when card is near top of slide', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 4000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    const scrollToSpy = vi.fn();
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    Object.defineProperty(projectsSlide, 'offsetTop', { value: 1200, configurable: true });
+    Object.defineProperty(projectsSlide, 'offsetParent', { value: viewport, configurable: true });
+
+    const topCard = document.createElement('article');
+    topCard.id = 'project-panel-proj-005';
+    Object.defineProperty(topCard, 'offsetTop', { value: 10, configurable: true });
+    Object.defineProperty(topCard, 'offsetParent', { value: projectsSlide, configurable: true });
+
+    projectsSlide.appendChild(topCard);
+    viewport.appendChild(projectsSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(
+        () =>
+          ({
+            display: 'block',
+            overflowY: 'scroll',
+            scrollPaddingTop: '24px',
+          }) as CSSStyleDeclaration
+      )
+    );
+
+    flushRenderAndEffects();
+
+    // 1200 + 10 - 24 = 1186, clamped to slideTop (1200)
+    service.navigateToSectionById('projects', 'smooth', ['project-panel-proj-005']);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
+  });
+
+  it('should scroll directly to target element with block start in Classic/Mobile mode', () => {
+    viewModeService.mode.set('standard');
+
+    const experienceSection = document.createElement('section');
+    experienceSection.id = 'experience';
+    experienceSection.scrollIntoView = vi.fn();
+
+    const targetCard = document.createElement('article');
+    targetCard.id = 'experience-item-exp-004';
+    targetCard.scrollIntoView = vi.fn();
+
+    experienceSection.appendChild(targetCard);
+    document.body.appendChild(experienceSection);
+
+    flushRenderAndEffects();
+
+    service.navigateToSectionById('experience', 'smooth', ['experience-item-exp-004']);
+    expect(targetCard.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
   });
 });

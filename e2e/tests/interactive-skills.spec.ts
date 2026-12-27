@@ -78,7 +78,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(panel.locator('[data-testid="evidence-empty"]')).toHaveCount(0);
   });
 
-  test('should sync URL hash without polluting history and copy section link', async ({
+  test('should push URL hash history on explicit jumps and copy section link', async ({
     page,
     context,
   }) => {
@@ -95,17 +95,133 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#projects');
 
     const afterHistoryLength = await page.evaluate(() => window.history.length);
-    expect(afterHistoryLength).toBe(initialHistoryLength);
+    expect(afterHistoryLength).toBe(initialHistoryLength + 2);
 
     const copyBtn = page.locator('#projects [data-testid="section-copy-link"]');
     await expect(copyBtn).toBeVisible();
     await copyBtn.click();
+
+    const feedback = page.locator('#projects [data-testid="section-copy-link-feedback"]');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveText('Copied');
+    await expect(feedback).toHaveClass(/is-copied/);
 
     const status = page.locator('#projects [data-testid="section-copy-link-status"]');
     await expect(status).toContainText('Link to Featured Productions copied to clipboard');
 
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboardText).toMatch(/#projects$/);
+  });
+
+  test('should display visible Copy failed badge when clipboard write rejects', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: () => Promise.reject(new Error('Clipboard blocked')),
+        },
+        configurable: true,
+      });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#certifications');
+
+    const copyBtn = page.locator('#certifications [data-testid="section-copy-link"]');
+    await expect(copyBtn).toBeVisible();
+    await copyBtn.click();
+
+    const feedback = page.locator('#certifications [data-testid="section-copy-link-feedback"]');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveText('Copy failed');
+    await expect(feedback).toHaveClass(/is-failed/);
+
+    const status = page.locator('#certifications [data-testid="section-copy-link-status"]');
+    await expect(status).toContainText('Unable to copy link to Credentials');
+  });
+
+  test('should enforce 44x44px minimum touch targets on mobile and tablet viewports without horizontal overflow', async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/#certifications');
+
+      // Ensure all deferred sections render by scrolling through the page
+      for (const id of [
+        'about',
+        'experience',
+        'projects',
+        'skills',
+        'education',
+        'certifications',
+        'contact',
+      ]) {
+        const section = page.locator(`#${id}`);
+        await section.scrollIntoViewIfNeeded();
+        await expect(section).toBeVisible();
+      }
+
+      // Open skill evidence panel so overlay controls are measured too
+      const angularBtn = page.locator('#skill-btn-angular');
+      await angularBtn.scrollIntoViewIfNeeded();
+      await expect(angularBtn).toBeVisible();
+      if ((await angularBtn.getAttribute('aria-expanded')) !== 'true') {
+        await angularBtn.click();
+      }
+      await expect(page.locator('[data-testid="skill-evidence-panel"]')).toBeVisible();
+
+      // Open keyboard shortcuts overlay so .shortcuts-switch is measured too
+      await page.keyboard.press('Shift+?');
+      await expect(page.locator('#keyboard-panel')).toBeVisible();
+
+      const selectors = [
+        '[data-testid="section-copy-link"]',
+        '[data-testid="project-copy-link"]',
+        '[data-testid="evidence-close-btn"]',
+        '[data-testid="evidence-view-experience"]',
+        '[data-testid="evidence-view-projects"]',
+        'button.shortcuts-switch',
+        '[data-testid="experience-skills-toggle"]',
+        '[data-testid="skill-btn-additional"]',
+        '[data-testid="certification-link"]',
+      ];
+
+      const undersized = await page.evaluate((sels) => {
+        const failures: { selector: string; width: number; height: number }[] = [];
+        for (const selector of sels) {
+          for (const el of Array.from(document.querySelectorAll(selector))) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            if (rect.width < 43.9 || rect.height < 43.9) {
+              failures.push({
+                selector,
+                width: Math.round(rect.width * 10) / 10,
+                height: Math.round(rect.height * 10) / 10,
+              });
+            }
+          }
+        }
+        return failures;
+      }, selectors);
+
+      expect(undersized, `Undersized controls at ${viewport.width}x${viewport.height}`).toEqual([]);
+
+      const hasHorizontalOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(
+        hasHorizontalOverflow,
+        `Horizontal overflow at ${viewport.width}x${viewport.height}`
+      ).toBe(false);
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#keyboard-panel')).toBeHidden();
+    }
   });
 
   test('should display and update compact mobile reel indicator below 1024px', async ({ page }) => {
@@ -129,4 +245,106 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       /REEL 04 \/ 08 • Projects/i
     );
   });
+
+  for (const scenario of [
+    { name: 'Desktop Cinema', viewport: { width: 1280, height: 800 }, mode: 'cinema' as const },
+    { name: 'Desktop Classic', viewport: { width: 1280, height: 800 }, mode: 'standard' as const },
+    { name: 'Mobile', viewport: { width: 390, height: 844 }, mode: 'mobile' as const },
+  ]) {
+    test(`should land directly on lower experience role and featured project in ${scenario.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(scenario.viewport);
+      await page.goto('/#skills');
+
+      if (scenario.mode === 'cinema') {
+        await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+      } else if (scenario.mode === 'standard') {
+        await page.locator('.view-mode-toggle').click();
+        await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+      }
+
+      const assertCardTopVisible = async (selector: string) => {
+        const card = page.locator(selector);
+        await expect(card).toBeVisible();
+        await expect(card).toHaveClass(/is-highlighted/);
+
+        await expect
+          .poll(
+            async () =>
+              page.evaluate(
+                ({ cardSelector, isCinema }) => {
+                  const el = document.querySelector<HTMLElement>(cardSelector);
+                  if (!el) return { inBounds: false, top: null, minTop: null, maxTop: null };
+
+                  const rect = el.getBoundingClientRect();
+                  if (isCinema) {
+                    const stage = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+                    const stageRect = stage?.getBoundingClientRect();
+                    if (!stageRect) {
+                      return { inBounds: false, top: rect.top, minTop: null, maxTop: null };
+                    }
+                    const minTop = stageRect.top - 2;
+                    const maxTop = stageRect.bottom - 40;
+                    return {
+                      inBounds: rect.top >= minTop && rect.top <= maxTop,
+                      top: Math.round(rect.top),
+                      minTop: Math.round(minTop),
+                      maxTop: Math.round(maxTop),
+                    };
+                  }
+
+                  const nav = document.querySelector<HTMLElement>('.main-nav');
+                  const navBottom = nav ? nav.getBoundingClientRect().bottom : 0;
+                  const minTop = Math.max(0, navBottom - 2);
+                  const maxTop = window.innerHeight - 40;
+                  return {
+                    inBounds: rect.top >= minTop && rect.top <= maxTop,
+                    top: Math.round(rect.top),
+                    minTop: Math.round(minTop),
+                    maxTop: Math.round(maxTop),
+                  };
+                },
+                { cardSelector: selector, isCinema: scenario.mode === 'cinema' }
+              ),
+            { timeout: 3000 }
+          )
+          .toMatchObject({ inBounds: true });
+
+        // Highlight must still be active once the target card has landed in view
+        await expect(card).toHaveClass(/is-highlighted/);
+      };
+
+      // Open Angular evidence panel and jump to lower experience role (exp-004)
+      const angularBtn = page.locator('#skill-btn-angular');
+      await expect(angularBtn).toBeVisible();
+      await angularBtn.click();
+
+      const panel = page.locator('[data-testid="skill-evidence-panel"]');
+      await expect(panel).toBeVisible();
+
+      await panel.locator('[data-testid="evidence-experience-item"]').last().click();
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#experience');
+      await assertCardTopVisible('#experience-item-exp-004');
+
+      // Return to Skills and jump to featured project (proj-005)
+      if (scenario.mode === 'mobile') {
+        const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
+        await reelIndicator.click();
+        await page.locator('#nav-list a[href="#skills"]').click();
+      } else {
+        await page.locator('a[href="#skills"]:not(.skip-link)').first().click();
+      }
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+
+      await expect(panel).toBeVisible();
+      await panel
+        .locator('[data-testid="evidence-project-item"]')
+        .filter({ hasText: 'Angular & Nx Platform' })
+        .click();
+
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#projects/);
+      await assertCardTopVisible('#project-panel-proj-005');
+    });
+  }
 });

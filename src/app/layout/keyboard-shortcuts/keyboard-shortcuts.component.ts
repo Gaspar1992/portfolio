@@ -1,5 +1,5 @@
 import { Component, computed, inject, linkedSignal } from '@angular/core';
-import { KeyboardNavigationService, LocaleService } from '@core';
+import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { ModalDialogComponent } from '@shared/ui';
 
 @Component({
@@ -10,6 +10,7 @@ import { ModalDialogComponent } from '@shared/ui';
 })
 export class KeyboardShortcutsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly viewMode = inject(ViewModeService);
   readonly copy = inject(LocaleService).copy;
 
   // Reactive state linked with service state
@@ -21,9 +22,23 @@ export class KeyboardShortcutsComponent {
   currentIndex = this.keyboardNav.currentSectionIndex;
   isNavigating = this.keyboardNav.isNavigatingWithKeyboard;
   totalSections = computed(() => this.keyboardNav.getTotalSections());
+  isDesktop = computed(() => this.viewMode.isDesktop());
+  isDesktopCinema = computed(() => this.viewMode.isDesktopCinema());
   singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
+  singleKeyShortcutsDesc = computed(() => {
+    const keys: string[] = [];
+    if (this.isDesktop()) {
+      keys.push('C');
+    }
+    keys.push('T');
+    if (this.isDesktopCinema()) {
+      keys.push('P');
+    }
+    keys.push('?');
+    return `${this.copy().keyboardShortcuts.singleKeyDescPrefix}${this.totalSections()}, ${keys.join(', ')}`;
+  });
 
   isVisible = computed(() => this.isPanelOpen());
 

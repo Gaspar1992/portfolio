@@ -92,6 +92,12 @@
     outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
     outline-offset: var(--focus-ring-offset, 2px);
   }
+
+  @media (max-width: 1024px), (pointer: coarse) {
+    min-width: var(--touch-target-min, 44px);
+    min-height: var(--touch-target-min, 44px);
+    padding: 0.5rem 0.75rem;
+  }
 }
 
 .shortcuts-list {
