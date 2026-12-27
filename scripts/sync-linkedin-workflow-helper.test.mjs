@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -267,4 +275,212 @@ test('sync-linkedin.yml uses helper for missing-token reporting and fetches sync
     pushIndex !== -1 && setBranchesIndex < fetchIndex && fetchIndex < pushIndex,
     'Expected sync-linkedin.yml to register and fetch chore/sync-linkedin-profile before git push --force-with-lease'
   );
+});
+
+function extractPublishPrStepScript(workflowText) {
+  const stepHeader = '      - name: Push branch and open or update Pull Request\n';
+  const stepStart = workflowText.indexOf(stepHeader);
+  assert.ok(stepStart !== -1, 'Expected Push branch and open or update Pull Request step');
+
+  const runMarker = '        run: |\n';
+  const runStart = workflowText.indexOf(runMarker, stepStart);
+  assert.ok(runStart !== -1, 'Expected run block in publish-pr step');
+
+  const scriptLines = [];
+  for (const line of workflowText.slice(runStart + runMarker.length).split('\n')) {
+    if (line.length > 0 && !line.startsWith('          ')) {
+      break;
+    }
+    scriptLines.push(line.startsWith('          ') ? line.slice(10) : '');
+  }
+  return scriptLines.join('\n');
+}
+
+function runExtractedPublishPrStep({ prFixture, repositoryOwner = 'Gaspar1992' }) {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+  const stepScript = extractPublishPrStepScript(workflow);
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-sync-publish-pr-'));
+
+  try {
+    const bareRemote = join(tempDir, 'remote.git');
+    const workDir = join(tempDir, 'repo');
+    const binDir = join(tempDir, 'bin');
+    const fixturePath = join(tempDir, 'pr-fixture.json');
+    const ghLogPath = join(tempDir, 'gh.log');
+    const githubOutputPath = join(tempDir, 'github-output.txt');
+
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(fixturePath, JSON.stringify(prFixture), 'utf8');
+    writeFileSync(ghLogPath, '', 'utf8');
+    writeFileSync(githubOutputPath, '', 'utf8');
+
+    const trackedFiles = [
+      'src/assets/data/profile.synced.json',
+      'public/cv-gaspar-rodriguez.pdf',
+      'public/cv-gaspar-rodriguez-es.pdf',
+      'public/cv-manifest.json',
+      'public/og-card.png',
+      'public/og-card-manifest.json',
+      'src/index.html',
+      'public/manifest.json',
+    ];
+
+    runGit(['init', '--bare', bareRemote], tempDir);
+    runGit(['symbolic-ref', 'HEAD', 'refs/heads/main'], bareRemote);
+
+    runGit(['init', '-b', 'main', workDir], tempDir);
+    runGit(['config', 'user.name', 'Test Bot'], workDir);
+    runGit(['config', 'user.email', 'test@example.com'], workDir);
+    for (const relPath of trackedFiles) {
+      const fullPath = join(workDir, relPath);
+      mkdirSync(dirname(fullPath), { recursive: true });
+      writeFileSync(fullPath, 'v1\n', 'utf8');
+    }
+    runGit(['add', ...trackedFiles], workDir);
+    runGit(['commit', '-m', 'initial commit'], workDir);
+    runGit(['remote', 'add', 'origin', bareRemote], workDir);
+    runGit(['push', '-u', 'origin', 'main'], workDir);
+
+    // Modify one tracked file so the publish-pr step commits and pushes
+    writeFileSync(join(workDir, trackedFiles[0]), 'v2\n', 'utf8');
+
+    const ghStubPath = join(binDir, 'gh');
+    writeFileSync(
+      ghStubPath,
+      `#!/usr/bin/env bash
+set -euo pipefail
+printf 'gh' >> "$GH_LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >> "$GH_LOG"
+done
+printf '\\n' >> "$GH_LOG"
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "list" ]; then
+  jq_expr=""
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --jq)
+        jq_expr="$2"
+        shift 2
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  if [ -n "$jq_expr" ]; then
+    jq -r "$jq_expr" "$PR_FIXTURE_PATH"
+  else
+    cat "$PR_FIXTURE_PATH"
+  fi
+  exit 0
+fi
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "create" ]; then
+  echo "https://github.com/Gaspar1992/portfolio/pull/1000"
+  exit 0
+fi
+
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "edit" ]; then
+  exit 0
+fi
+
+echo "Unexpected gh invocation: $*" >&2
+exit 1
+`,
+      'utf8'
+    );
+    chmodSync(ghStubPath, 0o755);
+
+    const result = spawnSync('bash', ['-euo', 'pipefail', '-c', stepScript], {
+      cwd: workDir,
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        GH_TOKEN: 'test-token',
+        GITHUB_REPOSITORY_OWNER: repositoryOwner,
+        GITHUB_OUTPUT: githubOutputPath,
+        GH_LOG: ghLogPath,
+        PR_FIXTURE_PATH: fixturePath,
+      },
+      encoding: 'utf8',
+    });
+
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      ghLog: readFileSync(ghLogPath, 'utf8'),
+      githubOutput: readFileSync(githubOutputPath, 'utf8'),
+    };
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+test('publish-pr step ignores external cross-repository fork PRs and creates a new same-repo PR', () => {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+  assert.match(
+    workflow,
+    /GITHUB_REPOSITORY_OWNER:\s*\$\{\{\s*github\.repository_owner\s*\}\}/,
+    'Expected publish-pr step env to expose GITHUB_REPOSITORY_OWNER'
+  );
+
+  const run = runExtractedPublishPrStep({
+    prFixture: [
+      {
+        number: 999,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'external-attacker' },
+      },
+      {
+        number: 998,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'Gaspar1992' },
+      },
+      {
+        number: 997,
+        isCrossRepository: false,
+        headRepositoryOwner: null,
+      },
+    ],
+  });
+
+  assert.equal(run.status, 0, `Expected publish-pr step to succeed, stderr: ${run.stderr}`);
+  assert.doesNotMatch(run.ghLog, /^gh pr edit 999 /m, 'Must not edit external fork PR #999');
+  assert.doesNotMatch(run.ghLog, /^gh pr edit /m, 'Must not edit any non-matching PR');
+  assert.doesNotMatch(run.githubOutput, /^number=999$/m, 'Must not export external fork PR #999');
+  assert.match(
+    run.ghLog,
+    /^gh pr create .*--head Gaspar1992:chore\/sync-linkedin-profile /m,
+    'Expected gh pr create to target same-repository head ref'
+  );
+  assert.match(run.githubOutput, /^opened=true$/m);
+  assert.match(run.githubOutput, /^number=1000$/m);
+});
+
+test('publish-pr step updates an existing same-repository PR with case-insensitive owner matching', () => {
+  const run = runExtractedPublishPrStep({
+    repositoryOwner: 'Gaspar1992',
+    prFixture: [
+      {
+        number: 999,
+        isCrossRepository: true,
+        headRepositoryOwner: { login: 'external-attacker' },
+      },
+      {
+        number: 42,
+        isCrossRepository: false,
+        headRepositoryOwner: { login: 'gaspar1992' },
+      },
+    ],
+  });
+
+  assert.equal(run.status, 0, `Expected publish-pr step to succeed, stderr: ${run.stderr}`);
+  assert.doesNotMatch(run.ghLog, /^gh pr edit 999 /m, 'Must not edit external fork PR #999');
+  assert.doesNotMatch(run.ghLog, /^gh pr create /m, 'Must not create a duplicate PR');
+  assert.match(run.ghLog, /^gh pr edit 42 /m, 'Expected same-repository PR #42 to be updated');
+  assert.match(run.githubOutput, /^opened=true$/m);
+  assert.match(run.githubOutput, /^number=42$/m);
 });

@@ -213,6 +213,7 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -264,11 +265,16 @@ jobs:
           EOF
           )
 
-          EXISTING_PR=$(gh pr list --head chore/sync-linkedin-profile --base main --state open --json number --jq '.[0].number')
+          EXISTING_PR=$(gh pr list \
+            --head chore/sync-linkedin-profile \
+            --base main \
+            --state open \
+            --json number,isCrossRepository,headRepositoryOwner \
+            --jq '[.[] | select(.isCrossRepository == false and (env.GITHUB_REPOSITORY_OWNER // "") != "" and (.headRepositoryOwner.login // "" | ascii_downcase) == (env.GITHUB_REPOSITORY_OWNER | ascii_downcase))][0].number // empty')
           if [ -z "$EXISTING_PR" ]; then
             PR_URL=$(gh pr create \
               --base main \
-              --head chore/sync-linkedin-profile \
+              --head "${GITHUB_REPOSITORY_OWNER}:chore/sync-linkedin-profile" \
               --title "chore(profile): monthly LinkedIn profile sync" \
               --body "$PR_BODY")
             PR_NUMBER=$(echo "$PR_URL" | sed -n 's|.*/pull/\([0-9][0-9]*\).*|\1|p')
