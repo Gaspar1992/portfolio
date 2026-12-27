@@ -17,6 +17,8 @@ export interface Section {
   label: string;
 }
 
+export type HistoryMode = 'push' | 'replace' | 'none';
+
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'portfolio_single_key_shortcuts_enabled';
@@ -1015,7 +1017,7 @@ export class KeyboardNavigationService {
       this.updateActiveSlideOverflow();
       const nextSection = this.sections()[nextIndex];
       if (nextSection) {
-        this.syncLocationHash(nextSection.id);
+        this.syncLocationHash(nextSection.id, 'replace');
       }
     }
   }
@@ -1041,15 +1043,36 @@ export class KeyboardNavigationService {
   private setupHashNavigation(): void {
     if (typeof window === 'undefined') return;
 
-    const navigateToCurrentHash = () => {
-      const parsed = this.parseSectionHash(window.location?.hash);
-      if (!parsed) return;
+    const navigateToCurrentHash = (skipIfCurrent: boolean) => {
+      const rawHash = window.location?.hash ?? '';
+      const isEmptyHash = rawHash.replace(/^#/, '').trim().length === 0;
 
-      const index = this.sections().findIndex((section) => section.id === parsed.sectionId);
-      if (index !== -1) {
-        this.activeHashSubPath.set(parsed.subPath);
-        this.navigateToSection(index, 'instant', parsed.subPath);
+      let targetIndex = -1;
+      let targetSubPath: string | null = null;
+
+      if (isEmptyHash) {
+        targetIndex = 0;
+        targetSubPath = null;
+      } else {
+        const parsed = this.parseSectionHash(rawHash);
+        if (!parsed) return;
+
+        targetIndex = this.sections().findIndex((section) => section.id === parsed.sectionId);
+        if (targetIndex === -1) return;
+        targetSubPath = parsed.subPath;
       }
+
+      this.activeHashSubPath.set(targetSubPath);
+
+      if (skipIfCurrent && this.currentSectionIndex() === targetIndex) {
+        return;
+      }
+
+      this.navigateToSection(targetIndex, 'instant', targetSubPath, 'none');
+    };
+
+    const handleHistoryNavigation = () => {
+      navigateToCurrentHash(true);
     };
 
     const initialParsed = this.parseSectionHash(window.location?.hash);
@@ -1058,14 +1081,16 @@ export class KeyboardNavigationService {
       this.setPendingNavigation(initialParsed.sectionId);
       this.initialHashRafId = requestAnimationFrame(() => {
         this.initialHashRafId = null;
-        navigateToCurrentHash();
+        navigateToCurrentHash(false);
       });
     }
 
-    window.addEventListener('hashchange', navigateToCurrentHash);
+    window.addEventListener('hashchange', handleHistoryNavigation);
+    window.addEventListener('popstate', handleHistoryNavigation);
 
     this.destroyRef.onDestroy(() => {
-      window.removeEventListener('hashchange', navigateToCurrentHash);
+      window.removeEventListener('hashchange', handleHistoryNavigation);
+      window.removeEventListener('popstate', handleHistoryNavigation);
       if (this.initialHashRafId !== null) {
         cancelAnimationFrame(this.initialHashRafId);
         this.initialHashRafId = null;
@@ -1099,17 +1124,22 @@ export class KeyboardNavigationService {
     return offsetTop;
   }
 
-  navigateToSectionById(sectionId: string, behavior: ScrollBehavior = 'smooth'): boolean {
+  navigateToSectionById(
+    sectionId: string,
+    behavior: ScrollBehavior = 'smooth',
+    historyMode: HistoryMode = 'push'
+  ): boolean {
     const index = this.sectionIndexById().get(sectionId);
     if (index === undefined) return false;
-    this.navigateToSection(index, behavior);
+    this.navigateToSection(index, behavior, undefined, historyMode);
     return true;
   }
 
   navigateToSection(
     index: number,
     behavior: ScrollBehavior = 'smooth',
-    subPath?: string | null
+    subPath?: string | null,
+    historyMode: HistoryMode = 'push'
   ): void {
     const activeSections = this.sections();
     if (index < 0 || index >= activeSections.length) return;
@@ -1134,7 +1164,7 @@ export class KeyboardNavigationService {
 
     this.currentSectionIndex.set(index);
     this.syncCinemaSlideInertState();
-    this.syncLocationHash(section.id, subPath);
+    this.syncLocationHash(section.id, historyMode, subPath);
     this.setPendingNavigation(section.id);
     this.scrollToSectionElement(section.id, behavior);
     this.updateActiveSlideOverflow();
@@ -1143,16 +1173,28 @@ export class KeyboardNavigationService {
   setSectionSubHash(sectionId: string, subPath: string | null): void {
     const normalizedSubPath = subPath?.replace(/^\/+/, '').trim() || null;
     this.activeHashSubPath.set(normalizedSubPath);
-    this.syncLocationHash(sectionId, normalizedSubPath);
+    this.syncLocationHash(sectionId, 'replace', normalizedSubPath);
   }
 
-  private syncLocationHash(sectionId: string, explicitSubPath?: string | null): void {
-    if (
-      typeof window === 'undefined' ||
-      !window.location ||
-      !window.history ||
-      typeof window.history.replaceState !== 'function'
-    ) {
+  private syncLocationHash(
+    sectionId: string,
+    historyMode: HistoryMode = 'replace',
+    explicitSubPath?: string | null
+  ): void {
+    if (historyMode === 'none') {
+      return;
+    }
+
+    if (typeof window === 'undefined' || !window.location || !window.history) {
+      return;
+    }
+
+    const canPush = typeof window.history.pushState === 'function';
+    const canReplace = typeof window.history.replaceState === 'function';
+    if (historyMode === 'replace' && !canReplace) {
+      return;
+    }
+    if (historyMode === 'push' && !canPush && !canReplace) {
       return;
     }
 
@@ -1177,7 +1219,15 @@ export class KeyboardNavigationService {
     const nextUrl = `${pathname}${search}${nextHash}`;
 
     try {
-      window.history.replaceState(window.history.state, '', nextUrl);
+      if (historyMode === 'push') {
+        if (canPush) {
+          window.history.pushState(window.history.state, '', nextUrl);
+        } else if (canReplace) {
+          window.history.replaceState(window.history.state, '', nextUrl);
+        }
+      } else if (canReplace) {
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
     } catch {
       // Ignore SecurityError in restricted or opaque origins
     }

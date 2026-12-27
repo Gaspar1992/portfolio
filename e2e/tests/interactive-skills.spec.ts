@@ -78,7 +78,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(panel.locator('[data-testid="evidence-empty"]')).toHaveCount(0);
   });
 
-  test('should sync URL hash without polluting history and copy section link', async ({
+  test('should push URL hash history on explicit jumps and copy section link', async ({
     page,
     context,
   }) => {
@@ -95,7 +95,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#projects');
 
     const afterHistoryLength = await page.evaluate(() => window.history.length);
-    expect(afterHistoryLength).toBe(initialHistoryLength);
+    expect(afterHistoryLength).toBe(initialHistoryLength + 2);
 
     const copyBtn = page.locator('#projects [data-testid="section-copy-link"]');
     await expect(copyBtn).toBeVisible();

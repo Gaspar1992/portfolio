@@ -673,13 +673,16 @@ describe('KeyboardNavigationService', () => {
     expect(observe).toHaveBeenCalledWith(hydratedEl);
   });
 
-  it('should navigate immediately to section on hashchange', () => {
+  it('should navigate immediately to section on hashchange without mutating history', () => {
+    const pushState = vi.fn();
+    const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.spyOn(document, 'querySelector').mockReturnValue(null);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, hash: '#projects' },
+      history: { state: null, pushState, replaceState },
     });
 
     triggerEvent('hashchange', new Event('hashchange'));
@@ -690,45 +693,116 @@ describe('KeyboardNavigationService', () => {
       behavior: 'instant',
       block: 'start',
     });
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it('should sync window.location.hash via history.replaceState on navigateToSection', () => {
+  it('should navigate to #hero on popstate with empty hash without mutating history', () => {
+    const pushState = vi.fn();
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.spyOn(document, 'querySelector').mockReturnValue(null);
+
+    const mockLocation = { ...window.location, pathname: '/', search: '', hash: '#hero' };
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState, replaceState },
+    });
+
+    service.navigateToSection(3); // 'projects'
+    expect(service.currentSectionIndex()).toBe(3);
+    pushState.mockClear();
+    replaceState.mockClear();
+    mockElement.scrollIntoView.mockClear();
+
+    mockLocation.hash = '';
+    triggerEvent('popstate', new PopStateEvent('popstate'));
+
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(document.getElementById).toHaveBeenCalledWith('hero');
+    expect(mockElement.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(mockElement.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+
+    // If the browser also fires hashchange for the same traversal, skip redundant scrolling
+    triggerEvent('hashchange', new Event('hashchange'));
+    expect(mockElement.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('should sync window.location.hash via history.pushState on explicit navigateToSection', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/portfolio/', search: '', hash: '#hero' },
-      history: { state: { page: 1 }, replaceState },
+      history: { state: { page: 1 }, pushState, replaceState },
     });
 
     service.navigateToSection(4); // 'skills'
 
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    expect(replaceState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
+    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(pushState).toHaveBeenCalledWith({ page: 1 }, '', '/portfolio/#skills');
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it('should skip history.replaceState when hash already matches target section', () => {
+  it('should fall back to history.replaceState when pushState is absent and ignore SecurityError', () => {
+    const replaceState = vi.fn();
+    const mockElement = { scrollIntoView: vi.fn() };
+    vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#hero' },
+      history: { state: null, replaceState },
+    });
+
+    service.navigateToSection(4); // 'skills'
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/#skills');
+
+    const throwingPushState = vi.fn(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, pathname: '/', search: '', hash: '#skills' },
+      history: { state: null, pushState: throwingPushState, replaceState },
+    });
+
+    expect(() => service.navigateToSection(5)).not.toThrow();
+    expect(throwingPushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('should skip history.pushState when hash already matches target section', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     const mockElement = { scrollIntoView: vi.fn() };
     vi.spyOn(document, 'getElementById').mockReturnValue(mockElement as unknown as HTMLElement);
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/', search: '', hash: '#skills' },
-      history: { state: null, replaceState },
+      history: { state: null, pushState, replaceState },
     });
 
     service.navigateToSection(4);
 
+    expect(pushState).not.toHaveBeenCalled();
     expect(replaceState).not.toHaveBeenCalled();
   });
 
   it('should sync window.location.hash via history.replaceState on IntersectionObserver scroll update', () => {
+    const pushState = vi.fn();
     const replaceState = vi.fn();
     vi.stubGlobal('window', {
       ...window,
       location: { ...window.location, pathname: '/', search: '?ref=recruiter', hash: '' },
-      history: { state: null, replaceState },
+      history: { state: null, pushState, replaceState },
     });
 
     const skillsSection = document.createElement('section');
@@ -754,6 +828,7 @@ describe('KeyboardNavigationService', () => {
 
     expect(service.currentSectionIndex()).toBe(4);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?ref=recruiter#skills');
+    expect(pushState).not.toHaveBeenCalled();
   });
 
   it('should navigate by section id using navigateToSectionById', () => {

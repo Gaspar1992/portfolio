@@ -287,4 +287,85 @@ test.describe('Portfolio E2E Tests', () => {
     await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
     await expect(page.locator('section#contact')).toBeInViewport();
   });
+
+  test('should support browser Back and Forward navigation across Hero CTA, header links, Skill Evidence, and Cinema chapter jumps', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    const initialHistoryLength = await page.evaluate(() => window.history.length);
+
+    // 1. Hero CTA -> #projects
+    await page.locator('[data-testid="hero-projects-link"]').click();
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 04 / 09');
+    await expect(page.locator('section#projects h2')).toBeInViewport();
+
+    // 2. Header navigation link -> #skills
+    await page.locator('#nav-list a[href="#skills"]').click();
+    await expect(page).toHaveURL(/#skills$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 05 / 09');
+    await expect(page.locator('section#skills h2')).toBeInViewport();
+
+    // 3. Skill Evidence jump -> #experience
+    await page.locator('[data-testid="skill-btn-headliner"]').first().click();
+    await expect(page.locator('[data-testid="skill-evidence-panel"]')).toBeVisible();
+    await page.locator('[data-testid="evidence-experience-item"]').first().click();
+    await expect(page).toHaveURL(/#experience$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 03 / 09');
+    await expect(page.locator('section#experience')).toBeInViewport();
+
+    // 4. Cinema chapter jump -> #contact (reel 8)
+    await page.locator('.screen-chapter-btn').nth(7).click();
+    await expect(page).toHaveURL(/#contact$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 08 / 09');
+    await expect(page.locator('section#contact h2')).toBeInViewport();
+
+    const afterJumpsHistoryLength = await page.evaluate(() => window.history.length);
+    expect(afterJumpsHistoryLength).toBe(initialHistoryLength + 4);
+
+    // Step Back through every visited section back to initial empty-hash #hero
+    await page.goBack();
+    await expect(page).toHaveURL(/#experience$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 03 / 09');
+    await expect(page.locator('section#experience')).toBeInViewport();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#skills$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 05 / 09');
+    await expect(page.locator('section#skills')).toBeInViewport();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 04 / 09');
+    await expect(page.locator('section#projects')).toBeInViewport();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 01 / 09');
+    await expect(page.locator('section#hero')).toBeInViewport();
+
+    // Step Forward back through the history stack
+    await page.goForward();
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 04 / 09');
+    await expect(page.locator('section#projects')).toBeInViewport();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/#skills$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 05 / 09');
+    await expect(page.locator('section#skills')).toBeInViewport();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/#experience$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 03 / 09');
+    await expect(page.locator('section#experience')).toBeInViewport();
+
+    await page.goForward();
+    await expect(page).toHaveURL(/#contact$/);
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 08 / 09');
+    await expect(page.locator('section#contact')).toBeInViewport();
+  });
 });
