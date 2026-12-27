@@ -375,7 +375,9 @@
                 (click)="copyRecruiterBrief()"
                 data-testid="the-end-copy-brief"
               >
-                <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Recruiter Brief' }}</span>
+                <span>{{
+                  briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief
+                }}</span>
               </button>
               <button class="btn-rewind" type="button" (click)="rewindToStart()">
                 <span aria-hidden="true">↺</span>

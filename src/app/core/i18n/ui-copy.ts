@@ -93,6 +93,21 @@ export interface UiCopy {
     impactLabel: string;
     technologiesAriaLabel: string;
     discussArchitecture: string;
+    copyBrief: string;
+    briefCopied: string;
+    briefCopiedStatus: string;
+    briefCopyErrorStatus: string;
+    layerLabelPrefix: string;
+    layerSelectedSuffix: string;
+    adrContext: string;
+    adrDecision: string;
+    adrTradeoff: string;
+    adrAlternatives: string;
+    adrEvidence: string;
+    adrVerifySource: string;
+    adrArtifactsHeading: string;
+    adrOpenArtifact: string;
+    blueprintHint: string;
     archiveTitle: string;
     productionSingular: string;
     productionPlural: string;
@@ -168,11 +183,26 @@ export interface UiCopy {
     emailCopiedStatus: string;
     emailCopyErrorStatus: string;
     profileSr: string;
+    inquiryKicker: string;
+    clearContext: string;
+    copyArchitectureBrief: string;
+    architectureBriefCopied: string;
+    architectureBriefCopiedStatus: string;
+    architectureBriefCopyErrorStatus: string;
+    copyRecruiterBrief: string;
+    recruiterBriefCopied: string;
+    recruiterBriefCopiedStatus: string;
+    recruiterBriefCopyErrorStatus: string;
   };
   footer: {
     estLabel: string;
     credits: string;
     theEnd: string;
+    downloadCv: string;
+    downloadCvSr: string;
+    linkedinSr: string;
+    rewindReel: string;
+    rewindReelSr: string;
   };
   keyboardShortcuts: {
     showAriaLabel: string;
@@ -308,6 +338,21 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       impactLabel: 'Impact:',
       technologiesAriaLabel: 'Project technologies',
       discussArchitecture: 'Discuss This Architecture',
+      copyBrief: 'Copy Brief',
+      briefCopied: 'Brief Copied',
+      briefCopiedStatus: 'Architecture brief copied to clipboard',
+      briefCopyErrorStatus: 'Unable to copy architecture brief',
+      layerLabelPrefix: 'Layer ',
+      layerSelectedSuffix: ' Selected',
+      adrContext: 'Context:',
+      adrDecision: 'Decision:',
+      adrTradeoff: 'Tradeoff:',
+      adrAlternatives: 'Alternatives Discarded:',
+      adrEvidence: 'Evidence:',
+      adrVerifySource: 'Verify source',
+      adrArtifactsHeading: 'Verifiable Artifacts',
+      adrOpenArtifact: 'Open',
+      blueprintHint: 'Click any layer to inspect · Expand Blueprint',
       archiveTitle: 'Early Works & University Archive',
       productionSingular: 'Production',
       productionPlural: 'Productions',
@@ -385,11 +430,26 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       emailCopiedStatus: 'Email address copied to clipboard',
       emailCopyErrorStatus: 'Unable to copy email address',
       profileSr: ' profile',
+      inquiryKicker: 'Architecture Inquiry Context',
+      clearContext: 'Clear Context',
+      copyArchitectureBrief: 'Copy Architecture Brief',
+      architectureBriefCopied: 'Architecture Brief Copied',
+      architectureBriefCopiedStatus: 'Architecture brief copied to clipboard',
+      architectureBriefCopyErrorStatus: 'Unable to copy architecture brief',
+      copyRecruiterBrief: 'Copy Recruiter Brief',
+      recruiterBriefCopied: 'Brief Copied',
+      recruiterBriefCopiedStatus: 'Recruiter brief copied to clipboard',
+      recruiterBriefCopyErrorStatus: 'Unable to copy recruiter brief',
     },
     footer: {
       estLabel: 'Est.',
       credits: 'Designed in the style of the Golden Age of Cinema',
       theEnd: 'THE END',
+      downloadCv: 'Download CV',
+      downloadCvSr: ' (PDF)',
+      linkedinSr: ' profile',
+      rewindReel: 'Rewind Reel',
+      rewindReelSr: ' — Back to top',
     },
     keyboardShortcuts: {
       showAriaLabel: 'Show keyboard shortcuts',
@@ -523,6 +583,21 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       impactLabel: 'Impacto:',
       technologiesAriaLabel: 'Tecnologías del proyecto',
       discussArchitecture: 'Hablar sobre esta Arquitectura',
+      copyBrief: 'Copiar resumen',
+      briefCopied: 'Resumen copiado',
+      briefCopiedStatus: 'Resumen de arquitectura copiado al portapapeles',
+      briefCopyErrorStatus: 'No se pudo copiar el resumen de arquitectura',
+      layerLabelPrefix: 'Capa ',
+      layerSelectedSuffix: ' seleccionada',
+      adrContext: 'Contexto:',
+      adrDecision: 'Decisión:',
+      adrTradeoff: 'Compromiso:',
+      adrAlternatives: 'Alternativas descartadas:',
+      adrEvidence: 'Evidencia:',
+      adrVerifySource: 'Verificar fuente',
+      adrArtifactsHeading: 'Artefactos verificables',
+      adrOpenArtifact: 'Abrir',
+      blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
       archiveTitle: 'Archivo Universitario y Primeros Proyectos',
       productionSingular: 'Proyecto',
       productionPlural: 'Proyectos',
@@ -600,11 +675,26 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       emailCopiedStatus: 'Dirección de correo copiada al portapapeles',
       emailCopyErrorStatus: 'No se pudo copiar la dirección de correo',
       profileSr: ' (perfil)',
+      inquiryKicker: 'Contexto de consulta de arquitectura',
+      clearContext: 'Limpiar contexto',
+      copyArchitectureBrief: 'Copiar resumen de arquitectura',
+      architectureBriefCopied: 'Resumen de arquitectura copiado',
+      architectureBriefCopiedStatus: 'Resumen de arquitectura copiado al portapapeles',
+      architectureBriefCopyErrorStatus: 'No se pudo copiar el resumen de arquitectura',
+      copyRecruiterBrief: 'Copiar resumen para recruiter',
+      recruiterBriefCopied: 'Resumen copiado',
+      recruiterBriefCopiedStatus: 'Resumen para recruiter copiado al portapapeles',
+      recruiterBriefCopyErrorStatus: 'No se pudo copiar el resumen para recruiter',
     },
     footer: {
       estLabel: 'Desde',
       credits: 'Diseñado al estilo de la Edad de Oro del Cine',
       theEnd: 'FIN',
+      downloadCv: 'Descargar CV (ES)',
+      downloadCvSr: ' (PDF)',
+      linkedinSr: ' (perfil)',
+      rewindReel: 'Rebobinar',
+      rewindReelSr: ' — Volver arriba',
     },
     keyboardShortcuts: {
       showAriaLabel: 'Mostrar atajos de teclado',

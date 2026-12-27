@@ -107,7 +107,9 @@
         "CSS",
         "TypeScript",
         "AI",
-        "Esbuild"
+        "Esbuild",
+        "Node.js",
+        "RxJS"
       ]
     },
     {
@@ -135,7 +137,8 @@
         "Architectural Design",
         "JavaScript",
         "CSS",
-        "TypeScript"
+        "TypeScript",
+        "RxJS"
       ]
     },
     {
@@ -385,6 +388,7 @@
   "projects": [
     {
       "id": "proj-004",
+      "slug": "angular-helpers",
       "name": "Angular-helpers",
       "featured": true,
       "badge": "Estreno Destacado",
@@ -402,8 +406,112 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "worker-sandbox",
+      "blueprintSubtitle": "Aislamiento en Worker y guardrails de Web APIs",
+      "defaultLayerId": "ah-layer-2",
+      "layers": [
+        {
+          "id": "ah-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "FACHADA ANGULAR EN HILO PRINCIPAL",
+          "subtitle": "Servicios con Signals · Llamadas no bloqueantes",
+          "nodes": [
+            {
+              "title": "FACHADA REGEX",
+              "subtitle": "Contrato de petición tipado"
+            },
+            {
+              "title": "ADAPTADORES WEB API",
+              "subtitle": "Guardas SSR con InjectionToken"
+            }
+          ],
+          "decisionId": "ah-adr-01"
+        },
+        {
+          "id": "ah-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "SANDBOX EN WEB WORKER",
+          "subtitle": "Ejecución fuera del hilo · Timeout y terminación",
+          "decisionId": "ah-adr-02"
+        },
+        {
+          "id": "ah-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "CONTRATO DE PERMISOS Y ERRORES",
+          "subtitle": "Detección de soporte · Resultados tipados de respaldo",
+          "nodes": [
+            {
+              "title": "RESULTADO REGEX SEGURO",
+              "subtitle": "Ejecución acotada"
+            },
+            {
+              "title": "GUARDA DE PERMISOS",
+              "subtitle": "Bus de errores tipado"
+            }
+          ],
+          "decisionId": "ah-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "ah-adr-01",
+          "layerId": "ah-layer-1",
+          "code": "ADR-01",
+          "title": "FACHADA LIGERA DE INYECCIÓN EN ANGULAR",
+          "context": "Las aplicaciones empresariales invocan validación regex y APIs del navegador tanto desde formularios interactivos como desde vistas renderizadas en SSR.",
+          "decision": "Exponer servicios Angular tree-shakeable con límites de InjectionToken para no acceder nunca directamente a globales del navegador durante SSR o tests.",
+          "tradeoff": "Requiere contratos asíncronos Observable/Promise en lugar de evaluación regex síncrona.",
+          "alternatives": [
+            "RegExp.prototype.test síncrono en el hilo principal",
+            "Polyfills globales de window en SSR"
+          ],
+          "evidence": "Librerías modulares públicas en Gaspar1992/angular-helpers verificadas con suites unitarias y Playwright.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        },
+        {
+          "id": "ah-adr-02",
+          "layerId": "ah-layer-2",
+          "code": "ADR-02",
+          "title": "SANDBOX WEB WORKER CONTRA REDOS",
+          "context": "Expresiones regulares complejas o aportadas por usuarios pueden provocar backtracking catastrófico y congelar la pestaña del navegador.",
+          "decision": "Delegar evaluaciones regex no confiables a un Web Worker dedicado protegido por un watchdog de timeout que termina automáticamente el worker si se bloquea.",
+          "tradeoff": "Añade una sobrecarga mínima de mensajería structured-clone (~1-2 ms) a cambio de garantizar la fluidez del hilo principal.",
+          "alternatives": [
+            "Heurísticas estáticas de complejidad regex únicamente",
+            "Validación regex remota en servidor en cada llamada"
+          ],
+          "evidence": "Cero congelamientos del hilo principal bajo entradas de backtracking patológico verificados en tests Playwright.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        },
+        {
+          "id": "ah-adr-03",
+          "layerId": "ah-layer-3",
+          "code": "ADR-03",
+          "title": "BUS ESTRUCTURADO DE PERMISOS Y ERRORES",
+          "context": "Clipboard, Geolocation y otras Web APIs fallan de forma inconsistente según el navegador y el estado de permisos.",
+          "decision": "Normalizar la comprobación de permisos, la detección de soporte y el manejo de rechazos en uniones discriminadas con códigos de error accionables.",
+          "tradeoff": "Quien consume la API debe ramificar por estado explícito en lugar de capturar cadenas DOMException sin tipar.",
+          "alternatives": [
+            "Rechazos de Promesas nativas sin capturar",
+            "Fallbacks silenciosos a null que ocultan el motivo del rechazo"
+          ],
+          "evidence": "Contratos deterministas de error documentados y cubiertos en escenarios de permisos de Chromium.",
+          "evidenceUrl": "https://github.com/Gaspar1992/angular-helpers"
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Repositorio Open-Source",
+          "summary": "Monorrepo Gaspar1992/angular-helpers con sandbox en worker y wrappers para Web APIs.",
+          "url": "https://github.com/Gaspar1992/angular-helpers"
+        }
+      ],
       "ctaLabel": "Explorar en GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
+      "relatedSkills": ["Browser APIs", "Application Security"],
       "startDate": "2026-03-22",
       "endDate": null,
       "url": "https://github.com/Gaspar1992/angular-helpers",
@@ -411,6 +519,7 @@
     },
     {
       "id": "proj-005",
+      "slug": "angular-nx-platform",
       "name": "Angular & Nx Platform",
       "featured": true,
       "badge": "Arquitectura Empresarial",
@@ -428,9 +537,113 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "nx-monorepo",
+      "blueprintSubtitle": "Topología de monorrepo y fronteras de dominio",
+      "defaultLayerId": "nx-layer-2",
+      "layers": [
+        {
+          "id": "nx-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "HOST SHELLS LIGEROS",
+          "subtitle": "Composición de rutas · Arranque por entorno",
+          "nodes": [
+            {
+              "title": "HOST SHELL A",
+              "subtitle": "Portal Empresarial"
+            },
+            {
+              "title": "HOST SHELL B",
+              "subtitle": "Suite de Operaciones"
+            }
+          ],
+          "decisionId": "nx-adr-01"
+        },
+        {
+          "id": "nx-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "LIBRERÍAS DE DOMINIO NX",
+          "subtitle": "Fronteras lint estrictas · Feature / Data-Access",
+          "decisionId": "nx-adr-02"
+        },
+        {
+          "id": "nx-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "UI COMPARTIDA Y CI AFECTADOS",
+          "subtitle": "Primitivos de diseño · Pipelines por grafo",
+          "nodes": [
+            {
+              "title": "03 · UI COMPARTIDA",
+              "subtitle": "Primitivos de Diseño"
+            },
+            {
+              "title": "CI POR AFECTADOS",
+              "subtitle": "PRs acotadas al grafo"
+            }
+          ],
+          "decisionId": "nx-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "nx-adr-01",
+          "layerId": "nx-layer-1",
+          "code": "ADR-01",
+          "title": "HOST SHELLS LIGEROS",
+          "context": "Varios portales empresariales comparten autenticación, telemetría y navegación pero evolucionan con ciclos de release independientes.",
+          "decision": "Mantener las aplicaciones host como shells mínimos dedicados estrictamente a composición de rutas, tokens de entorno y marco principal.",
+          "tradeoff": "Exige disciplina en composición de features y puntos de entrada de librerías en lugar de lógica local dentro de la app.",
+          "alternatives": [
+            "Única aplicación Angular monolítica para todas las unidades de negocio",
+            "Polyrepos separados con configuración de shell duplicada"
+          ],
+          "evidence": "Topología standalone multiaplicación con fronteras lazy de features y cero importaciones cruzadas entre hosts."
+        },
+        {
+          "id": "nx-adr-02",
+          "layerId": "nx-layer-2",
+          "code": "ADR-02",
+          "title": "FRONTERAS NX IMPUESTAS POR LINT",
+          "context": "Equipos autónomos pueden introducir dependencias circulares y acoplamiento fuerte entre dominios a medida que crece el workspace.",
+          "decision": "Aplicar etiquetas estrictas de module-boundaries en Nx separando scope (dominio) y type (feature, ui, data-access, util).",
+          "tradeoff": "Mayor coste inicial de scaffolding a cambio de CI solo por afectados y cero fugas entre dominios.",
+          "alternatives": [
+            "Convenciones manuales en code review sin barreras lint",
+            "Module Federation en runtime para cada feature interna"
+          ],
+          "evidence": "Reglas lint automatizadas bloquean importaciones ilegales entre dominios en las pull requests antes del merge."
+        },
+        {
+          "id": "nx-adr-03",
+          "layerId": "nx-layer-3",
+          "code": "ADR-03",
+          "title": "UI COMPARTIDA Y CI AFECTADO",
+          "context": "Compilar todo el workspace y sufrir regresiones en primitivos compartidos ralentiza las entregas al escalar el número de librerías.",
+          "decision": "Publicar los primitivos internos del sistema de diseño como librerías UI puras y ejecutar lint, tests y build solo sobre proyectos afectados en cada PR.",
+          "tradeoff": "Los cambios incompatibles en tokens core requieren schematics de migración coordinados en los shells consumidores.",
+          "alternatives": [
+            "Recompilar y testear todas las apps en cada commit",
+            "Bifurcar componentes UI por cada squad de producto"
+          ],
+          "evidence": "El CI acotado por grafo valida únicamente las librerías impactadas preservando una única fuente de verdad de UI."
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Matriz de Fronteras Nx",
+          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint."
+        },
+        {
+          "label": "Blueprint de Pipeline Afectado",
+          "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida."
+        }
+      ],
       "ctaLabel": "Caso de Estudio de Plataforma",
       "associatedWith": "Plataforma Empresarial Privada",
       "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
+      "relatedSkills": ["Architectural Design"],
       "startDate": "2025-06-01",
       "endDate": null,
       "url": null,
@@ -438,6 +651,7 @@
     },
     {
       "id": "proj-006",
+      "slug": "ai-systems-mcps",
       "name": "AI Systems & MCPs",
       "featured": true,
       "badge": "Ingeniería de IA",
@@ -455,9 +669,114 @@
         "width": 480,
         "height": 540
       },
+      "blueprintVariant": "agentic-mcp",
+      "blueprintSubtitle": "Skills, herramientas MCP y subagentes de verificación",
+      "defaultLayerId": "ai-layer-2",
+      "layers": [
+        {
+          "id": "ai-layer-1",
+          "order": 1,
+          "code": "01",
+          "title": "SKILLS DE INGENIERÍA VERSIONADAS",
+          "subtitle": "Convenciones del repo · Guías de A11y y arquitectura",
+          "nodes": [
+            {
+              "title": "SKILLS ANGULAR",
+              "subtitle": "Signals y Standalone"
+            },
+            {
+              "title": "REGLAS A11Y Y QA",
+              "subtitle": "Checklists WCAG AA"
+            }
+          ],
+          "decisionId": "ai-adr-01"
+        },
+        {
+          "id": "ai-layer-2",
+          "order": 2,
+          "code": "02",
+          "title": "BROKER DE CONTEXTO Y HERRAMIENTAS MCP",
+          "subtitle": "Tooling determinista de repo, diseño e issues",
+          "decisionId": "ai-adr-02"
+        },
+        {
+          "id": "ai-layer-3",
+          "order": 3,
+          "code": "03",
+          "title": "GATES DE SUBAGENTES ESPECIALIZADOS",
+          "subtitle": "Ventanas de contexto aisladas · Verificación humana",
+          "nodes": [
+            {
+              "title": "PLAN Y BUILD",
+              "subtitle": "Contexto acotado"
+            },
+            {
+              "title": "VERIFY Y AUDIT",
+              "subtitle": "Tests y Lint Gates"
+            }
+          ],
+          "decisionId": "ai-adr-03"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "ai-adr-01",
+          "layerId": "ai-layer-1",
+          "code": "ADR-01",
+          "title": "SKILLS DE DOMINIO VERSIONADAS",
+          "context": "Los prompts improvisados divergen entre desarrolladores y generan patrones Angular, estilos y tests inconsistentes.",
+          "decision": "Codificar reglas de arquitectura, recetas de testing y criterios de revisión en skills Markdown versionadas que se cargan bajo demanda.",
+          "tradeoff": "Requiere mantener los documentos de skills al ritmo de las actualizaciones del framework, como ADRs vivos.",
+          "alternatives": [
+            "System prompts no estructurados por cada desarrollador",
+            "Un único archivo monolítico que satura cada prompt"
+          ],
+          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación."
+        },
+        {
+          "id": "ai-adr-02",
+          "layerId": "ai-layer-2",
+          "code": "ADR-02",
+          "title": "CAPA DE PROTOCOLO MCP",
+          "context": "Copiar y pegar tickets, esquemas y tokens de diseño en el chat pierde fidelidad y arrastra contexto obsoleto.",
+          "decision": "Conectar asistentes a servidores MCP de solo lectura o con alcance acotado para especificaciones de diseño, estructura del repo y diagnósticos de CI.",
+          "tradeoff": "Añade una configuración ligera por servidor y límites explícitos de permisos por workspace.",
+          "alternatives": [
+            "Ensamblado manual de contexto por portapapeles",
+            "Acceso libre a shell sin esquemas estructurados"
+          ],
+          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI."
+        },
+        {
+          "id": "ai-adr-03",
+          "layerId": "ai-layer-3",
+          "code": "ADR-03",
+          "title": "GATES CON SUBAGENTES PARA AHORRO DE CONTEXTO",
+          "context": "Sesiones largas en un solo hilo acumulan ruido y degradan la precisión de la verificación.",
+          "decision": "Delegar exploración, implementación y auditorías de accesibilidad/tests a subagentes focalizados validados por lint, unit tests y E2E automatizados.",
+          "tradeoff": "Ligera latencia adicional de orquestación a cambio de verificación determinista y diffs más limpios.",
+          "alternatives": [
+            "Una sola sesión monolítica para todas las tareas",
+            "Mergear diffs generados por IA sin gates automatizados en navegador"
+          ],
+          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright."
+        }
+      ],
+      "artifacts": [
+        {
+          "label": "Protocolo de Verificación Agéntica",
+          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados."
+        },
+        {
+          "label": "Referencia Viva en Portfolio",
+          "summary": "Aplicado directamente en Gaspar1992/portfolio con gates automatizados de WCAG AA, Biome y Playwright.",
+          "url": "https://github.com/Gaspar1992/portfolio"
+        }
+      ],
       "ctaLabel": "Caso de Estudio de Ingeniería con IA",
       "associatedWith": "Sistemas de IA Aplicada",
       "technologies": ["AI Workflows", "MCPs", "Subagents", "Custom Skills"],
+      "relatedSkills": ["AI"],
       "startDate": "2025-01-01",
       "endDate": null,
       "url": null,

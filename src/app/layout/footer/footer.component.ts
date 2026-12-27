@@ -34,12 +34,12 @@ import {
 
         <div class="footer-actions" data-testid="footer-actions">
           <a
-            href="cv-gaspar-rodriguez.pdf"
+            href="{{ localeService.cvPath() }}"
             download
             class="btn-deco btn-gold footer-action-btn"
             data-testid="footer-cv-link"
           >
-            <span>Download CV<span class="sr-only"> (PDF)</span></span>
+            <span>{{ copy().footer.downloadCv }}<span class="sr-only">{{ copy().footer.downloadCvSr }}</span></span>
           </a>
           @if (profile()?.linkedInUrl; as linkedInUrl) {
             <a
@@ -49,7 +49,7 @@ import {
               class="btn-deco footer-action-btn"
               data-testid="footer-linkedin-link"
             >
-              <span>LinkedIn<span class="sr-only"> profile</span></span>
+              <span>LinkedIn<span class="sr-only">{{ copy().footer.linkedinSr }}</span></span>
             </a>
           }
           <button
@@ -58,7 +58,7 @@ import {
             (click)="copyRecruiterBrief()"
             data-testid="footer-copy-brief"
           >
-            <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Recruiter Brief' }}</span>
+            <span>{{ briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief }}</span>
           </button>
           <button
             type="button"
@@ -67,7 +67,7 @@ import {
             data-testid="footer-back-to-top"
           >
             <span aria-hidden="true">↺</span>
-            <span>Rewind Reel<span class="sr-only"> — Back to top</span></span>
+            <span>{{ copy().footer.rewindReel }}<span class="sr-only">{{ copy().footer.rewindReelSr }}</span></span>
           </button>
           <span
             class="sr-only"
@@ -200,7 +200,8 @@ export class FooterComponent {
   private isDestroyed = false;
 
   profile = inject(ProfileService).profile;
-  readonly copy = inject(LocaleService).copy;
+  readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
 
@@ -219,7 +220,9 @@ export class FooterComponent {
 
     this.briefCopied.set(copied);
     this.announceBriefStatus(
-      copied ? 'Recruiter brief copied to clipboard' : 'Unable to copy recruiter brief'
+      copied
+        ? this.copy().contact.recruiterBriefCopiedStatus
+        : this.copy().contact.recruiterBriefCopyErrorStatus
     );
   }
 

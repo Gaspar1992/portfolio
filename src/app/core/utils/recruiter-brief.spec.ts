@@ -182,5 +182,33 @@ describe('recruiter-brief utilities', () => {
     it('returns empty string for null profile', () => {
       expect(buildRecruiterBrief(null)).toBe('');
     });
+
+    it('matches Spanish "Arquitecto Front End" title and localizes proof metrics and recruiter brief', () => {
+      const esProfile: LinkedInProfile = {
+        ...baseProfile,
+        headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+        experience: [
+          {
+            ...baseProfile.experience[0],
+            title: 'Arquitecto Front End',
+          },
+          ...baseProfile.experience.slice(1),
+        ],
+      };
+
+      const metrics = computeHeroProofMetrics(esProfile, new Date('2026-06-15T00:00:00Z'), 'es');
+      expect(metrics).toEqual([
+        { id: 'experience-years', value: '10+', label: 'Años de experiencia' },
+        { id: 'architect-since', value: '2022', label: 'Arquitecto desde' },
+        { id: 'featured-productions', value: '3', label: 'Proyectos destacados' },
+      ]);
+
+      const brief = buildRecruiterBrief(esProfile, 'es');
+      expect(brief).toContain('Ubicación: Alicante, Spain · CET · Remote');
+      expect(brief).toContain('Habilidades clave:');
+      expect(brief).toContain(
+        'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf'
+      );
+    });
   });
 });

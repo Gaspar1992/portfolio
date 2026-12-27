@@ -38,14 +38,14 @@ import { SectionCopyLinkComponent } from '@layout';
             @if (inquiryContext(); as ctx) {
               <div class="contact-inquiry-banner" data-testid="contact-inquiry-context">
                 <div class="inquiry-banner-header">
-                  <span class="inquiry-kicker">Architecture Inquiry Context</span>
+                  <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
                   <button
                     type="button"
                     class="inquiry-clear-btn"
                     (click)="clearInquiryContext()"
                     data-testid="contact-clear-context"
                   >
-                    Clear Context
+                    {{ copy().contact.clearContext }}
                   </button>
                 </div>
                 <h3 class="inquiry-topic" data-testid="contact-inquiry-topic">
@@ -64,7 +64,7 @@ import { SectionCopyLinkComponent } from '@layout';
                     (click)="copyInquiryBrief(ctx.briefText)"
                     data-testid="contact-copy-brief"
                   >
-                    <span>{{ inquiryBriefCopied() ? 'Architecture Brief Copied' : 'Copy Architecture Brief' }}</span>
+                    <span>{{ inquiryBriefCopied() ? copy().contact.architectureBriefCopied : copy().contact.copyArchitectureBrief }}</span>
                   </button>
                 </div>
                 <span
@@ -129,7 +129,7 @@ import { SectionCopyLinkComponent } from '@layout';
                   (click)="copyRecruiterBrief()"
                   data-testid="contact-copy-recruiter-brief"
                 >
-                  <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Recruiter Brief' }}</span>
+                  <span>{{ briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief }}</span>
                 </button>
                 <span
                   class="sr-only"
@@ -560,17 +560,17 @@ export class ContactComponent {
         await navigator.clipboard.writeText(briefText);
         if (this.isDestroyed) return;
         this.inquiryBriefCopied.set(true);
-        this.announceInquiryBriefStatus('Architecture brief copied to clipboard');
+        this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopiedStatus);
       } catch {
         if (this.isDestroyed) return;
         this.inquiryBriefCopied.set(false);
-        this.announceInquiryBriefStatus('Unable to copy architecture brief');
+        this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopyErrorStatus);
       }
       return;
     }
 
     this.inquiryBriefCopied.set(false);
-    this.announceInquiryBriefStatus('Unable to copy architecture brief');
+    this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopyErrorStatus);
   }
 
   private announceInquiryBriefStatus(message: string): void {
@@ -608,7 +608,9 @@ export class ContactComponent {
 
     this.briefCopied.set(copied);
     this.announceBriefStatus(
-      copied ? 'Recruiter brief copied to clipboard' : 'Unable to copy recruiter brief'
+      copied
+        ? this.copy().contact.recruiterBriefCopiedStatus
+        : this.copy().contact.recruiterBriefCopyErrorStatus
     );
   }
 

@@ -133,7 +133,9 @@ export class App {
 
     this.briefCopied.set(copied);
     this.announceBriefStatus(
-      copied ? 'Recruiter brief copied to clipboard' : 'Unable to copy recruiter brief'
+      copied
+        ? this.copy().contact.recruiterBriefCopiedStatus
+        : this.copy().contact.recruiterBriefCopyErrorStatus
     );
   }
 

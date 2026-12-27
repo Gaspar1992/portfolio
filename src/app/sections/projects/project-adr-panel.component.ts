@@ -1,5 +1,10 @@
-import { Component, input } from '@angular/core';
-import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLayer } from '@core';
+import { Component, inject, input } from '@angular/core';
+import {
+  LocaleService,
+  type ProfileProjectArtifact,
+  type ProfileProjectDecision,
+  type ProfileProjectLayer,
+} from '@core';
 
 @Component({
   selector: 'app-project-adr-panel',
@@ -17,7 +22,7 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
           </h4>
           @if (layer(); as activeLayer) {
             <span class="adr-layer-badge" data-testid="adr-layer-label">
-              Layer {{ activeLayer.code }} Selected
+              {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
             </span>
           }
         </header>
@@ -25,26 +30,26 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
         <dl class="adr-details" data-testid="adr-details">
           @if (expanded()) {
             <div class="adr-row">
-              <dt>Context:</dt>
+              <dt>{{ copy().projects.adrContext }}</dt>
               <dd>{{ adr.context }}</dd>
             </div>
           }
           <div class="adr-row">
-            <dt>Decision:</dt>
+            <dt>{{ copy().projects.adrDecision }}</dt>
             <dd>{{ adr.decision }}</dd>
           </div>
           <div class="adr-row">
-            <dt>Tradeoff:</dt>
+            <dt>{{ copy().projects.adrTradeoff }}</dt>
             <dd>{{ adr.tradeoff }}</dd>
           </div>
           @if (expanded() && adr.alternatives.length > 0) {
             <div class="adr-row">
-              <dt>Alternatives Discarded:</dt>
+              <dt>{{ copy().projects.adrAlternatives }}</dt>
               <dd>{{ adr.alternatives.join(' · ') }}</dd>
             </div>
           }
           <div class="adr-row">
-            <dt>Evidence:</dt>
+            <dt>{{ copy().projects.adrEvidence }}</dt>
             <dd>
               {{ adr.evidence }}
               @if (adr.evidenceUrl) {
@@ -53,7 +58,7 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
                   target="_blank"
                   rel="noopener noreferrer"
                   class="adr-evidence-link">
-                  Verify source
+                  {{ copy().projects.adrVerifySource }}
                 </a>
               }
             </dd>
@@ -62,7 +67,7 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
 
         @if (expanded() && artifacts().length > 0) {
           <div class="adr-artifacts" data-testid="adr-artifacts">
-            <h5 class="adr-artifacts-heading">Verifiable Artifacts</h5>
+            <h5 class="adr-artifacts-heading">{{ copy().projects.adrArtifactsHeading }}</h5>
             <ul class="adr-artifacts-list" role="list">
               @for (artifact of artifacts(); track artifact.label) {
                 <li class="adr-artifact-item">
@@ -73,7 +78,7 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
                       target="_blank"
                       rel="noopener noreferrer"
                       class="adr-evidence-link">
-                      Open
+                      {{ copy().projects.adrOpenArtifact }}
                     </a>
                   }
                 </li>
@@ -204,6 +209,7 @@ import type { ProfileProjectArtifact, ProfileProjectDecision, ProfileProjectLaye
   ],
 })
 export class ProjectAdrPanelComponent {
+  readonly copy = inject(LocaleService).copy;
   readonly decision = input<ProfileProjectDecision | null>(null);
   readonly layer = input<ProfileProjectLayer | null>(null);
   readonly artifacts = input<ReadonlyArray<ProfileProjectArtifact>>([]);

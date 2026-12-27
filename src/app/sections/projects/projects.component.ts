@@ -206,7 +206,7 @@ type Project = LinkedInProfile['projects'][number];
                               class="btn-deco btn-gold"
                               (click)="discussArchitecture(project)"
                               data-testid="project-discuss-btn">
-                              <span>Discuss This Architecture<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                              <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                             </button>
                           }
                         } @else {
@@ -225,7 +225,7 @@ type Project = LinkedInProfile['projects'][number];
                             class="btn-deco btn-brief-copy"
                             (click)="copyProjectBrief(project)"
                             data-testid="project-copy-brief">
-                            <span>{{ briefCopied() ? 'Brief Copied' : 'Copy Brief' }}</span>
+                            <span>{{ briefCopied() ? copy().projects.briefCopied : copy().projects.copyBrief }}</span>
                           </button>
                         }
                       </div>

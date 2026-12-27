@@ -438,7 +438,9 @@ export class HeroComponent implements AfterViewInit {
   readonly cvPath = this.localeService.cvPath;
   profile = inject(ProfileService).profile;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
-  readonly proofMetrics = computed(() => computeHeroProofMetrics(this.profile()));
+  readonly proofMetrics = computed(() =>
+    computeHeroProofMetrics(this.profile(), new Date(), this.localeService.locale())
+  );
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);

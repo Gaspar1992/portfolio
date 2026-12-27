@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile } from '../schemas/profile.schema';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
@@ -8,7 +9,43 @@ export interface HeroProofMetric {
 }
 
 const PORTFOLIO_URL = 'https://gaspar1992.github.io/portfolio/';
-const CV_URL = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
+const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
+const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
+
+const BRIEF_LABELS: Record<
+  Locale,
+  {
+    yearsExperience: string;
+    architectSince: string;
+    featuredProductions: string;
+    location: string;
+    focus: string;
+    keySkills: string;
+    website: string;
+    cvUrl: string;
+  }
+> = {
+  en: {
+    yearsExperience: 'Years Experience',
+    architectSince: 'Architect Since',
+    featuredProductions: 'Featured Productions',
+    location: 'Location',
+    focus: 'Focus',
+    keySkills: 'Key Skills',
+    website: 'Website',
+    cvUrl: CV_URL_EN,
+  },
+  es: {
+    yearsExperience: 'Años de experiencia',
+    architectSince: 'Arquitecto desde',
+    featuredProductions: 'Proyectos destacados',
+    location: 'Ubicación',
+    focus: 'Enfoque',
+    keySkills: 'Habilidades clave',
+    website: 'Web',
+    cvUrl: CV_URL_ES,
+  },
+};
 
 function parseStartYear(dateStr: string | null | undefined): number | null {
   if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
@@ -24,12 +61,14 @@ function parseStartYear(dateStr: string | null | undefined): number | null {
  */
 export function computeHeroProofMetrics(
   profile: LinkedInProfile | null | undefined,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  locale: Locale = 'en'
 ): HeroProofMetric[] {
   if (!profile) {
     return [];
   }
 
+  const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
   const metrics: HeroProofMetric[] = [];
   const experience = Array.isArray(profile.experience) ? profile.experience : [];
 
@@ -43,12 +82,12 @@ export function computeHeroProofMetrics(
     metrics.push({
       id: 'experience-years',
       value: `${totalYears}+`,
-      label: 'Years Experience',
+      label: labels.yearsExperience,
     });
   }
 
   const architectYears = experience
-    .filter((exp) => typeof exp.title === 'string' && /architect/i.test(exp.title))
+    .filter((exp) => typeof exp.title === 'string' && /architect|arquitect/i.test(exp.title))
     .map((exp) => parseStartYear(exp.startDate))
     .filter((year): year is number => year !== null);
 
@@ -57,7 +96,7 @@ export function computeHeroProofMetrics(
     metrics.push({
       id: 'architect-since',
       value: String(architectSince),
-      label: 'Architect Since',
+      label: labels.architectSince,
     });
   }
 
@@ -67,7 +106,7 @@ export function computeHeroProofMetrics(
     metrics.push({
       id: 'featured-productions',
       value: String(featuredCount),
-      label: 'Featured Productions',
+      label: labels.featuredProductions,
     });
   }
 
@@ -78,11 +117,15 @@ export function computeHeroProofMetrics(
  * Builds a structured plain-text recruiter brief suitable for pasting into
  * ATS notes, hiring threads, or internal emails.
  */
-export function buildRecruiterBrief(profile: LinkedInProfile | null | undefined): string {
+export function buildRecruiterBrief(
+  profile: LinkedInProfile | null | undefined,
+  locale: Locale = 'en'
+): string {
   if (!profile) {
     return '';
   }
 
+  const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
   const lines: string[] = [];
   const fullName = profile.fullName?.trim() || `${profile.firstName} ${profile.lastName}`.trim();
   const headline = profile.headline?.trim();
@@ -100,12 +143,12 @@ export function buildRecruiterBrief(profile: LinkedInProfile | null | undefined)
       .join(', ');
 
   if (location) {
-    lines.push(`Location: ${location}`);
+    lines.push(`${labels.location}: ${location}`);
   }
 
   const summary = profile.valueProposition?.trim() || profile.summary?.trim();
   if (summary) {
-    lines.push(`Focus: ${summary}`);
+    lines.push(`${labels.focus}: ${summary}`);
   }
 
   const keySkills =
@@ -121,7 +164,7 @@ export function buildRecruiterBrief(profile: LinkedInProfile | null | undefined)
     .filter((skill) => skill.length > 0);
 
   if (normalizedSkills.length > 0) {
-    lines.push(`Key Skills: ${normalizedSkills.join(', ')}`);
+    lines.push(`${labels.keySkills}: ${normalizedSkills.join(', ')}`);
   }
 
   const verifiedLinks: string[] = [];
@@ -132,10 +175,10 @@ export function buildRecruiterBrief(profile: LinkedInProfile | null | undefined)
     verifiedLinks.push(`GitHub: ${profile.contactInfo.github}`);
   }
   if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
-    verifiedLinks.push(`Website: ${profile.contactInfo.website}`);
+    verifiedLinks.push(`${labels.website}: ${profile.contactInfo.website}`);
   }
   verifiedLinks.push(`Portfolio: ${PORTFOLIO_URL}`);
-  verifiedLinks.push(`CV (PDF): ${CV_URL}`);
+  verifiedLinks.push(`CV (PDF): ${labels.cvUrl}`);
 
   if (verifiedLinks.length > 0) {
     lines.push(...verifiedLinks);

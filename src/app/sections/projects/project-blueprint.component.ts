@@ -1,5 +1,13 @@
-import { Component, computed, type ElementRef, input, output, viewChildren } from '@angular/core';
-import type { ProfileProjectLayer } from '@core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  viewChildren,
+} from '@angular/core';
+import { LocaleService, type ProfileProjectLayer } from '@core';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
@@ -212,7 +220,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
             [attr.aria-label]="'Expand architecture blueprint and ADR inspector for ' + projectName()"
             (click)="expandRequested.emit($event.currentTarget)"
             data-testid="inspect-diagram-btn">
-            Click any layer to inspect · Expand Blueprint
+            {{ copy().projects.blueprintHint }}
           </button>
         </div>
       }
@@ -456,6 +464,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
   ],
 })
 export class ProjectBlueprintComponent {
+  readonly copy = inject(LocaleService).copy;
   readonly projectName = input.required<string>();
   readonly subtitle = input<string>('Architecture Blueprint');
   readonly variant = input<BlueprintVariant>('nx-monorepo');
