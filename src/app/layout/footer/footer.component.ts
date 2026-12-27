@@ -123,6 +123,7 @@ import {
         letter-spacing: 0.14em;
         gap: 0.45rem;
         isolation: isolate;
+        scroll-margin-block: 6rem;
 
         span:not(.sr-only) {
           position: relative;
