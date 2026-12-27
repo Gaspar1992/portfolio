@@ -227,11 +227,27 @@ export const experienceMatchKeySchema = strictObject({
 
 export const experienceEnrichmentSchema = strictObject({
   match: experienceMatchKeySchema,
+  title: optional(nullable(string())),
+  location: optional(nullable(string())),
+  employmentType: optional(nullable(string())),
   skills: optional(array(string())),
   summary: optional(nullable(string())),
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+});
+
+export const educationMatchKeySchema = strictObject({
+  id: optional(nullable(nonEmptyString)),
+  school: optional(nullable(nonEmptyString)),
+});
+
+export const educationEnrichmentSchema = strictObject({
+  match: educationMatchKeySchema,
+  degree: optional(nullable(string())),
+  fieldOfStudy: optional(nullable(string())),
+  activities: optional(nullable(string())),
+  grade: optional(nullable(string())),
 });
 
 export const certificationMatchKeySchema = strictObject({
@@ -279,11 +295,14 @@ export const profileEditorialSchema = strictObject({
   headline: optional(nullable(string())),
   valueProposition: optional(nullable(string())),
   locationDisplay: optional(nullable(string())),
+  location: optional(profileLocationSchema),
   featuredSkills: optional(array(string())),
   summary: optional(nullable(string())),
   contactInfo: optional(profileEditorialContactInfoSchema),
+  languages: optional(array(profileLanguageSchema)),
   skills: optional(union([record(nonEmptyString, boolean()), array(profileSkillSchema)])),
   experienceEnrichments: optional(array(experienceEnrichmentSchema)),
+  educationEnrichments: optional(array(educationEnrichmentSchema)),
   certificationEnrichments: optional(array(certificationEnrichmentSchema)),
   projectEnrichments: optional(array(projectEnrichmentSchema)),
   projects: optional(array(profileProjectSchema)),

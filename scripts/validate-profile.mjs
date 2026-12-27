@@ -49,6 +49,15 @@ export const DEFAULT_EDITORIAL_PATH = join(
   'profile.editorial.json'
 );
 
+export const DEFAULT_EDITORIAL_ES_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.editorial.es.json'
+);
+
 export const DEFAULT_GENERATED_PATH = join(
   __dirname,
   '..',
@@ -171,8 +180,10 @@ export function main(args = process.argv.slice(2)) {
 
   const mergedProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
   assertNoPersonalEmail(mergedProfile);
+  const mergedEsProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
+  assertNoPersonalEmail(mergedEsProfile);
   console.log(
-    `Profile schema validation passed (synced + editorial + merged): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
+    `Profile schema validation passed (synced + merged EN/ES editorial): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
   );
   return mergedProfile;
 }

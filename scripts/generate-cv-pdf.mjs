@@ -1,4 +1,16 @@
 #!/usr/bin/env node
+/**
+ * Genera los CV en PDF (EN y ES) a partir de profile.synced.json + profile.editorial(.es).json.
+ * Usa Playwright (Chromium headless) para renderizar HTML y exportar A4 en 2 páginas.
+ * Output:
+ *   - public/cv-gaspar-rodriguez.pdf (EN)
+ *   - public/cv-gaspar-rodriguez-es.pdf (ES)
+ *
+ * Uso:
+ *   pnpm run cv
+ *   pnpm run check:cv
+ *   CV_CONTACT_EMAIL=you@example.com pnpm run cv
+ */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -28,14 +40,55 @@ const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 const SYNCED_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.synced.json');
 const EDITORIAL_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.editorial.json');
+const EDITORIAL_ES_PROFILE_PATH = join(ROOT, 'src/assets/data/profile.editorial.es.json');
 const INDEX_HTML_PATH = join(ROOT, 'src/index.html');
 const OUTPUT_PATH = join(ROOT, 'public/cv-gaspar-rodriguez.pdf');
+const OUTPUT_ES_PATH = join(ROOT, 'public/cv-gaspar-rodriguez-es.pdf');
 const MANIFEST_PATH = join(ROOT, 'public/cv-manifest.json');
 const FALLBACK_PORTFOLIO_URL = 'https://gaspar1992.github.io/portfolio/';
 const MAX_CV_PAGES = 2;
 const RECENT_ROLES_COUNT = 3;
 const FALLBACK_CERTS_LIMIT = 4;
 const MIN_SUBSTANTIVE_PAGE_TEXT_OPS = 30;
+
+const CV_COPY = {
+  en: {
+    lang: 'en',
+    intlLocale: 'en-US',
+    present: 'Present',
+    careerStart: 'Career start:',
+    experienceHeading: 'Professional Credits',
+    educationHeading: 'Education',
+    languagesHeading: 'Languages',
+    credentialsHeading: 'Credentials',
+    honorsHeading: 'Honors &amp; Awards',
+    projectsHeading: 'Selected Productions',
+    scopeLabel: 'Scope:',
+    impactLabel: 'Impact:',
+    challengeLabel: 'Challenge',
+    architectureLabel: 'Architecture',
+    impactDtLabel: 'Impact',
+    footer: '★ END OF REEL ★ FIN ★',
+  },
+  es: {
+    lang: 'es',
+    intlLocale: 'es-ES',
+    present: 'Actualidad',
+    careerStart: 'Inicio de trayectoria:',
+    experienceHeading: 'Experiencia Profesional',
+    educationHeading: 'Formación',
+    languagesHeading: 'Idiomas',
+    credentialsHeading: 'Certificaciones',
+    honorsHeading: 'Reconocimientos y Premios',
+    projectsHeading: 'Proyectos Destacados',
+    scopeLabel: 'Alcance:',
+    impactLabel: 'Impacto:',
+    challengeLabel: 'Reto',
+    architectureLabel: 'Arquitectura',
+    impactDtLabel: 'Impacto',
+    footer: '★ FIN DE CARRETE ★ FIN ★',
+  },
+};
 
 // ========================================================================
 // 1. Helpers
@@ -82,8 +135,21 @@ const formatDisplayUrl = (url = '') =>
     .replace(/^https?:\/\//i, '')
     .replace(/^www\./i, '')
     .replace(/\/+$/, '');
-
-const fmtDate = formatUtcMonthYear;
+const fmtDate = (iso, isCurrent, locale = 'en') => {
+  const copy = CV_COPY[locale] ?? CV_COPY.en;
+  if (isCurrent) return copy.present;
+  if (!iso) return '';
+  if (locale === 'en') {
+    return formatUtcMonthYear(iso, isCurrent);
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(copy.intlLocale, {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
 
 const escapeHtml = (s = '') =>
   String(s)
@@ -102,7 +168,8 @@ const formatEducationHeading = (ed) => {
   return degree || fieldOfStudy || '';
 };
 
-const renderExperienceArticle = (exp, { compact = false } = {}) => {
+const renderExperienceArticle = (exp, { compact = false, locale = 'en' } = {}) => {
+  const copy = CV_COPY[locale] ?? CV_COPY.en;
   const summary = exp.summary?.trim() || getFirstParagraph(exp.description);
   const achievements = Array.isArray(exp.highlights)
     ? exp.highlights.filter((item) => typeof item === 'string' && item.trim().length > 0)
@@ -119,7 +186,7 @@ const renderExperienceArticle = (exp, { compact = false } = {}) => {
             <h3>${escapeHtml(exp.title)}</h3>
             <span class="exp-company">${escapeHtml(exp.company)}</span>
           </div>
-          <time>${fmtDate(exp.startDate)} — ${fmtDate(exp.endDate, exp.isCurrent)}</time>
+          <time>${fmtDate(exp.startDate, false, locale)} — ${fmtDate(exp.endDate, exp.isCurrent, locale)}</time>
         </header>
         ${summary ? `<p class="exp-desc">${escapeHtml(summary)}</p>` : ''}
         ${
@@ -132,12 +199,12 @@ const renderExperienceArticle = (exp, { compact = false } = {}) => {
         ${
           !compact && (scope || impact)
             ? `<div class="exp-notes">
-                ${scope ? `<p class="exp-note"><strong>Scope:</strong> ${escapeHtml(scope)}</p>` : ''}
-                ${impact ? `<p class="exp-note"><strong>Impact:</strong> ${escapeHtml(impact)}</p>` : ''}
+                ${scope ? `<p class="exp-note"><strong>${copy.scopeLabel}</strong> ${escapeHtml(scope)}</p>` : ''}
+                ${impact ? `<p class="exp-note"><strong>${copy.impactLabel}</strong> ${escapeHtml(impact)}</p>` : ''}
               </div>`
             : compact && impact
               ? `<div class="exp-notes exp-notes--compact">
-                  <p class="exp-note"><strong>Impact:</strong> ${escapeHtml(impact)}</p>
+                  <p class="exp-note"><strong>${copy.impactLabel}</strong> ${escapeHtml(impact)}</p>
                 </div>`
               : ''
         }
@@ -154,17 +221,18 @@ const renderExperienceArticle = (exp, { compact = false } = {}) => {
 // ========================================================================
 // 2. Construir HTML con estética Art-Decó ejecutiva en 2 páginas A4
 // ========================================================================
-export function buildCvHtml(profile) {
+export function buildCvHtml(profile, locale = 'en') {
+  const copy = CV_COPY[locale] ?? CV_COPY.en;
   const experiences = profile.experience || [];
   const recentExperience = experiences.slice(0, RECENT_ROLES_COUNT);
   const earlierExperience = experiences.slice(RECENT_ROLES_COUNT);
 
   const recentExperienceHtml = recentExperience
-    .map((exp) => renderExperienceArticle(exp, { compact: false }))
+    .map((exp) => renderExperienceArticle(exp, { compact: false, locale }))
     .join('');
 
   const earlierExperienceHtml = earlierExperience
-    .map((exp) => renderExperienceArticle(exp, { compact: true }))
+    .map((exp) => renderExperienceArticle(exp, { compact: true, locale }))
     .join('');
 
   const featuredSkills = Array.isArray(profile.featuredSkills)
@@ -193,7 +261,7 @@ export function buildCvHtml(profile) {
             <h3>${escapeHtml(heading)}</h3>
             <span class="edu-school">${escapeHtml(ed.school || '')}</span>
           </div>
-          <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
+          <time>${fmtDate(ed.startDate, false, locale)} — ${fmtDate(ed.endDate, false, locale)}</time>
         </div>
         ${activities ? `<p class="edu-activities">${escapeHtml(activities)}</p>` : ''}
       </article>`;
@@ -214,7 +282,7 @@ export function buildCvHtml(profile) {
       return `
       <li>
         <strong>${certTitle}</strong>
-        <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate)}</span>
+        <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate, false, locale)}</span>
       </li>`;
     })
     .join('');
@@ -295,17 +363,17 @@ export function buildCvHtml(profile) {
         ? `<dl class="project-narrative">
             ${
               narrative.challenge?.trim()
-                ? `<div class="project-narrative-item"><dt>Challenge</dt><dd>${escapeHtml(narrative.challenge)}</dd></div>`
+                ? `<div class="project-narrative-item"><dt>${copy.challengeLabel}</dt><dd>${escapeHtml(narrative.challenge)}</dd></div>`
                 : ''
             }
             ${
               narrative.architecture?.trim()
-                ? `<div class="project-narrative-item"><dt>Architecture</dt><dd>${escapeHtml(narrative.architecture)}</dd></div>`
+                ? `<div class="project-narrative-item"><dt>${copy.architectureLabel}</dt><dd>${escapeHtml(narrative.architecture)}</dd></div>`
                 : ''
             }
             ${
               narrative.impact?.trim()
-                ? `<div class="project-narrative-item"><dt>Impact</dt><dd>${escapeHtml(narrative.impact)}</dd></div>`
+                ? `<div class="project-narrative-item"><dt>${copy.impactDtLabel}</dt><dd>${escapeHtml(narrative.impact)}</dd></div>`
                 : ''
             }
           </dl>`
@@ -340,7 +408,7 @@ export function buildCvHtml(profile) {
     experiences[experiences.length - 1]?.startDate || Date.now()
   ).getFullYear();
 
-  const footerHtml = '<footer class="footer">★ END OF REEL ★ FIN ★</footer>';
+  const footerHtml = `<footer class="footer">${copy.footer}</footer>`;
 
   const pageTwoHtml = hasPageTwoContent
     ? `
@@ -353,13 +421,13 @@ export function buildCvHtml(profile) {
       <div class="page-two-content">
         ${earlierExperienceHtml ? `<h2>Earlier Career</h2>${earlierExperienceHtml}` : ''}
 
-        ${educationHtml ? `<h2>Education</h2>${educationHtml}` : ''}
+        ${educationHtml ? `<h2>${copy.educationHeading}</h2>${educationHtml}` : ''}
 
-        ${certsHtml ? `<h2>Credentials</h2><ul class="certs">${certsHtml}</ul>` : ''}
+        ${certsHtml ? `<h2>${copy.credentialsHeading}</h2><ul class="certs">${certsHtml}</ul>` : ''}
 
-        ${languagesHtml ? `<h2>Languages</h2><ul class="languages">${languagesHtml}</ul>` : ''}
+        ${languagesHtml ? `<h2>${copy.languagesHeading}</h2><ul class="languages">${languagesHtml}</ul>` : ''}
 
-        ${honorsHtml ? `<h2>Honors &amp; Awards</h2><ul class="honors">${honorsHtml}</ul>` : ''}
+        ${honorsHtml ? `<h2>${copy.honorsHeading}</h2><ul class="honors">${honorsHtml}</ul>` : ''}
       </div>
 
       ${footerHtml}
@@ -368,7 +436,7 @@ export function buildCvHtml(profile) {
 
   return /* html */ `
 <!doctype html>
-<html lang="en">
+<html lang="${copy.lang}">
   <head>
     <meta charset="utf-8">
     <title>${escapeHtml(profile.fullName)} — CV</title>
@@ -868,7 +936,7 @@ export function buildCvHtml(profile) {
   <body>
     <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="Curriculum Vitae — Page 1">
       <header class="header">
-        <div class="year">MCMXXVI · Career start: ${careerStartYear}</div>
+        <div class="year">MCMXXVI · ${copy.careerStart} ${careerStartYear}</div>
         <h1>
           <span>${escapeHtml(profile.firstName?.toUpperCase() || '')}</span>
           <span class="accent">${escapeHtml(profile.lastName?.toUpperCase() || '')}</span>
@@ -882,9 +950,9 @@ export function buildCvHtml(profile) {
 
       ${featuredSkillsHtml}
 
-      ${featuredProjectsHtml ? `<h2>Selected Productions</h2><ul class="projects">${featuredProjectsHtml}</ul>` : ''}
+      ${featuredProjectsHtml ? `<h2>${copy.projectsHeading}</h2><ul class="projects">${featuredProjectsHtml}</ul>` : ''}
 
-      ${recentExperienceHtml ? `<h2>Professional Credits</h2>${recentExperienceHtml}` : ''}
+      ${recentExperienceHtml ? `<h2>${copy.experienceHeading}</h2>${recentExperienceHtml}` : ''}
 
       ${hasPageTwoContent ? '' : footerHtml}
     </section>
@@ -897,16 +965,34 @@ export function computeCvContentHash(html) {
   return createHash('sha256').update(html, 'utf8').digest('hex');
 }
 
-export function buildCvManifest(profile, html) {
+export function buildCvManifest(profile, html, esHtml = null) {
   const featuredProjects = (profile.projects || [])
     .filter((project) => project.featured !== false)
     .map((project) => project.name);
 
-  return {
+  const manifest = {
     output: 'public/cv-gaspar-rodriguez.pdf',
     contentHash: computeCvContentHash(html),
     featuredProjects,
   };
+
+  if (esHtml) {
+    manifest.outputEs = 'public/cv-gaspar-rodriguez-es.pdf';
+    manifest.contentHashEs = computeCvContentHash(esHtml);
+  }
+
+  return manifest;
+}
+
+function validatePdfFile(pdfPath, errors) {
+  if (!existsSync(pdfPath)) {
+    errors.push(`Missing generated CV PDF at ${pdfPath}`);
+    return;
+  }
+  const pdfBuffer = readFileSync(pdfPath);
+  if (pdfBuffer.length === 0 || !pdfBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    errors.push(`Invalid or empty PDF file at ${pdfPath}`);
+  }
 }
 
 // ========================================================================
@@ -1020,18 +1106,28 @@ export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
 export function verifyCvFreshness({
   syncedProfilePath = SYNCED_PROFILE_PATH,
   editorialProfilePath = EDITORIAL_PROFILE_PATH,
+  editorialEsProfilePath = EDITORIAL_ES_PROFILE_PATH,
   outputPath = OUTPUT_PATH,
+  outputEsPath,
   manifestPath = MANIFEST_PATH,
   indexHtmlPath = INDEX_HTML_PATH,
   maxPages = MAX_CV_PAGES,
 } = {}) {
   const errors = [];
+  const checkEs = outputEsPath !== undefined || outputPath === OUTPUT_PATH;
+  const resolvedEsOutputPath = outputEsPath ?? OUTPUT_ES_PATH;
 
   const syncedProfile = JSON.parse(readFileSync(syncedProfilePath, 'utf-8'));
   const editorialProfile = JSON.parse(readFileSync(editorialProfilePath, 'utf-8'));
   const profile = mergeProfileData(syncedProfile, editorialProfile);
-  const expectedHtml = buildCvHtml(profile);
-  const expectedManifest = buildCvManifest(profile, expectedHtml);
+  const expectedHtml = buildCvHtml(profile, 'en');
+  let expectedEsHtml = null;
+  if (checkEs) {
+    const editorialEsProfile = JSON.parse(readFileSync(editorialEsProfilePath, 'utf-8'));
+    const profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
+    expectedEsHtml = buildCvHtml(profileEs, 'es');
+  }
+  const expectedManifest = buildCvManifest(profile, expectedHtml, expectedEsHtml);
 
   // HTML content checks: education fieldOfStudy & featuredSkills
   for (const ed of profile.education || []) {
@@ -1089,6 +1185,10 @@ export function verifyCvFreshness({
     }
   }
 
+  if (checkEs && !existsSync(resolvedEsOutputPath)) {
+    errors.push(`Missing generated ES CV PDF at ${resolvedEsOutputPath}`);
+  }
+
   if (!existsSync(manifestPath)) {
     errors.push(`Missing CV freshness manifest at ${manifestPath}`);
   } else {
@@ -1097,6 +1197,11 @@ export function verifyCvFreshness({
       if (actualManifest.contentHash !== expectedManifest.contentHash) {
         errors.push(
           `CV PDF content hash mismatch (expected ${expectedManifest.contentHash.slice(0, 12)}, got ${String(actualManifest.contentHash || 'none').slice(0, 12)})`
+        );
+      }
+      if (checkEs && actualManifest.contentHashEs !== expectedManifest.contentHashEs) {
+        errors.push(
+          `CV PDF (ES) content hash mismatch (expected ${expectedManifest.contentHashEs.slice(0, 12)}, got ${String(actualManifest.contentHashEs || 'none').slice(0, 12)})`
         );
       }
     } catch (error) {
@@ -1118,34 +1223,52 @@ export function verifyCvFreshness({
 async function generateCvPdf() {
   const syncedProfile = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf-8'));
   const editorialProfile = JSON.parse(readFileSync(EDITORIAL_PROFILE_PATH, 'utf-8'));
-  const profile = mergeProfileData(syncedProfile, editorialProfile);
-  const html = buildCvHtml(profile);
-  const manifest = buildCvManifest(profile, html);
+  const editorialEsProfile = JSON.parse(readFileSync(EDITORIAL_ES_PROFILE_PATH, 'utf-8'));
+
+  const profileEn = mergeProfileData(syncedProfile, editorialProfile);
+  const profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
+
+  const htmlEn = buildCvHtml(profileEn, 'en');
+  const htmlEs = buildCvHtml(profileEs, 'es');
+  const manifest = buildCvManifest(profileEn, htmlEn, htmlEs);
 
   console.log('[cv-pdf] Launching Chromium…');
   const executablePath = process.env.CHROME_PATH || undefined;
   const args = executablePath ? ['--no-sandbox'] : [];
   const browser = await chromium.launch({ executablePath, args });
-  const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle' });
-  await page.emulateMedia({ media: 'print' });
 
-  console.log(`[cv-pdf] Writing ${OUTPUT_PATH}`);
-  await page.pdf({
-    path: OUTPUT_PATH,
-    format: 'A4',
-    printBackground: true,
-    margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
-  });
+  try {
+    const page = await browser.newPage();
 
-  await browser.close();
+    await page.setContent(htmlEn, { waitUntil: 'networkidle' });
+    await page.emulateMedia({ media: 'print' });
+    console.log(`[cv-pdf] Writing ${OUTPUT_PATH}`);
+    await page.pdf({
+      path: OUTPUT_PATH,
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+    });
+
+    await page.setContent(htmlEs, { waitUntil: 'networkidle' });
+    await page.emulateMedia({ media: 'print' });
+    console.log(`[cv-pdf] Writing ${OUTPUT_ES_PATH}`);
+    await page.pdf({
+      path: OUTPUT_ES_PATH,
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+    });
+  } finally {
+    await browser.close();
+  }
 
   writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
   console.log(`[cv-pdf] Freshness manifest: ${MANIFEST_PATH}`);
 
   // Snapshot HTML para debug (fuera de public/)
   const DEBUG_PATH = join(ROOT, 'scripts/.cv-debug.html');
-  writeFileSync(DEBUG_PATH, html, 'utf-8');
+  writeFileSync(DEBUG_PATH, htmlEn, 'utf-8');
   console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
 
   const inspection = inspectCvPdf(readFileSync(OUTPUT_PATH));
@@ -1171,11 +1294,13 @@ if (isMainModule) {
       for (const err of result.errors) {
         console.error(`  - ${err}`);
       }
-      console.error('[cv-pdf] Run `pnpm run cv` to regenerate public/cv-gaspar-rodriguez.pdf.');
+      console.error(
+        '[cv-pdf] Run `pnpm run cv` to regenerate public/cv-gaspar-rodriguez.pdf and public/cv-gaspar-rodriguez-es.pdf.'
+      );
       process.exit(1);
     }
     console.log(
-      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) is in sync with profile data.`
+      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) and public/cv-gaspar-rodriguez-es.pdf are in sync with profile data.`
     );
   } else {
     await generateCvPdf();

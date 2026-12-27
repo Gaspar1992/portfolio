@@ -14,6 +14,7 @@ import {
   computeHeroProofMetrics,
   formatLocationDisplay,
   KeyboardNavigationService,
+  LocaleService,
   ProfileService,
   UpperCasePipe,
 } from '@core';
@@ -27,14 +28,14 @@ import {
       class="hero-section"
       [class.hero-offscreen]="!isHeroVisible()"
       id="hero"
-      aria-label="Main presentation"
+      [attr.aria-label]="copy().hero.sectionAriaLabel"
       data-testid="hero-section"
     >
       <div class="container">
         <div class="hero-content text-center">
           <div class="film-badge mb-4" aria-hidden="true">
             <span class="film-year">MCMXXVI</span>
-            <span class="film-label">PRESENTS</span>
+            <span class="film-label">{{ copy().hero.presents }}</span>
           </div>
 
           <h1 class="hero-title" data-testid="hero-title">
@@ -96,12 +97,12 @@ import {
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
             <a
-              href="cv-gaspar-rodriguez.pdf"
+              [href]="cvPath()"
               download
               class="btn-deco btn-gold"
               data-testid="hero-cv-link"
             >
-              <span>Download CV<span class="sr-only"> (PDF)</span></span>
+              <span>{{ copy().hero.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
             </a>
             <button
               type="button"
@@ -109,7 +110,7 @@ import {
               class="btn-deco"
               data-testid="hero-projects-link"
             >
-              <span>Explore Projects</span>
+              <span>{{ copy().hero.exploreProjects }}</span>
             </button>
           </div>
         </div>
@@ -129,7 +130,7 @@ import {
           <span class="focus-bracket focus-bracket--br"></span>
           <span class="recording-symbol">▶</span>
         </span>
-        <span class="scroll-label" aria-hidden="true">SCROLL</span>
+        <span class="scroll-label" aria-hidden="true">{{ copy().hero.scroll }}</span>
       </button>
     </section>
   `,
@@ -432,6 +433,9 @@ import {
   ],
 })
 export class HeroComponent implements AfterViewInit {
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
+  readonly cvPath = this.localeService.cvPath;
   profile = inject(ProfileService).profile;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly proofMetrics = computed(() => computeHeroProofMetrics(this.profile()));

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { DateRangePipe, ProfileService } from '@core';
+import { DateRangePipe, LocaleService, ProfileService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
 @Component({
@@ -14,10 +14,10 @@ import { SectionCopyLinkComponent } from '@layout';
       data-testid="education-section">
       <div class="container">
         <div class="section-heading-row">
-          <h2 class="text-center" id="education-title">Academy Training</h2>
+          <h2 class="text-center" id="education-title">{{ copy().education.title }}</h2>
           <app-section-copy-link
             sectionId="education"
-            sectionLabel="Academy Training" />
+            [sectionLabel]="copy().education.title" />
         </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
@@ -27,9 +27,9 @@ import { SectionCopyLinkComponent } from '@layout';
         </div>
         
         @if ((profile()?.education?.length ?? 0) === 0) {
-          <p class="text-center" role="status" data-testid="education-empty">No education information available.</p>
+          <p class="text-center" role="status" data-testid="education-empty">{{ copy().education.emptyMessage }}</p>
         } @else {
-          <ul class="grid grid-2 education-list" role="list" aria-label="Academic education" data-testid="education-grid">
+          <ul class="grid grid-2 education-list" role="list" [attr.aria-label]="copy().education.listAriaLabel" data-testid="education-grid">
             @for (edu of profile()?.education; track edu.id) {
               <li class="education-list-item">
                 <article class="diploma" [attr.aria-labelledby]="'edu-' + edu.id" data-testid="education-card">
@@ -41,9 +41,9 @@ import { SectionCopyLinkComponent } from '@layout';
                   <div class="diploma-body">
                     <p class="diploma-presents" data-testid="education-presents">
                       @if (profile()?.fullName) {
-                        Awarded to {{ profile()?.fullName }}
+                        {{ copy().education.awardedToPrefix }}{{ profile()?.fullName }}
                       } @else {
-                        Academic Record
+                        {{ copy().education.academicRecord }}
                       }
                     </p>
                     <time class="diploma-year" [attr.datetime]="edu.startDate" data-testid="education-year">
@@ -55,12 +55,12 @@ import { SectionCopyLinkComponent } from '@layout';
                     <p class="diploma-field">{{ edu.fieldOfStudy }}</p>
                     @if (edu.activities?.trim()) {
                       <p class="diploma-activities" data-testid="education-activities">
-                        <span class="diploma-activities-label">Coursework &amp; Activities:</span>
+                        <span class="diploma-activities-label">{{ copy().education.courseworkLabel }}</span>
                         {{ edu.activities }}
                       </p>
                     }
                     @if (edu.grade) {
-                      <span class="diploma-grade"><span class="sr-only">Grade: </span>{{ edu.grade }}</span>
+                      <span class="diploma-grade"><span class="sr-only">{{ copy().education.gradeSrLabel }}</span>{{ edu.grade }}</span>
                     }
                   </div>
 
@@ -254,5 +254,8 @@ import { SectionCopyLinkComponent } from '@layout';
   ],
 })
 export class EducationComponent {
+  private readonly localeService = inject(LocaleService);
+
   profile = inject(ProfileService).profile;
+  readonly copy = this.localeService.copy;
 }

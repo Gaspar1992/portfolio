@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ProfileService } from '@core';
+import { LocaleService, ProfileService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 import { DisclosurePanelComponent } from '@shared/ui';
 
@@ -15,10 +15,10 @@ import { DisclosurePanelComponent } from '@shared/ui';
       data-testid="certifications-section">
       <div class="container">
         <div class="section-heading-row">
-          <h2 class="text-center" id="certs-title">Credentials</h2>
+          <h2 class="text-center" id="certs-title">{{ copy().certifications.title }}</h2>
           <app-section-copy-link
             sectionId="certifications"
-            sectionLabel="Credentials" />
+            [sectionLabel]="copy().certifications.title" />
         </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
@@ -28,9 +28,9 @@ import { DisclosurePanelComponent } from '@shared/ui';
         </div>
         
         @if ((profile()?.certifications?.length ?? 0) === 0) {
-          <p class="text-center" role="status" data-testid="certifications-empty">No certifications available.</p>
+          <p class="text-center" role="status" data-testid="certifications-empty">{{ copy().certifications.emptyMessage }}</p>
         } @else {
-          <ul class="certs-list" role="list" aria-label="Certifications obtained" data-testid="certifications-list">
+          <ul class="certs-list" role="list" [attr.aria-label]="copy().certifications.listAriaLabel" data-testid="certifications-list">
             @for (cert of featuredCertifications(); track cert.id) {
               <li class="cert-list-item">
                 <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
@@ -54,9 +54,9 @@ import { DisclosurePanelComponent } from '@shared/ui';
                          target="_blank" 
                          rel="noopener noreferrer"
                          class="cert-link"
-                         [attr.aria-label]="'View credential for ' + cert.name"
+                         [attr.aria-label]="copy().certifications.viewCredentialAriaPrefix + cert.name"
                          data-testid="certification-link">
-                        View Credential
+                        {{ copy().certifications.viewCredential }}
                       </a>
                     }
                   </div>
@@ -68,14 +68,14 @@ import { DisclosurePanelComponent } from '@shared/ui';
           @if (archivedCertifications().length > 0) {
             <app-disclosure-panel
               class="certs-archive"
-              [label]="'Archive · ' + archivedCertifications().length + ' Additional Credentials'"
+              [label]="copy().certifications.archivePrefix + ' · ' + archivedCertifications().length + ' ' + copy().certifications.additionalCredentialsPlural"
               toggleId="certifications-archive-toggle"
               panelId="certifications-archive-panel"
               containerTestId="certifications-archive"
               toggleTestId="certifications-archive-toggle"
               panelTestId="certifications-archive-panel"
               [(expanded)]="isArchiveOpen">
-              <ul class="certs-list certs-list-archive" role="list" aria-label="Archived certifications">
+              <ul class="certs-list certs-list-archive" role="list" [attr.aria-label]="copy().certifications.archivedListAriaLabel">
                 @for (cert of archivedCertifications(); track cert.id) {
                   <li class="cert-list-item">
                     <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
@@ -99,9 +99,9 @@ import { DisclosurePanelComponent } from '@shared/ui';
                              target="_blank"
                              rel="noopener noreferrer"
                              class="cert-link"
-                             [attr.aria-label]="'View credential for ' + cert.name"
+                             [attr.aria-label]="copy().certifications.viewCredentialAriaPrefix + cert.name"
                              data-testid="certification-link">
-                            View Credential
+                            {{ copy().certifications.viewCredential }}
                           </a>
                         }
                       </div>
@@ -115,7 +115,7 @@ import { DisclosurePanelComponent } from '@shared/ui';
 
         @if (honors().length > 0) {
           <div class="honors-subsection" data-testid="honors-subsection">
-            <h3 class="honors-heading text-center" id="honors-title">Honors &amp; Awards</h3>
+            <h3 class="honors-heading text-center" id="honors-title">{{ copy().certifications.honorsHeading }}</h3>
             <div class="certs-list" role="list" aria-labelledby="honors-title" data-testid="honors-list">
               @for (honor of honors(); track honor.title + '-' + $index) {
                 <article
@@ -294,7 +294,10 @@ import { DisclosurePanelComponent } from '@shared/ui';
   ],
 })
 export class CertificationsComponent {
+  private readonly localeService = inject(LocaleService);
+
   profile = inject(ProfileService).profile;
+  readonly copy = this.localeService.copy;
 
   readonly featuredCertifications = computed(() => {
     const certs = this.profile()?.certifications ?? [];

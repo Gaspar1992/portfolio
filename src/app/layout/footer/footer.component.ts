@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import {
   getCareerStartYear,
   KeyboardNavigationService,
+  LocaleService,
   ProfileService,
   RecruiterBriefService,
   UpperCasePipe,
@@ -22,7 +23,7 @@ import {
           </div>
 
           <div class="footer-year">
-            <span>Est. {{ careerStartYear() }}</span>
+            <span>{{ copy().footer.estLabel }} {{ careerStartYear() }}</span>
             <span class="footer-divider" aria-hidden="true">|</span>
             <span
               >{{ profile()?.location?.city }},
@@ -78,8 +79,8 @@ import {
         </div>
 
         <div class="footer-credits">
-          <p>Designed in the style of the Golden Age of Cinema</p>
-          <p class="footer-film" data-testid="footer-end">THE END</p>
+          <p>{{ copy().footer.credits }}</p>
+          <p class="footer-film" data-testid="footer-end">{{ copy().footer.theEnd }}</p>
         </div>
       </div>
     </footer>
@@ -199,6 +200,7 @@ export class FooterComponent {
   private isDestroyed = false;
 
   profile = inject(ProfileService).profile;
+  readonly copy = inject(LocaleService).copy;
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
 

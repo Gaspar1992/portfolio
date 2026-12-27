@@ -3,6 +3,7 @@ import {
   DateRangePipe,
   getAchievements,
   getFirstParagraph,
+  LocaleService,
   normalizeSkillName,
   type ProfileExperience,
   ProfileService,
@@ -26,10 +27,10 @@ const INITIAL_VISIBLE_SKILLS = 5;
       data-testid="experience-section">
       <div class="container">
         <div class="section-heading-row">
-          <h2 class="text-center" id="experience-title">Motion Picture Credits</h2>
+          <h2 class="text-center" id="experience-title">{{ copy().experience.title }}</h2>
           <app-section-copy-link
             sectionId="experience"
-            sectionLabel="Motion Picture Credits" />
+            [sectionLabel]="copy().experience.title" />
         </div>
         
         <div class="divider-deco mb-6" aria-hidden="true">
@@ -43,7 +44,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
           <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
         </div>
 
-        <ul class="film-strip timeline" role="list" aria-label="Work experience" data-testid="experience-timeline">
+        <ul class="film-strip timeline" role="list" [attr.aria-label]="copy().experience.timelineAriaLabel" data-testid="experience-timeline">
           @for (exp of profile()?.experience; track exp.id; let i = $index) {
             <li class="timeline-list-item">
               <article 
@@ -51,11 +52,11 @@ const INITIAL_VISIBLE_SKILLS = 5;
                 [id]="'experience-item-' + exp.id"
                 [class.is-highlighted]="isHighlighted(exp.id)"
                 [attr.tabindex]="isHighlighted(exp.id) ? -1 : null"
-                [attr.aria-label]="exp.title + ' at ' + exp.company" 
+                [attr.aria-label]="exp.title + copy().experience.atConnector + exp.company" 
                 data-testid="experience-item">
                 <div class="frame-slate" aria-hidden="true">
-                  <span class="slate-take">TAKE {{ formatFrameNumber(i + 1) }}</span>
-                  <span class="slate-scene">SCENE {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
+                  <span class="slate-take">{{ copy().experience.takeLabel }} {{ formatFrameNumber(i + 1) }}</span>
+                  <span class="slate-scene">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
                 </div>
                 <div class="card-deco frame-card timeline-card">
                   <header class="timeline-header">
@@ -74,7 +75,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
                   @if (getHighlights(exp); as highlights) {
                     @if (highlights.length > 0) {
-                      <ul class="timeline-achievements" role="list" aria-label="Key achievements">
+                      <ul class="timeline-achievements" role="list" [attr.aria-label]="copy().experience.achievementsAriaLabel">
                         @for (achievement of highlights; track achievement) {
                           <li>{{ achievement }}</li>
                         }
@@ -85,7 +86,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                   @if (hasArchitecturalNotes(exp)) {
                     <app-disclosure-panel
                       class="directors-cut-disclosure"
-                      label="Director's Cut · Architectural Notes"
+                      [label]="copy().experience.directorsCutLabel"
                       [toggleId]="'exp-notes-toggle-' + exp.id"
                       [panelId]="'exp-notes-' + exp.id"
                       containerTestId="experience-notes"
@@ -96,13 +97,13 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       <div class="directors-cut-rows">
                         @if (exp.scope) {
                           <p class="directors-cut-row" data-testid="experience-scope">
-                            <span class="directors-cut-label">Scope:</span>
+                            <span class="directors-cut-label">{{ copy().experience.scopeLabel }}</span>
                             <span>{{ exp.scope }}</span>
                           </p>
                         }
                         @if (exp.impact) {
                           <p class="directors-cut-row" data-testid="experience-impact">
-                            <span class="directors-cut-label">Impact:</span>
+                            <span class="directors-cut-label">{{ copy().experience.impactLabel }}</span>
                             <span>{{ exp.impact }}</span>
                           </p>
                         }
@@ -115,7 +116,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       class="timeline-tags"
                       [id]="'exp-skills-' + exp.id"
                       role="list"
-                      aria-label="Technologies used">
+                      [attr.aria-label]="copy().experience.technologiesAriaLabel">
                       @for (skill of getVisibleSkills(exp); track skill) {
                         <li class="tag-deco" [class.is-skill-match]="isMatchingSkill(exp.id, skill)">{{ skill }}</li>
                       }
@@ -128,18 +129,18 @@ const INITIAL_VISIBLE_SKILLS = 5;
                             [attr.aria-controls]="'exp-skills-' + exp.id"
                             [attr.aria-label]="
                               isExpanded(exp.id)
-                                ? 'Show less technologies for ' + exp.title
-                                : 'Show ' +
+                                ? copy().experience.showLessTechAriaPrefix + exp.title
+                                : copy().experience.showMoreTechAriaPrefix +
                                   getHiddenSkillsCount(exp) +
-                                  ' more technologies for ' +
+                                  copy().experience.showMoreTechAriaMiddle +
                                   exp.title
                             "
                             (click)="toggleSkills(exp.id)"
                             data-testid="experience-skills-toggle">
                             {{
                               isExpanded(exp.id)
-                                ? 'SHOW LESS'
-                                : '+' + getHiddenSkillsCount(exp) + ' MORE'
+                                ? copy().experience.showLess
+                                : '+' + getHiddenSkillsCount(exp) + ' ' + copy().experience.moreSuffix
                             }}
                           </button>
                         </li>
@@ -337,6 +338,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
 })
 export class ExperienceComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  readonly copy = inject(LocaleService).copy;
   profile = inject(ProfileService).profile;
 
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());

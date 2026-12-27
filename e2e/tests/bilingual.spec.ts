@@ -1,0 +1,127 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * E2E Test: Bilingual EN/ES Runtime Switching & Dual CV Links
+ */
+test.describe('Bilingual EN/ES Support', () => {
+  test('switches between EN and ES via header toggle, updates html lang, content, Actualidad, and ES CV hrefs, and persists across reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Default English state
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('[data-testid="lang-switch-en"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.locator('[data-testid="lang-switch-es"]')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez.pdf'
+    );
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez.pdf'
+    );
+
+    // Switch to Spanish via click
+    await page.locator('[data-testid="lang-switch-es"]').click();
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('[data-testid="lang-switch-es"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.locator('[data-testid="lang-switch-en"]')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    // Hero and nav copy localized to Spanish
+    await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Descargar CV (ES)');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+    await expect(page.locator('[data-testid="hero-projects-link"]')).toContainText(
+      'Explorar Proyectos'
+    );
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+    await expect(page.locator('#nav-list a[href="#about"]')).toContainText('Sobre mí');
+
+    // Scroll to Experience and verify Spanish heading + Actualidad date range
+    const experienceAnchor = page.locator('#experience');
+    await experienceAnchor.evaluate((el) =>
+      el.scrollIntoView({ behavior: 'instant', block: 'start' })
+    );
+    await expect(page.locator('[data-testid="experience-section"] h2')).toContainText(
+      'Experiencia Profesional'
+    );
+    await expect(page.locator('[data-testid="experience-section"]')).toContainText('Actualidad');
+
+    // Scroll to Contact and verify ES CV download href
+    const contactAnchor = page.locator('#contact');
+    await contactAnchor.evaluate((el) =>
+      el.scrollIntoView({ behavior: 'instant', block: 'start' })
+    );
+    await expect(page.locator('[data-testid="contact-cv-download"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+
+    // Reload and verify Spanish preference persists via localStorage
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+
+    // Keyboard activation back to EN
+    const enBtn = page.locator('[data-testid="lang-switch-en"]');
+    await enBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.film-label')).toHaveText('PRESENTS');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez.pdf'
+    );
+  });
+
+  test('respects ?lang=es query parameter on initial load', async ({ page }) => {
+    await page.goto('/?lang=es');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+  });
+
+  test('switches language from mobile navigation drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    await page.locator('.mobile-menu-toggle').click();
+    const mobileEsBtn = page.locator('[data-testid="drawer-lang-switch-es"]');
+    await expect(mobileEsBtn).toBeVisible();
+    await mobileEsBtn.click();
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
+  });
+});

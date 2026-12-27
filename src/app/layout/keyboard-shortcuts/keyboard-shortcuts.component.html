@@ -5,7 +5,9 @@
   class="keyboard-toggle"
   [class.hidden]="isPanelOpen()"
   (click)="togglePanel()"
-  [attr.aria-label]="isPanelOpen() ? 'Hide keyboard shortcuts' : 'Show keyboard shortcuts'"
+  [attr.aria-label]="
+    isPanelOpen() ? copy().keyboardShortcuts.hideAriaLabel : copy().keyboardShortcuts.showAriaLabel
+  "
   aria-controls="keyboard-panel"
   [attr.aria-expanded]="isPanelOpen()"
 >
@@ -18,9 +20,9 @@
   dialogId="keyboard-panel"
   titleId="keyboard-shortcuts-title"
   titleClass="shortcuts-title"
-  kicker="Projection Controls"
-  title="Keyboard"
-  closeLabel="Close keyboard shortcuts"
+  [kicker]="copy().keyboardShortcuts.kicker"
+  [title]="copy().keyboardShortcuts.title"
+  [closeLabel]="copy().keyboardShortcuts.closeLabel"
   [open]="isPanelOpen"
   [triggerElement]="keyboardToggle"
   (closed)="closePanel()"
@@ -28,10 +30,10 @@
   <div class="shortcuts-preference">
     <div class="shortcuts-preference-copy">
       <span id="single-key-shortcuts-label" class="shortcuts-preference-label">
-        Single-key shortcuts
+        {{ copy().keyboardShortcuts.singleKeyLabel }}
       </span>
       <span id="single-key-shortcuts-desc" class="shortcuts-preference-desc">
-        Enable 1–{{ totalSections() }}, C, T, P, ?
+        {{ copy().keyboardShortcuts.singleKeyDescPrefix }}{{ totalSections() }}, C, T, P, ?
       </span>
     </div>
     <button
@@ -43,21 +45,25 @@
       (click)="toggleSingleKeyShortcuts()"
     >
       <span id="single-key-shortcuts-state" class="shortcuts-switch-state">
-        {{ singleKeyShortcutsEnabled() ? 'ON' : 'OFF' }}
+        {{
+          singleKeyShortcutsEnabled()
+            ? copy().keyboardShortcuts.onLabel
+            : copy().keyboardShortcuts.offLabel
+        }}
       </span>
     </button>
   </div>
 
   <div class="shortcuts-list">
     <div class="shortcut-group">
-      <span class="shortcut-group-title">Navigation</span>
+      <span class="shortcut-group-title">{{ copy().keyboardShortcuts.navigationGroup }}</span>
 
       <div class="shortcut-item">
         <div class="shortcut-keys">
           <kbd>↑</kbd>
           <kbd>↓</kbd>
         </div>
-        <span class="shortcut-desc">Prev / Next reel</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.prevNextReel }}</span>
       </div>
 
       <div
@@ -70,7 +76,7 @@
           <span class="key-separator" aria-hidden="true">–</span>
           <kbd>{{ totalSections() }}</kbd>
         </div>
-        <span class="shortcut-desc">Jump to reel</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.jumpToReel }}</span>
       </div>
 
       <div class="shortcut-item">
@@ -78,26 +84,26 @@
           <kbd>Home</kbd>
           <kbd>End</kbd>
         </div>
-        <span class="shortcut-desc">First / Last reel</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.firstLastReel }}</span>
       </div>
 
       <div class="shortcut-item">
         <div class="shortcut-keys">
           <kbd>Tab</kbd>
         </div>
-        <span class="shortcut-desc">Focus items</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.focusItems }}</span>
       </div>
 
       <div class="shortcut-item">
         <div class="shortcut-keys">
           <kbd>Enter</kbd>
         </div>
-        <span class="shortcut-desc">Activate</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.activate }}</span>
       </div>
     </div>
 
     <div class="shortcut-group">
-      <span class="shortcut-group-title">Projection</span>
+      <span class="shortcut-group-title">{{ copy().keyboardShortcuts.projectionGroup }}</span>
 
       <div
         class="shortcut-item"
@@ -107,7 +113,7 @@
         <div class="shortcut-keys">
           <kbd>C</kbd>
         </div>
-        <span class="shortcut-desc">Cinema mode</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.cinemaMode }}</span>
       </div>
 
       <div
@@ -118,7 +124,7 @@
         <div class="shortcut-keys">
           <kbd>T</kbd>
         </div>
-        <span class="shortcut-desc">Sepia / Noir</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.sepiaNoir }}</span>
       </div>
 
       <div
@@ -129,7 +135,7 @@
         <div class="shortcut-keys">
           <kbd>P</kbd>
         </div>
-        <span class="shortcut-desc">Pause effects</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.pauseEffects }}</span>
       </div>
 
       <div
@@ -140,14 +146,14 @@
         <div class="shortcut-keys">
           <kbd>?</kbd>
         </div>
-        <span class="shortcut-desc">Toggle panel</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.togglePanel }}</span>
       </div>
 
       <div class="shortcut-item">
         <div class="shortcut-keys">
           <kbd>Esc</kbd>
         </div>
-        <span class="shortcut-desc">Close panel</span>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.closePanel }}</span>
       </div>
     </div>
   </div>

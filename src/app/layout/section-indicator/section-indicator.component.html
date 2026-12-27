@@ -3,7 +3,7 @@
   [class.visible]="isVisible()"
   role="status"
   aria-live="polite"
-  aria-label="Current section"
+  [attr.aria-label]="copy().sectionIndicator.ariaLabel"
 >
   <span class="current-section">{{ currentSectionLabel() }}</span>
   <span class="section-count">{{ currentIndex() + 1 }} / {{ totalSections() }}</span>

@@ -136,6 +136,7 @@ jobs:
           path: |
             src/assets/data/profile.synced.json
             public/cv-gaspar-rodriguez.pdf
+            public/cv-gaspar-rodriguez-es.pdf
             public/cv-manifest.json
             public/og-card.png
             public/og-card-manifest.json
@@ -201,6 +202,7 @@ jobs:
         run: |
           cp /tmp/linkedin-sync-outputs/src/assets/data/profile.synced.json src/assets/data/profile.synced.json
           cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez.pdf public/cv-gaspar-rodriguez.pdf
+          cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez-es.pdf public/cv-gaspar-rodriguez-es.pdf
           cp /tmp/linkedin-sync-outputs/public/cv-manifest.json public/cv-manifest.json
           cp /tmp/linkedin-sync-outputs/public/og-card.png public/og-card.png
           cp /tmp/linkedin-sync-outputs/public/og-card-manifest.json public/og-card-manifest.json
@@ -218,6 +220,7 @@ jobs:
           git add \
             src/assets/data/profile.synced.json \
             public/cv-gaspar-rodriguez.pdf \
+            public/cv-gaspar-rodriguez-es.pdf \
             public/cv-manifest.json \
             public/og-card.png \
             public/og-card-manifest.json \

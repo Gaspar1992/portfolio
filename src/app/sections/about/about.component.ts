@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProfileService, type ProfileSkill, SectionHighlightService } from '@core';
+import { LocaleService, ProfileService, type ProfileSkill, SectionHighlightService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
@@ -24,10 +24,10 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         <div class="corner-deco about-shell">
           <div class="card-deco about-card">
           <div class="section-heading-row">
-            <h2 class="text-center" id="about-title">The Artist</h2>
+            <h2 class="text-center" id="about-title">{{ copy().about.title }}</h2>
             <app-section-copy-link
               sectionId="about"
-              sectionLabel="The Artist" />
+              [sectionLabel]="copy().about.title" />
           </div>
 
           <div class="divider-deco mb-4" aria-hidden="true">
@@ -40,7 +40,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
             <div class="about-portrait" data-testid="about-portrait">
               <figure
                 class="film-frame portrait-frame"
-                aria-label="Profile photo"
+                [attr.aria-label]="copy().about.portraitAriaLabel"
               >
                 @if (profile()?.profilePictureUrl) {
                   <picture>
@@ -56,7 +56,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                     />
                     <img
                       [src]="profile()?.profilePictureUrl"
-                      [alt]="'Professional photo of ' + (profile()?.fullName ?? '')"
+                      [alt]="copy().about.photoAltPrefix + (profile()?.fullName ?? '')"
                       class="portrait-image"
                       width="180"
                       height="270"
@@ -70,7 +70,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                   <div
                     class="portrait-placeholder"
                     role="img"
-                    aria-label="Name initials"
+                    [attr.aria-label]="copy().about.initialsAriaLabel"
                     data-testid="about-portrait-placeholder"
                   >
                     <span class="portrait-initials" aria-hidden="true">
@@ -83,7 +83,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 
             <article
               class="about-text"
-              aria-label="Biography"
+              [attr.aria-label]="copy().about.bioAriaLabel"
               data-testid="about-biography"
             >
               @if (firstParagraph(); as firstPara) {
@@ -100,7 +100,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 
               <ul
                 class="about-tags"
-                aria-label="Top skills"
+                [attr.aria-label]="copy().about.topSkillsAriaLabel"
                 data-testid="about-skills"
               >
                 @for (skill of topSkills(); track skill.name) {
@@ -279,6 +279,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 })
 export class AboutComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  readonly copy = inject(LocaleService).copy;
   profile = inject(ProfileService).profile;
 
   readonly firstParagraph = computed(() => {

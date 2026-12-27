@@ -1,0 +1,467 @@
+{
+  "profilePictureUrl": "profile-photo-medium.webp",
+  "headline": "Arquitecto Front End · Angular y Sistemas de IA",
+  "valueProposition": "Diseñando plataformas Angular escalables, monorrepos Nx y flujos de ingeniería asistidos por IA.",
+  "locationDisplay": "Alicante, España · CET · Remoto",
+  "location": {
+    "city": "Alicante",
+    "country": "España",
+    "countryCode": "ES"
+  },
+  "summary": "Arquitecto Front End liderando plataformas Angular escalables, arquitecturas de monorrepo Nx y patrones de diseño limpios desde 2022. Especializado en arquitectura frontend empresarial, mentoría de equipos y flujos de ingeniería asistidos por IA mediante skills personalizadas, servidores MCP y subagentes.",
+  "featuredSkills": [
+    "Architectural Design",
+    "Angular",
+    "TypeScript",
+    "Nx monorepo",
+    "Design Patterns",
+    "AI"
+  ],
+  "contactInfo": {
+    "website": null,
+    "github": "https://github.com/Gaspar1992",
+    "twitter": null
+  },
+  "languages": [
+    {
+      "language": "Español",
+      "proficiency": "Competencia bilingüe o nativa"
+    },
+    {
+      "language": "Catalán",
+      "proficiency": "Competencia básica profesional"
+    },
+    {
+      "language": "Inglés",
+      "proficiency": "Competencia básica profesional"
+    }
+  ],
+  "skills": {
+    "JavaScript": true,
+    "TypeScript": true,
+    "Front-End Development": true,
+    "Angular": true,
+    "Front-end Engineering": true,
+    "HTML": true,
+    "CSS": true,
+    "Git": true,
+    "Angular Material": true,
+    "Node.js": true,
+    "Team Management": true,
+    "Jenkins": true,
+    "PHP": true,
+    "Java": true,
+    "Nx monorepo": true,
+    "Architectural Design": true,
+    "Design Patterns": true,
+    "AI": true,
+    "Esbuild": true,
+    "Web Workers": true,
+    "Formly": true,
+    "PrimeNG": true,
+    "Tailwind CSS": true,
+    "Mentoring": true,
+    "Webpack": true,
+    "Ionic Framework": false,
+    "RxJS": false,
+    "MySQL": false,
+    "jQuery": false,
+    "JavaServer Pages (JSP)": false,
+    "Playwright": false,
+    "Browser APIs": false,
+    "Application Security": false
+  },
+  "experienceEnrichments": [
+    {
+      "match": {
+        "company": "knowmad mood",
+        "startDate": "2022-07-01"
+      },
+      "title": "Arquitecto Front End",
+      "location": "España · Remoto",
+      "employmentType": "Jornada completa",
+      "summary": "Liderando la arquitectura de plataformas empresariales en Angular, gobierno de monorrepos Nx y flujos de ingeniería frontend asistidos por IA en equipos multidisciplinares.",
+      "highlights": [
+        "Diseño de librerías modulares en monorrepos Nx y patrones de diseño de interfaz compartidos para aplicaciones Angular empresariales escalables.",
+        "Estandarización de flujos de ingeniería con IA mediante skills personalizadas, integraciones MCP y protocolos de subagentes orientados a ahorro de contexto."
+      ],
+      "scope": "Plataformas Angular empresariales, monorrepos Nx, sistemas de diseño y mentoría de equipos.",
+      "impact": "Aceleró la consistencia de entregas entre equipos y estableció estándares reutilizables de ingeniería asistida por IA.",
+      "skills": [
+        "Design Patterns",
+        "Front-End Development",
+        "PrimeNG",
+        "HTML",
+        "Git",
+        "Team Management",
+        "Angular",
+        "Jenkins",
+        "Tailwind CSS",
+        "Angular Material",
+        "Webpack",
+        "Mentoring",
+        "Nx monorepo",
+        "Architectural Design",
+        "Formly",
+        "JavaScript",
+        "CSS",
+        "TypeScript",
+        "AI",
+        "Esbuild"
+      ]
+    },
+    {
+      "match": {
+        "company": "Tasafy",
+        "startDate": "2021-11-01"
+      },
+      "title": "Desarrollador de Software Senior",
+      "location": "Alicante, Comunidad Valenciana, España · Híbrido",
+      "employmentType": "Jornada completa",
+      "summary": "Desempeñó el rol de Arquitecto Front End impulsando la arquitectura de aplicaciones web y móviles en un monorrepo Nx unificado y gestión de estado predecible con NgRx.",
+      "highlights": [
+        "Estructuración de un monorrepo Nx para compartir lógica de dominio, componentes de Angular Material y patrones de diseño entre clientes web y móviles.",
+        "Implementación de gestión de estado basada en Redux con NgRx para mantener flujos complejos multivista predecibles y mantenibles."
+      ],
+      "scope": "Arquitectura frontend, entrega multiplataforma web y móvil, organización de workspace Nx y arquitectura de estado NgRx.",
+      "impact": "Mejoró la reutilización de código entre aplicaciones web y móviles y redujo las regresiones de estado entre lanzamientos.",
+      "skills": [
+        "Design Patterns",
+        "Front-End Development",
+        "HTML",
+        "Git",
+        "Angular",
+        "Angular Material",
+        "Architectural Design",
+        "JavaScript",
+        "CSS",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Accenture España",
+        "startDate": "2020-12-01"
+      },
+      "title": "Analista de Arquitectura de Negocio e Integración",
+      "location": "Alicante, Comunidad Valenciana, España · Remoto",
+      "employmentType": "Jornada completa",
+      "summary": "Desarrollo de aplicaciones empresariales en Angular dentro de workspaces monorrepo Nx como parte de iniciativas de arquitectura de negocio e integración a gran escala.",
+      "highlights": [
+        "Construcción de módulos funcionales en Angular 2+ e interfaces reutilizables con Angular Material dentro de monorrepos Nx multiproyecto.",
+        "Colaboración con equipos distribuidos de ingeniería para alinear los módulos frontend con los estándares corporativos de integración."
+      ],
+      "scope": "Aplicaciones empresariales Angular 2+, librerías en monorrepo Nx y entrega remota integrada entre múltiples equipos.",
+      "impact": "Reforzó la modularidad y la fiabilidad de las entregas en bases de código frontend empresariales compartidas.",
+      "skills": [
+        "Front-End Development",
+        "HTML",
+        "Git",
+        "Angular",
+        "Angular Material",
+        "Nx monorepo",
+        "JavaScript",
+        "CSS",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Teralco (CONVOTIS Iberia)",
+        "startDate": "2019-07-01"
+      },
+      "title": "Desarrollador Middle Senior",
+      "location": "Alicante · Presencial",
+      "employmentType": "Jornada completa",
+      "summary": "Ingeniería de aplicaciones web en producción con Angular y aplicaciones móviles híbridas con Ionic y Cordova para proyectos de clientes.",
+      "highlights": [
+        "Desarrollo de aplicaciones web responsivas en Angular 2+ utilizando TypeScript y librerías de componentes Angular Material.",
+        "Entrega de aplicaciones móviles multiplataforma con Ionic Framework y Cordova compartiendo la arquitectura frontend principal."
+      ],
+      "scope": "Aplicaciones web para clientes (Angular 2+) y aplicaciones móviles híbridas (Ionic, Cordova) desde la implementación hasta el despliegue.",
+      "impact": "Habilitó una entrega unificada web y móvil para clientes mientras consolidaba un dominio profundo del ecosistema Angular en producción.",
+      "skills": [
+        "Front-End Development",
+        "HTML",
+        "Git",
+        "Angular",
+        "Ionic Framework",
+        "Angular Material",
+        "JavaScript",
+        "CSS",
+        "TypeScript"
+      ]
+    },
+    {
+      "match": {
+        "company": "Recursos en la Red",
+        "startDate": "2017-08-01"
+      },
+      "title": "Analista - Programador",
+      "location": "Área metropolitana de Murcia · Presencial",
+      "employmentType": "Jornada completa",
+      "summary": "Analista-programador full-stack encargado del mantenimiento y evolución de plataformas web empresariales con PHP, JavaEE y bases de datos relacionales y NoSQL.",
+      "highlights": [
+        "Desarrollo y mantenimiento de soluciones backend y comercio electrónico con Zend PHP, JavaEE/JSP, PrestaShop, MySQL y MongoDB.",
+        "Soporte a entornos de servidor GNU/Linux, flujos con Git, integraciones continuas en Jenkins e interfaces frontend con JavaScript, jQuery y Angular Material."
+      ],
+      "scope": "Mantenimiento web full-stack, plataformas e-commerce, integración de bases de datos y flujos CI/Linux.",
+      "impact": "Consolidó fundamentos sólidos de ingeniería de extremo a extremo en capas de backend, datos y frontend en entornos productivos.",
+      "skills": [
+        "Front-End Development",
+        "Java",
+        "PHP",
+        "HTML",
+        "Git",
+        "JavaServer Pages (JSP)",
+        "Jenkins",
+        "Angular Material",
+        "MySQL",
+        "jQuery",
+        "JavaScript",
+        "CSS"
+      ]
+    },
+    {
+      "match": {
+        "company": "Grupo Enfoca",
+        "startDate": "2016-08-01"
+      },
+      "title": "Desarrollador Web",
+      "location": "Alicante · Presencial",
+      "employmentType": "Prácticas",
+      "summary": "Participación en proyectos web comerciales y de comercio electrónico durante prácticas de ingeniería abarcando frameworks PHP, plataformas CMS y estándares web.",
+      "highlights": [
+        "Implementación de maquetaciones frontend y funcionalidades interactivas con HTML5, CSS3 y JavaScript en sitios web de clientes.",
+        "Apoyo en personalización de backend y CMS con PHP, Symfony, Magento y WordPress bajo control de versiones Git."
+      ],
+      "scope": "Prácticas de desarrollo web en agencia cubriendo maquetación responsiva, bases de PHP/Symfony y plataformas CMS de e-commerce.",
+      "impact": "Sentó hábitos de ingeniería web en producción y bases prácticas que impulsaron su carrera profesional a tiempo completo.",
+      "skills": ["Front-End Development", "Java", "PHP", "HTML", "Git", "JavaScript", "CSS"]
+    }
+  ],
+  "educationEnrichments": [
+    {
+      "match": {
+        "id": "edu-001"
+      },
+      "degree": "Máster Universitario",
+      "fieldOfStudy": "Desarrollo de Aplicaciones y Servicios Web",
+      "activities": "Gestión de Producto (SCRUM, Modelo Lean), SEO y tecnologías WEB"
+    },
+    {
+      "match": {
+        "id": "edu-002"
+      },
+      "degree": "Grado Universitario",
+      "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación"
+    }
+  ],
+  "certificationEnrichments": [
+    {
+      "match": {
+        "name": "Angular Avanzado: Lleva tus bases al siguiente nivel - MEAN"
+      },
+      "name": "Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)",
+      "featured": true,
+      "order": 1
+    },
+    {
+      "match": {
+        "name": "REDUX en Angular con NGRX: Desde las bases hasta la práctica"
+      },
+      "name": "Redux en Angular con NgRx: De las bases a la práctica",
+      "featured": true,
+      "order": 2
+    },
+    {
+      "match": {
+        "name": "Angular: De cero a experto creando aplicaciones (Angular 8+)"
+      },
+      "name": "Angular: De cero a experto creando aplicaciones",
+      "featured": true,
+      "order": 3
+    },
+    {
+      "match": {
+        "name": "SCRUM, LEAN y KANBAN. Metodologías ágiles para la gestión de proyectos de desarrollo e investigación"
+      },
+      "name": "Scrum, Lean y Kanban: Metodologías ágiles de gestión de proyectos",
+      "featured": true,
+      "order": 4
+    },
+    {
+      "match": {
+        "name": "PWA - Aplicaciones Web Progresivas: De cero a experto"
+      },
+      "name": "PWA - Aplicaciones Web Progresivas: De cero a experto",
+      "featured": false,
+      "order": 5
+    },
+    {
+      "match": {
+        "name": "Ionic 5: Crear aplicaciones IOS, Android y PWAs con Angular"
+      },
+      "name": "Ionic 5: Aplicaciones iOS, Android y PWAs con Angular",
+      "featured": false,
+      "order": 6
+    },
+    {
+      "match": {
+        "name": "Desarrollo web con JavaScript, Angular, NodeJS y MongoDB"
+      },
+      "name": "Desarrollo web Full-Stack con JavaScript, Angular, Node.js y MongoDB",
+      "featured": false,
+      "order": 7
+    },
+    {
+      "match": {
+        "name": "Node: De Cero a Experto"
+      },
+      "name": "Node.js: De cero a experto",
+      "featured": false,
+      "order": 8
+    },
+    {
+      "match": {
+        "name": "Spring Framework 5: Creando webapp de cero a experto (2019)"
+      },
+      "name": "Spring Framework 5: Aplicaciones web de cero a experto",
+      "featured": false,
+      "order": 9
+    },
+    {
+      "match": {
+        "name": "Flutter: Tu guía completa de desarrollo para IOS y Android"
+      },
+      "name": "Flutter: Guía completa de desarrollo para iOS y Android",
+      "featured": false,
+      "order": 10
+    },
+    {
+      "match": {
+        "name": "Preliminary English Test"
+      },
+      "featured": false,
+      "order": 11
+    }
+  ],
+  "projectEnrichments": [
+    {
+      "match": {
+        "name": "Tradams - RetroGame"
+      },
+      "featured": false,
+      "category": "YouTube",
+      "ctaLabel": "Ver en YouTube",
+      "description": "Proyecto de videojuego para Amstrad CPC 464 de género Roguelike, Dungeon Crawl y acción-aventura. Desarrollado en lenguaje ensamblador y código máquina con el motor CPCTelera.",
+      "technologies": ["Ensamblador", "Lenguaje máquina", "CPCTelera"],
+      "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
+    },
+    {
+      "match": {
+        "name": "Vesper"
+      },
+      "featured": false,
+      "category": "Archivo Académico",
+      "ctaLabel": "Archivo Académico",
+      "description": "Videojuego en tercera persona donde el protagonista rescata a sus amigos de monstruos. Proyecto universitario de programación de videojuegos desarrollado en C++ y OpenGL.",
+      "technologies": ["C++", "OpenGL"],
+      "associatedWith": "Universitat d'Alacant",
+      "images": []
+    },
+    {
+      "match": {
+        "name": "Dangerous Dave"
+      },
+      "featured": false,
+      "category": "YouTube",
+      "ctaLabel": "Ver en YouTube",
+      "description": "Primer proyecto universitario de videojuegos. Recreación del clásico Dangerous Dave implementando los dos primeros niveles y parte del tercero con C++ y SFML.",
+      "technologies": ["C++", "SFML"],
+      "images": []
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-004",
+      "name": "Angular-helpers",
+      "featured": true,
+      "badge": "Estreno Destacado",
+      "category": "GitHub · Código Abierto",
+      "description": "Monorrepo de librerías auxiliares para Angular centrado en la prevención de vulnerabilidades ReDoS en expresiones regulares y el acceso seguro a Web APIs del navegador con gestión de permisos y control robusto de errores.",
+      "narrative": {
+        "challenge": "Prevenir vulnerabilidades de denegación de servicio por expresiones regulares (ReDoS) y gestionar permisos frágiles de las Web APIs del navegador en aplicaciones Angular empresariales sin bloquear el hilo principal.",
+        "architecture": "Un monorrepo modular de librerías Angular que aísla la ejecución de expresiones regulares dentro de un entorno Web Worker dedicado y encapsula las Web APIs con comprobaciones estrictas de permisos y manejo estructurado de errores.",
+        "impact": "Elimina bloqueos de la interfaz en el hilo principal por backtracking catastrófico y ofrece acceso predecible y tipado a APIs del navegador verificado mediante pruebas E2E automatizadas."
+      },
+      "preview": {
+        "src": "images/projects/angular-helpers-architecture.svg",
+        "srcNoir": "images/projects/angular-helpers-architecture-noir.svg",
+        "alt": "Diagrama de arquitectura y flujo de datos de Angular-helpers mostrando el hilo principal del navegador, el sandbox en Web Worker y la API segura de expresiones regulares y permisos",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Explorar en GitHub",
+      "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
+      "startDate": "2026-03-22",
+      "endDate": null,
+      "url": "https://github.com/Gaspar1992/angular-helpers",
+      "images": []
+    },
+    {
+      "id": "proj-005",
+      "name": "Angular & Nx Platform",
+      "featured": true,
+      "badge": "Arquitectura Empresarial",
+      "category": "Monorrepo Nx · Escala de Plataforma",
+      "description": "Plataforma Angular multiaplicación construida sobre un monorrepo Nx con límites de dominio estrictos, librerías de interfaz compartidas y pipelines CI/CD basados en proyectos afectados.",
+      "narrative": {
+        "challenge": "Escalar múltiples aplicaciones Angular empresariales entre equipos autónomos sin duplicar primitivos de interfaz, filtrar lógica de dominio ni ralentizar los pipelines de CI/CD.",
+        "architecture": "Un monorrepo Nx organizado por fronteras estrictas de dominio, funcionalidad, UI y acceso a datos, combinando arquitectura standalone de Angular, paquetes compartidos de sistema de diseño y pipelines de compilación y pruebas solo para afectados.",
+        "impact": "Establece límites claros de propiedad, acelera la reutilización entre equipos de componentes y estado, y mantiene compilaciones, reglas de lint y restricciones arquitectónicas coherentes."
+      },
+      "preview": {
+        "src": "images/projects/angular-nx-platform-architecture.svg",
+        "srcNoir": "images/projects/angular-nx-platform-architecture-noir.svg",
+        "alt": "Diagrama de arquitectura de Angular y plataforma Nx mostrando aplicaciones host, librerías de dominio y funcionalidad Nx, y sistema de diseño compartido",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Caso de Estudio de Plataforma",
+      "associatedWith": "Plataforma Empresarial Privada",
+      "technologies": ["Angular", "Nx Monorepo", "TypeScript", "Design Patterns"],
+      "startDate": "2025-06-01",
+      "endDate": null,
+      "url": null,
+      "images": []
+    },
+    {
+      "id": "proj-006",
+      "name": "AI Systems & MCPs",
+      "featured": true,
+      "badge": "Ingeniería de IA",
+      "category": "Flujos de IA · Sistemas Agénticos",
+      "description": "Flujos de ingeniería frontend asistidos por IA que combinan skills reutilizables de dominio, servidores de herramientas Model Context Protocol (MCP) y subagentes especializados.",
+      "narrative": {
+        "challenge": "Integrar asistentes de programación con IA en bases de código Angular empresariales complejas sin perder consistencia arquitectónica, seguridad de tipos ni estándares repetibles de revisión.",
+        "architecture": "Una capa estructurada de flujos agénticos que combina skills de ingeniería versionadas, integraciones Model Context Protocol (MCP) para contexto de repositorio y diseño, y subagentes enfocados en planificación, implementación y verificación.",
+        "impact": "Estandariza tareas repetibles de ingeniería —como generación de estructura, auditorías de accesibilidad y refactorizaciones— manteniendo la revisión arquitectónica humana y las pruebas automatizadas bajo control."
+      },
+      "preview": {
+        "src": "images/projects/ai-systems-mcps-architecture.svg",
+        "srcNoir": "images/projects/ai-systems-mcps-architecture-noir.svg",
+        "alt": "Diagrama de arquitectura de Sistemas de IA y MCPs mostrando skills de ingeniería personalizadas, servidores Model Context Protocol y subagentes especializados de verificación",
+        "width": 480,
+        "height": 540
+      },
+      "ctaLabel": "Caso de Estudio de Ingeniería con IA",
+      "associatedWith": "Sistemas de IA Aplicada",
+      "technologies": ["AI Workflows", "MCPs", "Subagents", "Custom Skills"],
+      "startDate": "2025-01-01",
+      "endDate": null,
+      "url": null,
+      "images": []
+    }
+  ]
+}

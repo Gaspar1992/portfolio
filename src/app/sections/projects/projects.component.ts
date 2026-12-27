@@ -13,6 +13,7 @@ import {
   DateRangePipe,
   KeyboardNavigationService,
   type LinkedInProfile,
+  LocaleService,
   normalizeSkillName,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
@@ -47,10 +48,10 @@ type Project = LinkedInProfile['projects'][number];
       data-testid="projects-section">
       <div class="container">
         <div class="section-heading-row">
-          <h2 class="text-center" id="projects-title">Featured Productions</h2>
+          <h2 class="text-center" id="projects-title">{{ copy().projects.title }}</h2>
           <app-section-copy-link
             sectionId="projects"
-            sectionLabel="Featured Productions" />
+            [sectionLabel]="copy().projects.title" />
         </div>
 
         <div class="divider-deco mb-6" aria-hidden="true">
@@ -60,14 +61,14 @@ type Project = LinkedInProfile['projects'][number];
         </div>
 
         @if (sortedProjects().length === 0) {
-          <p class="text-center" role="status" data-testid="projects-empty">No projects available at this time.</p>
+          <p class="text-center" role="status" data-testid="projects-empty">{{ copy().projects.emptyMessage }}</p>
         } @else {
           @if (featuredProjects().length > 0) {
             <div class="projects-marquee" data-testid="projects-grid">
               <div
                 class="reel-tablist"
                 role="tablist"
-                aria-label="Featured productions"
+                [attr.aria-label]="copy().projects.tablistAriaLabel"
                 data-testid="projects-tablist">
                 @for (project of featuredProjects(); track project.id; let i = $index) {
                   <button
@@ -98,7 +99,7 @@ type Project = LinkedInProfile['projects'][number];
                   [attr.aria-labelledby]="'project-tab-' + project.id"
                   data-testid="project-card">
                   <div class="project-playbill" aria-hidden="true">
-                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}PROD. {{ formatProdNumber(activeTabIndex() + 1) }}</span>
+                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}{{ copy().projects.prodPrefix }} {{ formatProdNumber(activeTabIndex() + 1) }}</span>
                     <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
                   </div>
 
@@ -120,7 +121,7 @@ type Project = LinkedInProfile['projects'][number];
                           type="button"
                           class="diagram-trigger"
                           aria-haspopup="dialog"
-                          [attr.aria-label]="'Inspect architecture diagram for ' + project.name"
+                          [attr.aria-label]="copy().projects.inspectDiagramAriaPrefix + project.name"
                           (click)="openLightbox(project, $event.currentTarget)"
                           data-testid="inspect-diagram-btn">
                           <img
@@ -142,7 +143,7 @@ type Project = LinkedInProfile['projects'][number];
                               <circle cx="11" cy="11" r="7" />
                               <path d="M20 20l-3.5-3.5" />
                             </svg>
-                            <span>Inspect Diagram</span>
+                            <span>{{ copy().projects.inspectDiagram }}</span>
                           </span>
                         </button>
                       </div>
@@ -164,9 +165,9 @@ type Project = LinkedInProfile['projects'][number];
 
                       @if (project.narrative) {
                         <div class="project-narrative" data-testid="project-narrative">
-                          <p><strong class="narrative-label">Challenge:</strong> {{ project.narrative.challenge }}</p>
-                          <p><strong class="narrative-label">Architecture:</strong> {{ project.narrative.architecture }}</p>
-                          <p><strong class="narrative-label">Impact:</strong> {{ project.narrative.impact }}</p>
+                          <p><strong class="narrative-label">{{ copy().projects.challengeLabel }}</strong> {{ project.narrative.challenge }}</p>
+                          <p><strong class="narrative-label">{{ copy().projects.architectureLabel }}</strong> {{ project.narrative.architecture }}</p>
+                          <p><strong class="narrative-label">{{ copy().projects.impactLabel }}</strong> {{ project.narrative.impact }}</p>
                         </div>
                       } @else if (project.description) {
                         <p class="project-description" data-testid="project-description">{{ project.description }}</p>
@@ -182,7 +183,7 @@ type Project = LinkedInProfile['projects'][number];
                       }
 
                       @if (project.technologies.length > 0) {
-                        <ul class="project-tags" role="list" aria-label="Project technologies" data-testid="project-tags">
+                        <ul class="project-tags" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
                             <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
                           }
@@ -214,7 +215,7 @@ type Project = LinkedInProfile['projects'][number];
                             class="btn-deco btn-gold"
                             (click)="discussArchitecture(project)"
                             data-testid="project-discuss-btn">
-                            <span>Discuss This Architecture<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                            <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
                           </button>
                         }
 
@@ -252,7 +253,7 @@ type Project = LinkedInProfile['projects'][number];
               toggleTestId="projects-archive-toggle"
               panelTestId="projects-archive-panel"
               [(expanded)]="archiveExpanded">
-              <ul class="archive-grid" role="list" aria-label="Archived university projects">
+              <ul class="archive-grid" role="list" [attr.aria-label]="copy().projects.archiveGridAriaLabel">
                 @for (project of archivedProjects(); track project.id) {
                   <li class="archive-list-item">
                     <article
@@ -279,7 +280,7 @@ type Project = LinkedInProfile['projects'][number];
                         <ul
                           class="archive-tags"
                           role="list"
-                          aria-label="Archived project technologies"
+                          [attr.aria-label]="copy().projects.archivedTechAriaLabel"
                           data-testid="archive-project-tags">
                           @for (tech of project.technologies.slice(0, 3); track tech) {
                             <li class="archive-tag">{{ tech }}</li>
@@ -318,9 +319,9 @@ type Project = LinkedInProfile['projects'][number];
         closeButtonTestId="diagram-lightbox-close"
         titleId="diagram-lightbox-title"
         [describedBy]="lightboxDescribedBy()"
-        kicker="Architecture Blueprint & ADR Inspector"
-        [title]="lightboxProject()?.name ?? 'Project Architecture'"
-        closeLabel="Close diagram lightbox"
+        [kicker]="copy().projects.lightboxKicker"
+        [title]="lightboxProject()?.name ?? copy().projects.lightboxFallbackTitle"
+        [closeLabel]="copy().projects.lightboxCloseLabel"
         [open]="isLightboxOpen"
         [triggerElement]="lightboxTrigger()"
         (closed)="closeLightbox()">
@@ -677,6 +678,7 @@ export class ProjectsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly contactContextService = inject(ContactContextService);
+  readonly copy = inject(LocaleService).copy;
   profile = inject(ProfileService).profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
@@ -792,8 +794,9 @@ export class ProjectsComponent {
   readonly archiveToggleLabel = computed<string>(() => {
     const count = this.archivedProjects().length;
     const range = this.archiveYearRange();
-    const unit = count === 1 ? 'Production' : 'Productions';
-    return `Early Works & University Archive${range ? ` (${range})` : ''} · ${count} ${unit}`;
+    const t = this.copy().projects;
+    const unit = count === 1 ? t.productionSingular : t.productionPlural;
+    return `${t.archiveTitle}${range ? ` (${range})` : ''} · ${count} ${unit}`;
   });
 
   selectTab(index: number, focusTab = false): void {
@@ -1040,15 +1043,16 @@ export class ProjectsComponent {
     const host = this.getPlatformHost(project.url);
     if (host === 'github') return 'GITHUB';
     if (host === 'youtube') return 'YOUTUBE';
-    return 'ARCHIVE';
+    return this.copy().projects.archivePlatform;
   }
 
   getProjectCtaLabel(project: Project): string {
     if (project.ctaLabel) return project.ctaLabel;
     const host = this.getPlatformHost(project.url);
-    if (host === 'github') return 'Explore on GitHub';
-    if (host === 'youtube') return 'Watch on YouTube';
-    return 'View Project';
+    const t = this.copy().projects;
+    if (host === 'github') return t.exploreGithub;
+    if (host === 'youtube') return t.watchYoutube;
+    return t.viewProject;
   }
 
   getProjectSrContext(project: Project): string {
@@ -1056,7 +1060,7 @@ export class ProjectsComponent {
   }
 
   getProjectArchiveLabel(project: Project): string {
-    const base = project.ctaLabel || 'Academic Archive';
+    const base = project.ctaLabel || this.copy().projects.academicArchive;
     return project.associatedWith ? `${base} · ${project.associatedWith}` : base;
   }
 }

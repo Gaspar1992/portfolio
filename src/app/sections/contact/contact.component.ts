@@ -2,6 +2,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import {
   ContactContextService,
   formatLocationDisplay,
+  LocaleService,
   ProfileService,
   RecruiterBriefService,
 } from '@core';
@@ -22,10 +23,10 @@ import { SectionCopyLinkComponent } from '@layout';
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title">Get In Touch</h2>
+              <h2 class="text-center" id="contact-title">{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
-                sectionLabel="Get In Touch" />
+                [sectionLabel]="copy().contact.title" />
             </div>
 
             <div class="divider-deco mb-4" aria-hidden="true">
@@ -77,25 +78,23 @@ import { SectionCopyLinkComponent } from '@layout';
             }
 
             <p class="text-center contact-text">
-              Open to collaborations on challenging projects. Currently
-              accepting new opportunities in architecture and frontend
-              engineering.
+              {{ copy().contact.introText }}
             </p>
 
             <div class="contact-meta-strip" data-testid="contact-meta-strip">
               <p class="contact-availability" data-testid="contact-availability">
-                {{ locationDisplay() || 'Alicante, Spain · CET · Remote / Hybrid' }}
+                {{ locationDisplay() || copy().contact.fallbackAvailability }}
               </p>
               @if (formattedLanguages()) {
                 <p class="contact-languages" data-testid="contact-languages">
-                  Languages: {{ formattedLanguages() }}
+                  {{ copy().contact.languagesLabel }} {{ formattedLanguages() }}
                 </p>
               }
             </div>
 
             <div class="contact-cv-wrapper">
               <a
-                href="cv-gaspar-rodriguez.pdf"
+                [href]="cvPath()"
                 download
                 class="btn-deco btn-gold contact-cv-btn"
                 data-testid="contact-cv-download"
@@ -115,15 +114,14 @@ import { SectionCopyLinkComponent } from '@layout';
                   <line x1="12" x2="12" y1="18" y2="12"></line>
                   <polyline points="9 15 12 18 15 15"></polyline>
                 </svg>
-                <span>Download CV<span class="sr-only"> (PDF)</span></span>
+                <span>{{ copy().contact.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
               </a>
             </div>
 
             @if (!profile()?.contactInfo?.email) {
               <div class="contact-email-fallback-box">
                 <p class="contact-email-fallback" data-testid="contact-email-fallback">
-                  Direct email is shared upon request. Send a direct message on LinkedIn or explore
-                  open-source code on GitHub below.
+                  {{ copy().contact.emailFallback }}
                 </p>
                 <button
                   type="button"
@@ -145,7 +143,7 @@ import { SectionCopyLinkComponent } from '@layout';
 
             <ul
               class="contact-methods"
-              aria-label="Contact methods"
+              [attr.aria-label]="copy().contact.methodsAriaLabel"
               data-testid="contact-methods"
             >
               @if (profile()?.contactInfo?.email) {
@@ -154,19 +152,19 @@ import { SectionCopyLinkComponent } from '@layout';
                     [href]="'mailto:' + profile()?.contactInfo?.email"
                     class="contact-link"
                     [attr.aria-label]="
-                      'Send email to ' + profile()?.contactInfo?.email
+                      copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
                     "
                     data-testid="contact-email"
                   >
                     <span class="contact-icon" aria-hidden="true">@</span>
-                    <span>Email</span>
+                    <span>{{ copy().contact.emailLabel }}</span>
                   </a>
                   <button
                     type="button"
                     class="contact-copy-btn"
                     (click)="copyEmail(profile()?.contactInfo?.email ?? '')"
-                    aria-label="Copy email address"
-                    [attr.title]="copied() ? 'Copied!' : 'Copy email to clipboard'"
+                    [attr.aria-label]="copy().contact.copyEmailAria"
+                    [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
                     data-testid="contact-copy-email"
                   >
                     <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '⎘' }}</span>
@@ -204,7 +202,7 @@ import { SectionCopyLinkComponent } from '@layout';
                         />
                       </svg>
                     </span>
-                    <span>LinkedIn<span class="sr-only"> profile</span></span>
+                    <span>LinkedIn<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
                   </a>
                 </li>
               }
@@ -232,7 +230,7 @@ import { SectionCopyLinkComponent } from '@layout';
                         />
                       </svg>
                     </span>
-                    <span>GitHub<span class="sr-only"> profile</span></span>
+                    <span>GitHub<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
                   </a>
                 </li>
               }
@@ -507,6 +505,7 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly localeService = inject(LocaleService);
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -518,6 +517,8 @@ export class ContactComponent {
   profile = inject(ProfileService).profile;
   readonly inquiryContext = this.contactContextService.context;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
+  readonly copy = this.localeService.copy;
+  readonly cvPath = this.localeService.cvPath;
   readonly copied = signal(false);
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
@@ -619,18 +620,18 @@ export class ContactComponent {
         await navigator.clipboard.writeText(email);
         if (this.isDestroyed) return;
         this.copied.set(true);
-        this.announceCopyStatus('Email address copied to clipboard');
+        this.announceCopyStatus(this.copy().contact.emailCopiedStatus);
       } catch {
         // Clipboard access may be denied in non-secure or restricted contexts
         if (this.isDestroyed) return;
         this.copied.set(false);
-        this.announceCopyStatus('Unable to copy email address');
+        this.announceCopyStatus(this.copy().contact.emailCopyErrorStatus);
       }
       return;
     }
 
     this.copied.set(false);
-    this.announceCopyStatus('Unable to copy email address');
+    this.announceCopyStatus(this.copy().contact.emailCopyErrorStatus);
   }
 
   private announceCopyStatus(message: string): void {

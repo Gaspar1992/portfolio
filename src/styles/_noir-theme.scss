@@ -45,6 +45,26 @@
       }
     }
 
+    .lang-switcher {
+      background: rgba(24, 24, 31, 0.85);
+      border-color: rgba(201, 169, 98, 0.55);
+
+      .lang-btn {
+        color: var(--ink-muted);
+
+        &:hover,
+        &:focus-visible {
+          color: var(--ink-primary);
+          background: rgba(201, 169, 98, 0.16);
+        }
+
+        &.is-active {
+          background: rgba(201, 169, 98, 0.3);
+          color: var(--ink-primary);
+        }
+      }
+    }
+
     .noir-toggle:hover,
     .noir-toggle:focus-visible,
     .view-mode-toggle:hover,
