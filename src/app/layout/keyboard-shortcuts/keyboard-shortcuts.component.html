@@ -20,11 +20,14 @@
   dialogId="keyboard-panel"
   titleId="keyboard-shortcuts-title"
   titleClass="shortcuts-title"
-  [kicker]="copy().keyboardShortcuts.kicker"
+  [kicker]="
+    isDesktopCinema() ? copy().keyboardShortcuts.kicker : copy().keyboardShortcuts.standardKicker
+  "
   [title]="copy().keyboardShortcuts.title"
   [closeLabel]="copy().keyboardShortcuts.closeLabel"
   [open]="isPanelOpen"
   [triggerElement]="keyboardToggle"
+  [passthroughKeys]="['?']"
   (closed)="closePanel()"
 >
   <div class="shortcuts-preference">
@@ -33,7 +36,7 @@
         {{ copy().keyboardShortcuts.singleKeyLabel }}
       </span>
       <span id="single-key-shortcuts-desc" class="shortcuts-preference-desc">
-        {{ copy().keyboardShortcuts.singleKeyDescPrefix }}{{ totalSections() }}, C, T, P, ?
+        {{ singleKeyShortcutsDesc() }}
       </span>
     </div>
     <button
@@ -63,7 +66,13 @@
           <kbd>↑</kbd>
           <kbd>↓</kbd>
         </div>
-        <span class="shortcut-desc">{{ copy().keyboardShortcuts.prevNextReel }}</span>
+        <span class="shortcut-desc">
+          {{
+            isDesktopCinema()
+              ? copy().keyboardShortcuts.prevNextReel
+              : copy().keyboardShortcuts.prevNextSection
+          }}
+        </span>
       </div>
 
       <div
@@ -76,7 +85,13 @@
           <span class="key-separator" aria-hidden="true">–</span>
           <kbd>{{ totalSections() }}</kbd>
         </div>
-        <span class="shortcut-desc">{{ copy().keyboardShortcuts.jumpToReel }}</span>
+        <span class="shortcut-desc">
+          {{
+            isDesktopCinema()
+              ? copy().keyboardShortcuts.jumpToReel
+              : copy().keyboardShortcuts.jumpToSection
+          }}
+        </span>
       </div>
 
       <div class="shortcut-item">
@@ -84,7 +99,13 @@
           <kbd>Home</kbd>
           <kbd>End</kbd>
         </div>
-        <span class="shortcut-desc">{{ copy().keyboardShortcuts.firstLastReel }}</span>
+        <span class="shortcut-desc">
+          {{
+            isDesktopCinema()
+              ? copy().keyboardShortcuts.firstLastReel
+              : copy().keyboardShortcuts.firstLastSection
+          }}
+        </span>
       </div>
 
       <div class="shortcut-item">
@@ -103,8 +124,15 @@
     </div>
 
     <div class="shortcut-group">
-      <span class="shortcut-group-title">{{ copy().keyboardShortcuts.projectionGroup }}</span>
+      <span class="shortcut-group-title">
+        {{
+          isDesktopCinema()
+            ? copy().keyboardShortcuts.projectionGroup
+            : copy().keyboardShortcuts.controlsGroup
+        }}
+      </span>
 
+      @if (isDesktop()) {
       <div
         class="shortcut-item"
         [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
@@ -115,6 +143,7 @@
         </div>
         <span class="shortcut-desc">{{ copy().keyboardShortcuts.cinemaMode }}</span>
       </div>
+      }
 
       <div
         class="shortcut-item"
@@ -127,6 +156,7 @@
         <span class="shortcut-desc">{{ copy().keyboardShortcuts.sepiaNoir }}</span>
       </div>
 
+      @if (isDesktopCinema()) {
       <div
         class="shortcut-item"
         [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
@@ -137,6 +167,7 @@
         </div>
         <span class="shortcut-desc">{{ copy().keyboardShortcuts.pauseEffects }}</span>
       </div>
+      }
 
       <div
         class="shortcut-item"

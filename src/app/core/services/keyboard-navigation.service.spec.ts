@@ -1503,4 +1503,44 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeHashSubPath()).toBeNull();
     expect(mockLocation.hash).toBe('#contact');
   });
+
+  it('should toggle view mode on c key only on desktop viewports (>= 1024px)', () => {
+    const toggleModeSpy = vi.spyOn(viewModeService, 'toggleMode');
+
+    // Desktop viewport (>= 1024px)
+    const desktopPrevent = vi.fn();
+    triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: desktopPrevent });
+    expect(desktopPrevent).toHaveBeenCalledTimes(1);
+    expect(toggleModeSpy).toHaveBeenCalledTimes(1);
+
+    // Narrow / mobile viewport (< 1024px)
+    toggleModeSpy.mockClear();
+    triggerMediaQueryChange(false);
+
+    const mobilePrevent = vi.fn();
+    triggerEvent('keydown', { key: 'c', target: document.body, preventDefault: mobilePrevent });
+    expect(mobilePrevent).not.toHaveBeenCalled();
+    expect(toggleModeSpy).not.toHaveBeenCalled();
+  });
+
+  it('should toggle keyboard shortcuts panel open and closed on ? when single-key shortcuts are enabled', () => {
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    const openPrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: openPrevent });
+    expect(openPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(true);
+
+    const closePrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: closePrevent });
+    expect(closePrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    // Respects editable targets
+    const input = document.createElement('input');
+    const editablePrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: input, preventDefault: editablePrevent });
+    expect(editablePrevent).not.toHaveBeenCalled();
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+  });
 });

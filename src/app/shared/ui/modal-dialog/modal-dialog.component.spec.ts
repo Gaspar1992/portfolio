@@ -18,6 +18,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
       title="Test Modal"
       closeLabel="Close test modal"
       [triggerElement]="trigger"
+      [passthroughKeys]="passthroughKeys()"
       (closed)="onClosed()"
     >
       <p>Modal content</p>
@@ -28,6 +29,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
 class TestHostComponent {
   readonly isOpen = signal(false);
   readonly variant = signal<ModalDialogVariant>('centered');
+  readonly passthroughKeys = signal<readonly string[]>([]);
   readonly closeCount = signal(0);
 
   onClosed(): void {
@@ -159,6 +161,31 @@ describe('ModalDialogComponent', () => {
 
       innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(windowListener).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('keydown', windowListener);
+    }
+  });
+
+  it('should allow opted-in passthroughKeys to propagate while keeping other keys isolated', () => {
+    host.passthroughKeys.set(['?']);
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    const windowListener = vi.fn();
+    window.addEventListener('keydown', windowListener);
+
+    try {
+      const innerBtn = fixture.nativeElement.querySelector(
+        '[data-testid="inner-action"]'
+      ) as HTMLButtonElement;
+
+      for (const key of ['1', '9', 'c', 't', 'p']) {
+        innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      expect(windowListener).not.toHaveBeenCalled();
+
+      innerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+      expect(windowListener).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener('keydown', windowListener);
     }

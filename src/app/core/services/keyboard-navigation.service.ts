@@ -404,6 +404,9 @@ export class KeyboardNavigationService {
       // Handle global projection controls
       const lowerKey = event.key.toLowerCase();
       if (lowerKey === 'c') {
+        if (!this.isDesktopViewport()) {
+          return;
+        }
         event.preventDefault();
         this.viewModeService.toggleMode();
         return;

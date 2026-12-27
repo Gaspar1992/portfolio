@@ -1,6 +1,6 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService } from '@core';
+import { KeyboardNavigationService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyboardShortcutsComponent } from './keyboard-shortcuts.component';
 
@@ -11,6 +11,14 @@ describe('KeyboardShortcutsComponent', () => {
   let showModalSpy: ReturnType<typeof vi.fn>;
   let closeSpy: ReturnType<typeof vi.fn>;
 
+  const mockMode = signal<'cinema' | 'standard'>('cinema');
+  const mockIsDesktop = signal(true);
+  const mockViewMode = {
+    mode: mockMode,
+    isDesktop: mockIsDesktop,
+    isDesktopCinema: computed(() => mockMode() === 'cinema' && mockIsDesktop()),
+  };
+
   const mockKeyboardNav = {
     isKeyboardPanelOpen: signal(false),
     currentSectionIndex: signal(0),
@@ -19,7 +27,7 @@ describe('KeyboardShortcutsComponent', () => {
     toggleSingleKeyShortcuts: vi.fn(() => {
       mockKeyboardNav.singleKeyShortcutsEnabled.update((enabled) => !enabled);
     }),
-    getTotalSections: vi.fn().mockReturnValue(8),
+    getTotalSections: vi.fn(() => (mockViewMode.isDesktopCinema() ? 9 : 8)),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
       { id: 'about', label: 'About' },
@@ -33,6 +41,8 @@ describe('KeyboardShortcutsComponent', () => {
   };
 
   beforeEach(async () => {
+    mockViewMode.mode.set('cinema');
+    mockViewMode.isDesktop.set(true);
     mockKeyboardNav.isKeyboardPanelOpen.set(false);
     mockKeyboardNav.currentSectionIndex.set(0);
     mockKeyboardNav.isNavigatingWithKeyboard.set(false);
@@ -41,7 +51,10 @@ describe('KeyboardShortcutsComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [KeyboardShortcutsComponent],
-      providers: [{ provide: KeyboardNavigationService, useValue: mockKeyboardNav }],
+      providers: [
+        { provide: KeyboardNavigationService, useValue: mockKeyboardNav },
+        { provide: ViewModeService, useValue: mockViewMode },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(KeyboardShortcutsComponent);
@@ -285,5 +298,153 @@ describe('KeyboardShortcutsComponent', () => {
     expect(component.isPanelOpen()).toBe(false);
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
     expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should allow ? keydown inside #keyboard-panel to bubble to window while blocking other shortcuts', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+    const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
+
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(closeBtn);
+
+    const windowListener = vi.fn((event: KeyboardEvent) => {
+      if (event.key === '?' && mockKeyboardNav.singleKeyShortcutsEnabled()) {
+        mockKeyboardNav.isKeyboardPanelOpen.update((open) => !open);
+      }
+    });
+    window.addEventListener('keydown', windowListener);
+
+    try {
+      closeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(windowListener).toHaveBeenCalledTimes(1);
+      expect(component.isPanelOpen()).toBe(false);
+      expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
+      expect(document.activeElement).toBe(toggleBtn);
+
+      // Reopen with single-key shortcuts disabled: ? propagates but leaves panel open, Escape closes it
+      mockKeyboardNav.singleKeyShortcutsEnabled.set(false);
+      toggleBtn.click();
+      fixture.detectChanges();
+      expect(component.isPanelOpen()).toBe(true);
+
+      closeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.isPanelOpen()).toBe(true);
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fixture.detectChanges();
+      expect(component.isPanelOpen()).toBe(false);
+      expect(document.activeElement).toBe(toggleBtn);
+    } finally {
+      window.removeEventListener('keydown', windowListener);
+    }
+  });
+
+  it('should show Projection Controls, reel labels, 1–9, C, T, P, and ? in Desktop Cinema mode', () => {
+    mockViewMode.isDesktop.set(true);
+    mockViewMode.mode.set('cinema');
+    fixture.detectChanges();
+
+    const kicker = fixture.nativeElement.querySelector('.modal-kicker')?.textContent?.trim();
+    const groupTitles = Array.from(
+      fixture.nativeElement.querySelectorAll('.shortcut-group-title')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    const descriptions = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-desc')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const kbdTexts = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-keys kbd')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const prefDesc = fixture.nativeElement
+      .querySelector('#single-key-shortcuts-desc')
+      ?.textContent?.trim();
+
+    expect(kicker).toBe('Projection Controls');
+    expect(groupTitles).toEqual(['Navigation', 'Projection']);
+    expect(descriptions).toContain('Prev / Next reel');
+    expect(descriptions).toContain('Jump to reel');
+    expect(descriptions).toContain('First / Last reel');
+    expect(descriptions).toContain('Cinema mode');
+    expect(descriptions).toContain('Pause effects');
+    expect(kbdTexts).toContain('9');
+    expect(kbdTexts).toContain('C');
+    expect(kbdTexts).toContain('T');
+    expect(kbdTexts).toContain('P');
+    expect(kbdTexts).toContain('?');
+    expect(prefDesc).toBe('Enable 1–9, C, T, P, ?');
+  });
+
+  it('should show section labels, 1–8, C, T, and ? and hide P in Desktop Classic mode', () => {
+    mockViewMode.isDesktop.set(true);
+    mockViewMode.mode.set('standard');
+    fixture.detectChanges();
+
+    const kicker = fixture.nativeElement.querySelector('.modal-kicker')?.textContent?.trim();
+    const groupTitles = Array.from(
+      fixture.nativeElement.querySelectorAll('.shortcut-group-title')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    const descriptions = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-desc')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const kbdTexts = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-keys kbd')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const prefDesc = fixture.nativeElement
+      .querySelector('#single-key-shortcuts-desc')
+      ?.textContent?.trim();
+
+    expect(kicker).toBe('Keyboard Controls');
+    expect(groupTitles).toEqual(['Navigation', 'Controls']);
+    expect(descriptions).toContain('Prev / Next section');
+    expect(descriptions).toContain('Jump to section');
+    expect(descriptions).toContain('First / Last section');
+    expect(descriptions).not.toContain('Prev / Next reel');
+    expect(descriptions).toContain('Cinema mode');
+    expect(descriptions).not.toContain('Pause effects');
+    expect(kbdTexts).toContain('8');
+    expect(kbdTexts).not.toContain('9');
+    expect(kbdTexts).toContain('C');
+    expect(kbdTexts).toContain('T');
+    expect(kbdTexts).not.toContain('P');
+    expect(kbdTexts).toContain('?');
+    expect(prefDesc).toBe('Enable 1–8, C, T, ?');
+  });
+
+  it('should show section labels, 1–8, T, and ? and hide C and P on mobile viewports', () => {
+    mockViewMode.isDesktop.set(false);
+    mockViewMode.mode.set('cinema');
+    fixture.detectChanges();
+
+    const kicker = fixture.nativeElement.querySelector('.modal-kicker')?.textContent?.trim();
+    const groupTitles = Array.from(
+      fixture.nativeElement.querySelectorAll('.shortcut-group-title')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    const descriptions = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-desc')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const kbdTexts = Array.from(fixture.nativeElement.querySelectorAll('.shortcut-keys kbd')).map(
+      (el) => (el as HTMLElement).textContent?.trim()
+    );
+    const prefDesc = fixture.nativeElement
+      .querySelector('#single-key-shortcuts-desc')
+      ?.textContent?.trim();
+
+    expect(kicker).toBe('Keyboard Controls');
+    expect(groupTitles).toEqual(['Navigation', 'Controls']);
+    expect(descriptions).toContain('Prev / Next section');
+    expect(descriptions).toContain('Jump to section');
+    expect(descriptions).toContain('First / Last section');
+    expect(descriptions).not.toContain('Cinema mode');
+    expect(descriptions).not.toContain('Pause effects');
+    expect(kbdTexts).toContain('8');
+    expect(kbdTexts).not.toContain('9');
+    expect(kbdTexts).not.toContain('C');
+    expect(kbdTexts).toContain('T');
+    expect(kbdTexts).not.toContain('P');
+    expect(kbdTexts).toContain('?');
+    expect(prefDesc).toBe('Enable 1–8, T, ?');
   });
 });
