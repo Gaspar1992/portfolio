@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import {
   computeHeroProofMetrics,
+  formatLocationDisplay,
   KeyboardNavigationService,
   ProfileService,
   UpperCasePipe,
@@ -415,15 +416,7 @@ import {
 })
 export class HeroComponent implements AfterViewInit {
   profile = inject(ProfileService).profile;
-  readonly locationDisplay = computed(() => {
-    const p = this.profile();
-    if (!p) return '';
-    if (p.locationDisplay?.trim()) return p.locationDisplay.trim();
-    const parts = [p.location?.city, p.location?.country].filter((part): part is string =>
-      Boolean(part?.trim())
-    );
-    return parts.join(', ');
-  });
+  readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly proofMetrics = computed(() => computeHeroProofMetrics(this.profile()));
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');

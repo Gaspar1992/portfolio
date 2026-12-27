@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import editorialProfileData from '../../../assets/data/profile.editorial.json';
 import rawProfileData from '../../../assets/data/profile.synced.json';
 import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
+import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 import { type LinkedInProfile, ProfileService } from './profile.service';
 
 describe('ProfileService', () => {
@@ -132,13 +134,23 @@ describe('ProfileService', () => {
     expect(data?.projects.some((p) => p.id === 'proj-004')).toBe(true);
   });
 
+  it('should expose pre-merged profile identical to parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {
+    const expected = parseLinkedInProfile(
+      mergeProfileData(
+        rawProfileData as unknown as LinkedInProfile,
+        editorialProfileData as ProfileEditorialOverrides
+      )
+    );
+    expect(service.profile()).toEqual(expected);
+  });
+
   it('should validate the real src/assets/data/profile.synced.json against the shared Zod schema', () => {
     const result = linkedInProfileSchema.safeParse(rawProfileData);
     expect(result.success).toBe(true);
 
     const loaded = service.profile();
     expect(loaded).not.toBeNull();
-    expect(loaded?._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(loaded?._meta.profileId).toBe('grodriguez1992');
     expect(loaded?.skills.length).toBeGreaterThan(0);
     expect(loaded?.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
     expect(loaded?.projects.some((proj) => Array.isArray(proj.images))).toBe(true);

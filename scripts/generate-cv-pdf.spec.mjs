@@ -202,6 +202,94 @@ describe('generate-cv-pdf', () => {
     expect(html).not.toContain('<h2>Languages</h2>');
     expect(html).not.toContain('<h2>Selected Productions</h2>');
     expect(html).not.toContain('github.com/');
+    expect(html).toContain('Career start: 2017');
+    expect(html).toContain('<span>Madrid, Spain</span>');
+  });
+
+  it('formats UTC dates deterministically and renders locationDisplay and full education fields', () => {
+    const merged = mergeProfileData(syncedProfile, editorialProfile);
+    const html = buildCvHtml(merged);
+
+    expect(html).toContain('<time>Jul 2022 — Present</time>');
+    expect(html).toContain('Career start: 2016');
+    expect(html).toContain(`<span>${editorialProfile.locationDisplay}</span>`);
+
+    expect(html).toContain('<h3>Master&#39;s degree</h3>');
+    expect(html).toContain('<p class="edu-field">Application Development and Web Services</p>');
+    expect(html).toContain(
+      '<strong>Coursework &amp; Activities:</strong> Product Management (SCRUM, Lean Model), SEO and WEB technologies'
+    );
+    expect(html).toContain('<h3>Degree</h3>');
+    expect(html).toContain(
+      '<p class="edu-field">Multimedia Engineering, Graphic Design and Programming</p>'
+    );
+    expect(html).toContain('<time>Sep 2018 — Sep 2020</time>');
+    expect(html).toContain('<time>Sep 2012 — Jun 2018</time>');
+  });
+
+  it('computes earliest Career start year regardless of experience order and falls back to 2017', () => {
+    const outOfOrderProfile = {
+      ...baseProfile,
+      experience: [
+        { ...baseProfile.experience[0], startDate: '2022-07-01' },
+        { ...baseProfile.experience[1], startDate: '2016-01-01' },
+        { ...baseProfile.experience[1], id: 'exp-3', startDate: '2019-05-01' },
+      ],
+    };
+
+    const outOfOrderHtml = buildCvHtml(outOfOrderProfile);
+    expect(outOfOrderHtml).toContain('Career start: 2016');
+
+    const invalidDatesProfile = {
+      ...baseProfile,
+      experience: [
+        { ...baseProfile.experience[0], startDate: null },
+        { ...baseProfile.experience[1], startDate: 'not-a-date' },
+      ],
+    };
+
+    const fallbackHtml = buildCvHtml(invalidDatesProfile);
+    expect(fallbackHtml).toContain('Career start: 2017');
+  });
+
+  it('renders optional education grade and activities when present and avoids duplicating fieldOfStudy when degree is absent', () => {
+    const html = buildCvHtml({
+      ...baseProfile,
+      locationDisplay: 'Alicante, Spain · Remote',
+      education: [
+        {
+          id: 'edu-a',
+          school: 'Test University',
+          degree: 'BSc',
+          fieldOfStudy: 'Computer Science',
+          startDate: '2014-01-01',
+          endDate: '2018-06-01',
+          grade: '9.4 / 10',
+          activities: 'ACM ICPC Team',
+        },
+        {
+          id: 'edu-b',
+          school: 'Open Institute',
+          degree: '',
+          fieldOfStudy: 'Distributed Systems',
+          startDate: '2019-01-01',
+          endDate: '2020-01-01',
+          grade: null,
+          activities: null,
+        },
+      ],
+    });
+
+    expect(html).toContain('<span>Alicante, Spain · Remote</span>');
+    expect(html).toContain('<h3>BSc</h3>');
+    expect(html).toContain('<p class="edu-field">Computer Science</p>');
+    expect(html).toContain('<p class="edu-note"><strong>Grade:</strong> 9.4 / 10</p>');
+    expect(html).toContain(
+      '<p class="edu-note"><strong>Coursework &amp; Activities:</strong> ACM ICPC Team</p>'
+    );
+    expect(html).toContain('<time>Jan 2014 — Jun 2018</time>');
+    expect(html).toContain('<h3>Distributed Systems</h3>');
+    expect(html).not.toContain('<p class="edu-field">Distributed Systems</p>');
   });
 
   it('verifies CV freshness against committed PDF and manifest and detects drift', () => {

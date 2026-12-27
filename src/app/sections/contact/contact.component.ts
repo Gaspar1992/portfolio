@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { ProfileService, RecruiterBriefService } from '@core';
+import { formatLocationDisplay, ProfileService, RecruiterBriefService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
 @Component({
@@ -37,7 +37,7 @@ import { SectionCopyLinkComponent } from '@layout';
 
             <div class="contact-meta-strip" data-testid="contact-meta-strip">
               <p class="contact-availability" data-testid="contact-availability">
-                {{ profile()?.locationDisplay || 'Alicante, Spain · CET · Remote / Hybrid' }}
+                {{ locationDisplay() || 'Alicante, Spain · CET · Remote / Hybrid' }}
               </p>
               @if (formattedLanguages()) {
                 <p class="contact-languages" data-testid="contact-languages">
@@ -383,6 +383,7 @@ export class ContactComponent {
   private isDestroyed = false;
 
   profile = inject(ProfileService).profile;
+  readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly copied = signal(false);
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');

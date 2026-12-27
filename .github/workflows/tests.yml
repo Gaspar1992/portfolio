@@ -37,6 +37,9 @@ jobs:
       - name: Validate profile schema
         run: pnpm run validate:profile
 
+      - name: Build generated profile
+        run: pnpm run build:profile
+
       - name: Run unit tests
         run: pnpm test
 
@@ -93,6 +96,9 @@ jobs:
 
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
+
+      - name: Build generated profile
+        run: pnpm run build:profile
 
       - name: Run E2E tests
         run: pnpm run test:e2e:ci

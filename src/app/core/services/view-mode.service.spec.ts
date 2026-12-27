@@ -379,4 +379,148 @@ describe('ViewModeService', () => {
     service.setMode('cinema');
     expect(afterRenderSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should resolve immediately without duplicating when pre-existing link[data-cinema-stage] already has a loaded sheet', async () => {
+    const preExisting = document.createElement('link');
+    preExisting.rel = 'stylesheet';
+    preExisting.setAttribute('href', 'cinema-stage-a1b2c3d4.css');
+    preExisting.media = '(min-width: 1024px)';
+    preExisting.setAttribute('data-cinema-stage', '');
+    Object.defineProperty(preExisting, 'sheet', {
+      value: {} as CSSStyleSheet,
+      configurable: true,
+    });
+    document.head.appendChild(preExisting);
+
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    const loaded = await desktopService.ensureCinemaStylesLoaded();
+
+    expect(loaded).toBe(true);
+    expect(desktopService.cinemaStylesLoaded()).toBe(true);
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+  });
+
+  it('should reuse pre-existing in-flight link[data-cinema-stage] and preserve its hashed href on retry after error', async () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.com/portfolio/';
+    document.head.appendChild(base);
+
+    const preExisting = document.createElement('link');
+    preExisting.rel = 'stylesheet';
+    preExisting.setAttribute('href', 'cinema-stage-9f8e7d6c.css');
+    preExisting.media = '(min-width: 1024px)';
+    preExisting.setAttribute('data-cinema-stage', '');
+    document.head.appendChild(preExisting);
+
+    mockStorage['portfolio_view_mode'] = 'cinema';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    const firstAttempt = desktopService.ensureCinemaStylesLoaded();
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+
+    // Simulate network failure on the declarative link -> falls back to standard without overwriting localStorage
+    preExisting.dispatchEvent(new Event('error'));
+    expect(await firstAttempt).toBe(false);
+    expect(desktopService.mode()).toBe('standard');
+    expect(desktopService.cinemaStylesLoaded()).toBe(false);
+    expect(window.localStorage.getItem('portfolio_view_mode')).toBe('cinema');
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+
+    // Retry should create a new link using the discovered hashed href rather than hardcoded cinema-stage.css
+    const retryAttempt = desktopService.ensureCinemaStylesLoaded();
+    const retryLink = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(retryLink).toBeTruthy();
+    expect(retryLink?.href).toBe('https://example.com/portfolio/cinema-stage-9f8e7d6c.css');
+
+    retryLink?.dispatchEvent(new Event('load'));
+    expect(await retryAttempt).toBe(true);
+    expect(desktopService.cinemaStylesLoaded()).toBe(true);
+  });
+
+  it('should fall back to standard mode when pre-existing link[data-cinema-stage] failed before bootstrap', async () => {
+    const preExisting = document.createElement('link');
+    preExisting.rel = 'stylesheet';
+    preExisting.setAttribute('href', 'cinema-stage-deadbeef.css');
+    preExisting.media = '(min-width: 1024px)';
+    preExisting.setAttribute('data-cinema-stage', '');
+    // Simulate Chromium exposing an opaque CSSStyleSheet whose cssRules getter throws SecurityError
+    Object.defineProperty(preExisting, 'sheet', {
+      value: {
+        get cssRules() {
+          throw new DOMException('Cannot access rules', 'SecurityError');
+        },
+      } as unknown as CSSStyleSheet,
+      configurable: true,
+    });
+    document.head.appendChild(preExisting);
+
+    mockStorage['portfolio_view_mode'] = 'cinema';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    const perfSpy = vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ loadEventStart: 120 } as unknown as PerformanceEntry]);
+
+    try {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({});
+      const desktopService = TestBed.inject(ViewModeService);
+
+      const loaded = await desktopService.ensureCinemaStylesLoaded();
+
+      expect(loaded).toBe(false);
+      expect(desktopService.mode()).toBe('standard');
+      expect(desktopService.cinemaStylesLoaded()).toBe(false);
+      expect(window.localStorage.getItem('portfolio_view_mode')).toBe('cinema');
+      expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+    } finally {
+      perfSpy.mockRestore();
+    }
+  });
+
+  it('should skip awaiting pre-existing link[data-cinema-stage] during mobile startup', async () => {
+    const preExisting = document.createElement('link');
+    preExisting.rel = 'stylesheet';
+    preExisting.setAttribute('href', 'cinema-stage-12345678.css');
+    preExisting.media = '(min-width: 1024px)';
+    preExisting.setAttribute('data-cinema-stage', '');
+    document.head.appendChild(preExisting);
+
+    const mobileQuery = createMockMediaQuery(false);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mobileQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const mobileService = TestBed.inject(ViewModeService);
+
+    await mobileService.initializeCinemaStyles();
+
+    expect(mobileService.isDesktopCinema()).toBe(false);
+    expect(mobileService.cinemaStylesLoaded()).toBe(false);
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+  });
 });
