@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { KeyboardNavigationService, OverlayFocusDirective, ViewModeService } from '@core';
 
 @Component({
@@ -9,9 +9,20 @@ import { KeyboardNavigationService, OverlayFocusDirective, ViewModeService } fro
 })
 export class NavigationComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly viewModeService = inject(ViewModeService);
 
   readonly mobileMenuOpen = signal(false);
+
+  constructor() {
+    effect(() => {
+      this.keyboardNav.isMobileMenuOpen?.set(this.mobileMenuOpen());
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.keyboardNav.isMobileMenuOpen?.set(false);
+    });
+  }
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());
   readonly effectsPaused = this.viewModeService.effectsPaused;

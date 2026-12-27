@@ -78,4 +78,31 @@ describe('SectionHighlightService', () => {
       expect.any(String)
     );
   });
+
+  it('should record pendingSkillSelection and navigate to skills section', () => {
+    service.selectSkillAndNavigate('  AI  ');
+
+    expect(service.pendingSkillSelection()).toEqual({
+      skillName: 'AI',
+      requestId: 1,
+    });
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'smooth');
+
+    service.clearPendingSkillSelection();
+    expect(service.pendingSkillSelection()).toBeNull();
+  });
+
+  it('should ignore empty skill names and respect prefers-reduced-motion', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+
+    service.selectSkillAndNavigate('   ');
+    expect(service.pendingSkillSelection()).toBeNull();
+    expect(mockKeyboardNav.navigateToSectionById).not.toHaveBeenCalled();
+
+    service.selectSkillAndNavigate('Architectural Design');
+    expect(service.pendingSkillSelection()?.skillName).toBe('Architectural Design');
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'instant');
+  });
 });

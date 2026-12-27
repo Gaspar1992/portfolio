@@ -1,3 +1,14 @@
+@if (mobileMenuOpen()) {
+<button
+  type="button"
+  class="mobile-nav-scrim"
+  tabindex="-1"
+  aria-label="Close navigation menu"
+  data-testid="mobile-nav-scrim"
+  (click)="closeMobileMenu()"
+></button>
+}
+
 <nav
   class="main-nav"
   [class.mobile-open]="mobileMenuOpen()"
@@ -5,6 +16,7 @@
   [appOverlayFocus]="mobileMenuOpen"
   [overlayTrigger]="mobileMenuToggle"
   [overlayRestoreFocusOnClose]="false"
+  [overlayTrapFocus]="true"
   (overlayEscape)="closeMobileMenu()"
 >
   <!-- Mobile menu toggle button -->
@@ -135,38 +147,41 @@
     <a href="cv-gaspar-rodriguez.pdf" download class="nav-cv-link" data-testid="nav-cv-link">
       Download CV<span class="sr-only"> (PDF)</span>
     </a>
+    @if (viewModeService.isDesktopCinema()) {
     <button
       class="effects-toggle"
       type="button"
       (click)="toggleEffects()"
-      [attr.aria-pressed]="effectsPaused()"
-      aria-label="Pause ambient effects"
-      title="Pause ambient effects"
+      [attr.aria-label]="effectsPaused() ? 'Resume ambient effects' : 'Pause ambient effects'"
+      [attr.title]="effectsPaused() ? 'Resume ambient effects' : 'Pause ambient effects'"
     >
       <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
     </button>
+    }
     <button
       class="noir-toggle"
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
+      [attr.aria-label]="isNoir() ? 'Theme: Film Noir. Switch to Sepia' : 'Theme: Sepia. Switch to Film Noir'"
       [attr.title]="isNoir() ? 'Switch to Sepia theme' : 'Switch to Film Noir theme'"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">Noir<span class="sr-only"> theme</span></span>
+      <span class="view-mode-label">{{ isNoir() ? 'Noir' : 'Sepia' }}</span>
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
       [attr.aria-pressed]="isCinemaMode()"
+      [attr.aria-label]="isCinemaMode() ? 'View mode: Cinema. Switch to Classic' : 'View mode: Classic. Switch to Cinema'"
       [attr.title]="isCinemaMode() ? 'Switch to classic view' : 'Switch to cinema view'"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>
-      <span class="view-mode-label">Cinema Mode</span>
+      <span class="view-mode-label">{{ isCinemaMode() ? 'Cinema' : 'Classic' }}</span>
     </button>
   </div>
 </nav>

@@ -106,6 +106,7 @@ export const profileProjectSchema = strictObject({
   description: nullable(string()),
   url: nullable(safeHttpUrlSchema),
   technologies: array(string()),
+  relatedSkills: optional(array(string())),
   startDate: nullable(isoDateSchema),
   endDate: nullable(isoDateSchema),
   associatedWith: optional(nullable(string())),
@@ -203,6 +204,7 @@ export const projectMatchKeySchema = strictObject({
 export const projectEnrichmentSchema = strictObject({
   match: projectMatchKeySchema,
   technologies: optional(array(string())),
+  relatedSkills: optional(array(string())),
   images: optional(array(safeHttpUrlSchema)),
   associatedWith: optional(nullable(string())),
   url: optional(nullable(safeHttpUrlSchema)),

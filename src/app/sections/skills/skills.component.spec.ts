@@ -919,6 +919,70 @@ describe('SkillsComponent', () => {
         fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
       ).toBeNull();
     });
+
+    it('should index project technologies via taxonomy aliases and relatedSkills without duplicates', () => {
+      const taxonomyProfile: LinkedInProfile = {
+        ...interactiveProfile,
+        skills: [
+          { name: 'AI', expert: true },
+          { name: 'Architectural Design', expert: true },
+          { name: 'Browser APIs', expert: false },
+        ],
+        projects: [
+          {
+            id: 'proj-006',
+            name: 'AI Systems & MCPs',
+            featured: true,
+            category: 'AI Workflows · Agentic Systems',
+            description: 'AI workflows and MCPs',
+            technologies: ['AI Workflows', 'MCPs', 'Subagents', 'Custom Skills'],
+            relatedSkills: ['AI'],
+            startDate: `${currentYear}-01-01`,
+            endDate: null,
+            url: null,
+            images: [],
+          },
+          {
+            id: 'proj-004',
+            name: 'Angular-helpers',
+            featured: true,
+            category: 'GitHub · Open Source',
+            description: 'Safe Web API helpers',
+            technologies: ['Angular', 'TypeScript'],
+            relatedSkills: ['Browser APIs', 'Application Security'],
+            startDate: `${currentYear}-01-01`,
+            endDate: null,
+            url: 'https://github.com/Gaspar1992/angular-helpers',
+            images: [],
+          },
+        ],
+      };
+
+      profileService.profile.set(taxonomyProfile);
+      fixture.detectChanges();
+
+      const aiEvidence = component.getEvidenceForSkill('AI');
+      expect(aiEvidence.projects.map((p) => p.id)).toEqual(['proj-006']);
+
+      const browserApisEvidence = component.getEvidenceForSkill('Browser APIs');
+      expect(browserApisEvidence.projects.map((p) => p.id)).toEqual(['proj-004']);
+    });
+
+    it('should open evidence panel when SectionHighlightService emits a pendingSkillSelection', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      highlightService.pendingSkillSelection.set({ skillName: 'AI', requestId: 1 });
+      fixture.detectChanges();
+
+      expect(component.selectedSkillName()).toBe('AI');
+      expect(highlightService.pendingSkillSelection()).toBeNull();
+
+      const panel = fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]');
+      expect(panel).toBeTruthy();
+      expect(panel.textContent).toContain('Evidence for AI');
+    });
   });
 
   describe('SkillEvidencePanelComponent.getProjectSubtitle', () => {

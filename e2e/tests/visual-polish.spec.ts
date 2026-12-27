@@ -290,4 +290,95 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     expect(classicPrintState.navDisplay).toBe('none');
     expect(classicPrintState.documentScrollHeight).toBeGreaterThan(1800);
   });
+
+  test('About separates .corner-deco and .card-deco without ::after collision, renders fine-line .pattern-deco, and grades .portrait-image by theme', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    // Switch to Classic Mode to inspect full background pattern and About section
+    const viewToggle = page.locator('.view-mode-toggle');
+    if ((await viewToggle.getAttribute('aria-pressed')) === 'true') {
+      await viewToggle.click();
+    }
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    // Verify .pattern-deco::before uses repeating-linear-gradient instead of the 40x40 checkerboard
+    const patternBg = await page.locator('.film-container.pattern-deco').evaluate((el) => {
+      const before = window.getComputedStyle(el, '::before');
+      return {
+        backgroundImage: before.backgroundImage,
+        backgroundSize: before.backgroundSize,
+        pointerEvents: before.pointerEvents,
+      };
+    });
+    expect(patternBg.backgroundImage).toContain('repeating-linear-gradient');
+    expect(patternBg.backgroundSize).not.toBe('40px 40px');
+    expect(patternBg.pointerEvents).toBe('none');
+
+    // Navigate to About section and verify .about-shell::after and .about-card::after do not collide
+    await page.locator('[data-testid="hero-scroll-button"]').click();
+    await page.waitForSelector('app-about');
+
+    const aboutShell = page.locator('.about-shell');
+    const aboutCard = page.locator('.about-card');
+    await expect(aboutShell).toBeVisible();
+    await expect(aboutCard).toBeVisible();
+
+    const aboutPseudos = await page.evaluate(() => {
+      const shell = document.querySelector('.about-shell');
+      const card = document.querySelector('.about-card');
+      const shellAfter = shell ? window.getComputedStyle(shell, '::after') : null;
+      const cardAfter = card ? window.getComputedStyle(card, '::after') : null;
+      return {
+        shellHasCardClass: shell?.classList.contains('card-deco') ?? true,
+        cardHasCornerClass: card?.classList.contains('corner-deco') ?? true,
+        shellAfterWidth: shellAfter ? Number.parseFloat(shellAfter.width) : 0,
+        shellAfterHeight: shellAfter ? Number.parseFloat(shellAfter.height) : 0,
+        shellAfterBg: shellAfter?.backgroundImage ?? '',
+        cardAfterHeight: cardAfter ? Number.parseFloat(cardAfter.height) : 0,
+        cardAfterBg: cardAfter?.backgroundImage ?? '',
+      };
+    });
+
+    expect(aboutPseudos.shellHasCardClass).toBe(false);
+    expect(aboutPseudos.cardHasCornerClass).toBe(false);
+    expect(aboutPseudos.shellAfterWidth).toBeCloseTo(30, 0);
+    expect(aboutPseudos.shellAfterHeight).toBeCloseTo(30, 0);
+    expect(aboutPseudos.shellAfterBg).toBe('none');
+    expect(aboutPseudos.cardAfterHeight).toBeCloseTo(3, 0);
+    expect(aboutPseudos.cardAfterBg).toContain('linear-gradient');
+
+    // Verify portrait grading in Sepia, hover reset to none, and Noir monochrome grading
+    const portraitFrame = page.locator('.portrait-frame');
+    const portraitImg = page.locator('[data-testid="about-portrait-image"]');
+    await portraitFrame.scrollIntoViewIfNeeded();
+    await expect(portraitImg).toBeVisible();
+
+    const sepiaFilter = await portraitImg.evaluate((el) => window.getComputedStyle(el).filter);
+    expect(sepiaFilter).toContain('sepia');
+
+    // Wait for smooth scroll to settle so hover lands on the stationary portrait frame
+    await page.waitForTimeout(500);
+    await portraitFrame.hover();
+    await expect
+      .poll(() => portraitImg.evaluate((el) => window.getComputedStyle(el).filter))
+      .toBe('none');
+
+    // Move mouse away and switch to Film Noir
+    await page.mouse.move(0, 0);
+    await page.locator('.noir-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+
+    await expect
+      .poll(() => portraitImg.evaluate((el) => window.getComputedStyle(el).filter))
+      .toContain('grayscale');
+
+    await portraitFrame.hover();
+    await expect
+      .poll(() => portraitImg.evaluate((el) => window.getComputedStyle(el).filter))
+      .toBe('none');
+  });
 });

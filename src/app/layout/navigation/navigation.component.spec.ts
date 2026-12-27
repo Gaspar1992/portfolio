@@ -1,11 +1,13 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService } from '@core';
+import { KeyboardNavigationService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
 describe('NavigationComponent', () => {
   let component: NavigationComponent;
   let fixture: ComponentFixture<NavigationComponent>;
+  let viewModeService: ViewModeService;
 
   const mockKeyboardNav = {
     getAllSections: vi.fn().mockReturnValue([
@@ -20,15 +22,23 @@ describe('NavigationComponent', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    isMobileMenuOpen: signal(false),
   };
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
+    mockKeyboardNav.isMobileMenuOpen.set(false);
 
     await TestBed.configureTestingModule({
       imports: [NavigationComponent],
       providers: [{ provide: KeyboardNavigationService, useValue: mockKeyboardNav }],
     }).compileComponents();
+
+    viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.mode.set('cinema');
+    viewModeService.theme.set('sepia');
+    viewModeService.effectsPaused.set(false);
+    viewModeService.isDesktop.set(true);
 
     fixture = TestBed.createComponent(NavigationComponent);
     component = fixture.componentInstance;
@@ -82,80 +92,127 @@ describe('NavigationComponent', () => {
     expect(component.isCinemaMode()).toBe(!initialMode);
   });
 
-  it('should expose stable accessible text and aria-pressed state on .noir-toggle', () => {
+  it('should display active theme label and dynamic accessible name on .noir-toggle', () => {
     const noirToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.noir-toggle');
     expect(noirToggle).toBeTruthy();
-    expect(noirToggle.getAttribute('aria-label')).toBeNull();
 
     const label: HTMLElement | null = noirToggle.querySelector('.view-mode-label');
-    expect(label?.textContent?.trim()).toBe('Noir theme');
-    expect(noirToggle.querySelector('.sr-only')?.textContent).toBe(' theme');
-
-    const initialPressed = noirToggle.getAttribute('aria-pressed');
-    expect(initialPressed).toBe(String(component.isNoir()));
+    expect(label?.textContent?.trim()).toBe('Sepia');
+    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Sepia. Switch to Film Noir');
+    expect(noirToggle.getAttribute('title')).toBe('Switch to Film Noir theme');
+    expect(noirToggle.getAttribute('aria-pressed')).toBe('false');
 
     noirToggle.click();
     fixture.detectChanges();
 
-    expect(noirToggle.getAttribute('aria-pressed')).toBe(
-      initialPressed === 'true' ? 'false' : 'true'
-    );
-    expect(label?.textContent?.trim()).toBe('Noir theme');
-    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+    expect(label?.textContent?.trim()).toBe('Noir');
+    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Film Noir. Switch to Sepia');
+    expect(noirToggle.getAttribute('title')).toBe('Switch to Sepia theme');
+    expect(noirToggle.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('should expose stable Cinema Mode label and aria-pressed state on .view-mode-toggle', () => {
+  it('should display active view label and dynamic accessible name on .view-mode-toggle', () => {
     const viewToggle: HTMLButtonElement = fixture.nativeElement.querySelector('.view-mode-toggle');
     expect(viewToggle).toBeTruthy();
-    expect(viewToggle.getAttribute('aria-label')).toBeNull();
 
     const label: HTMLElement | null = viewToggle.querySelector('.view-mode-label');
-    expect(label?.textContent?.trim()).toBe('Cinema Mode');
-
-    const initialPressed = viewToggle.getAttribute('aria-pressed');
-    expect(initialPressed).toBe(String(component.isCinemaMode()));
+    expect(label?.textContent?.trim()).toBe('Cinema');
+    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Cinema. Switch to Classic');
+    expect(viewToggle.getAttribute('title')).toBe('Switch to classic view');
+    expect(viewToggle.getAttribute('aria-pressed')).toBe('true');
 
     viewToggle.click();
     fixture.detectChanges();
 
-    expect(viewToggle.getAttribute('aria-pressed')).toBe(
-      initialPressed === 'true' ? 'false' : 'true'
-    );
-    expect(label?.textContent?.trim()).toBe('Cinema Mode');
-    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+    expect(label?.textContent?.trim()).toBe('Classic');
+    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Classic. Switch to Cinema');
+    expect(viewToggle.getAttribute('title')).toBe('Switch to cinema view');
+    expect(viewToggle.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('should render effects-toggle in both Cinema and Classic modes with stable label and aria-pressed', () => {
+  it('should render .effects-toggle only in Desktop Cinema Mode with dynamic labels and no aria-pressed', () => {
     const effectsButton = fixture.nativeElement.querySelector(
       '.effects-toggle'
     ) as HTMLButtonElement | null;
     expect(effectsButton).toBeTruthy();
     expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
-    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(component.effectsPaused()));
+    expect(effectsButton?.getAttribute('title')).toBe('Pause ambient effects');
+    expect(effectsButton?.getAttribute('aria-pressed')).toBeNull();
 
-    const initialPaused = component.effectsPaused();
     effectsButton?.click();
     fixture.detectChanges();
 
-    expect(component.effectsPaused()).toBe(!initialPaused);
-    expect(effectsButton?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
-    expect(effectsButton?.getAttribute('aria-label')).toBe('Pause ambient effects');
+    expect(component.effectsPaused()).toBe(true);
+    expect(effectsButton?.getAttribute('aria-label')).toBe('Resume ambient effects');
+    expect(effectsButton?.getAttribute('title')).toBe('Resume ambient effects');
+    expect(effectsButton?.getAttribute('aria-pressed')).toBeNull();
 
-    // Switch view mode and verify .effects-toggle remains rendered with preserved state
+    // Hide in Classic Mode
     component.toggleViewMode();
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.effects-toggle')).toBeNull();
 
-    const buttonAfterModeSwitch = fixture.nativeElement.querySelector(
-      '.effects-toggle'
+    // Restore Cinema Mode, hide on mobile viewport (< 1024px)
+    viewModeService.mode.set('cinema');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.effects-toggle')).toBeTruthy();
+
+    viewModeService.isDesktop.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.effects-toggle')).toBeNull();
+  });
+
+  it('should render backdrop scrim when mobile menu is open and close on scrim click', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="mobile-nav-scrim"]')).toBeNull();
+
+    component.toggleMobileMenu();
+    fixture.detectChanges();
+
+    const scrim = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-nav-scrim"]'
     ) as HTMLButtonElement | null;
-    expect(buttonAfterModeSwitch).toBeTruthy();
-    expect(buttonAfterModeSwitch?.getAttribute('aria-pressed')).toBe(String(!initialPaused));
-    expect(buttonAfterModeSwitch?.getAttribute('aria-label')).toBe('Pause ambient effects');
+    expect(scrim).toBeTruthy();
+    expect(mockKeyboardNav.isMobileMenuOpen()).toBe(true);
 
-    // Restore state for isolation
-    if (component.effectsPaused() !== initialPaused) {
-      component.toggleEffects();
-    }
+    scrim?.click();
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(mockKeyboardNav.isMobileMenuOpen()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="mobile-nav-scrim"]')).toBeNull();
+  });
+
+  it('should trap Tab and Shift+Tab focus inside nav when mobile menu is open', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const reelIndicator = fixture.nativeElement.querySelector(
+      '.mobile-reel-indicator'
+    ) as HTMLButtonElement;
+    const noirToggle = fixture.nativeElement.querySelector('.noir-toggle') as HTMLButtonElement;
+
+    component.toggleMobileMenu();
+    fixture.detectChanges();
+
+    // Pressing Shift+Tab on first visible focusable wraps to last visible focusable inside nav
+    reelIndicator.focus();
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    nav.dispatchEvent(shiftTab);
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(noirToggle);
+
+    // Pressing Tab on last visible focusable wraps back to first visible focusable inside nav
+    const forwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    nav.dispatchEvent(forwardTab);
+    expect(forwardTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(reelIndicator);
   });
 
   it('should close mobile menu and restore focus to .mobile-menu-toggle on Escape', () => {

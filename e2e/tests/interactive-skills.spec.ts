@@ -41,6 +41,43 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(page.locator('[data-testid="project-card"].is-highlighted')).toBeVisible();
   });
 
+  test('should navigate from The Artist skill button to Technical Repertoire evidence panel for AI', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#about');
+
+    const aboutSkillButtons = page.locator('[data-testid="about-skill-tag"]');
+    await expect(aboutSkillButtons).toHaveCount(6);
+
+    const aiTagButton = aboutSkillButtons.filter({ hasText: /^AI/ }).first();
+    await expect(aiTagButton).toBeVisible();
+    await aiTagButton.click();
+
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+
+    const panel = page.locator('[data-testid="skill-evidence-panel"]');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('Evidence for AI');
+    await expect(panel).toContainText('EXPERIENCE (1)');
+    await expect(panel).toContainText('knowmad mood');
+    await expect(panel).toContainText('PROJECTS (1)');
+    await expect(panel).toContainText('AI Systems & MCPs');
+    await expect(panel.locator('[data-testid="evidence-empty"]')).toHaveCount(0);
+
+    // Verify Architectural Design and specialized skills have non-empty evidence
+    await page.locator('#skill-btn-architectural-design').click();
+    await expect(panel).toContainText('Evidence for Architectural Design');
+    await expect(panel).toContainText('EXPERIENCE (2)');
+    await expect(panel).toContainText('PROJECTS (1)');
+    await expect(panel).toContainText('Angular & Nx Platform');
+
+    await page.locator('#skill-btn-browser-apis').click();
+    await expect(panel).toContainText('Evidence for Browser APIs');
+    await expect(panel).toContainText('Angular-helpers');
+    await expect(panel.locator('[data-testid="evidence-empty"]')).toHaveCount(0);
+  });
+
   test('should sync URL hash without polluting history and copy section link', async ({
     page,
     context,

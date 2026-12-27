@@ -13,9 +13,12 @@ import { OverlayFocusDirective } from './overlay-focus.directive';
       [overlayTrigger]="trigger"
       [overlayInitialFocus]="initialFocus()"
       [overlayRestoreFocusOnClose]="restoreOnClose()"
+      [overlayTrapFocus]="trapFocus()"
       (overlayEscape)="onEscape()"
     >
       <button #closeBtn type="button" class="close-btn">Close</button>
+      <button type="button" class="secondary-btn">Secondary</button>
+      <button type="button" class="hidden-btn" style="display: none">Hidden</button>
     </div>
   `,
   styles: `
@@ -28,6 +31,7 @@ class TestOverlayHostComponent {
   readonly isOpen = signal(false);
   readonly initialFocus = signal<HTMLElement | string | null>('.close-btn');
   readonly restoreOnClose = signal(true);
+  readonly trapFocus = signal(false);
   escapeCount = 0;
 
   onEscape(): void {
@@ -124,5 +128,59 @@ describe('OverlayFocusDirective', () => {
     expect(host.escapeCount).toBe(1);
     expect(host.isOpen()).toBe(false);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('should not trap Tab on non-DIALOG overlay when overlayTrapFocus is false', () => {
+    const overlay = fixture.nativeElement.querySelector('.overlay') as HTMLElement;
+    const secondaryBtn = fixture.nativeElement.querySelector('.secondary-btn') as HTMLButtonElement;
+
+    host.trapFocus.set(false);
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    secondaryBtn.focus();
+    const tabEvent = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    overlay.dispatchEvent(tabEvent);
+
+    expect(tabEvent.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(secondaryBtn);
+  });
+
+  it('should trap Tab and Shift+Tab on non-DIALOG overlay when overlayTrapFocus is true, skipping hidden elements', () => {
+    const overlay = fixture.nativeElement.querySelector('.overlay') as HTMLElement;
+    const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
+    const secondaryBtn = fixture.nativeElement.querySelector('.secondary-btn') as HTMLButtonElement;
+
+    host.trapFocus.set(true);
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    // Forward Tab from last visible element wraps to first (skips display:none .hidden-btn)
+    secondaryBtn.focus();
+    const forwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    overlay.dispatchEvent(forwardTab);
+
+    expect(forwardTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from first visible element wraps to last visible element
+    const backwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    overlay.dispatchEvent(backwardTab);
+
+    expect(backwardTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(secondaryBtn);
   });
 });

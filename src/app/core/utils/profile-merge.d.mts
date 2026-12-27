@@ -22,6 +22,7 @@ export interface ProjectMatchKey {
 export interface ProjectEnrichment {
   match: ProjectMatchKey;
   technologies?: string[];
+  relatedSkills?: string[];
   images?: string[];
   associatedWith?: string | null;
   url?: string | null;

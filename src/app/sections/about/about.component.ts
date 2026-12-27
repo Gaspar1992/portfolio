@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProfileService, type ProfileSkill } from '@core';
+import { ProfileService, type ProfileSkill, SectionHighlightService } from '@core';
 import { SectionCopyLinkComponent } from '@layout';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
@@ -21,7 +21,8 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       data-testid="about-section"
     >
       <div class="container">
-        <div class="corner-deco card-deco about-card">
+        <div class="corner-deco about-shell">
+          <div class="card-deco about-card">
           <div class="section-heading-row">
             <h2 class="text-center" id="about-title">The Artist</h2>
             <app-section-copy-link
@@ -97,22 +98,28 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                 <p>{{ paragraph }}</p>
               }
 
-              <div
+              <ul
                 class="about-tags"
-                role="list"
                 aria-label="Top skills"
                 data-testid="about-skills"
               >
                 @for (skill of topSkills(); track skill.name) {
-                  <span
-                    class="tag-deco"
-                    role="listitem"
-                    data-testid="about-skill-tag"
-                    >{{ skill.name }}</span
-                  >
+                  <li class="about-tag-item">
+                    <button
+                      type="button"
+                      class="tag-deco about-skill-btn"
+                      [attr.aria-label]="'View evidence for ' + skill.name + ' in Technical Repertoire'"
+                      (click)="selectSkill(skill.name)"
+                      data-testid="about-skill-tag"
+                    >
+                      <span>{{ skill.name }}</span>
+                      <span class="about-skill-arrow" aria-hidden="true">→</span>
+                    </button>
+                  </li>
                 }
-              </div>
+              </ul>
             </article>
+          </div>
           </div>
         </div>
       </div>
@@ -120,6 +127,10 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
   `,
   styles: [
     `
+      .about-shell {
+        position: relative;
+      }
+
       .about-card {
         padding: clamp(1.5rem, 5vw, 3rem);
       }
@@ -137,9 +148,17 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         object-fit: cover;
         object-position: center top;
         display: block;
+        filter: sepia(0.42) saturate(0.7) contrast(1.05) brightness(0.98);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .portrait-image {
+          transition: filter 0.35s ease;
+        }
       }
 
       .portrait-frame {
+        position: relative;
         width: 180px;
         height: 270px;
         overflow: hidden;
@@ -149,6 +168,24 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         box-shadow:
           0 0 0 1px var(--color-gold),
           inset 0 0 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .portrait-frame::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 52%,
+          rgba(42, 30, 14, 0.28) 100%
+        );
+      }
+
+      .portrait-frame:hover .portrait-image,
+      .portrait-frame:focus .portrait-image,
+      .portrait-frame:focus-within .portrait-image {
+        filter: none;
       }
 
       .portrait-placeholder {
@@ -178,7 +215,55 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       }
 
       .about-tags {
-        margin-block-start: 1.5rem;
+        list-style: none;
+        padding: 0;
+        margin: 1.5rem 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.1rem;
+      }
+
+      .about-tag-item {
+        display: inline-flex;
+      }
+
+      .about-skill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        cursor: pointer;
+        appearance: none;
+
+        &:focus-visible {
+          outline: 2px solid var(--accent-gold-strong);
+          outline-offset: 2px;
+        }
+
+        &:hover .about-skill-arrow,
+        &:focus-visible .about-skill-arrow {
+          transform: translateX(2px);
+          opacity: 1;
+        }
+      }
+
+      .about-skill-arrow {
+        font-size: 0.72rem;
+        line-height: 1;
+        opacity: 0.72;
+        transition:
+          transform var(--transition-fast),
+          opacity var(--transition-fast);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .about-skill-btn,
+        .about-skill-btn:hover,
+        .about-skill-arrow,
+        .about-skill-btn:hover .about-skill-arrow,
+        .about-skill-btn:focus-visible .about-skill-arrow {
+          transform: none;
+          transition: none;
+        }
       }
 
       @container section-container (max-width: 720px) {
@@ -193,6 +278,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
   ],
 })
 export class AboutComponent {
+  private readonly highlightService = inject(SectionHighlightService);
   profile = inject(ProfileService).profile;
 
   readonly firstParagraph = computed(() => {
@@ -252,6 +338,10 @@ export class AboutComponent {
 
   getSummaryParagraphs(): string[] {
     return this.summaryParagraphs();
+  }
+
+  selectSkill(skillName: string): void {
+    this.highlightService.selectSkillAndNavigate(skillName);
   }
 
   getTopSkills() {
