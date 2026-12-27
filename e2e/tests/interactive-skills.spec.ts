@@ -129,4 +129,106 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       /REEL 04 \/ 08 • Projects/i
     );
   });
+
+  for (const scenario of [
+    { name: 'Desktop Cinema', viewport: { width: 1280, height: 800 }, mode: 'cinema' as const },
+    { name: 'Desktop Classic', viewport: { width: 1280, height: 800 }, mode: 'standard' as const },
+    { name: 'Mobile', viewport: { width: 390, height: 844 }, mode: 'mobile' as const },
+  ]) {
+    test(`should land directly on lower experience role and featured project in ${scenario.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(scenario.viewport);
+      await page.goto('/#skills');
+
+      if (scenario.mode === 'cinema') {
+        await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+      } else if (scenario.mode === 'standard') {
+        await page.locator('.view-mode-toggle').click();
+        await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+      }
+
+      const assertCardTopVisible = async (selector: string) => {
+        const card = page.locator(selector);
+        await expect(card).toBeVisible();
+        await expect(card).toHaveClass(/is-highlighted/);
+
+        await expect
+          .poll(
+            async () =>
+              page.evaluate(
+                ({ cardSelector, isCinema }) => {
+                  const el = document.querySelector<HTMLElement>(cardSelector);
+                  if (!el) return { inBounds: false, top: null, minTop: null, maxTop: null };
+
+                  const rect = el.getBoundingClientRect();
+                  if (isCinema) {
+                    const stage = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+                    const stageRect = stage?.getBoundingClientRect();
+                    if (!stageRect) {
+                      return { inBounds: false, top: rect.top, minTop: null, maxTop: null };
+                    }
+                    const minTop = stageRect.top - 2;
+                    const maxTop = stageRect.bottom - 40;
+                    return {
+                      inBounds: rect.top >= minTop && rect.top <= maxTop,
+                      top: Math.round(rect.top),
+                      minTop: Math.round(minTop),
+                      maxTop: Math.round(maxTop),
+                    };
+                  }
+
+                  const nav = document.querySelector<HTMLElement>('.main-nav');
+                  const navBottom = nav ? nav.getBoundingClientRect().bottom : 0;
+                  const minTop = Math.max(0, navBottom - 2);
+                  const maxTop = window.innerHeight - 40;
+                  return {
+                    inBounds: rect.top >= minTop && rect.top <= maxTop,
+                    top: Math.round(rect.top),
+                    minTop: Math.round(minTop),
+                    maxTop: Math.round(maxTop),
+                  };
+                },
+                { cardSelector: selector, isCinema: scenario.mode === 'cinema' }
+              ),
+            { timeout: 3000 }
+          )
+          .toMatchObject({ inBounds: true });
+
+        // Highlight must still be active once the target card has landed in view
+        await expect(card).toHaveClass(/is-highlighted/);
+      };
+
+      // Open Angular evidence panel and jump to lower experience role (exp-004)
+      const angularBtn = page.locator('#skill-btn-angular');
+      await expect(angularBtn).toBeVisible();
+      await angularBtn.click();
+
+      const panel = page.locator('[data-testid="skill-evidence-panel"]');
+      await expect(panel).toBeVisible();
+
+      await panel.locator('[data-testid="evidence-experience-item"]').last().click();
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#experience');
+      await assertCardTopVisible('#experience-item-exp-004');
+
+      // Return to Skills and jump to featured project (proj-005)
+      if (scenario.mode === 'mobile') {
+        const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
+        await reelIndicator.click();
+        await page.locator('#nav-list a[href="#skills"]').click();
+      } else {
+        await page.locator('a[href="#skills"]:not(.skip-link)').first().click();
+      }
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+
+      await expect(panel).toBeVisible();
+      await panel
+        .locator('[data-testid="evidence-project-item"]')
+        .filter({ hasText: 'Angular & Nx Platform' })
+        .click();
+
+      await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#projects/);
+      await assertCardTopVisible('#project-panel-proj-005');
+    });
+  }
 });

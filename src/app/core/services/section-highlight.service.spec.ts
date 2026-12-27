@@ -44,11 +44,14 @@ describe('SectionHighlightService', () => {
     expect(service.highlightedExperienceIds().has('exp-1')).toBe(true);
     expect(service.highlightedExperienceIds().has('exp-2')).toBe(true);
     expect(service.activeSkillName()).toBe('Angular');
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
       'experience',
-      expect.any(String)
+      expect.any(String),
+      ['experience-item-exp-1']
     );
-    expect(targetEl.scrollIntoView).toHaveBeenCalled();
+    expect(targetEl.scrollIntoView).not.toHaveBeenCalled();
+    expect(targetEl.getAttribute('tabindex')).toBe('-1');
     expect(targetEl.focus).toHaveBeenCalledWith({ preventScroll: true });
 
     vi.advanceTimersByTime(3200);
@@ -75,8 +78,104 @@ describe('SectionHighlightService', () => {
     expect(service.activeSkillName()).toBe('TypeScript');
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
       'projects',
-      expect.any(String)
+      expect.any(String),
+      ['project-panel-proj-004', 'project-item-proj-004']
     );
+  });
+
+  it('should defer highlight expiry until async target mounts via MutationObserver and notify KeyboardNavigationService', () => {
+    vi.useFakeTimers();
+
+    const observerCallbacks: MutationCallback[] = [];
+    const disconnectSpy = vi.fn();
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = disconnectSpy;
+      takeRecords = vi.fn(() => []);
+      constructor(cb: MutationCallback) {
+        observerCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    service.highlightAndNavigate({
+      section: 'projects',
+      itemIds: ['proj-005'],
+      focusItemId: 'proj-005',
+      skillName: 'Angular',
+    });
+
+    // Initial coordinated navigation passes candidate IDs
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('projects', 'smooth', [
+      'project-panel-proj-005',
+      'project-item-proj-005',
+    ]);
+    expect(observerCallbacks.length).toBe(1);
+
+    // Advance 1000ms before target mounts -> highlight must still be active
+    vi.advanceTimersByTime(1000);
+    expect(service.highlightedProjectIds().has('proj-005')).toBe(true);
+
+    // Mount target card asynchronously
+    const targetEl = document.createElement('article');
+    targetEl.id = 'project-panel-proj-005';
+    targetEl.scrollIntoView = vi.fn();
+    targetEl.focus = vi.fn();
+    document.body.appendChild(targetEl);
+
+    observerCallbacks[0]([], {} as MutationObserver);
+
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledTimes(2);
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenLastCalledWith(
+      'projects',
+      'smooth',
+      targetEl
+    );
+    expect(targetEl.scrollIntoView).not.toHaveBeenCalled();
+    expect(targetEl.getAttribute('tabindex')).toBe('-1');
+    expect(targetEl.focus).toHaveBeenCalledWith({ preventScroll: true });
+
+    // 3199ms after target mounted -> highlight is still active (full 3200ms window from mount)
+    vi.advanceTimersByTime(3199);
+    expect(service.highlightedProjectIds().has('proj-005')).toBe(true);
+
+    // At 3200ms after target mounted -> highlight clears
+    vi.advanceTimersByTime(1);
+    expect(service.highlightedProjectIds().size).toBe(0);
+    expect(service.activeSkillName()).toBeNull();
+  });
+
+  it('should clear highlights via fallback timer if async target never mounts before observer timeout', () => {
+    vi.useFakeTimers();
+
+    const disconnectSpy = vi.fn();
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = disconnectSpy;
+      takeRecords = vi.fn(() => []);
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    service.highlightAndNavigate({
+      section: 'projects',
+      itemIds: ['proj-missing'],
+      focusItemId: 'proj-missing',
+      skillName: 'Angular',
+    });
+
+    // Observer timeout (2000ms) disconnects observer and arms fallback 3200ms timer
+    vi.advanceTimersByTime(2000);
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(service.highlightedProjectIds().has('proj-missing')).toBe(true);
+
+    vi.advanceTimersByTime(3199);
+    expect(service.highlightedProjectIds().has('proj-missing')).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect(service.highlightedProjectIds().size).toBe(0);
+    expect(service.activeSkillName()).toBeNull();
   });
 
   it('should record pendingSkillSelection and navigate to skills section', () => {

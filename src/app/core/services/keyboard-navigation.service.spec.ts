@@ -1503,4 +1503,191 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeHashSubPath()).toBeNull();
     expect(mockLocation.hash).toBe('#contact');
   });
+
+  it('should align to target item in Desktop Cinema mode, preserve target on ResizeObserver/MutationObserver, and cancel when user scrolls away', () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: ResizeObserver[] = [];
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this as unknown as ResizeObserver);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const mutationCallbacks: MutationCallback[] = [];
+    const mutationObservers: MutationObserver[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+        mutationObservers.push(this as unknown as MutationObserver);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 5000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (typeof options?.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+    const experienceSlideTop = 1000;
+    Object.defineProperty(experienceSlide, 'offsetTop', {
+      get: () => experienceSlideTop,
+      configurable: true,
+    });
+    Object.defineProperty(experienceSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    const targetCard = document.createElement('article');
+    targetCard.id = 'experience-item-exp-004';
+    let cardOffsetTopWithinSlide = 1400;
+    Object.defineProperty(targetCard, 'offsetTop', {
+      get: () => cardOffsetTopWithinSlide,
+      configurable: true,
+    });
+    Object.defineProperty(targetCard, 'offsetParent', {
+      value: experienceSlide,
+      configurable: true,
+    });
+
+    experienceSlide.appendChild(targetCard);
+    viewport.appendChild(experienceSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(
+        () =>
+          ({
+            display: 'block',
+            overflowY: 'scroll',
+            scrollPaddingTop: '24px',
+          }) as CSSStyleDeclaration
+      )
+    );
+
+    flushRenderAndEffects();
+
+    // Navigate to experience target item -> offsetTop (1000 + 1400) - 24 = 2376
+    expect(service.navigateToSectionById('experience', 'smooth', ['experience-item-exp-004'])).toBe(
+      true
+    );
+    expect(service.getCurrentSection()?.id).toBe('experience');
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 2376, behavior: 'smooth' });
+    scrollToSpy.mockClear();
+
+    // DOM mutation with unchanged target position must NOT snap back to section top (1000)
+    mutationCallbacks[0]([], mutationObservers[0]);
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(2376);
+
+    // ResizeObserver after skill expansion shifts card down by 80px -> realigns to 2456, not 1000
+    cardOffsetTopWithinSlide = 1480;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0]
+    );
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 2456, behavior: 'instant' });
+    expect(viewport.scrollTop).toBe(2456);
+    scrollToSpy.mockClear();
+
+    // User manually scrolls away -> cancels pending navigation so later resizes do not snap back
+    viewport.scrollTop = 1800;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    cardOffsetTopWithinSlide = 1600;
+    resizeCallbacks[0](
+      [{ target: experienceSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0]
+    );
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(1800);
+  });
+
+  it('should clamp Desktop Cinema target scroll top to slide top when card is near top of slide', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 4000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 0;
+
+    const scrollToSpy = vi.fn();
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    Object.defineProperty(projectsSlide, 'offsetTop', { value: 1200, configurable: true });
+    Object.defineProperty(projectsSlide, 'offsetParent', { value: viewport, configurable: true });
+
+    const topCard = document.createElement('article');
+    topCard.id = 'project-panel-proj-005';
+    Object.defineProperty(topCard, 'offsetTop', { value: 10, configurable: true });
+    Object.defineProperty(topCard, 'offsetParent', { value: projectsSlide, configurable: true });
+
+    projectsSlide.appendChild(topCard);
+    viewport.appendChild(projectsSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(
+        () =>
+          ({
+            display: 'block',
+            overflowY: 'scroll',
+            scrollPaddingTop: '24px',
+          }) as CSSStyleDeclaration
+      )
+    );
+
+    flushRenderAndEffects();
+
+    // 1200 + 10 - 24 = 1186, clamped to slideTop (1200)
+    service.navigateToSectionById('projects', 'smooth', ['project-panel-proj-005']);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1200, behavior: 'smooth' });
+  });
+
+  it('should scroll directly to target element with block start in Classic/Mobile mode', () => {
+    viewModeService.mode.set('standard');
+
+    const experienceSection = document.createElement('section');
+    experienceSection.id = 'experience';
+    experienceSection.scrollIntoView = vi.fn();
+
+    const targetCard = document.createElement('article');
+    targetCard.id = 'experience-item-exp-004';
+    targetCard.scrollIntoView = vi.fn();
+
+    experienceSection.appendChild(targetCard);
+    document.body.appendChild(experienceSection);
+
+    flushRenderAndEffects();
+
+    service.navigateToSectionById('experience', 'smooth', ['experience-item-exp-004']);
+    expect(targetCard.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
+  });
 });

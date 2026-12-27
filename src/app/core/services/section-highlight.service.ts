@@ -57,20 +57,20 @@ export class SectionHighlightService {
     }
 
     const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
-    this.keyboardNav.navigateToSectionById(request.section, behavior);
-
     const targetItemId = request.focusItemId ?? request.itemIds[0];
-    if (targetItemId) {
-      const candidateIds =
-        request.section === 'experience'
-          ? [`experience-item-${targetItemId}`]
-          : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`];
-      this.focusElementWhenAvailable(candidateIds, behavior);
-    }
+    const candidateIds = targetItemId
+      ? request.section === 'experience'
+        ? [`experience-item-${targetItemId}`]
+        : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`]
+      : undefined;
 
-    this.clearTimerId = setTimeout(() => {
-      this.clearHighlights();
-    }, HIGHLIGHT_DURATION_MS);
+    this.keyboardNav.navigateToSectionById(request.section, behavior, candidateIds);
+
+    if (candidateIds) {
+      this.focusElementWhenAvailable(request.section, candidateIds, behavior);
+    } else {
+      this.scheduleHighlightClear();
+    }
   }
 
   selectSkillAndNavigate(skillName: string): void {
@@ -106,14 +106,20 @@ export class SectionHighlightService {
     return null;
   }
 
-  private focusElementWhenAvailable(elementIds: readonly string[], behavior: ScrollBehavior): void {
+  private focusElementWhenAvailable(
+    section: HighlightSection,
+    elementIds: readonly string[],
+    behavior: ScrollBehavior
+  ): void {
     const existing = this.findTargetElement(elementIds);
     if (existing) {
-      this.scrollAndFocusElement(existing, behavior);
+      this.focusElement(existing);
+      this.scheduleHighlightClear();
       return;
     }
 
     if (typeof MutationObserver === 'undefined' || !this.document.body) {
+      this.scheduleHighlightClear();
       return;
     }
 
@@ -121,30 +127,41 @@ export class SectionHighlightService {
       const target = this.findTargetElement(elementIds);
       if (target) {
         this.disconnectFocusObserver();
-        this.scrollAndFocusElement(target, behavior);
+        this.keyboardNav.navigateToSectionById(section, behavior, target);
+        this.focusElement(target);
+        this.scheduleHighlightClear();
       }
     });
 
     this.focusObserver.observe(this.document.body, {
       childList: true,
       subtree: true,
+      attributes: true,
+      attributeFilter: ['id'],
     });
 
     this.focusTimeoutId = setTimeout(() => {
       this.disconnectFocusObserver();
+      this.scheduleHighlightClear();
     }, FOCUS_OBSERVER_TIMEOUT_MS);
   }
 
-  private scrollAndFocusElement(element: HTMLElement, behavior: ScrollBehavior): void {
-    if (typeof element.scrollIntoView === 'function') {
-      element.scrollIntoView({ behavior, block: 'nearest' });
-    }
+  private focusElement(element: HTMLElement): void {
     if (!element.hasAttribute('tabindex')) {
       element.setAttribute('tabindex', '-1');
     }
     if (typeof element.focus === 'function') {
       element.focus({ preventScroll: true });
     }
+  }
+
+  private scheduleHighlightClear(): void {
+    if (this.clearTimerId !== null) {
+      clearTimeout(this.clearTimerId);
+    }
+    this.clearTimerId = setTimeout(() => {
+      this.clearHighlights();
+    }, HIGHLIGHT_DURATION_MS);
   }
 
   private prefersReducedMotion(): boolean {
