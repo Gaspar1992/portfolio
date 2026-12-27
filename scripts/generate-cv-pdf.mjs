@@ -20,6 +20,11 @@ import {
   getFirstParagraph,
   sortSkillsByPriority,
 } from '../src/app/core/utils/profile-curation.mjs';
+import {
+  formatLocationDisplay,
+  formatUtcMonthYear,
+  getCareerStartYear,
+} from '../src/app/core/utils/profile-formatting.mjs';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -82,13 +87,6 @@ const formatDisplayUrl = (url = '') =>
     .replace(/^www\./i, '')
     .replace(/\/+$/, '');
 
-const fmtDate = (iso, isCurrent) => {
-  if (isCurrent) return 'Present';
-  if (!iso) return '';
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-};
-
 const escapeHtml = (s = '') =>
   String(s)
     .replaceAll('&', '&amp;')
@@ -96,15 +94,6 @@ const escapeHtml = (s = '') =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
-
-const formatEducationHeading = (ed) => {
-  const degree = ed?.degree?.trim() || '';
-  const fieldOfStudy = ed?.fieldOfStudy?.trim() || '';
-  if (degree && fieldOfStudy) {
-    return `${degree} — ${fieldOfStudy}`;
-  }
-  return degree || fieldOfStudy || '';
-};
 
 const renderExperienceArticle = (exp, { compact = false } = {}) => {
   const summary = exp.summary?.trim() || getFirstParagraph(exp.description);
@@ -123,7 +112,7 @@ const renderExperienceArticle = (exp, { compact = false } = {}) => {
             <h3>${escapeHtml(exp.title)}</h3>
             <span class="exp-company">${escapeHtml(exp.company)}</span>
           </div>
-          <time>${fmtDate(exp.startDate)} — ${fmtDate(exp.endDate, exp.isCurrent)}</time>
+          <time>${formatUtcMonthYear(exp.startDate)} — ${formatUtcMonthYear(exp.endDate, exp.isCurrent)}</time>
         </header>
         ${summary ? `<p class="exp-desc">${escapeHtml(summary)}</p>` : ''}
         ${
@@ -188,18 +177,22 @@ export function buildCvHtml(profile) {
 
   const educationHtml = (profile.education || [])
     .map((ed) => {
-      const heading = formatEducationHeading(ed);
-      const activities = ed?.activities?.trim() || '';
+      const degree = ed.degree?.trim() || '';
+      const fieldOfStudy = ed.fieldOfStudy?.trim() || '';
+      const grade = ed.grade?.trim() || '';
+      const activities = ed.activities?.trim() || '';
       return `
       <article class="edu">
         <div class="edu-header">
           <div>
-            <h3>${escapeHtml(heading)}</h3>
+            <h3>${escapeHtml(degree || fieldOfStudy)}</h3>
             <span class="edu-school">${escapeHtml(ed.school || '')}</span>
           </div>
-          <time>${fmtDate(ed.startDate)} — ${fmtDate(ed.endDate)}</time>
+          <time>${formatUtcMonthYear(ed.startDate)} — ${formatUtcMonthYear(ed.endDate)}</time>
         </div>
-        ${activities ? `<p class="edu-activities">${escapeHtml(activities)}</p>` : ''}
+        ${degree && fieldOfStudy ? `<p class="edu-field">${escapeHtml(fieldOfStudy)}</p>` : ''}
+        ${grade ? `<p class="edu-note"><strong>Grade:</strong> ${escapeHtml(grade)}</p>` : ''}
+        ${activities ? `<p class="edu-note"><strong>Coursework &amp; Activities:</strong> ${escapeHtml(activities)}</p>` : ''}
       </article>`;
     })
     .join('');
@@ -218,12 +211,14 @@ export function buildCvHtml(profile) {
       return `
       <li>
         <strong>${certTitle}</strong>
-        <span>${escapeHtml(c.issuingOrganization)} · ${fmtDate(c.issueDate)}</span>
+        <span>${escapeHtml(c.issuingOrganization)} · ${formatUtcMonthYear(c.issueDate)}</span>
       </li>`;
     })
     .join('');
 
   const cvEmail = resolveCvEmail(profile);
+  const locationDisplay = formatLocationDisplay(profile);
+  const careerStartYear = getCareerStartYear(profile.experience);
   const linkedInUrl = isSafeHttpUrl(profile.linkedInUrl) ? profile.linkedInUrl.trim() : null;
   const linkedInDisplay = profile.vanityName?.trim()
     ? `linkedin.com/in/${profile.vanityName.trim()}`
@@ -243,11 +238,8 @@ export function buildCvHtml(profile) {
       `<a class="contact-link" href="mailto:${escapeHtml(cvEmail)}">${escapeHtml(cvEmail)}</a>`
     );
   }
-  if (profile.location?.city) {
-    const locationText = profile.location.country
-      ? `${profile.location.city}, ${profile.location.country}`
-      : profile.location.city;
-    contactItems.push(`<span class="contact-item">${escapeHtml(locationText)}</span>`);
+  if (locationDisplay) {
+    contactItems.push(`<span>${escapeHtml(locationDisplay)}</span>`);
   }
   if (linkedInUrl) {
     contactItems.push(
@@ -264,7 +256,6 @@ export function buildCvHtml(profile) {
       `<a class="contact-link" href="${escapeHtml(portfolioUrl)}">${escapeHtml(portfolioDisplay)}</a>`
     );
   }
-
   const languagesHtml = (profile.languages || [])
     .filter((l) => l?.language?.trim())
     .map(
@@ -339,10 +330,6 @@ export function buildCvHtml(profile) {
   const hasPageTwoContent = Boolean(
     earlierExperienceHtml || educationHtml || certsHtml || languagesHtml || honorsHtml
   );
-
-  const careerStartYear = new Date(
-    experiences[experiences.length - 1]?.startDate || Date.now()
-  ).getFullYear();
 
   const footerHtml = '<footer class="footer">★ END OF REEL ★ FIN ★</footer>';
 
@@ -790,10 +777,23 @@ export function buildCvHtml(profile) {
         color: var(--bronze);
         white-space: nowrap;
       }
-      .edu-activities {
-        font-size: 7.3pt;
+      .edu-field {
+        font-size: 7.6pt;
         color: var(--black-soft);
-        margin-top: 2.5pt;
+        margin-top: 2pt;
+      }
+      .edu-note {
+        font-size: 7.2pt;
+        line-height: 1.32;
+        color: var(--bronze);
+        margin-top: 2pt;
+      }
+      .edu-note strong {
+        font-family: 'Cinzel', serif;
+        font-size: 6.5pt;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--gold);
       }
 
       /* Certifications (2-column curated grid) */

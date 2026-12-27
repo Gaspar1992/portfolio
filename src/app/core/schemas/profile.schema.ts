@@ -9,14 +9,18 @@ import {
   nullable,
   number,
   optional,
+  record,
   refine,
+  regex,
   strictObject,
   string,
+  union,
 } from 'zod/mini';
 import { isSafeHttpUrl, isSafeImageUrlOrAssetPath } from '../utils/url-validation.mjs';
 
 const nonEmptyString = string().check(minLength(1));
 const isoDateSchema = iso.date();
+const isoYearMonthSchema = string().check(regex(/^\d{4}-\d{2}$/));
 const isoDateTimeSchema = iso.datetime();
 const safeHttpUrlSchema = string().check(refine(isSafeHttpUrl, 'Must be a valid http(s) URL'));
 const safeAssetOrHttpUrlSchema = string().check(
@@ -29,7 +33,6 @@ export const profileMetaSchema = strictObject({
   lastVerifiedAt: optional(isoDateTimeSchema),
   profileId: nonEmptyString,
   note: optional(string()),
-  endorsementsCalculatedAt: optional(isoDateTimeSchema),
 });
 
 export const profileLocationSchema = strictObject({
@@ -70,7 +73,6 @@ export const profileEducationSchema = strictObject({
 export const profileSkillSchema = strictObject({
   name: nonEmptyString,
   expert: boolean(),
-  endorsements: optional(number().check(int(), nonnegative())),
 });
 
 export const profileCertificationSchema = strictObject({
@@ -160,6 +162,77 @@ export const linkedInProfileSchema = strictObject({
   honors: array(profileHonorSchema),
 });
 
+export const profileEditorialContactInfoSchema = strictObject({
+  email: optional(nullable(string())),
+  website: optional(nullable(safeHttpUrlSchema)),
+  github: optional(nullable(safeHttpUrlSchema)),
+  twitter: optional(nullable(safeHttpUrlSchema)),
+});
+
+export const experienceMatchKeySchema = strictObject({
+  company: optional(nullable(string())),
+  title: optional(nullable(string())),
+  startDate: optional(nullable(union([isoDateSchema, isoYearMonthSchema]))),
+});
+
+export const experienceEnrichmentSchema = strictObject({
+  match: experienceMatchKeySchema,
+  skills: optional(array(string())),
+  summary: optional(nullable(string())),
+  highlights: optional(array(nonEmptyString)),
+  scope: optional(nullable(string())),
+  impact: optional(nullable(string())),
+});
+
+export const certificationMatchKeySchema = strictObject({
+  id: optional(nullable(nonEmptyString)),
+  name: optional(nullable(nonEmptyString)),
+});
+
+export const certificationEnrichmentSchema = strictObject({
+  match: certificationMatchKeySchema,
+  name: optional(nullable(string())),
+  featured: optional(boolean()),
+  order: optional(number().check(int(), nonnegative())),
+});
+
+export const projectMatchKeySchema = strictObject({
+  name: nonEmptyString,
+});
+
+export const projectEnrichmentSchema = strictObject({
+  match: projectMatchKeySchema,
+  technologies: optional(array(string())),
+  images: optional(array(safeHttpUrlSchema)),
+  associatedWith: optional(nullable(string())),
+  url: optional(nullable(safeHttpUrlSchema)),
+  description: optional(nullable(string())),
+  featured: optional(boolean()),
+  badge: optional(nullable(string())),
+  category: optional(nullable(string())),
+  ctaLabel: optional(nullable(string())),
+  narrative: optional(nullable(profileProjectNarrativeSchema)),
+  preview: optional(nullable(profileProjectPreviewSchema)),
+});
+
+export const profileEditorialSchema = strictObject({
+  email: optional(nullable(string())),
+  profilePictureUrl: optional(nullable(safeAssetOrHttpUrlSchema)),
+  headline: optional(nullable(string())),
+  valueProposition: optional(nullable(string())),
+  locationDisplay: optional(nullable(string())),
+  featuredSkills: optional(array(string())),
+  summary: optional(nullable(string())),
+  contactInfo: optional(profileEditorialContactInfoSchema),
+  skills: optional(union([record(nonEmptyString, boolean()), array(profileSkillSchema)])),
+  experienceEnrichments: optional(array(experienceEnrichmentSchema)),
+  certificationEnrichments: optional(array(certificationEnrichmentSchema)),
+  projectEnrichments: optional(array(projectEnrichmentSchema)),
+  projects: optional(array(profileProjectSchema)),
+  interests: optional(array(string())),
+  honors: optional(array(profileHonorSchema)),
+});
+
 export type ProfileMeta = ZodInfer<typeof profileMetaSchema>;
 export type ProfileLocation = ZodInfer<typeof profileLocationSchema>;
 export type ProfileExperience = ZodInfer<typeof profileExperienceSchema>;
@@ -171,6 +244,7 @@ export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
 export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
 export type LinkedInProfile = ZodInfer<typeof linkedInProfileSchema>;
+export type ProfileEditorial = ZodInfer<typeof profileEditorialSchema>;
 
 interface ValidationIssue {
   code?: string;
@@ -197,6 +271,16 @@ export function parseLinkedInProfile(data: unknown): LinkedInProfile {
   if (!result.success) {
     throw new Error(
       `Invalid LinkedIn profile data:\n${formatProfileValidationIssues(result.error.issues)}`
+    );
+  }
+  return result.data;
+}
+
+export function parseProfileEditorial(data: unknown): ProfileEditorial {
+  const result = profileEditorialSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(
+      `Invalid profile editorial data:\n${formatProfileValidationIssues(result.error.issues)}`
     );
   }
   return result.data;

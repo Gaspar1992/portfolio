@@ -1,22 +1,36 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import {
+  buildGeneratedProfile,
+  checkGeneratedProfile,
   DEFAULT_EDITORIAL_PATH,
+  DEFAULT_GENERATED_PATH,
   DEFAULT_PROFILE_PATH,
+  validateEditorialFile,
   validateMergedProfile,
   validateProfileFile,
 } from './validate-profile.mjs';
 
 const tempDirs = [];
 
-function writeTempProfile(data) {
+function writeTempJson(data, filename = 'profile.json') {
   const dir = mkdtempSync(join(tmpdir(), 'validate-profile-test-'));
   tempDirs.push(dir);
-  const filePath = join(dir, 'profile.json');
+  const filePath = join(dir, filename);
   writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
   return filePath;
+}
+
+function writeTempProfile(data) {
+  return writeTempJson(data, 'profile.json');
+}
+
+function writeTempEditorial(data) {
+  return writeTempJson(data, 'profile.editorial.json');
 }
 
 afterEach(() => {
@@ -27,10 +41,16 @@ afterEach(() => {
 });
 
 describe('validate-profile', () => {
-  it('succeeds on the real src/assets/data/profile.json', () => {
+  it('succeeds on the real src/assets/data/profile.synced.json', () => {
     const profile = validateProfileFile(DEFAULT_PROFILE_PATH);
     expect(profile.fullName).toBe('Gaspar Rodríguez Valero');
-    expect(profile._meta.endorsementsCalculatedAt).toBeDefined();
+    expect(profile._meta.profileId).toBe('grodriguez1992');
+  });
+
+  it('succeeds on the real src/assets/data/profile.editorial.json', () => {
+    const editorial = validateEditorialFile(DEFAULT_EDITORIAL_PATH);
+    expect(editorial.experienceEnrichments?.length).toBeGreaterThan(0);
+    expect(editorial.projectEnrichments?.length).toBeGreaterThan(0);
   });
 
   it('validates the merged synced + editorial profile with structured experience narratives', () => {
@@ -106,5 +126,187 @@ describe('validate-profile', () => {
     expect(() => validateProfileFile(writeTempProfile(badProfilePicture))).toThrow(
       /profilePictureUrl/
     );
+  });
+
+  it('rejects unknown keys in profile.editorial.json', () => {
+    const badTopLevel = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badTopLevel.unexpectedEditorialField = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badTopLevel))).toThrow(
+      /Unrecognized key|unexpectedEditorialField/i
+    );
+
+    const badExperienceEnrichment = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badExperienceEnrichment.experienceEnrichments[0].typoField = 'oops';
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExperienceEnrichment))
+    ).toThrow(/experienceEnrichments\.0|Unrecognized key/i);
+  });
+
+  it('rejects invalid URLs and unsafe asset paths in profile.editorial.json', () => {
+    const badPicture = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badPicture.profilePictureUrl = '../secret.png';
+    expect(() => validateEditorialFile(writeTempEditorial(badPicture))).toThrow(
+      /profilePictureUrl/
+    );
+
+    const badGithub = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badGithub.contactInfo.github = 'javascript:alert(1)';
+    expect(() => validateEditorialFile(writeTempEditorial(badGithub))).toThrow(
+      /contactInfo\.github/
+    );
+
+    const badProjectUrl = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badProjectUrl.projectEnrichments[0].url = 'ftp://example.com/project';
+    expect(() => validateEditorialFile(writeTempEditorial(badProjectUrl))).toThrow(
+      /projectEnrichments\.0\.url/
+    );
+
+    const badProjectImage = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badProjectImage.projectEnrichments[0].images = ['data:image/svg+xml,<svg/>'];
+    expect(() => validateEditorialFile(writeTempEditorial(badProjectImage))).toThrow(
+      /projectEnrichments\.0\.images\.0/
+    );
+
+    const badPreviewSrc = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badPreviewSrc.projects[0].preview.src = '../outside.svg';
+    expect(() => validateEditorialFile(writeTempEditorial(badPreviewSrc))).toThrow(
+      /projects\.0\.preview\.src/
+    );
+  });
+
+  it('fails validation when experienceEnrichments contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.experienceEnrichments[0].match.company = 'Renamed Company S.L.';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/experienceEnrichments.*renamed company s\.l\.::2022-07/i);
+  });
+
+  it('fails validation when projectEnrichments contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.projectEnrichments[0].match.name = 'Nonexistent Project';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/projectEnrichments.*Nonexistent Project/);
+  });
+
+  it('fails validation when editorial skills contains an orphaned key', () => {
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    editorial.skills['Deleted LinkedIn Skill'] = true;
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
+    ).toThrow(/skills.*Deleted LinkedIn Skill/);
+  });
+
+  it('generates src/assets/data/profile.generated.json matching parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {
+    const synced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    const expected = parseLinkedInProfile(mergeProfileData(synced, editorial));
+
+    buildGeneratedProfile();
+    expect(existsSync(DEFAULT_GENERATED_PATH)).toBe(true);
+
+    const generated = JSON.parse(readFileSync(DEFAULT_GENERATED_PATH, 'utf8'));
+    expect(generated).toEqual(expected);
+    expect(generated.email).toBeNull();
+    expect(generated.contactInfo.email).toBeNull();
+
+    expect(() => checkGeneratedProfile()).not.toThrow();
+  });
+
+  it('detects missing or out-of-date generated profile artifacts in checkGeneratedProfile', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'validate-profile-gen-'));
+    tempDirs.push(dir);
+    const outputPath = join(dir, 'profile.generated.json');
+
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/missing/i);
+
+    buildGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_PATH,
+      outputPath,
+    });
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).not.toThrow();
+
+    writeFileSync(outputPath, '{"stale": true}\n', 'utf8');
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/out of date/i);
+  });
+
+  it('blocks build-time generation on invalid URLs, path traversal, unknown keys, or personal emails', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'validate-profile-fail-'));
+    tempDirs.push(dir);
+    const outputPath = join(dir, 'profile.generated.json');
+
+    const badUrlEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badUrlEditorial.contactInfo.github = 'javascript:alert(1)';
+    const badUrlEditorialPath = join(dir, 'editorial-bad-url.json');
+    writeFileSync(badUrlEditorialPath, JSON.stringify(badUrlEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: badUrlEditorialPath,
+        outputPath,
+      })
+    ).toThrow(/contactInfo\.github/);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const traversalEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    traversalEditorial.profilePictureUrl = '../secret.webp';
+    const traversalPath = join(dir, 'editorial-traversal.json');
+    writeFileSync(traversalPath, JSON.stringify(traversalEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: traversalPath,
+        outputPath,
+      })
+    ).toThrow(/profilePictureUrl/);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const unknownKeySynced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    unknownKeySynced.unexpectedField = 'drift';
+    const unknownKeyPath = writeTempProfile(unknownKeySynced);
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: unknownKeyPath,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+      })
+    ).toThrow(/unexpectedField|Unrecognized key/i);
+    expect(existsSync(outputPath)).toBe(false);
+
+    const personalEmailEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    personalEmailEditorial.contactInfo.email = 'private@example.com';
+    const emailPath = join(dir, 'editorial-email.json');
+    writeFileSync(emailPath, JSON.stringify(personalEmailEditorial, null, 2), 'utf8');
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: emailPath,
+        outputPath,
+      })
+    ).toThrow(/email/i);
+    expect(existsSync(outputPath)).toBe(false);
   });
 });
