@@ -26,6 +26,7 @@ import {
   normalizeProjects as normalizeProjectsCore,
   normalizeSkills as normalizeSkillsCore,
   processApifySync,
+  sanitizeDiagnosticText,
   sanitizeSecret,
   TRACKED_FIELDS,
 } from './linkedin-sync-core.mjs';
@@ -147,8 +148,10 @@ async function fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile 
 
   if (!response.ok) {
     const rawErrorText = await response.text();
-    const safeErrorText = sanitizeSecret(rawErrorText, token).slice(0, 500);
-    throw new Error(`Apify API error (${response.status}): ${safeErrorText}`);
+    const safeErrorText = sanitizeDiagnosticText(sanitizeSecret(rawErrorText, token));
+    throw new Error(
+      `Apify API error (${response.status}): ${safeErrorText || 'Empty error response'}`
+    );
   }
 
   return response.json();
@@ -213,7 +216,10 @@ async function main() {
   try {
     items = await fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile });
   } catch (err) {
-    const safeMessage = sanitizeSecret(err instanceof Error ? err.message : String(err), token);
+    const safeMessage =
+      sanitizeDiagnosticText(
+        sanitizeSecret(err instanceof Error ? err.message : String(err), token)
+      ) || 'Apify fetch failed';
     const report = buildErrorReport({
       status: 'fetch-failed',
       existing,
@@ -230,6 +236,12 @@ async function main() {
     expectedProfileUrl: profileUrl,
     editorial,
   });
+
+  if (Array.isArray(result.errors) && result.errors.length > 0) {
+    result.errors = result.errors
+      .map((err) => sanitizeDiagnosticText(sanitizeSecret(err, token)))
+      .filter(Boolean);
+  }
 
   if (!result.ok) {
     writeReportIfConfigured(reportPath, result);
@@ -254,9 +266,8 @@ async function main() {
 const isMainModule = process.argv[1] && resolve(process.argv[1]) === __filename;
 if (isMainModule) {
   main().catch((err) => {
-    const safeMessage = sanitizeSecret(
-      err instanceof Error ? err.message : String(err),
-      process.env.APIFY_TOKEN
+    const safeMessage = sanitizeDiagnosticText(
+      sanitizeSecret(err instanceof Error ? err.message : String(err), process.env.APIFY_TOKEN)
     );
     console.error('LinkedIn sync failed:', safeMessage);
     process.exit(1);

@@ -49,6 +49,58 @@ export function sanitizeSecret(text, secret) {
   return text.split(trimmed).join('[REDACTED]').split(encoded).join('[REDACTED]');
 }
 
+const DEFAULT_MAX_DIAGNOSTIC_LENGTH = 300;
+
+function stringifyDiagnosticInput(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  try {
+    const serialized = JSON.stringify(value);
+    return typeof serialized === 'string' ? serialized : String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function sanitizeDiagnosticText(text, maxLength = DEFAULT_MAX_DIAGNOSTIC_LENGTH) {
+  const raw = stringifyDiagnosticInput(text);
+  if (!raw) return '';
+
+  const normalized = raw
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally stripping ASCII control characters from untrusted diagnostics
+    .replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')
+    .replace(/`+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return '';
+
+  const limit =
+    Number.isFinite(maxLength) && maxLength > 0
+      ? Math.floor(maxLength)
+      : DEFAULT_MAX_DIAGNOSTIC_LENGTH;
+
+  if (normalized.length <= limit) return normalized;
+  if (limit <= 3) return normalized.slice(0, limit);
+  return `${normalized.slice(0, limit - 3).trimEnd()}...`;
+}
+
+export function wrapInCodeFence(text, language = 'text') {
+  const content = typeof text === 'string' ? text : String(text ?? '');
+  let maxFenceRun = 0;
+  for (const match of content.matchAll(/`+|~+/g)) {
+    if (match[0].length > maxFenceRun) {
+      maxFenceRun = match[0].length;
+    }
+  }
+  const fence = '`'.repeat(Math.max(3, maxFenceRun + 1));
+  const safeLanguage = typeof language === 'string' ? language.replace(/[`~\r\n]/g, '').trim() : '';
+  return `${fence}${safeLanguage}\n${content}\n${fence}`;
+}
+
 export function extractLinkedInHandle(value) {
   const str = cleanString(value);
   if (!str) return null;
@@ -112,22 +164,43 @@ function getRawHeadline(raw) {
 
 function getRawErrorReason(item) {
   if (item.error) {
-    if (typeof item.error === 'string') return item.error;
-    if (isPlainObject(item.error) && typeof item.error.message === 'string') {
-      return item.error.message;
+    if (typeof item.error === 'string') {
+      return sanitizeDiagnosticText(item.error) || 'Unknown Apify error';
     }
-    return JSON.stringify(item.error);
+    if (isPlainObject(item.error) && typeof item.error.message === 'string') {
+      return (
+        sanitizeDiagnosticText(item.error.message) ||
+        sanitizeDiagnosticText(item.error) ||
+        'Unknown Apify error'
+      );
+    }
+    return sanitizeDiagnosticText(item.error) || 'Unknown Apify error';
   }
-  if (cleanString(item.errorMessage)) return cleanString(item.errorMessage);
-  if (cleanString(item.errorDescription)) return cleanString(item.errorDescription);
+  if (cleanString(item.errorMessage)) {
+    return sanitizeDiagnosticText(item.errorMessage) || 'Unknown Apify error';
+  }
+  if (cleanString(item.errorDescription)) {
+    return sanitizeDiagnosticText(item.errorDescription) || 'Unknown Apify error';
+  }
   if (typeof item.status === 'string' && /^(error|failed)$/i.test(item.status.trim())) {
-    return cleanString(item.message) ?? `Apify item status is "${item.status}"`;
+    return (
+      sanitizeDiagnosticText(
+        cleanString(item.message) ?? `Apify item status is "${item.status.trim()}"`
+      ) || 'Apify item reported error status'
+    );
   }
   if (typeof item.statusCode === 'number' && item.statusCode >= 400) {
-    return cleanString(item.message) ?? `Apify item returned HTTP status ${item.statusCode}`;
+    return (
+      sanitizeDiagnosticText(
+        cleanString(item.message) ?? `Apify item returned HTTP status ${item.statusCode}`
+      ) || `Apify item returned HTTP status ${item.statusCode}`
+    );
   }
   if (item.success === false) {
-    return cleanString(item.message) ?? 'Apify item reported success=false';
+    return (
+      sanitizeDiagnosticText(cleanString(item.message) ?? 'Apify item reported success=false') ||
+      'Apify item reported success=false'
+    );
   }
   return null;
 }
@@ -211,14 +284,19 @@ export function validateApifyPayload(items, existing, expectedProfileUrl) {
   if (expectedHandles.length === 0) {
     errors.push('Cannot verify LinkedIn profile identity: no expected profile handle configured.');
   } else if (candidateHandles.length === 0) {
+    const safeExpected = expectedHandles.map((handle) => sanitizeDiagnosticText(handle, 100));
     errors.push(
-      `Scraped payload is missing LinkedIn profile identity fields (expected one of: ${expectedHandles.join(', ')}).`
+      `Scraped payload is missing LinkedIn profile identity fields (expected one of: ${safeExpected.join(', ')}).`
     );
   } else {
     matchedHandle = candidateHandles.find((handle) => expectedHandles.includes(handle)) ?? null;
     if (!matchedHandle) {
+      const safeExpected = expectedHandles.map((handle) => sanitizeDiagnosticText(handle, 100));
+      const safeCandidates = candidateHandles.map((handle) => sanitizeDiagnosticText(handle, 100));
       errors.push(
-        `Scraped profile identity mismatch: expected "${expectedHandles.join('" or "')}", got "${candidateHandles.join('", "')}".`
+        sanitizeDiagnosticText(
+          `Scraped profile identity mismatch: expected "${safeExpected.join('" or "')}", got "${safeCandidates.join('", "')}".`
+        )
       );
     }
   }
@@ -919,7 +997,10 @@ export function formatSyncSummary(report) {
     lines.push(`Alert issue: ${report.alertAction}`);
   }
   if (Array.isArray(report.errors) && report.errors.length > 0) {
-    lines.push(`Errors: ${report.errors.join(' | ')}`);
+    const safeErrors = report.errors.map((err) => sanitizeDiagnosticText(err)).filter(Boolean);
+    if (safeErrors.length > 0) {
+      lines.push(`Errors: ${safeErrors.join(' | ')}`);
+    }
   }
 
   return lines.join('\n');
@@ -931,14 +1012,23 @@ export function formatAlertIssueBody(report, options = {}) {
   const diagnosticItems = [];
   if (Array.isArray(report.errors) && report.errors.length > 0) {
     for (const err of report.errors) {
-      diagnosticItems.push(`- ${err}`);
+      const safeErr = sanitizeDiagnosticText(err);
+      if (safeErr) {
+        diagnosticItems.push(`- ${safeErr}`);
+      }
     }
   } else if (report.freshness?.reason) {
-    diagnosticItems.push(`- ${report.freshness.reason}`);
+    const safeReason = sanitizeDiagnosticText(report.freshness.reason);
+    if (safeReason) {
+      diagnosticItems.push(`- ${safeReason}`);
+    }
   }
   const orphanParts = formatOrphanedEditorialSummaryParts(report.orphanedEditorialKeys);
   for (const part of orphanParts) {
-    diagnosticItems.push(`- Orphaned editorial keys (${part})`);
+    const safePart = sanitizeDiagnosticText(part);
+    if (safePart) {
+      diagnosticItems.push(`- Orphaned editorial keys (${safePart})`);
+    }
   }
   const errorLines =
     diagnosticItems.length > 0
@@ -952,12 +1042,10 @@ export function formatAlertIssueBody(report, options = {}) {
     'The automated LinkedIn profile sync detected a failure or stale profile state.',
     '',
     '### Diagnostics',
-    errorLines,
+    wrapInCodeFence(errorLines, 'text'),
     '',
     '### Run Summary',
-    '```text',
-    summaryText,
-    '```',
+    wrapInCodeFence(summaryText, 'text'),
   ];
 
   if (runUrl) {

@@ -19,6 +19,7 @@ import {
   formatAlertIssueBody,
   formatSyncSummary,
   TRACKED_FIELDS,
+  wrapInCodeFence,
 } from './linkedin-sync-core.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -220,7 +221,7 @@ function main() {
 
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
   if (stepSummaryPath) {
-    appendFileSync(stepSummaryPath, `\`\`\`text\n${summary}\n\`\`\`\n`, 'utf8');
+    appendFileSync(stepSummaryPath, `${wrapInCodeFence(summary, 'text')}\n`, 'utf8');
   }
 }
 
