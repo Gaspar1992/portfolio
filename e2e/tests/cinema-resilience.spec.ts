@@ -127,4 +127,60 @@ test.describe('Desktop Cinema Mode Scroll Sync, Inert Guards & Fallbacks', () =>
     );
     expect(storedMode).not.toBe('standard');
   });
+
+  test('should scroll expanded Certifications archive into view inside Cinema viewport at 1280x800', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Navigate to Certifications (Reel 07)
+    await page.keyboard.press('7');
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 07 \/ 09.*CERTIFICATIONS/i);
+    await expect(page.locator('app-certifications')).toBeVisible();
+
+    const archiveToggle = page.locator('[data-testid="certifications-archive-toggle"]');
+    await expect(archiveToggle).toBeVisible();
+    await archiveToggle.click();
+
+    const archivePanel = page.locator('[data-testid="certifications-archive-panel"]');
+    const firstArchivedCard = archivePanel.locator('[data-testid="certification-card"]').first();
+    await expect(archivePanel).toBeVisible();
+    await expect(firstArchivedCard).toBeVisible();
+
+    // Wait for smooth scroll to settle inside .cinema-screen-viewport
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const viewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+          const toggle = document.querySelector<HTMLElement>(
+            '[data-testid="certifications-archive-toggle"]'
+          );
+          const panel = document.querySelector<HTMLElement>(
+            '[data-testid="certifications-archive-panel"]'
+          );
+          const firstCard = panel?.querySelector<HTMLElement>('[data-testid="certification-card"]');
+          if (!viewport || !toggle || !panel || !firstCard) {
+            return { panelVisible: false, cardVisible: false, toggleVisible: false };
+          }
+
+          const vpRect = viewport.getBoundingClientRect();
+          const toggleRect = toggle.getBoundingClientRect();
+          const panelRect = panel.getBoundingClientRect();
+          const cardRect = firstCard.getBoundingClientRect();
+
+          return {
+            panelVisible: panelRect.top < vpRect.bottom && panelRect.bottom > vpRect.top,
+            cardVisible: cardRect.top < vpRect.bottom - 16 && cardRect.bottom > vpRect.top,
+            toggleVisible: toggleRect.top >= vpRect.top && toggleRect.bottom <= vpRect.bottom,
+          };
+        });
+      })
+      .toEqual({
+        panelVisible: true,
+        cardVisible: true,
+        toggleVisible: true,
+      });
+  });
 });
