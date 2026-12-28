@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import {
@@ -456,5 +457,78 @@ describe('generate-cv-pdf', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it('exits 0 when running CLI --check against committed CV files', () => {
+    const result = spawnSync(
+      process.execPath,
+      [join(ROOT, 'scripts/generate-cv-pdf.mjs'), '--check'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+      }
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('[cv-pdf] Freshness check passed:');
+  });
+
+  it('fails verifyCvFreshness when EN or ES CV PDF is missing', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'cv-missing-pdf-'));
+    try {
+      const missingEnPath = join(tempDir, 'missing-en.pdf');
+      const missingEsPath = join(tempDir, 'missing-es.pdf');
+      const manifestPath = join(tempDir, 'cv-manifest.json');
+      const mergedEn = mergeProfileData(syncedProfile, editorialProfile);
+      const mergedEs = mergeProfileData(syncedProfile, editorialEsProfile);
+      const htmlEn = buildCvHtml(mergedEn, 'en');
+      const htmlEs = buildCvHtml(mergedEs, 'es');
+      writeFileSync(
+        manifestPath,
+        JSON.stringify(buildCvManifest(mergedEn, htmlEn, htmlEs)),
+        'utf8'
+      );
+
+      const result = verifyCvFreshness({
+        outputPath: missingEnPath,
+        outputEsPath: missingEsPath,
+        manifestPath,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.errors).toContain(`Missing generated CV PDF at ${missingEnPath}`);
+      expect(result.errors).toContain(`Missing generated ES CV PDF at ${missingEsPath}`);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not load @playwright/test when importing generate-cv-pdf.mjs', () => {
+    const moduleUrl = pathToFileURL(join(ROOT, 'scripts/generate-cv-pdf.mjs')).href;
+    const loaderSource = `
+      export async function resolve(specifier, context, nextResolve) {
+        if (specifier === '@playwright/test' || specifier.startsWith('@playwright/')) {
+          throw new Error('Unexpected eager import of ' + specifier);
+        }
+        return nextResolve(specifier, context);
+      }
+    `;
+    const script = `
+      import { register } from 'node:module';
+      register('data:text/javascript,' + encodeURIComponent(${JSON.stringify(loaderSource)}));
+      const mod = await import(${JSON.stringify(moduleUrl)});
+      const check = mod.verifyCvFreshness();
+      if (!check.ok) {
+        console.error(check.errors.join('\\n'));
+        process.exit(1);
+      }
+    `;
+
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+
+    expect(result.status, result.stderr).toBe(0);
   });
 });

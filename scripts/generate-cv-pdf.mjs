@@ -16,7 +16,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { chromium } from '@playwright/test';
 import {
   getAchievements,
   getFirstParagraph,
@@ -1233,6 +1232,7 @@ async function generateCvPdf() {
   const manifest = buildCvManifest(profileEn, htmlEn, htmlEs);
 
   console.log('[cv-pdf] Launching Chromium…');
+  const { chromium } = await import('@playwright/test');
   const executablePath = process.env.CHROME_PATH || undefined;
   const args = executablePath ? ['--no-sandbox'] : [];
   const browser = await chromium.launch({ executablePath, args });
