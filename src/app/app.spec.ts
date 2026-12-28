@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { computed, signal } from '@angular/core';
 import {
   type ComponentFixture,
@@ -9,12 +10,15 @@ import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
+  LocaleService,
   ProfileService,
+  type ProfileShell,
   type ThemeMode,
   type ViewMode,
   ViewModeService,
 } from '@core';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { App } from './app';
 
 describe('App', () => {
@@ -47,8 +51,26 @@ describe('App', () => {
     honors: [],
   };
 
+  const sampleShell: ProfileShell = {
+    firstName: 'Test',
+    lastName: 'User',
+    fullName: 'Test User',
+    headline: 'Test Developer',
+    valueProposition: null,
+    locationDisplay: null,
+    linkedInUrl: null,
+    location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    featuredSkills: ['Angular', 'TypeScript'],
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    careerStartYear: 2016,
+    architectSince: 2022,
+    featuredProjectsCount: 3,
+  };
+
   const mockProfileService = {
+    shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
+    ensureFullProfileLoaded: vi.fn().mockResolvedValue(sampleProfile),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -76,6 +98,7 @@ describe('App', () => {
     singleKeyShortcutsEnabled: signal(true),
     activeSlideOverflowTop: signal(false),
     activeSlideOverflowBottom: signal(false),
+    prefetchedSections: signal<ReadonlySet<string>>(new Set()),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -89,10 +112,13 @@ describe('App', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
   };
 
   beforeEach(async () => {
+    mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
+    mockProfileService.ensureFullProfileLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
@@ -101,6 +127,8 @@ describe('App', () => {
     mockKeyboardNavService.currentSectionIndex.set(0);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
     mockKeyboardNavService.activeSlideOverflowBottom.set(false);
+    mockKeyboardNavService.prefetchedSections.set(new Set());
+    mockKeyboardNavService.requestSectionPrefetch.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -118,6 +146,14 @@ describe('App', () => {
     component = fixture.componentInstance;
   });
 
+  afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
+    document.querySelector('script[type="application/ld+json"]')?.remove();
+  });
+
   it('should create the app', () => {
     expect(component).toBeTruthy();
   });
@@ -125,8 +161,8 @@ describe('App', () => {
   it('should update page title and metadata using valueProposition when available', () => {
     const setTitleSpy = vi.spyOn(titleService, 'setTitle');
     const updateTagSpy = vi.spyOn(metaService, 'updateTag');
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       headline: 'Front End Architect · Angular & AI Systems',
       valueProposition: 'Designing scalable Angular platforms and AI workflows.',
     });
@@ -160,7 +196,7 @@ describe('App', () => {
 
   it('should fall back to summary and then headline when valueProposition is missing', () => {
     const updateTagSpy = vi.spyOn(metaService, 'updateTag');
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleProfile);
     fixture.detectChanges();
 
     expect(updateTagSpy).toHaveBeenCalledWith({
@@ -169,10 +205,9 @@ describe('App', () => {
     });
 
     updateTagSpy.mockClear();
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       valueProposition: null,
-      summary: null,
     });
     fixture.detectChanges();
 
@@ -188,7 +223,7 @@ describe('App', () => {
   });
 
   it('should not mount desktop Cinema DOM nodes on mobile viewports', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     fixture.detectChanges();
@@ -202,7 +237,7 @@ describe('App', () => {
   });
 
   it('should mount desktop Cinema DOM nodes when in desktop Cinema Mode and unmount in Classic Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -225,7 +260,7 @@ describe('App', () => {
   });
 
   it('should defer below-the-fold sections and keyboard shortcuts until triggered', async () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -284,7 +319,7 @@ describe('App', () => {
   });
 
   it('should render footer as a top-level landmark outside main inside .film-container', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const container = fixture.nativeElement.querySelector('.film-container');
@@ -297,7 +332,7 @@ describe('App', () => {
   });
 
   it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -338,7 +373,7 @@ describe('App', () => {
   });
 
   it('should update Cinema Mode header hint when single-character shortcuts are disabled', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockTheme.set('sepia');
@@ -358,7 +393,7 @@ describe('App', () => {
   });
 
   it('should render active reel count and KEYS hint in Desktop Cinema Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -370,7 +405,7 @@ describe('App', () => {
   });
 
   it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -409,7 +444,7 @@ describe('App', () => {
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
@@ -443,8 +478,8 @@ describe('App', () => {
       configurable: true,
     });
 
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
     });
     mockMode.set('cinema');
@@ -469,5 +504,91 @@ describe('App', () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
     expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
+
+  it('should request section prefetch when hovering or focusing a Cinema Mode chapter button', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const chapterButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('.screen-chapter-btn')
+    ) as HTMLButtonElement[];
+    expect(chapterButtons.length).toBe(8);
+
+    // Index 5 in mockKeyboardNavService is 'projects', index 7 is 'contact'
+    chapterButtons[5].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledWith('projects');
+
+    mockKeyboardNavService.requestSectionPrefetch.mockClear();
+
+    chapterButtons[7].dispatchEvent(new FocusEvent('focus'));
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledWith('contact');
+  });
+
+  it('should update meta[name=language], og:url, and JSON-LD Person and WebSite fields when toggling to Spanish', () => {
+    const doc = TestBed.inject(DOCUMENT);
+    const jsonLdScript = doc.createElement('script');
+    jsonLdScript.type = 'application/ld+json';
+    jsonLdScript.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Person',
+          name: 'Gaspar Rodríguez Valero',
+          jobTitle: 'Front End Architect',
+          description: 'English person description',
+        },
+        {
+          '@type': 'WebSite',
+          name: 'Gaspar Rodríguez · Portfolio',
+          description: 'English website description',
+          inLanguage: 'en',
+        },
+      ],
+    });
+    doc.head.appendChild(jsonLdScript);
+
+    const updateTagSpy = vi.spyOn(metaService, 'updateTag');
+    const localeService = TestBed.inject(LocaleService);
+
+    localeService.setLocale('es');
+    mockProfileService.shell.set({
+      ...sampleShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseño plataformas Angular escalables y flujos asistidos por IA.',
+    });
+    fixture.detectChanges();
+
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'language',
+      content: 'Spanish',
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:url',
+      content: 'https://gaspar1992.github.io/portfolio/?lang=es',
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:locale',
+      content: 'es_ES',
+    });
+
+    const parsed = JSON.parse(jsonLdScript.textContent ?? '{}') as {
+      '@graph': Array<Record<string, unknown>>;
+    };
+    const person = parsed['@graph'].find((n) => n['@type'] === 'Person');
+    const website = parsed['@graph'].find((n) => n['@type'] === 'WebSite');
+
+    expect(person?.['jobTitle']).toBe('Arquitecto Front End · Angular y Sistemas de IA');
+    expect(person?.['description']).toBe(
+      'Diseño plataformas Angular escalables y flujos asistidos por IA.'
+    );
+    expect(website?.['inLanguage']).toBe('es');
+    expect(website?.['description']).toBe(
+      'Arquitecto Front End · Angular y Sistemas de IA — Diseño plataformas Angular escalables y flujos asistidos por IA.'
+    );
   });
 });
