@@ -14,7 +14,7 @@
   [class.mobile-open]="mobileMenuOpen()"
   [attr.aria-label]="copy().nav.mainNavAriaLabel"
   [appOverlayFocus]="mobileMenuOpen"
-  [overlayTrigger]="mobileMenuToggle"
+  [overlayTrigger]="activeMenuTrigger() ?? mobileMenuToggle"
   [overlayRestoreFocusOnClose]="false"
   [overlayTrapFocus]="true"
   (overlayEscape)="closeMobileMenu()"
@@ -24,7 +24,7 @@
     #mobileMenuToggle
     class="mobile-menu-toggle"
     type="button"
-    (click)="toggleMobileMenu()"
+    (click)="toggleMobileMenu(mobileMenuToggle)"
     [attr.aria-expanded]="mobileMenuOpen()"
     aria-controls="nav-list"
     [attr.aria-label]="copy().nav.toggleMenuAriaLabel"
@@ -34,11 +34,12 @@
     <span class="hamburger-line"></span>
   </button>
 
-  <!-- Compact Reel Indicator for Mobile & Tablet (< 1024px) -->
+  <!-- Compact Reel Indicator for Mobile (<= 640px) -->
   <button
+    #mobileReelIndicator
     type="button"
     class="mobile-reel-indicator"
-    (click)="toggleMobileMenu()"
+    (click)="toggleMobileMenu(mobileReelIndicator)"
     [attr.aria-expanded]="mobileMenuOpen()"
     aria-controls="nav-list"
     data-testid="mobile-reel-indicator"
@@ -69,6 +70,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'about'"
         [attr.aria-current]="activeSection() === 'about' ? 'location' : null"
+        (mouseenter)="prefetchSection('about')"
+        (focus)="prefetchSection('about')"
         (click)="navigateToSection('about', $event)"
         >{{
           copy().sections.about
@@ -81,6 +84,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'experience'"
         [attr.aria-current]="activeSection() === 'experience' ? 'location' : null"
+        (mouseenter)="prefetchSection('experience')"
+        (focus)="prefetchSection('experience')"
         (click)="navigateToSection('experience', $event)"
         >{{
           copy().sections.experience
@@ -93,6 +98,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'projects'"
         [attr.aria-current]="activeSection() === 'projects' ? 'location' : null"
+        (mouseenter)="prefetchSection('projects')"
+        (focus)="prefetchSection('projects')"
         (click)="navigateToSection('projects', $event)"
         >{{
           copy().sections.projects
@@ -105,6 +112,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'skills'"
         [attr.aria-current]="activeSection() === 'skills' ? 'location' : null"
+        (mouseenter)="prefetchSection('skills')"
+        (focus)="prefetchSection('skills')"
         (click)="navigateToSection('skills', $event)"
         >{{
           copy().sections.skills
@@ -117,6 +126,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'education'"
         [attr.aria-current]="activeSection() === 'education' ? 'location' : null"
+        (mouseenter)="prefetchSection('education')"
+        (focus)="prefetchSection('education')"
         (click)="navigateToSection('education', $event)"
         >{{
           copy().sections.education
@@ -129,6 +140,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'certifications'"
         [attr.aria-current]="activeSection() === 'certifications' ? 'location' : null"
+        (mouseenter)="prefetchSection('certifications')"
+        (focus)="prefetchSection('certifications')"
         (click)="navigateToSection('certifications', $event)"
         >{{
           copy().sections.certifications
@@ -141,6 +154,8 @@
         class="nav-link"
         [class.active]="activeSection() === 'contact'"
         [attr.aria-current]="activeSection() === 'contact' ? 'location' : null"
+        (mouseenter)="prefetchSection('contact')"
+        (focus)="prefetchSection('contact')"
         (click)="navigateToSection('contact', $event)"
         >{{
           copy().sections.contact

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent } from '@shared/ui';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 
 @Component({
   selector: 'app-certifications',
@@ -327,9 +327,14 @@ import { DisclosurePanelComponent } from '@shared/ui';
 })
 export class CertificationsComponent {
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+
+  constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
+  }
 
   readonly featuredCertifications = computed(() => {
     const certs = this.profile()?.certifications ?? [];

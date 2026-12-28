@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { LocaleService, ProfileService, type ProfileSkill, SectionHighlightService } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { LocaleService, ProfileService, type ProfileSkill } from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
   'front-end development',
@@ -279,8 +280,13 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 })
 export class AboutComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly profileService = inject(ProfileService);
   readonly copy = inject(LocaleService).copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
+
+  constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
+  }
 
   readonly firstParagraph = computed(() => {
     const summary = this.profile()?.summary || '';

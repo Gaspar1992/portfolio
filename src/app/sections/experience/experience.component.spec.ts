@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, LocaleService, ProfileService } from '@core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExperienceComponent } from './experience.component';
 
 describe('ExperienceComponent', () => {
@@ -179,9 +180,11 @@ describe('ExperienceComponent', () => {
 
     const description = fixture.nativeElement.querySelector('.timeline-description');
     const tagsContainer = fixture.nativeElement.querySelector('.timeline-tags');
-    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
-      (el) => (el as HTMLElement).textContent?.trim()
-    );
+    const tags = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.timeline-tags [data-testid="experience-skill-tag"] .tag-label'
+      )
+    ).map((el) => (el as HTMLElement).textContent?.trim());
 
     expect(description).toBeNull();
     expect(tagsContainer).toBeTruthy();
@@ -203,9 +206,11 @@ describe('ExperienceComponent', () => {
     fixture.detectChanges();
 
     const description = fixture.nativeElement.querySelector('.timeline-description');
-    const tags = Array.from(fixture.nativeElement.querySelectorAll('.timeline-tags .tag-deco')).map(
-      (el) => (el as HTMLElement).textContent?.trim()
-    );
+    const tags = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.timeline-tags [data-testid="experience-skill-tag"] .tag-label'
+      )
+    ).map((el) => (el as HTMLElement).textContent?.trim());
 
     expect(description).toBeNull();
     expect(tags).toEqual(['RxJS', 'Vitest']);
@@ -282,9 +287,9 @@ describe('ExperienceComponent', () => {
       fixture.detectChanges();
 
       const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
-      const firstCardTags = Array.from(cards[0].querySelectorAll('li.tag-deco')).map((el) =>
-        (el as HTMLElement).textContent?.trim()
-      );
+      const firstCardTags = Array.from(
+        cards[0].querySelectorAll('[data-testid="experience-skill-tag"] .tag-label')
+      ).map((el) => (el as HTMLElement).textContent?.trim());
 
       expect(firstCardTags).toEqual([
         'Angular',
@@ -340,7 +345,7 @@ describe('ExperienceComponent', () => {
       expect(normalizeAccessibleText(expandedAriaLabel)).toContain(
         normalizeAccessibleText(toggleBtn.textContent)
       );
-      expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(21);
+      expect(firstCard.querySelectorAll('[data-testid="experience-skill-tag"]').length).toBe(21);
 
       toggleBtn.click();
       fixture.detectChanges();
@@ -352,7 +357,7 @@ describe('ExperienceComponent', () => {
       expect(normalizeAccessibleText(collapsedAriaLabel)).toContain(
         normalizeAccessibleText(toggleBtn.textContent)
       );
-      expect(firstCard.querySelectorAll('li.tag-deco').length).toBe(5);
+      expect(firstCard.querySelectorAll('[data-testid="experience-skill-tag"]').length).toBe(5);
     });
 
     it('should preserve the Show less prefix when exp.title contains punctuation', () => {
@@ -454,30 +459,39 @@ describe('ExperienceComponent', () => {
       ]);
     });
 
-    it('should render accessible Director’s Cut collapsible notes and toggle Scope and Impact', () => {
-      profileService.profile.set(editorialProfile);
+    it('should default-expand Director’s Cut notes for current role and keep previous roles collapsed', () => {
+      const profileWithPastNotes: LinkedInProfile = {
+        ...editorialProfile,
+        experience: [
+          editorialProfile.experience[0],
+          {
+            ...mockProfile.experience[1],
+            id: 'exp-past-notes',
+            isCurrent: false,
+            scope: 'Past scope details.',
+            impact: 'Past impact details.',
+          },
+        ],
+      };
+
+      profileService.profile.set(profileWithPastNotes);
       fixture.detectChanges();
 
       const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
-      const notesBtn = cards[0].querySelector(
+      const currentNotesBtn = cards[0].querySelector(
         '[data-testid="experience-notes-toggle"]'
       ) as HTMLButtonElement | null;
 
-      expect(notesBtn).toBeTruthy();
-      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
-      expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
-      expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
+      expect(currentNotesBtn).toBeTruthy();
+      expect(currentNotesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(currentNotesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
 
-      notesBtn?.click();
-      fixture.detectChanges();
-
-      const notesPanel = cards[0].querySelector(
+      const currentNotesPanel = cards[0].querySelector(
         '[data-testid="experience-notes-panel"]'
       ) as HTMLElement | null;
-      expect(notesBtn?.getAttribute('aria-expanded')).toBe('true');
-      expect(notesPanel).toBeTruthy();
-      expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
-      expect(notesPanel?.getAttribute('role')).toBe('region');
+      expect(currentNotesPanel).toBeTruthy();
+      expect(currentNotesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
+      expect(currentNotesPanel?.getAttribute('role')).toBe('region');
       expect(cards[0].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
         'Enterprise Angular platforms, Nx monorepos, and team mentoring.'
       );
@@ -485,11 +499,26 @@ describe('ExperienceComponent', () => {
         'Accelerated cross-team delivery consistency and reusable standards.'
       );
 
-      notesBtn?.click();
+      // Current role notes can still be collapsed and re-expanded
+      currentNotesBtn?.click();
       fixture.detectChanges();
-
-      expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(currentNotesBtn?.getAttribute('aria-expanded')).toBe('false');
       expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
+
+      // Past role notes start collapsed by default and can be toggled independently
+      const pastNotesBtn = cards[1].querySelector(
+        '[data-testid="experience-notes-toggle"]'
+      ) as HTMLButtonElement | null;
+      expect(pastNotesBtn).toBeTruthy();
+      expect(pastNotesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(cards[1].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
+
+      pastNotesBtn?.click();
+      fixture.detectChanges();
+      expect(pastNotesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(cards[1].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
+        'Past scope details.'
+      );
     });
 
     it('should fall back to getFirstParagraph and getAchievements and omit notes when editorial fields are absent', () => {
@@ -522,12 +551,181 @@ describe('ExperienceComponent', () => {
       fixture.detectChanges();
 
       const tags = Array.from(
-        fixture.nativeElement.querySelectorAll('.timeline-tags li.tag-deco')
+        fixture.nativeElement.querySelectorAll(
+          '.timeline-tags [data-testid="experience-skill-tag"] .tag-label'
+        )
       ).map((el) => (el as HTMLElement).textContent?.trim());
       expect(tags).toEqual(['Angular', 'TypeScript', 'AI', 'CSS', 'Front-End Development']);
       expect(tags).not.toContain('IA');
       expect(tags).not.toContain('Cascading Style Sheets (CSS)');
       expect(tags).not.toContain('Front-end Engineering');
+    });
+  });
+
+  describe('headliner current role showcase and bidirectional cross-links', () => {
+    const linkedProfile: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-001',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          isCurrent: true,
+          scope: 'Enterprise Angular platforms and Nx monorepos.',
+          impact: 'Accelerated cross-team delivery consistency.',
+          relatedProjectIds: ['proj-005', 'proj-006'],
+          skills: ['Angular', 'TypeScript', 'Nx monorepo', 'Architectural Design', 'AI'],
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-002',
+          isCurrent: false,
+          skills: ['Angular', 'RxJS'],
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-005',
+          slug: 'angular-nx-platform',
+          name: 'Angular & Nx Platform',
+          description: 'Enterprise monorepo platform.',
+          url: null,
+          technologies: ['Angular', 'Nx Monorepo'],
+          startDate: '2025-06-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-006',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          description: 'AI workflows and MCP servers.',
+          url: null,
+          technologies: ['AI Workflows', 'MCPs'],
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: true,
+        },
+      ],
+    };
+
+    it('should render HEADLINER · CURRENT ROLE badge and is-current class only on current roles', () => {
+      profileService.profile.set(linkedProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      expect(cards[0].classList.contains('is-current')).toBe(true);
+      expect(cards[1].classList.contains('is-current')).toBe(false);
+
+      const currentBadge = cards[0].querySelector(
+        '[data-testid="experience-current-badge"]'
+      ) as HTMLElement | null;
+      expect(currentBadge?.textContent?.trim()).toBe('HEADLINER · CURRENT ROLE');
+      expect(cards[1].querySelector('[data-testid="experience-current-badge"]')).toBeNull();
+    });
+
+    it('should render Related Production chips and invoke highlightAndNavigate with project slug', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const highlightSpy = vi
+        .spyOn(highlightService, 'highlightAndNavigate')
+        .mockImplementation(() => {});
+
+      profileService.profile.set(linkedProfile);
+      fixture.detectChanges();
+
+      const cards = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      const chips = Array.from(
+        cards[0].querySelectorAll('[data-testid="experience-related-project-chip"]')
+      ) as HTMLButtonElement[];
+
+      expect(chips.length).toBe(2);
+      expect(chips[0].textContent).toContain('Angular & Nx Platform');
+      expect(chips[0].getAttribute('aria-label')).toBe(
+        'Open Angular & Nx Platform in Featured Productions'
+      );
+      expect(chips[1].textContent).toContain('AI Systems & MCPs');
+      expect(cards[1].querySelector('[data-testid="experience-related-projects"]')).toBeNull();
+
+      chips[0].click();
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'projects',
+        itemIds: ['proj-005'],
+        focusItemId: 'proj-005',
+        subPath: 'angular-nx-platform',
+      });
+
+      chips[1].click();
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'projects',
+        itemIds: ['proj-006'],
+        focusItemId: 'proj-006',
+        subPath: 'ai-systems-mcps',
+      });
+    });
+
+    it('should render interactive skill buttons with directional indicator and call selectSkillAndNavigate', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const selectSpy = vi
+        .spyOn(highlightService, 'selectSkillAndNavigate')
+        .mockImplementation(() => {});
+
+      profileService.profile.set(linkedProfile);
+      fixture.detectChanges();
+
+      const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
+      const skillButtons = Array.from(
+        firstCard.querySelectorAll('[data-testid="experience-skill-tag"]')
+      ) as HTMLButtonElement[];
+
+      expect(skillButtons.length).toBe(5);
+      for (const btn of skillButtons) {
+        expect(btn.tagName).toBe('BUTTON');
+        expect(btn.getAttribute('type')).toBe('button');
+        expect(btn.querySelector('.tag-arrow')?.textContent?.trim()).toBe('→');
+      }
+
+      const nxBtn = skillButtons.find(
+        (btn) => btn.querySelector('.tag-label')?.textContent?.trim() === 'Nx monorepo'
+      );
+      expect(nxBtn).toBeTruthy();
+      expect(nxBtn?.getAttribute('aria-label')).toBe(
+        'View evidence for Nx monorepo in Technical Repertoire'
+      );
+
+      nxBtn?.click();
+      expect(selectSpy).toHaveBeenCalledWith('Nx monorepo');
+    });
+
+    it('should localize current role badge, related productions, and skill aria labels in Spanish', async () => {
+      const localeService = TestBed.inject(LocaleService);
+      localeService.setLocale('es');
+      await localeService.loadCopy();
+
+      profileService.profile.set(linkedProfile);
+      fixture.detectChanges();
+
+      const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
+      expect(
+        firstCard.querySelector('[data-testid="experience-current-badge"]')?.textContent?.trim()
+      ).toBe('DESTACADO · ROL ACTUAL');
+      expect(firstCard.querySelector('.related-productions-label')?.textContent?.trim()).toBe(
+        'Proyectos Relacionados'
+      );
+
+      const chip = firstCard.querySelector(
+        '[data-testid="experience-related-project-chip"]'
+      ) as HTMLButtonElement;
+      expect(chip.getAttribute('aria-label')).toBe(
+        'Abrir Angular & Nx Platform en Proyectos Destacados'
+      );
+
+      const skillBtn = firstCard.querySelector(
+        '[data-testid="experience-skill-tag"]'
+      ) as HTMLButtonElement;
+      expect(skillBtn.getAttribute('aria-label')).toContain('en Habilidades Técnicas');
+
+      localeService.setLocale('en');
     });
   });
 });

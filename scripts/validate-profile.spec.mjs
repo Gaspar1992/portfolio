@@ -1,21 +1,41 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import {
   buildGeneratedProfile,
+  buildGeneratedProfileShell,
   checkGeneratedProfile,
+  checkGeneratedProfileShell,
   DEFAULT_EDITORIAL_ES_PATH,
   DEFAULT_EDITORIAL_PATH,
   DEFAULT_GENERATED_ES_PATH,
   DEFAULT_GENERATED_PATH,
+  DEFAULT_GENERATED_SHELL_PATH,
   DEFAULT_PROFILE_PATH,
+  deriveProfileShell,
   validateEditorialFile,
   validateMergedProfile,
   validateProfileFile,
 } from './validate-profile.mjs';
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function collectTsFiles(dir) {
+  const results = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectTsFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
 
 const tempDirs = [];
 
@@ -393,5 +413,150 @@ describe('validate-profile', () => {
       })
     ).toThrow(/email/i);
     expect(existsSync(outputPath)).toBe(false);
+
+    const shellOutputPath = join(dir, 'profile.shell.generated.json');
+    expect(() =>
+      buildGeneratedProfileShell({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: emailPath,
+        editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: shellOutputPath,
+      })
+    ).toThrow(/email/i);
+    expect(existsSync(shellOutputPath)).toBe(false);
+  });
+
+  it('generates and checks profile.shell.generated.json under 2 kB with precomputed proof scalars and no personal email', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'validate-profile-shell-'));
+    tempDirs.push(dir);
+    const shellOutputPath = join(dir, 'profile.shell.generated.json');
+
+    expect(() =>
+      checkGeneratedProfileShell({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: shellOutputPath,
+      })
+    ).toThrow(/missing/i);
+
+    const bundle = buildGeneratedProfileShell({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_PATH,
+      editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+      outputPath: shellOutputPath,
+    });
+
+    expect(existsSync(shellOutputPath)).toBe(true);
+    const raw = readFileSync(shellOutputPath, 'utf8');
+    expect(Buffer.byteLength(raw, 'utf8')).toBeLessThan(2048);
+
+    const allowedKeys = [
+      'architectSince',
+      'careerStartYear',
+      'contactInfo',
+      'featuredProjectsCount',
+      'featuredSkills',
+      'firstName',
+      'fullName',
+      'headline',
+      'lastName',
+      'linkedInUrl',
+      'location',
+      'locationDisplay',
+      'valueProposition',
+    ];
+
+    for (const locale of ['en', 'es']) {
+      expect(Object.keys(bundle[locale]).sort()).toEqual(allowedKeys);
+      expect(bundle[locale].contactInfo.email).toBeNull();
+      expect(bundle[locale].careerStartYear).toBe(2016);
+      expect(bundle[locale].architectSince).toBe(2022);
+      expect(bundle[locale].featuredProjectsCount).toBe(3);
+      expect(bundle[locale].featuredSkills.length).toBeGreaterThan(0);
+    }
+
+    expect(() =>
+      checkGeneratedProfileShell({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: shellOutputPath,
+      })
+    ).not.toThrow();
+
+    writeFileSync(shellOutputPath, '{"en": {}, "es": {}}\n', 'utf8');
+    expect(() =>
+      checkGeneratedProfileShell({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: shellOutputPath,
+      })
+    ).toThrow(/out of date/i);
+
+    // Ensure default generated shell artifact is also built and valid
+    buildGeneratedProfileShell();
+    expect(existsSync(DEFAULT_GENERATED_SHELL_PATH)).toBe(true);
+    expect(() => checkGeneratedProfileShell()).not.toThrow();
+
+    const enProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    expect(deriveProfileShell(enProfile)).toEqual(bundle.en);
+  });
+
+  it('prevents static imports of full generated profile JSON files in application source code', () => {
+    const appDir = join(REPO_ROOT, 'src', 'app');
+    const sourceFiles = collectTsFiles(appDir);
+    const staticFullProfileImportRegex =
+      /^\s*import\s+(?!type\b)[^;\n]*from\s+['"][^'"]*profile\.generated(?:\.es)?\.json['"]/m;
+
+    for (const filePath of sourceFiles) {
+      const content = readFileSync(filePath, 'utf8');
+      expect(
+        staticFullProfileImportRegex.test(content),
+        `Found forbidden static import of full generated profile JSON in ${filePath}`
+      ).toBe(false);
+    }
+
+    const profileServiceSource = readFileSync(
+      join(appDir, 'core', 'services', 'profile.service.ts'),
+      'utf8'
+    );
+    expect(profileServiceSource).toMatch(/from\s+['"][^'"]*profile\.shell\.generated\.json['"]/);
+    expect(profileServiceSource).toMatch(/import\(\s*['"][^'"]*profile\.generated\.json['"]\s*\)/);
+    expect(profileServiceSource).toMatch(
+      /import\(\s*['"][^'"]*profile\.generated\.es\.json['"]\s*\)/
+    );
+  });
+
+  it('validates optional role and detail metadata on all 12 blueprint subnodes in EN and ES profiles', () => {
+    for (const editorialPath of [DEFAULT_EDITORIAL_PATH, DEFAULT_EDITORIAL_ES_PATH]) {
+      const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
+      const featuredWithLayers = merged.projects.filter(
+        (project) => project.featured !== false && Array.isArray(project.layers)
+      );
+      expect(featuredWithLayers).toHaveLength(3);
+
+      const allSubnodes = featuredWithLayers.flatMap((project) =>
+        (project.layers ?? []).flatMap((layer) => layer.nodes ?? [])
+      );
+      expect(allSubnodes).toHaveLength(12);
+      for (const node of allSubnodes) {
+        expect(node.role?.trim().length).toBeGreaterThan(0);
+        expect(node.detail?.trim().length).toBeGreaterThan(0);
+      }
+    }
+
+    // Backward compatibility: omitting optional role/detail still passes schema validation
+    const legacyEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    for (const project of legacyEditorial.projects ?? []) {
+      for (const layer of project.layers ?? []) {
+        for (const node of layer.nodes ?? []) {
+          delete node.role;
+          delete node.detail;
+        }
+      }
+    }
+    expect(() => validateEditorialFile(writeTempEditorial(legacyEditorial))).not.toThrow();
   });
 });

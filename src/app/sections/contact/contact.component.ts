@@ -1,12 +1,7 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import {
-  ContactContextService,
-  formatLocationDisplay,
-  LocaleService,
-  ProfileService,
-  RecruiterBriefService,
-} from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
+import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
   selector: 'app-contact',
@@ -23,20 +18,24 @@ import { SectionCopyLinkComponent } from '@layout';
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title">{{ copy().contact.title }}</h2>
+              <h2 class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
                 [sectionLabel]="copy().contact.title" />
             </div>
 
-            <div class="divider-deco mb-4" aria-hidden="true">
+            <div class="divider-deco contact-divider" aria-hidden="true">
               <div class="divider-icon">
                 <span aria-hidden="true">✉</span>
               </div>
             </div>
 
             @if (inquiryContext(); as ctx) {
-              <div class="contact-inquiry-banner" data-testid="contact-inquiry-context">
+              <div
+                class="contact-inquiry-banner"
+                tabindex="-1"
+                data-testid="contact-inquiry-context"
+              >
                 <div class="inquiry-banner-header">
                   <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
                   <button
@@ -58,28 +57,79 @@ import { SectionCopyLinkComponent } from '@layout';
                   {{ ctx.briefText }}
                 </p>
                 <div class="inquiry-actions">
+                  @if (profile()?.contactInfo?.email) {
+                    <a
+                      [href]="'mailto:' + profile()?.contactInfo?.email"
+                      class="btn-deco btn-gold inquiry-direct-btn"
+                      [attr.aria-label]="
+                        copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
+                      "
+                      data-testid="contact-inquiry-direct-action"
+                    >
+                      <svg
+                        class="inquiry-action-icon"
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <rect x="3" y="5" width="18" height="14" rx="1"></rect>
+                        <path d="M3 7l9 6 9-6"></path>
+                      </svg>
+                      <span>{{ copy().contact.emailAboutArchitecture }}</span>
+                    </a>
+                  } @else if (profile()?.linkedInUrl) {
+                    <a
+                      [href]="profile()?.linkedInUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-deco btn-gold inquiry-direct-btn"
+                      data-testid="contact-inquiry-direct-action"
+                    >
+                      <svg
+                        class="inquiry-action-icon"
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
+                        />
+                      </svg>
+                      <span>{{ copy().contact.messageOnLinkedIn }}</span>
+                    </a>
+                  }
                   <button
                     type="button"
-                    class="btn-deco btn-gold inquiry-copy-btn"
-                    (click)="copyInquiryBrief(ctx.briefText)"
+                    class="btn-deco inquiry-copy-btn"
+                    (click)="copyInquiryBrief()"
                     data-testid="contact-copy-brief"
                   >
                     <span>{{ inquiryBriefCopied() ? copy().contact.architectureBriefCopied : copy().contact.copyArchitectureBrief }}</span>
                   </button>
                 </div>
-                <span
-                  class="sr-only"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  data-testid="contact-brief-copy-status"
-                >{{ inquiryBriefStatusMessage() }}</span>
               </div>
             }
+            <span
+              class="sr-only"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-testid="contact-brief-copy-status"
+            >{{ inquiryBriefStatusMessage() }}</span>
 
-            <p class="text-center contact-text">
-              {{ copy().contact.introText }}
-            </p>
+            @if (!inquiryContext()) {
+              <p class="text-center contact-text">
+                {{ copy().contact.introText }}
+              </p>
+            }
 
             <div class="contact-meta-strip" data-testid="contact-meta-strip">
               <p class="contact-availability" data-testid="contact-availability">
@@ -92,33 +142,7 @@ import { SectionCopyLinkComponent } from '@layout';
               }
             </div>
 
-            <div class="contact-cv-wrapper">
-              <a
-                [href]="cvPath()"
-                download
-                class="btn-deco btn-gold contact-cv-btn"
-                data-testid="contact-cv-download"
-              >
-                <svg
-                  class="contact-cv-icon"
-                  aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="1.8"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="12" x2="12" y1="18" y2="12"></line>
-                  <polyline points="9 15 12 18 15 15"></polyline>
-                </svg>
-                <span>{{ copy().contact.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
-              </a>
-            </div>
-
-            @if (!profile()?.contactInfo?.email) {
+            @if (!profile()?.contactInfo?.email && !inquiryContext()) {
               <div class="contact-email-fallback-box">
                 <p class="contact-email-fallback" data-testid="contact-email-fallback">
                   {{ copy().contact.emailFallback }}
@@ -141,11 +165,38 @@ import { SectionCopyLinkComponent } from '@layout';
               </div>
             }
 
-            <ul
-              class="contact-methods"
-              [attr.aria-label]="copy().contact.methodsAriaLabel"
-              data-testid="contact-methods"
-            >
+            <div class="contact-actions-bar" data-testid="contact-actions-bar">
+              <div class="contact-cv-wrapper">
+                <a
+                  [href]="cvPath()"
+                  download
+                  class="btn-deco btn-gold contact-cv-btn"
+                  data-testid="contact-cv-download"
+                >
+                  <svg
+                    class="contact-cv-icon"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="12" x2="12" y1="18" y2="12"></line>
+                    <polyline points="9 15 12 18 15 15"></polyline>
+                  </svg>
+                  <span>{{ copy().contact.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
+                </a>
+              </div>
+
+              <ul
+                class="contact-methods"
+                [attr.aria-label]="copy().contact.methodsAriaLabel"
+                data-testid="contact-methods"
+              >
               @if (profile()?.contactInfo?.email) {
                 <li class="contact-method-item">
                   <a
@@ -235,6 +286,7 @@ import { SectionCopyLinkComponent } from '@layout';
                 </li>
               }
             </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -242,24 +294,34 @@ import { SectionCopyLinkComponent } from '@layout';
   `,
   styles: [
     `
+      .contact-section {
+        padding-block: clamp(1.5rem, 3.5vh, 2.75rem);
+      }
+
       .contact-shell {
-        max-width: 600px;
+        max-width: 660px;
         margin-inline: auto;
         position: relative;
       }
 
       .contact-card {
-        padding: clamp(1.5rem, 5vw, 3rem);
+        padding: clamp(1.1rem, 2.5vw, 1.65rem) clamp(1.15rem, 3vw, 2rem);
+      }
+
+      .contact-divider {
+        margin-block: 0.4rem 0.85rem;
       }
 
       .contact-text {
-        font-size: 1.1rem;
+        font-size: 0.96rem;
+        line-height: 1.5;
+        margin-block-end: 0.65rem;
         color: var(--color-black-soft);
       }
 
       .contact-inquiry-banner {
-        margin-block-end: 1.25rem;
-        padding: 1rem 1.1rem;
+        margin-block-end: 0.85rem;
+        padding: 0.75rem 0.95rem;
         border: 1px solid var(--color-gold);
         background: var(--surface-elevated);
       }
@@ -270,8 +332,8 @@ import { SectionCopyLinkComponent } from '@layout';
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
-        padding-bottom: 0.5rem;
-        margin-bottom: 0.6rem;
+        padding-bottom: 0.35rem;
+        margin-bottom: 0.45rem;
         border-bottom: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
       }
 
@@ -285,12 +347,13 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .inquiry-clear-btn {
+        min-height: 45px;
         border: 1px solid var(--border-control);
         background: transparent;
         color: var(--ink-primary);
-        padding: 0.2rem 0.55rem;
+        padding: 0.35rem 0.75rem;
         font-family: var(--font-display);
-        font-size: 0.6rem;
+        font-size: 0.62rem;
         font-weight: 600;
         letter-spacing: 0.12em;
         text-transform: uppercase;
@@ -306,11 +369,12 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .inquiry-topic {
-        margin: 0 0 0.45rem;
+        margin: 0 0 0.35rem;
         font-family: var(--font-display);
-        font-size: 0.85rem;
+        font-size: 0.82rem;
         font-weight: 700;
-        letter-spacing: 0.12em;
+        letter-spacing: 0.11em;
+        line-height: 1.35;
         text-transform: uppercase;
         color: var(--ink-primary);
       }
@@ -321,62 +385,132 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .inquiry-brief-preview {
-        margin: 0 0 0.8rem;
-        font-size: 0.88rem;
-        line-height: 1.5;
+        margin: 0 0 0.7rem;
+        font-size: 0.86rem;
+        line-height: 1.42;
         color: var(--ink-secondary);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
 
       .inquiry-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 0.6rem;
       }
 
+      .inquiry-direct-btn,
       .inquiry-copy-btn {
         width: 100%;
+        min-height: var(--touch-target-min);
         justify-content: center;
-        font-size: 0.72rem;
-        padding: 0.65rem 1rem;
+        gap: 0.5rem;
+        font-size: 0.7rem;
+        letter-spacing: 0.13em;
+        padding: 0.55rem 0.85rem;
+        isolation: isolate;
+
+        svg,
+        span {
+          position: relative;
+          z-index: 1;
+        }
+      }
+
+      .inquiry-action-icon {
+        width: 0.95rem;
+        height: 0.95rem;
+        flex-shrink: 0;
       }
 
       .contact-meta-strip {
-        margin-block: 1.15rem;
-        padding-block: 0.7rem;
+        margin-block: 0.65rem 0.85rem;
+        padding-block: 0.45rem;
         border-block: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
         text-align: center;
         display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        gap: 0.2rem 0.6rem;
       }
 
       .contact-availability,
       .contact-languages {
         margin-block-end: 0;
-        line-height: 1.4;
+        line-height: 1.35;
       }
 
       .contact-availability {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         font-weight: 600;
         color: var(--ink-primary);
       }
 
       .contact-languages {
-        font-size: 0.8rem;
+        font-size: 0.76rem;
         color: var(--ink-muted);
       }
 
+      .contact-email-fallback-box {
+        margin-block: 0 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+
+      .contact-email-fallback {
+        margin-block: 0;
+        padding: 0.55rem 0.85rem;
+        border: 1px dashed var(--border-control);
+        background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
+        text-align: center;
+        font-size: 0.82rem;
+        line-height: 1.4;
+        color: var(--ink-muted);
+      }
+
+      .contact-brief-btn {
+        width: 100%;
+        min-height: var(--touch-target-min);
+        padding: 0.55rem 1rem;
+        font-size: 0.74rem;
+        letter-spacing: 0.14em;
+        justify-content: center;
+        isolation: isolate;
+
+        span {
+          position: relative;
+          z-index: 1;
+        }
+      }
+
+      .contact-actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 0.6rem;
+        margin-block-start: 0.25rem;
+      }
+
       .contact-cv-wrapper {
-        margin-block-end: 1rem;
+        flex: 1.15 1 180px;
+        min-width: 0;
+        margin-block-end: 0;
+        display: flex;
       }
 
       .contact-cv-btn {
         width: 100%;
-        gap: 0.6rem;
-        padding: 0.8rem 1.25rem;
-        font-size: 0.78rem;
-        letter-spacing: 0.16em;
+        min-height: var(--touch-target-min);
+        gap: 0.45rem;
+        padding: 0.5rem 0.7rem;
+        font-size: 0.7rem;
+        letter-spacing: 0.11em;
+        white-space: nowrap;
         justify-content: center;
         isolation: isolate;
 
@@ -388,49 +522,17 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .contact-cv-icon {
-        width: 1rem;
-        height: 1rem;
+        width: 0.95rem;
+        height: 0.95rem;
         flex-shrink: 0;
       }
 
-      .contact-email-fallback-box {
-        margin-block: 1rem 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-
-      .contact-email-fallback {
-        margin-block: 0;
-        padding: 0.75rem 1rem;
-        border: 1px dashed var(--border-control);
-        background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
-        text-align: center;
-        font-size: 0.85rem;
-        line-height: 1.45;
-        color: var(--ink-muted);
-      }
-
-      .contact-brief-btn {
-        width: 100%;
-        min-height: 44px;
-        padding: 0.7rem 1.25rem;
-        font-size: 0.76rem;
-        letter-spacing: 0.16em;
-        justify-content: center;
-        isolation: isolate;
-
-        span {
-          position: relative;
-          z-index: 1;
-        }
-      }
-
       .contact-methods {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        margin-block-start: 2rem;
+        flex: 2 1 320px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 0.6rem;
+        margin-block-start: 0;
         list-style: none;
         padding: 0;
       }
@@ -438,18 +540,26 @@ import { SectionCopyLinkComponent } from '@layout';
       .contact-method-item {
         display: flex;
         align-items: stretch;
-        gap: 0.5rem;
+        gap: 0.4rem;
+        min-width: 0;
       }
 
       .contact-link {
         flex: 1;
+        min-height: var(--touch-target-min);
         display: flex;
         align-items: center;
-        gap: 1rem;
-        padding: 1rem;
+        justify-content: center;
+        gap: 0.6rem;
+        padding: 0.45rem 0.75rem;
         border: 1px solid var(--border-control);
         text-decoration: none;
         color: var(--color-text);
+        font-family: var(--font-display);
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
         border-block-end: 1px solid var(--border-control);
         transition: border-color 0.25s ease, background-color 0.25s ease;
 
@@ -460,11 +570,13 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .contact-copy-btn {
+        min-width: var(--touch-target-min);
+        min-height: var(--touch-target-min);
         background: transparent;
         border: 1px solid var(--border-control);
         color: var(--color-gold-text);
         cursor: pointer;
-        padding: 0 1rem;
+        padding: 0 0.65rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -477,25 +589,66 @@ import { SectionCopyLinkComponent } from '@layout';
       }
 
       .contact-icon {
-        width: 40px;
+        width: 28px;
         aspect-ratio: 1/1;
         display: grid;
         place-items: center;
         background: var(--color-black);
         color: var(--color-gold);
         font-family: var(--font-display);
-        font-size: 0.85rem;
+        font-size: 0.78rem;
         font-weight: 600;
         flex-shrink: 0;
+
+        svg {
+          width: 15px;
+          height: 15px;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .inquiry-actions {
+          grid-template-columns: 1fr;
+        }
+
+        .contact-meta-strip {
+          flex-direction: column;
+          align-items: center;
+          gap: 0.2rem;
+        }
+
+        .contact-actions-bar {
+          flex-direction: column;
+        }
+
+        .contact-cv-wrapper,
+        .contact-methods {
+          flex: 1 1 auto;
+          width: 100%;
+        }
+
+        .contact-methods {
+          grid-template-columns: 1fr;
+        }
       }
 
       @container section-container (max-width: 720px) {
-        .contact-link {
+        .inquiry-actions {
+          grid-template-columns: 1fr;
+        }
+
+        .contact-actions-bar {
           flex-direction: column;
-          text-align: center;
-          span:last-child {
-            word-break: break-all;
-          }
+        }
+
+        .contact-cv-wrapper,
+        .contact-methods {
+          flex: 1 1 auto;
+          width: 100%;
+        }
+
+        .contact-methods {
+          grid-template-columns: 1fr;
         }
       }
     `,
@@ -506,15 +659,17 @@ export class ContactComponent {
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private previousInquiryKey: string | null = null;
   private isDestroyed = false;
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly inquiryContext = this.contactContextService.context;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly copy = this.localeService.copy;
@@ -537,40 +692,50 @@ export class ContactComponent {
   readonly copyStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearCopyTimers();
       this.clearBriefTimers();
       this.clearInquiryBriefTimers();
     });
+
+    effect(() => {
+      const ctx = this.inquiryContext();
+      const nextKey = ctx ? `${ctx.projectId}\0${ctx.briefText}` : null;
+      if (this.previousInquiryKey !== null && this.previousInquiryKey !== nextKey) {
+        this.resetInquiryBriefCopyState();
+      }
+      this.previousInquiryKey = nextKey;
+    });
   }
 
   clearInquiryContext(): void {
+    this.previousInquiryKey = null;
+    this.resetInquiryBriefCopyState();
+    this.contactContextService.clearContext();
+    this.announceInquiryBriefStatus(this.copy().contact.inquiryContextClearedStatus);
+  }
+
+  private resetInquiryBriefCopyState(): void {
     this.clearInquiryBriefTimers();
     this.inquiryBriefCopied.set(false);
     this.inquiryBriefStatusMessage.set('');
-    this.contactContextService.clearContext();
   }
 
-  async copyInquiryBrief(briefText: string): Promise<void> {
-    if (!briefText) return;
+  async copyInquiryBrief(): Promise<void> {
+    const ctx = this.inquiryContext();
+    if (!ctx) return;
 
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(briefText);
-        if (this.isDestroyed) return;
-        this.inquiryBriefCopied.set(true);
-        this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopiedStatus);
-      } catch {
-        if (this.isDestroyed) return;
-        this.inquiryBriefCopied.set(false);
-        this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopyErrorStatus);
-      }
-      return;
-    }
+    const copied = await this.recruiterBriefService.copyBrief(this.profile(), undefined, ctx);
+    if (this.isDestroyed || this.inquiryContext()?.briefText !== ctx.briefText) return;
 
-    this.inquiryBriefCopied.set(false);
-    this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopyErrorStatus);
+    this.inquiryBriefCopied.set(copied);
+    this.announceInquiryBriefStatus(
+      copied
+        ? this.copy().contact.architectureBriefCopiedStatus
+        : this.copy().contact.architectureBriefCopyErrorStatus
+    );
   }
 
   private announceInquiryBriefStatus(message: string): void {
@@ -603,7 +768,11 @@ export class ContactComponent {
   }
 
   async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    const copied = await this.recruiterBriefService.copyBrief(
+      this.profile(),
+      undefined,
+      this.inquiryContext()
+    );
     if (this.isDestroyed) return;
 
     this.briefCopied.set(copied);

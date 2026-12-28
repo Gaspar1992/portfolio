@@ -930,7 +930,7 @@ test.describe('Spanish (lang="es") WCAG 2.2 Accessibility Parity', () => {
     const svgAria = await blueprintSvg.getAttribute('aria-label');
     expect(svgAria).toContain('plano de arquitectura interactivo');
     await expect(blueprintSvg.locator('.bp-hint')).toContainText(
-      'SELECCIONA CUALQUIER CAPA CON CLIC O FLECHAS'
+      'SELECCIONA UNA CAPA O SUBNODO CON CLIC O TECLADO'
     );
 
     const expandBtn = projectsSection.locator('[data-testid="inspect-diagram-btn"]').first();

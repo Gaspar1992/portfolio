@@ -98,6 +98,8 @@
             [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
             [attr.aria-label]="copy().app.goToReelPrefix + formatReelNumber(i + 1) + ': ' + section.label"
             [attr.title]="formatReelNumber(i + 1) + ' • ' + section.label"
+            (mouseenter)="prefetchSection(section.id)"
+            (focus)="prefetchSection(section.id)"
             (click)="navigateToSection(i)"
           >
             <span class="chapter-diamond" aria-hidden="true"></span>
@@ -125,9 +127,9 @@
         <app-hero class="cinema-slide"></app-hero>
 
         <!-- Sections -->
-        @if (profile()) {
+        @if (shell()) {
         <!-- About -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
         } @placeholder {
         <section
@@ -156,7 +158,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('experience'))
+        {
         <app-experience class="cinema-slide"></app-experience>
         } @placeholder {
         <section
@@ -185,7 +188,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide"></app-projects>
         } @placeholder {
         <section
@@ -214,7 +217,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
         } @placeholder {
         <section
@@ -243,7 +246,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('education'))
+        {
         <app-education class="cinema-slide"></app-education>
         } @placeholder {
         <section
@@ -272,7 +276,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when
+        shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
         } @placeholder {
         <section
@@ -301,7 +306,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
-        @defer (on viewport; prefetch on idle) {
+        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
         } @placeholder {
         <div class="cinema-slide section-placeholder">
@@ -344,8 +349,8 @@
                 <span>✦</span>
               </div>
             </div>
-            <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
-            @if (profile()?.headline; as headline) {
+            <p class="the-end-author">{{ shell()?.fullName | uppercase }}</p>
+            @if (shell()?.headline; as headline) {
             <p class="the-end-headline">{{ headline }}</p>
             }
             <p class="the-end-credits">{{ copy().app.endCredits }}</p>
@@ -361,7 +366,7 @@
                   }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span
                 >
               </a>
-              @if (profile()?.linkedInUrl; as linkedInUrl) {
+              @if (shell()?.linkedInUrl; as linkedInUrl) {
               <a
                 href="{{ linkedInUrl }}"
                 target="_blank"
@@ -371,7 +376,7 @@
               >
                 <span
                   ><span [attr.lang]="localeService.isSpanish() ? 'en' : null">LinkedIn</span
-                  ><span class="sr-only">{{ copy().footer.linkedinSr }}</span></span
+                  ><span class="sr-only">{{ copy().contact.profileSr }}</span></span
                 >
               </a>
               }
@@ -423,7 +428,7 @@
     </div>
   </main>
 
-  @if (profile()) {
+  @if (shell()) {
   <!-- Top-level footer landmark -->
   <app-footer></app-footer>
   }

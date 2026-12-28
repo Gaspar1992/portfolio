@@ -19,6 +19,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
       title="Test Modal"
       [closeLabel]="closeLabel()"
       [triggerElement]="trigger"
+      [restoreFocusOnClose]="restoreFocusOnClose()"
       [passthroughKeys]="passthroughKeys()"
       (closed)="onClosed()"
     >
@@ -30,6 +31,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
 class TestHostComponent {
   readonly isOpen = signal(false);
   readonly variant = signal<ModalDialogVariant>('centered');
+  readonly restoreFocusOnClose = signal(true);
   readonly closeLabel = signal<string | null>('Close test modal');
   readonly passthroughKeys = signal<readonly string[]>([]);
   readonly closeCount = signal(0);
@@ -206,6 +208,28 @@ describe('ModalDialogComponent', () => {
     expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
     expect(cinemaViewport.style.overflowY).toBe('');
     expect(snapContainer.style.overflowY).toBe('');
+  });
+
+  it('should skip restoring focus on programmatic close when restoreFocusOnClose is false, while still restoring focus on Escape', () => {
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="trigger"]'
+    ) as HTMLButtonElement;
+
+    host.restoreFocusOnClose.set(false);
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    host.isOpen.set(false);
+    fixture.detectChanges();
+    expect(document.activeElement).not.toBe(trigger);
+
+    host.isOpen.set(true);
+    fixture.detectChanges();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(host.isOpen()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('should localize close text and default closeLabel while preserving explicit closeLabel', async () => {

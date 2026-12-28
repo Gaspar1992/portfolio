@@ -8,6 +8,7 @@ export interface HighlightTargetRequest {
   itemIds: readonly string[];
   focusItemId?: string;
   skillName?: string;
+  subPath?: string;
 }
 
 export interface SkillSelectionRequest {
@@ -64,10 +65,20 @@ export class SectionHighlightService {
         : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`]
       : undefined;
 
-    this.keyboardNav.navigateToSectionById(request.section, behavior, candidateIds);
+    if (request.subPath) {
+      this.keyboardNav.navigateToSectionById(
+        request.section,
+        behavior,
+        candidateIds,
+        'push',
+        request.subPath
+      );
+    } else {
+      this.keyboardNav.navigateToSectionById(request.section, behavior, candidateIds);
+    }
 
     if (candidateIds) {
-      this.focusElementWhenAvailable(request.section, candidateIds, behavior);
+      this.focusElementWhenAvailable(request.section, candidateIds, behavior, request.subPath);
     } else {
       this.scheduleHighlightClear();
     }
@@ -109,7 +120,8 @@ export class SectionHighlightService {
   private focusElementWhenAvailable(
     section: HighlightSection,
     elementIds: readonly string[],
-    behavior: ScrollBehavior
+    behavior: ScrollBehavior,
+    subPath?: string
   ): void {
     const existing = this.findTargetElement(elementIds);
     if (existing) {
@@ -127,7 +139,11 @@ export class SectionHighlightService {
       const target = this.findTargetElement(elementIds);
       if (target) {
         this.disconnectFocusObserver();
-        this.keyboardNav.navigateToSectionById(section, behavior, target);
+        if (subPath) {
+          this.keyboardNav.navigateToSectionById(section, behavior, target, 'replace', subPath);
+        } else {
+          this.keyboardNav.navigateToSectionById(section, behavior, target);
+        }
         this.focusElement(target);
         this.scheduleHighlightClear();
       }

@@ -23,6 +23,7 @@ export class NavigationComponent {
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;
   readonly mobileMenuOpen = signal(false);
+  readonly activeMenuTrigger = signal<HTMLElement | null>(null);
 
   constructor() {
     effect(() => {
@@ -72,12 +73,19 @@ export class NavigationComponent {
     this.viewModeService.toggleEffects();
   }
 
-  toggleMobileMenu(): void {
+  toggleMobileMenu(trigger?: HTMLElement | null): void {
+    if (trigger) {
+      this.activeMenuTrigger.set(trigger);
+    }
     this.mobileMenuOpen.update((open) => !open);
   }
 
   closeMobileMenu(): void {
     this.mobileMenuOpen.set(false);
+  }
+
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
   }
 
   navigateToSection(sectionId: string, event?: Event): void {
