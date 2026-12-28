@@ -343,6 +343,21 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(desktopCv?.textContent).toContain('Descargar CV');
 
+    const viewToggle = fixture.nativeElement.querySelector(
+      '.view-mode-toggle'
+    ) as HTMLButtonElement | null;
+    const noirToggle = fixture.nativeElement.querySelector(
+      '.noir-toggle'
+    ) as HTMLButtonElement | null;
+    const effectsToggle = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+
+    expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+    expect(viewToggle?.getAttribute('aria-label')).toBe('Modo de vista: Cine. Cambiar a Clásico');
+    expect(noirToggle?.getAttribute('aria-label')).toBe('Tema: Sepia. Cambiar a Film Noir');
+    expect(effectsToggle?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
+
     // Restore EN for test isolation
     enBtn?.click();
     fixture.detectChanges();

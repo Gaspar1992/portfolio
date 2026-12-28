@@ -108,7 +108,7 @@ type Project = LinkedInProfile['projects'][number];
                       <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
                         <app-project-blueprint
                           [projectName]="project.name"
-                          [subtitle]="project.blueprintSubtitle ?? 'Architecture Blueprint'"
+                          [subtitle]="project.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
                           [variant]="getBlueprintVariant(project)"
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
@@ -330,7 +330,7 @@ type Project = LinkedInProfile['projects'][number];
             <div class="lightbox-blueprint-layout" data-testid="diagram-lightbox-blueprint">
               <app-project-blueprint
                 [projectName]="modalProject.name"
-                [subtitle]="modalProject.blueprintSubtitle ?? 'Architecture Blueprint'"
+                [subtitle]="modalProject.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
                 [variant]="getBlueprintVariant(modalProject)"
                 [layers]="modalProject.layers ?? []"
                 [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
@@ -352,13 +352,13 @@ type Project = LinkedInProfile['projects'][number];
                     class="btn-deco btn-gold"
                     (click)="discussArchitectureFromLightbox(modalProject)"
                     data-testid="lightbox-discuss-btn">
-                    <span>Discuss This Architecture</span>
+                    <span>{{ copy().projects.discussArchitecture }}</span>
                   </button>
                 </div>
               </div>
             </div>
             <p id="diagram-lightbox-caption" class="lightbox-caption">
-              Select any architectural layer with click or arrow keys to inspect its ADR decision, tradeoffs, and verifiable evidence.
+              {{ copy().projects.lightboxCaption }}
             </p>
           } @else if (modalProject.preview) {
             <div class="lightbox-media">
@@ -879,6 +879,7 @@ export class ProjectsComponent {
   }
 
   buildArchitectureBrief(project: Project): string {
+    const projectsCopy = this.copy().projects;
     const layer = this.getActiveLayer(project);
     const adr = this.getActiveDecision(project);
     const summary = project.narrative?.architecture || project.description || '';
@@ -886,11 +887,11 @@ export class ProjectsComponent {
     if (adr) {
       parts.push(`${adr.code} (${adr.title})`);
     } else if (layer) {
-      parts.push(`Layer ${layer.code} (${layer.title})`);
+      parts.push(`${projectsCopy.layerLabelPrefix}${layer.code} (${layer.title})`);
     }
     const header = parts.join(' — ');
     if (adr) {
-      return `${header}: ${adr.decision} Tradeoff: ${adr.tradeoff}`;
+      return `${header}: ${adr.decision} ${projectsCopy.adrTradeoff} ${adr.tradeoff}`;
     }
     return summary ? `${header}: ${summary}` : header;
   }
@@ -902,17 +903,17 @@ export class ProjectsComponent {
         await navigator.clipboard.writeText(brief);
         if (this.isDestroyed) return;
         this.briefCopied.set(true);
-        this.announceBriefStatus(`Architecture brief for ${project.name} copied to clipboard`);
+        this.announceBriefStatus(this.copy().projects.briefCopiedStatus);
       } catch {
         if (this.isDestroyed) return;
         this.briefCopied.set(false);
-        this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+        this.announceBriefStatus(this.copy().projects.briefCopyErrorStatus);
       }
       return;
     }
 
     this.briefCopied.set(false);
-    this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+    this.announceBriefStatus(this.copy().projects.briefCopyErrorStatus);
   }
 
   discussArchitecture(project: Project): void {
