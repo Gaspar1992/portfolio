@@ -19,12 +19,18 @@ export interface Section {
 
 export type HistoryMode = 'push' | 'replace' | 'none';
 
+export interface NavigateToSectionOptions {
+  focusTarget?: boolean;
+}
+
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'portfolio_single_key_shortcuts_enabled';
 const SCROLL_BOUNDARY_EPSILON = 2;
 const SCROLL_SHIFT_TOLERANCE = 8;
 const CINEMA_TARGET_SCROLL_PADDING_PX = 24;
+const CINEMA_INTERACTIVE_INTERSECTION_RATIO = 0.25;
+const PENDING_FOCUS_TIMEOUT_MS = 5000;
 const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
 const PENDING_NAV_TIMEOUT_MS = 1000;
 const PENDING_NAV_MAX_PLACEHOLDER_WAIT_MS = 10000;
@@ -78,6 +84,9 @@ export class KeyboardNavigationService {
   private pendingNavDirection: 1 | -1 | 0 = 0;
   private pendingNavBehavior: ScrollBehavior | null = null;
   private pendingNavRealignRafId: number | null = null;
+  private pendingFocusSectionId: string | null = null;
+  private pendingFocusPlaceholderElement: HTMLElement | null = null;
+  private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private overflowUpdateRafId: number | null = null;
   private initialHashRafId: number | null = null;
   private focusedSectionResizeUntil = 0;
@@ -219,6 +228,7 @@ export class KeyboardNavigationService {
         this.observedResizeTargets.clear();
         this.intersectionEntries.clear();
         this.clearPendingNavigation();
+        this.clearPendingFocus();
         this.activeSlideOverflowTop.set(false);
         this.activeSlideOverflowBottom.set(false);
       });
@@ -322,7 +332,26 @@ export class KeyboardNavigationService {
         return;
       }
       this.clearPendingNavigation();
+      this.syncCinemaSlideInertState();
     }, PENDING_NAV_TIMEOUT_MS);
+  }
+
+  private setPendingFocus(sectionId: string, placeholderElement: HTMLElement | null): void {
+    this.clearPendingFocus();
+    this.pendingFocusSectionId = sectionId;
+    this.pendingFocusPlaceholderElement = placeholderElement;
+    this.pendingFocusTimerId = setTimeout(() => {
+      this.clearPendingFocus();
+    }, PENDING_FOCUS_TIMEOUT_MS);
+  }
+
+  private clearPendingFocus(): void {
+    if (this.pendingFocusTimerId !== null) {
+      clearTimeout(this.pendingFocusTimerId);
+      this.pendingFocusTimerId = null;
+    }
+    this.pendingFocusSectionId = null;
+    this.pendingFocusPlaceholderElement = null;
   }
 
   private setPendingNavigation(sectionId: string, target?: HTMLElement | readonly string[]): void {
@@ -414,6 +443,7 @@ export class KeyboardNavigationService {
     const handleKeyDown = (event: KeyboardEvent) => {
       // Handle Tab for intra-section navigation
       if (event.key === 'Tab') {
+        this.clearPendingFocus();
         this.isNavigatingWithKeyboard.set(true);
         // Let default Tab behavior work, but show indicator
         if (this.tabFocusTimerId !== null) {
@@ -529,13 +559,29 @@ export class KeyboardNavigationService {
       }
     };
 
+    const handleFocusIn = (event: FocusEvent) => {
+      if (!this.pendingFocusSectionId) return;
+      const target = event.target as Node | null;
+      if (target && target !== this.pendingFocusPlaceholderElement) {
+        this.clearPendingFocus();
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
+    const hasDocFocusIn = typeof this.document?.addEventListener === 'function';
+    if (hasDocFocusIn) {
+      this.document.addEventListener('focusin', handleFocusIn);
+    }
 
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('keydown', handleKeyDown);
+      if (hasDocFocusIn && typeof this.document?.removeEventListener === 'function') {
+        this.document.removeEventListener('focusin', handleFocusIn);
+      }
       if (this.arrowTimerId !== null) clearTimeout(this.arrowTimerId);
       if (this.tabFocusTimerId !== null) clearTimeout(this.tabFocusTimerId);
       if (this.tabResetTimerId !== null) clearTimeout(this.tabResetTimerId);
+      this.clearPendingFocus();
     });
   }
 
@@ -1023,16 +1069,24 @@ export class KeyboardNavigationService {
         ? activeElement.closest<HTMLElement>('.cinema-slide')
         : null;
 
+    const isPendingNavigation = this.pendingNavSectionId !== null;
     const intersectingSlides = new Set<HTMLElement>();
-    for (const [sectionId, entry] of this.intersectionEntries) {
-      if (!entry.isIntersecting) continue;
-      const sectionEl = this.getSectionElement(sectionId) ?? (entry.target as HTMLElement | null);
-      const slide =
-        sectionEl && typeof sectionEl.closest === 'function'
-          ? sectionEl.closest<HTMLElement>('.cinema-slide')
-          : null;
-      if (slide) {
-        intersectingSlides.add(slide);
+    if (!isPendingNavigation) {
+      for (const [sectionId, entry] of this.intersectionEntries) {
+        if (
+          !entry.isIntersecting ||
+          (entry.intersectionRatio ?? 0) < CINEMA_INTERACTIVE_INTERSECTION_RATIO
+        ) {
+          continue;
+        }
+        const sectionEl = this.getSectionElement(sectionId) ?? (entry.target as HTMLElement | null);
+        const slide =
+          sectionEl && typeof sectionEl.closest === 'function'
+            ? sectionEl.closest<HTMLElement>('.cinema-slide')
+            : null;
+        if (slide) {
+          intersectingSlides.add(slide);
+        }
       }
     }
 
@@ -1044,7 +1098,7 @@ export class KeyboardNavigationService {
     slides.forEach((slide) => {
       const shouldStayInteractive =
         slide === activeSlide ||
-        intersectingSlides.has(slide) ||
+        (!isPendingNavigation && intersectingSlides.has(slide)) ||
         this.slideContainsElement(slide, focusedElement);
 
       if (this.setSlideInertState(slide, !shouldStayInteractive)) {
@@ -1183,6 +1237,7 @@ export class KeyboardNavigationService {
 
     const nextIndex = midpointCandidateIndex !== -1 ? midpointCandidateIndex : ratioCandidateIndex;
     if (nextIndex !== -1 && nextIndex !== this.currentSectionIndex()) {
+      this.clearPendingFocus();
       this.currentSectionIndex.set(nextIndex);
       if (this.isDesktopCinema()) {
         this.syncCinemaSlideInertState();
@@ -1216,7 +1271,7 @@ export class KeyboardNavigationService {
   private setupHashNavigation(): void {
     if (typeof window === 'undefined') return;
 
-    const navigateToCurrentHash = (skipIfCurrent: boolean) => {
+    const navigateToCurrentHash = (skipIfCurrent: boolean, focusTarget: boolean) => {
       const rawHash = window.location?.hash ?? '';
       const isEmptyHash = rawHash.replace(/^#/, '').trim().length === 0;
 
@@ -1242,11 +1297,13 @@ export class KeyboardNavigationService {
         return;
       }
 
-      this.navigateToSection(targetIndex, 'instant', targetSubPath, undefined, 'none');
+      this.navigateToSection(targetIndex, 'instant', targetSubPath, undefined, 'none', {
+        focusTarget,
+      });
     };
 
     const handleHistoryNavigation = () => {
-      navigateToCurrentHash(true);
+      navigateToCurrentHash(true, true);
     };
 
     const initialParsed = this.parseSectionHash(window.location?.hash);
@@ -1256,7 +1313,7 @@ export class KeyboardNavigationService {
       this.setPendingNavigation(initialParsed.sectionId);
       this.initialHashRafId = requestAnimationFrame(() => {
         this.initialHashRafId = null;
-        navigateToCurrentHash(false);
+        navigateToCurrentHash(false, false);
       });
     }
 
@@ -1299,16 +1356,93 @@ export class KeyboardNavigationService {
     return offsetTop;
   }
 
+  private resolveSectionFocusTarget(sectionElement: HTMLElement): {
+    focusEl: HTMLElement;
+    isHeading: boolean;
+  } {
+    const heading =
+      typeof sectionElement.querySelector === 'function'
+        ? sectionElement.querySelector<HTMLElement>('h1, h2')
+        : null;
+    if (heading) {
+      return { focusEl: heading, isHeading: true };
+    }
+    return { focusEl: sectionElement, isHeading: false };
+  }
+
+  private focusElementWithoutScroll(element: HTMLElement): void {
+    if (
+      typeof element.hasAttribute === 'function' &&
+      typeof element.setAttribute === 'function' &&
+      !element.hasAttribute('tabindex')
+    ) {
+      element.setAttribute('tabindex', '-1');
+    }
+    if (typeof element.focus === 'function') {
+      element.focus({ preventScroll: true });
+    }
+  }
+
+  private focusSectionTarget(sectionId: string): void {
+    const sectionElement = this.getSectionElement(sectionId);
+    if (!sectionElement) {
+      this.setPendingFocus(sectionId, null);
+      return;
+    }
+
+    const { focusEl, isHeading } = this.resolveSectionFocusTarget(sectionElement);
+    if (isHeading) {
+      this.clearPendingFocus();
+      this.focusElementWithoutScroll(focusEl);
+    } else {
+      this.setPendingFocus(sectionId, sectionElement);
+      this.focusElementWithoutScroll(focusEl);
+    }
+  }
+
+  private canTransferPendingFocus(): boolean {
+    const active = this.document.activeElement;
+    return (
+      !active ||
+      active === this.document.body ||
+      active === this.document.documentElement ||
+      active === this.pendingFocusPlaceholderElement
+    );
+  }
+
+  private tryCompletePendingFocus(sectionElement: HTMLElement): void {
+    if (!this.pendingFocusSectionId) return;
+    if (this.getCurrentSection()?.id !== this.pendingFocusSectionId) {
+      this.clearPendingFocus();
+      return;
+    }
+    if (sectionElement.id && sectionElement.id !== this.pendingFocusSectionId) return;
+
+    if (!this.canTransferPendingFocus()) {
+      this.clearPendingFocus();
+      return;
+    }
+
+    const { focusEl, isHeading } = this.resolveSectionFocusTarget(sectionElement);
+    if (!isHeading && sectionElement === this.pendingFocusPlaceholderElement) {
+      return;
+    }
+
+    this.clearPendingFocus();
+    this.focusElementWithoutScroll(focusEl);
+  }
+
   navigateToSectionById(
     sectionId: string,
     behavior: ScrollBehavior = 'smooth',
     target?: HTMLElement | readonly string[],
     historyMode: HistoryMode = 'push',
-    subPath?: string | null
+    subPath?: string | null,
+    options?: NavigateToSectionOptions
   ): boolean {
     const index = this.sectionIndexById().get(sectionId);
     if (index === undefined) return false;
-    this.navigateToSection(index, behavior, subPath, target, historyMode);
+    this.navigateToSection(index, behavior, subPath, target, historyMode, options);
     return true;
   }
 
@@ -1317,7 +1451,8 @@ export class KeyboardNavigationService {
     behavior: ScrollBehavior = 'smooth',
     subPath?: string | null,
     target?: HTMLElement | readonly string[],
-    historyMode: HistoryMode = 'push'
+    historyMode: HistoryMode = 'push',
+    options?: NavigateToSectionOptions
   ): void {
     const activeSections = this.sections();
     if (index < 0 || index >= activeSections.length) return;
@@ -1341,11 +1476,15 @@ export class KeyboardNavigationService {
       }
     }
 
+    this.clearPendingFocus();
     this.currentSectionIndex.set(index);
     this.syncLocationHash(section.id, historyMode, subPath);
     this.setPendingNavigation(section.id, target);
     this.scrollToSectionElement(section.id, behavior);
     this.syncCinemaSlideInertState();
+    if (options?.focusTarget ?? true) {
+      this.focusSectionTarget(section.id);
+    }
     this.scheduleActiveSlideOverflowUpdate();
   }
 
@@ -1565,6 +1704,8 @@ export class KeyboardNavigationService {
       this.pendingNavAwaitingPlaceholder = false;
       this.schedulePendingNavigationCleanup();
     }
+
+    this.tryCompletePendingFocus(element);
 
     const targetElement = this.resolvePendingTargetElement(element);
     const activeNavElement = targetElement ?? element;

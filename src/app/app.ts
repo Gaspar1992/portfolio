@@ -133,7 +133,9 @@ export class App {
 
   skipToMainContent(event: Event): void {
     event.preventDefault();
-    this.keyboardNav.navigateToSection(0);
+    this.keyboardNav.navigateToSection(0, 'smooth', undefined, undefined, 'push', {
+      focusTarget: false,
+    });
     const main = document.getElementById('main-content');
     main?.focus({ preventScroll: true });
   }

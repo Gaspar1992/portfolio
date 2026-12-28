@@ -346,14 +346,21 @@ describe('App', () => {
     );
   });
 
-  it('should delegate skipToMainContent to KeyboardNavigationService', () => {
+  it('should delegate skipToMainContent to KeyboardNavigationService without overriding focus', () => {
     mockKeyboardNavService.navigateToSection.mockClear();
     const event = { preventDefault: vi.fn() } as unknown as Event;
 
     component.skipToMainContent(event);
 
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
+    expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(
+      0,
+      'smooth',
+      undefined,
+      undefined,
+      'push',
+      { focusTarget: false }
+    );
   });
 
   it('should render accessible skip-link, main-content landmark, and cinema viewport region', () => {

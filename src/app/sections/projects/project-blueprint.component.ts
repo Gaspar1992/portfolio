@@ -275,7 +275,7 @@ export interface BlueprintNodeSelection {
             class="bp-layer"
             [class.is-active]="activeLayerId() === layer.id"
             [attr.aria-pressed]="activeLayerId() === layer.id"
-            [attr.aria-label]="copy().projects.layerLabelPrefix + layer.code + ': ' + layer.title + ' — ' + layer.subtitle"
+            [attr.aria-label]="getLayerAriaLabel(layer, i)"
             [attr.data-layer-id]="layer.id"
             data-testid="blueprint-layer"
             (click)="selectLayer(layer.id)"
@@ -502,10 +502,9 @@ export interface BlueprintNodeSelection {
             type="button"
             class="blueprint-expand-btn"
             aria-haspopup="dialog"
-            [attr.aria-label]="copy().projects.blueprintExpandAriaPrefix + projectName()"
             (click)="expandRequested.emit($event.currentTarget)"
             data-testid="inspect-diagram-btn">
-            {{ copy().projects.blueprintHint }}
+            {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
           </button>
         </div>
       }
@@ -558,14 +557,14 @@ export interface BlueprintNodeSelection {
 
       .bp-layer-box {
         fill: var(--surface-subtle);
-        stroke: color-mix(in srgb, var(--color-gold), transparent 35%);
+        stroke: var(--border-control-gold);
         stroke-width: 1.25;
         transition: fill var(--transition-fast), stroke var(--transition-fast), stroke-width var(--transition-fast);
       }
 
       .bp-subbox {
         fill: var(--surface-card);
-        stroke: color-mix(in srgb, var(--color-gold), transparent 35%);
+        stroke: var(--border-control-gold);
         stroke-width: 1;
         transition: stroke var(--transition-fast), fill var(--transition-fast), stroke-width var(--transition-fast);
       }
@@ -686,7 +685,7 @@ export interface BlueprintNodeSelection {
       .blueprint-expand-btn {
         width: 100%;
         padding: 0.45rem 0.75rem;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-accent);
         font-family: var(--font-display);
@@ -820,6 +819,33 @@ export class ProjectBlueprintComponent {
     }
     const activeId = this.activeLayerId();
     return !activeId || activeId === layerId;
+  }
+
+  getLayerAriaLabel(layer: ProfileProjectLayer, index?: number): string {
+    const rendersNodes = index !== 1 && Boolean(layer.nodes && layer.nodes.length >= 2);
+    if (rendersNodes && layer.nodes) {
+      const [firstNode, secondNode] = layer.nodes;
+      const visibleText = [
+        firstNode?.title,
+        firstNode?.subtitle,
+        secondNode?.title,
+        secondNode?.subtitle,
+        String(layer.order),
+      ]
+        .map((part) => part?.trim())
+        .filter((part): part is string => Boolean(part))
+        .join(' · ');
+
+      const layerContext = `${this.copy().projects.layerLabelPrefix}${layer.code}: ${layer.title}`;
+      return `${visibleText} — ${layerContext}`;
+    }
+
+    const visibleText = [`${layer.code} · ${layer.title}`, layer.subtitle, String(layer.order)]
+      .map((part) => part?.trim())
+      .filter((part): part is string => Boolean(part))
+      .join(' · ');
+
+    return visibleText;
   }
 
   getSubnodeAriaLabel(node: ProfileProjectBlueprintNode): string {

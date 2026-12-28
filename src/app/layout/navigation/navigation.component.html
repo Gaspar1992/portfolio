@@ -10,6 +10,7 @@
 }
 
 <nav
+  #mainNav
   class="main-nav"
   [class.mobile-open]="mobileMenuOpen()"
   [attr.aria-label]="copy().nav.mainNavAriaLabel"
@@ -176,6 +177,7 @@
           [class.is-active]="locale() === 'en'"
           [attr.aria-pressed]="locale() === 'en'"
           [attr.title]="copy().nav.switchToEnglishAriaLabel"
+          [attr.lang]="locale() === 'es' ? 'en' : null"
           (click)="setLocale('en')"
           data-testid="drawer-lang-switch-en"
         >
@@ -188,6 +190,7 @@
           [class.is-active]="locale() === 'es'"
           [attr.aria-pressed]="locale() === 'es'"
           [attr.title]="copy().nav.switchToSpanishAriaLabel"
+          [attr.lang]="locale() === 'en' ? 'es' : null"
           (click)="setLocale('es')"
           data-testid="drawer-lang-switch-es"
         >
@@ -223,6 +226,7 @@
         [class.is-active]="locale() === 'en'"
         [attr.aria-pressed]="locale() === 'en'"
         [attr.title]="copy().nav.switchToEnglishAriaLabel"
+        [attr.lang]="locale() === 'es' ? 'en' : null"
         (click)="setLocale('en')"
         data-testid="lang-switch-en"
       >
@@ -235,6 +239,7 @@
         [class.is-active]="locale() === 'es'"
         [attr.aria-pressed]="locale() === 'es'"
         [attr.title]="copy().nav.switchToSpanishAriaLabel"
+        [attr.lang]="locale() === 'en' ? 'es' : null"
         (click)="setLocale('es')"
         data-testid="lang-switch-es"
       >
@@ -266,22 +271,30 @@
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.aria-label]="isNoir() ? copy().nav.themeNoirAriaLabel : copy().nav.themeSepiaAriaLabel"
       [attr.title]="isNoir() ? copy().nav.switchToSepia : copy().nav.switchToNoir"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">{{
+      <span class="view-mode-label" [attr.lang]="locale() === 'es' && isNoir() ? 'en' : null">{{
         isNoir() ? copy().nav.noirLabel : copy().nav.sepiaLabel
       }}</span>
+      <span class="sr-only">
+        — @if (isNoir()) {
+        {{ copy().nav.switchToSepia }}
+        } @else {
+        {{ copy().nav.switchToNoirPrefix
+        }}<span [attr.lang]="locale() === 'es' ? 'en' : null">{{ copy().nav.filmNoirTerm }}</span>{{
+          copy().nav.switchToNoirSuffix
+        }}
+        }
+      </span>
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
       [attr.aria-pressed]="isCinemaMode()"
-      [attr.aria-label]="isCinemaMode() ? copy().nav.viewModeCinemaAriaLabel : copy().nav.viewModeClassicAriaLabel"
       [attr.title]="isCinemaMode() ? copy().nav.switchToClassic : copy().nav.switchToCinema"
       [class.cinema-active]="isCinemaMode()"
     >
@@ -289,6 +302,9 @@
       <span class="view-mode-label">{{
         isCinemaMode() ? copy().nav.cinemaShortLabel : copy().nav.classicShortLabel
       }}</span>
+      <span class="sr-only">
+        — {{ isCinemaMode() ? copy().nav.switchToClassic : copy().nav.switchToCinema }}
+      </span>
     </button>
   </div>
 </nav>

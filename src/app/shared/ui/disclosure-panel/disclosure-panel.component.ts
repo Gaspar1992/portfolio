@@ -21,7 +21,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         class="disclosure-toggle"
         [id]="resolvedToggleId()"
         [attr.aria-expanded]="expanded()"
-        [attr.aria-controls]="panelId()"
+        [attr.aria-controls]="expanded() ? panelId() : null"
         [attr.data-testid]="toggleTestId()"
         (click)="toggle()"
       >
@@ -68,9 +68,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
     }
 
     .disclosure-panel {
-      --disclosure-gold-border: color-mix(in srgb, var(--color-gold), transparent 35%);
-      --disclosure-gold-line: color-mix(in srgb, var(--color-gold), transparent 60%);
-      border: 1px solid var(--disclosure-gold-border);
+      border: 1px solid var(--border-control-gold);
       background: var(--surface-card);
     }
 
@@ -102,7 +100,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
       }
 
       &[aria-expanded="true"] {
-        border-block-end: 1px solid var(--disclosure-gold-line);
+        border-block-end: 1px solid var(--border-control-gold);
       }
     }
 

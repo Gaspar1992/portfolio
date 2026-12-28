@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 
@@ -12,12 +12,13 @@ export interface SkillEvidence {
   imports: [DateRangePipe],
   template: `
     <div
+      #evidencePanel
       id="skill-evidence-panel"
       class="evidence-panel"
       role="region"
       tabindex="-1"
       aria-labelledby="skill-evidence-title"
-      (keydown.escape)="panelClose.emit()"
+      (keydown.escape)="onEscape($event)"
       data-testid="skill-evidence-panel">
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
@@ -154,7 +155,7 @@ export interface SkillEvidence {
         width: 1.85rem;
         height: 1.85rem;
         flex-shrink: 0;
-        border: 1px solid color-mix(in srgb, var(--accent-gold), transparent 30%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-secondary);
         font-size: 1.15rem;
@@ -328,6 +329,7 @@ export interface SkillEvidence {
 })
 export class SkillEvidencePanelComponent {
   private readonly localeService = inject(LocaleService);
+  private readonly panelRef = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   readonly copy = this.localeService.copy;
 
   readonly skillName = input.required<string>();
@@ -338,6 +340,18 @@ export class SkillEvidencePanelComponent {
   readonly viewAllExperiences = output<void>();
   readonly projectSelect = output<string>();
   readonly viewAllProjects = output<void>();
+
+  focusPanel(options?: FocusOptions): void {
+    const panel = this.panelRef()?.nativeElement;
+    if (panel && typeof panel.focus === 'function') {
+      panel.focus(options);
+    }
+  }
+
+  onEscape(event: Event): void {
+    event.stopPropagation();
+    this.panelClose.emit();
+  }
 
   private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
   private static readonly YOUTUBE_HOSTS = new Set([

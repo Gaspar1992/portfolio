@@ -65,17 +65,14 @@ export class SectionHighlightService {
         : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`]
       : undefined;
 
-    if (request.subPath) {
-      this.keyboardNav.navigateToSectionById(
-        request.section,
-        behavior,
-        candidateIds,
-        'push',
-        request.subPath
-      );
-    } else {
-      this.keyboardNav.navigateToSectionById(request.section, behavior, candidateIds);
-    }
+    this.keyboardNav.navigateToSectionById(
+      request.section,
+      behavior,
+      candidateIds,
+      'push',
+      request.subPath ?? undefined,
+      { focusTarget: !candidateIds }
+    );
 
     if (candidateIds) {
       this.focusElementWhenAvailable(request.section, candidateIds, behavior, request.subPath);
@@ -139,11 +136,14 @@ export class SectionHighlightService {
       const target = this.findTargetElement(elementIds);
       if (target) {
         this.disconnectFocusObserver();
-        if (subPath) {
-          this.keyboardNav.navigateToSectionById(section, behavior, target, 'replace', subPath);
-        } else {
-          this.keyboardNav.navigateToSectionById(section, behavior, target);
-        }
+        this.keyboardNav.navigateToSectionById(
+          section,
+          behavior,
+          target,
+          subPath ? 'replace' : 'push',
+          subPath ?? undefined,
+          { focusTarget: false }
+        );
         this.focusElement(target);
         this.scheduleHighlightClear();
       }

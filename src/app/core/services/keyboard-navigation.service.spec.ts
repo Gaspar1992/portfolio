@@ -1249,6 +1249,24 @@ describe('KeyboardNavigationService', () => {
       observer as unknown as IntersectionObserver
     );
 
+    // Barely intersecting slide (< 0.25) stays inert in steady state
+    expect(projectsSlide.hasAttribute('inert')).toBe(true);
+    expect(contactSlide.hasAttribute('inert')).toBe(true);
+
+    // Slide meeting >= 0.25 intersection threshold becomes interactive in steady state
+    observer.callback(
+      [
+        createEntry(projectsSlide, {
+          top: 400,
+          height: 600,
+          intersectionRatio: 0.3,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
     expect(projectsSlide.hasAttribute('inert')).toBe(false);
     expect(contactSlide.hasAttribute('inert')).toBe(true);
 
@@ -1833,6 +1851,299 @@ describe('KeyboardNavigationService', () => {
       block: 'start',
     });
     expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should move focus to destination section heading (or section fallback) with tabindex=-1 and preventScroll', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    const heroBtn = document.createElement('button');
+    heroSlide.appendChild(heroBtn);
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    const projectsHeading = document.createElement('h2');
+    projectsHeading.textContent = 'Projects';
+    const headingFocusSpy = vi.spyOn(projectsHeading, 'focus');
+    projectsSlide.appendChild(projectsHeading);
+
+    const aboutSlide = document.createElement('section');
+    aboutSlide.className = 'cinema-slide';
+    aboutSlide.id = 'about';
+    const aboutFocusSpy = vi.spyOn(aboutSlide, 'focus');
+
+    viewport.append(heroSlide, aboutSlide, projectsSlide);
+    document.body.appendChild(viewport);
+
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+
+    heroBtn.focus();
+    expect(document.activeElement).toBe(heroBtn);
+
+    // Navigating to #projects un-inerts #projects, marks #hero inert, and focuses projects <h2>
+    service.navigateToSectionById('projects');
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+    expect(heroSlide.hasAttribute('inert')).toBe(true);
+    expect(projectsHeading.getAttribute('tabindex')).toBe('-1');
+    expect(headingFocusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(projectsHeading);
+
+    // Navigating to headingless #about falls back to focusing the section element itself
+    service.navigateToSectionById('about');
+    expect(aboutSlide.getAttribute('tabindex')).toBe('-1');
+    expect(aboutFocusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(aboutSlide);
+  });
+
+  it('should not override focus when focusTarget is false', () => {
+    const heroSection = document.createElement('section');
+    heroSection.id = 'hero';
+    const heroHeading = document.createElement('h1');
+    heroSection.appendChild(heroHeading);
+
+    const mainLandmark = document.createElement('main');
+    mainLandmark.id = 'main-content';
+    mainLandmark.setAttribute('tabindex', '-1');
+
+    document.body.append(mainLandmark, heroSection);
+    flushRenderAndEffects();
+
+    mainLandmark.focus();
+    expect(document.activeElement).toBe(mainLandmark);
+
+    service.navigateToSection(0, 'smooth', undefined, undefined, 'push', { focusTarget: false });
+    expect(document.activeElement).toBe(mainLandmark);
+    expect(heroHeading.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('should not steal focus on initial hash load but should focus target on hashchange', () => {
+    TestBed.resetTestingModule();
+
+    let rafCallback: FrameRequestCallback | null = null;
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafCallback = cb;
+        return 1;
+      })
+    );
+
+    const projectsSection = document.createElement('section');
+    projectsSection.id = 'projects';
+    projectsSection.scrollIntoView = vi.fn();
+    const projectsHeading = document.createElement('h2');
+    projectsSection.appendChild(projectsHeading);
+
+    const contactSection = document.createElement('section');
+    contactSection.id = 'contact';
+    contactSection.scrollIntoView = vi.fn();
+    const contactHeading = document.createElement('h2');
+    contactSection.appendChild(contactHeading);
+
+    document.body.append(projectsSection, contactSection);
+
+    const mockLocation = { ...window.location, pathname: '/', search: '', hash: '#projects' };
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState: vi.fn(), replaceState: vi.fn() },
+    });
+
+    TestBed.configureTestingModule({});
+    const hashService = TestBed.inject(KeyboardNavigationService);
+
+    // Initial hash load runs via RAF with focusTarget: false
+    expect(rafCallback).not.toBeNull();
+    (rafCallback as unknown as FrameRequestCallback)(0);
+    expect(hashService.getCurrentSection()?.id).toBe('projects');
+    expect(document.activeElement).not.toBe(projectsHeading);
+    expect(projectsHeading.hasAttribute('tabindex')).toBe(false);
+
+    // Explicit hashchange focuses the destination heading
+    mockLocation.hash = '#contact';
+    triggerEvent('hashchange', new Event('hashchange'));
+    expect(hashService.getCurrentSection()?.id).toBe('contact');
+    expect(document.activeElement).toBe(contactHeading);
+    expect(contactHeading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('should focus @defer placeholder first and move focus to hydrated heading when MutationObserver replaces it', () => {
+    TestBed.resetTestingModule();
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const placeholderEl = document.createElement('section');
+    placeholderEl.className = 'cinema-slide section-placeholder';
+    placeholderEl.id = 'projects';
+    viewport.appendChild(placeholderEl);
+    document.body.appendChild(viewport);
+
+    TestBed.configureTestingModule({});
+    const deferViewMode = TestBed.inject(ViewModeService);
+    deferViewMode.cinemaStylesLoaded.set(true);
+    const deferAppRef = TestBed.inject(ApplicationRef);
+    const deferService = TestBed.inject(KeyboardNavigationService);
+    deferAppRef.tick();
+    TestBed.flushEffects();
+
+    // Navigate to unhydrated placeholder -> placeholder receives focus
+    deferService.navigateToSectionById('projects');
+    expect(document.activeElement).toBe(placeholderEl);
+    expect(placeholderEl.getAttribute('tabindex')).toBe('-1');
+
+    // Simulate @defer replacing placeholder with hydrated component containing <h2>
+    const hydratedHost = document.createElement('div');
+    hydratedHost.className = 'cinema-slide';
+    const hydratedSection = document.createElement('section');
+    hydratedSection.id = 'projects';
+    const hydratedHeading = document.createElement('h2');
+    hydratedHeading.textContent = 'Featured Projects';
+    hydratedSection.appendChild(hydratedHeading);
+    hydratedHost.appendChild(hydratedSection);
+
+    placeholderEl.replaceWith(hydratedHost);
+    // Replacing removes placeholder from DOM, dropping activeElement to document.body
+    expect(document.activeElement).toBe(document.body);
+
+    mutationCallbacks[0]([], {} as MutationObserver);
+
+    expect(hydratedHost.hasAttribute('inert')).toBe(false);
+    expect(hydratedHeading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(hydratedHeading);
+  });
+
+  it('should cancel pending deferred focus transfer if user focuses another control before hydration completes', () => {
+    TestBed.resetTestingModule();
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const navButton = document.createElement('button');
+    navButton.textContent = 'Nav Control';
+    const placeholderEl = document.createElement('section');
+    placeholderEl.className = 'cinema-slide section-placeholder';
+    placeholderEl.id = 'projects';
+
+    document.body.append(navButton, viewport);
+    viewport.appendChild(placeholderEl);
+
+    TestBed.configureTestingModule({});
+    const deferAppRef = TestBed.inject(ApplicationRef);
+    const deferService = TestBed.inject(KeyboardNavigationService);
+    deferAppRef.tick();
+    TestBed.flushEffects();
+
+    deferService.navigateToSectionById('projects');
+    expect(document.activeElement).toBe(placeholderEl);
+
+    // User focuses another control before hydration completes
+    navButton.focus();
+    expect(document.activeElement).toBe(navButton);
+
+    // Hydrated component replaces placeholder
+    const hydratedSection = document.createElement('section');
+    hydratedSection.className = 'cinema-slide';
+    hydratedSection.id = 'projects';
+    const hydratedHeading = document.createElement('h2');
+    hydratedSection.appendChild(hydratedHeading);
+    placeholderEl.replaceWith(hydratedSection);
+
+    mutationCallbacks[0]([], {} as MutationObserver);
+
+    // Focus must remain on navButton and not be hijacked back to heading
+    expect(document.activeElement).toBe(navButton);
+    expect(hydratedHeading.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('should keep only activeSlide non-inert while pendingNavSectionId is active even if other slides intersect', () => {
+    vi.useFakeTimers();
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    const projectsHeading = document.createElement('h2');
+    projectsSlide.appendChild(projectsHeading);
+
+    viewport.append(heroSlide, experienceSlide, projectsSlide);
+    document.body.appendChild(viewport);
+
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+
+    const observer = observerInstances[observerInstances.length - 1];
+
+    // Navigate to #projects -> pendingNavSectionId = 'projects'
+    service.navigateToSectionById('projects');
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+    expect(heroSlide.hasAttribute('inert')).toBe(true);
+    expect(experienceSlide.hasAttribute('inert')).toBe(true);
+
+    // Mid-scroll intersection of #experience (even at 0.8 ratio) must NOT un-inert it during pending nav
+    observer.callback(
+      [
+        createEntry(experienceSlide, {
+          top: 0,
+          height: 600,
+          intersectionRatio: 0.8,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+        createEntry(projectsSlide, {
+          top: 500,
+          height: 600,
+          intersectionRatio: 0.2,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+    expect(experienceSlide.hasAttribute('inert')).toBe(true);
+
+    // Once the 1000ms pending nav window expires, steady-state >= 0.25 ratio rule resumes
+    vi.advanceTimersByTime(1000);
+    expect(experienceSlide.hasAttribute('inert')).toBe(false);
+
+    vi.useRealTimers();
   });
 
   it('should prefetch 0 sections on initial Hero load and only record valid deferred section IDs', () => {

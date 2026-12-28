@@ -34,44 +34,27 @@ export const KNOWN_AXE_VIOLATIONS: Readonly<
   Record<A11yStateName, Readonly<Record<string, readonly string[]>>>
 > = {
   'cinema-sepia-desktop': {
-    'label-content-name-mismatch': [
-      '.view-mode-toggle',
-      'button[aria-label="View my work experience"]',
-      '.btn-gold',
-    ],
+    'label-content-name-mismatch': ['button[aria-label="View my work experience"]', '.btn-gold'],
   },
   'cinema-noir-desktop': {
-    'label-content-name-mismatch': [
-      '.noir-toggle',
-      '.view-mode-toggle',
-      'button[aria-label="View my work experience"]',
-      '.btn-gold',
-    ],
+    'label-content-name-mismatch': ['button[aria-label="View my work experience"]', '.btn-gold'],
   },
   'classic-sepia-desktop': {
-    'label-content-name-mismatch': [
-      '.view-mode-toggle',
-      ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS,
-    ],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'classic-noir-desktop': {
-    'label-content-name-mismatch': [
-      '.noir-toggle',
-      '.view-mode-toggle',
-      ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS,
-    ],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'mobile-cinema-sepia': {
     'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'mobile-cinema-noir': {
-    'label-content-name-mismatch': ['.noir-toggle', ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
 };
 
 const SEPIA_FULL_PAGE_INCOMPLETE_CONTRAST_SELECTORS: readonly string[] = [
   '.film-year',
-  '.divider-icon > span',
   '.btn-gold > span',
   'time[datetime="2018-09-01"]',
   'article[aria-labelledby="edu-edu-001"] > .diploma-corner--tl.diploma-corner',
@@ -83,11 +66,6 @@ const SEPIA_FULL_PAGE_INCOMPLETE_CONTRAST_SELECTORS: readonly string[] = [
   'article[aria-labelledby="edu-edu-002"] > .diploma-corner--tr.diploma-corner',
   'article[aria-labelledby="edu-edu-002"] > .diploma-corner--bl.diploma-corner',
   'article[aria-labelledby="edu-edu-002"] > .diploma-corner--br.diploma-corner',
-  'span[aria-hidden="true"]',
-  'article[aria-labelledby="cert-cert-001"] > .cert-medallion[aria-hidden="true"] > .medallion-text',
-  'article[aria-labelledby="cert-cert-002"] > .cert-medallion[aria-hidden="true"] > .medallion-text',
-  'article[aria-labelledby="cert-cert-003"] > .cert-medallion[aria-hidden="true"] > .medallion-text',
-  'article[aria-labelledby="cert-cert-004"] > .cert-medallion[aria-hidden="true"] > .medallion-text',
 ];
 
 /**
@@ -98,7 +76,7 @@ const SEPIA_FULL_PAGE_INCOMPLETE_CONTRAST_SELECTORS: readonly string[] = [
 export const KNOWN_INCOMPLETE_CONTRAST_FAILURES: Readonly<
   Record<A11yStateName, readonly string[]>
 > = {
-  'cinema-sepia-desktop': ['.divider-icon > span', '.btn-gold > span'],
+  'cinema-sepia-desktop': ['.btn-gold > span'],
   'cinema-noir-desktop': [],
   'classic-sepia-desktop': SEPIA_FULL_PAGE_INCOMPLETE_CONTRAST_SELECTORS,
   'classic-noir-desktop': [],

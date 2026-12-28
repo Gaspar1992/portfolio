@@ -46,24 +46,25 @@ export interface UiCopy {
     noirLabel: string;
     sepiaLabel: string;
     noirThemeSr: string;
-    themeNoirAriaLabel: string;
-    themeSepiaAriaLabel: string;
     switchToSepia: string;
     switchToNoir: string;
+    switchToNoirPrefix: string;
+    switchToNoirSuffix: string;
+    filmNoirTerm: string;
     cinemaModeLabel: string;
     cinemaShortLabel: string;
     classicShortLabel: string;
-    viewModeCinemaAriaLabel: string;
-    viewModeClassicAriaLabel: string;
     switchToClassic: string;
     switchToCinema: string;
   };
   hero: {
     sectionAriaLabel: string;
     presents: string;
+    proofStripAriaLabel: string;
     downloadCv: string;
     exploreProjects: string;
     scroll: string;
+    scrollToAboutSr: string;
   };
   about: {
     title: string;
@@ -72,6 +73,7 @@ export interface UiCopy {
     initialsAriaLabel: string;
     bioAriaLabel: string;
     topSkillsAriaLabel: string;
+    skillEvidenceAriaSuffix: string;
   };
   experience: {
     title: string;
@@ -132,7 +134,7 @@ export interface UiCopy {
     blueprintFallbackSubtitle: string;
     blueprintSvgAriaSuffix: string;
     blueprintSvgHint: string;
-    blueprintExpandAriaPrefix: string;
+    blueprintExpandProjectSrPrefix: string;
     closeSubnodeLabel: string;
     archiveTitle: string;
     archiveSubtitle: string;
@@ -174,6 +176,12 @@ export interface UiCopy {
     emptyPrefix: string;
     emptySuffix: string;
     featuredProductionFallback: string;
+    statusShowingPrefix: string;
+    statusClosedPrefix: string;
+    statusClosedSuffix: string;
+    statusProjectSingular: string;
+    statusProjectPlural: string;
+    statusAndSeparator: string;
   };
   education: {
     title: string;

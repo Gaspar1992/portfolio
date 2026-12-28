@@ -80,7 +80,7 @@ import {
           @if (proofMetrics().length > 0) {
             <ul
               class="hero-proof-strip"
-              aria-label="Career highlights"
+              [attr.aria-label]="copy().hero.proofStripAriaLabel"
               data-testid="hero-proof-strip"
             >
               @for (metric of proofMetrics(); track metric.id) {
@@ -119,7 +119,6 @@ import {
       <button
         type="button"
         class="scroll-indicator"
-        aria-label="Scroll to About section"
         (click)="navigateToSection('about')"
         data-testid="hero-scroll-button"
       >
@@ -130,7 +129,8 @@ import {
           <span class="focus-bracket focus-bracket--br"></span>
           <span class="recording-symbol">▶</span>
         </span>
-        <span class="scroll-label" aria-hidden="true">{{ copy().hero.scroll }}</span>
+        <span class="scroll-label">{{ copy().hero.scroll }}</span>
+        <span class="sr-only">{{ copy().hero.scrollToAboutSr }}</span>
       </button>
     </section>
   `,
@@ -178,10 +178,14 @@ import {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .title-line {
         display: block;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .title-accent {
@@ -266,7 +270,7 @@ import {
 
       .hero-actions {
         display: flex;
-        gap: 1rem;
+        gap: 1.25rem 1rem;
         justify-content: center;
         flex-wrap: wrap;
         margin-top: 1.35rem;
@@ -375,7 +379,9 @@ import {
 
       .btn-deco {
         min-height: 48px;
-        min-width: 200px;
+        min-width: min(200px, 100%);
+        max-width: 100%;
+        line-height: 1.25;
 
         span:not(.sr-only) {
           position: relative;

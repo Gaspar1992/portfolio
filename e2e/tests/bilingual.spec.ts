@@ -182,10 +182,7 @@ test.describe('Bilingual EN/ES Support', () => {
     // Header navigation controls in Cinema mode
     const viewToggle = page.locator('button.view-mode-toggle');
     await expect(viewToggle.locator('.view-mode-label')).toHaveText('Cine');
-    await expect(viewToggle).toHaveAttribute(
-      'aria-label',
-      'Modo de vista: Cine. Cambiar a Clásico'
-    );
+    await expect(viewToggle).toHaveAttribute('title', 'Cambiar a vista clásica');
 
     const effectsToggle = page.locator('button.effects-toggle');
     await expect(effectsToggle).toHaveAttribute('aria-label', 'Pausar efectos ambientales');
@@ -196,9 +193,9 @@ test.describe('Bilingual EN/ES Support', () => {
     await effectsToggle.click();
 
     const noirToggle = page.locator('[data-testid="noir-toggle"]');
-    await expect(noirToggle).toHaveAttribute('aria-label', 'Tema: Sepia. Cambiar a Film Noir');
+    await expect(noirToggle).toHaveAttribute('title', 'Cambiar al tema Film Noir');
     await noirToggle.click();
-    await expect(noirToggle).toHaveAttribute('aria-label', 'Tema: Film Noir. Cambiar a Sepia');
+    await expect(noirToggle).toHaveAttribute('title', 'Cambiar al tema Sepia');
     await noirToggle.click();
 
     // Keyboard shortcuts modal close button
@@ -230,15 +227,16 @@ test.describe('Bilingual EN/ES Support', () => {
     );
 
     const firstLayer = blueprintSvg.locator('[data-testid="blueprint-layer"]').first();
-    await expect(firstLayer).toHaveAttribute('aria-label', /^Capa /);
-    await expect(firstLayer).not.toHaveAttribute('aria-label', /^Layer /);
+    await expect(firstLayer).toHaveAttribute('aria-label', / — Capa /);
+    await expect(firstLayer).not.toHaveAttribute('aria-label', /Layer /);
 
     const expandBtn = page.locator('[data-testid="inspect-diagram-btn"]').first();
-    await expect(expandBtn).toHaveAttribute(
-      'aria-label',
-      /^Ampliar plano de arquitectura e inspector ADR de /
+    await expect(expandBtn).not.toHaveAttribute('aria-label');
+    await expect(expandBtn).toHaveAccessibleName(
+      /^Haz clic en cualquier capa para inspeccionar · Ampliar plano\s*:\s*/
     );
-    await expect(expandBtn).not.toHaveAttribute('aria-label', /^Expand architecture blueprint/);
+    await expect(expandBtn).not.toContainText('Click any layer to inspect');
+    await expect(expandBtn).not.toContainText('Expand Blueprint');
 
     // Blueprint lightbox modal close button, CTA, and caption
     await expandBtn.click();
@@ -270,9 +268,6 @@ test.describe('Bilingual EN/ES Support', () => {
     // Toggle Classic mode and verify localized label and ARIA attribute
     await viewToggle.click();
     await expect(viewToggle.locator('.view-mode-label')).toHaveText('Clásico');
-    await expect(viewToggle).toHaveAttribute(
-      'aria-label',
-      'Modo de vista: Clásico. Cambiar a Cine'
-    );
+    await expect(viewToggle).toHaveAttribute('title', 'Cambiar a modo cine');
   });
 });

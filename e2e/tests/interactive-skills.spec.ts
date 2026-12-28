@@ -10,10 +10,11 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     const angularBtn = page.locator('#skill-btn-angular');
     await expect(angularBtn).toBeVisible();
     await expect(angularBtn).toHaveAttribute('aria-expanded', 'false');
-    await expect(angularBtn).toHaveAttribute('aria-controls', 'skill-evidence-panel');
+    await expect(angularBtn).not.toHaveAttribute('aria-controls');
 
     await angularBtn.click();
     await expect(angularBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(angularBtn).toHaveAttribute('aria-controls', 'skill-evidence-panel');
 
     const panel = page.locator('[data-testid="skill-evidence-panel"]');
     await expect(panel).toBeVisible();

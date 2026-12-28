@@ -99,8 +99,10 @@ describe('NavigationComponent', () => {
     expect(noirToggle).toBeTruthy();
 
     const label: HTMLElement | null = noirToggle.querySelector('.view-mode-label');
+    const srOnly: HTMLElement | null = noirToggle.querySelector('.sr-only');
     expect(label?.textContent?.trim()).toBe('Sepia');
-    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Sepia. Switch to Film Noir');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to Film Noir theme');
     expect(noirToggle.getAttribute('title')).toBe('Switch to Film Noir theme');
     expect(noirToggle.getAttribute('aria-pressed')).toBe('false');
 
@@ -108,7 +110,8 @@ describe('NavigationComponent', () => {
     fixture.detectChanges();
 
     expect(label?.textContent?.trim()).toBe('Noir');
-    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Film Noir. Switch to Sepia');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to Sepia theme');
     expect(noirToggle.getAttribute('title')).toBe('Switch to Sepia theme');
     expect(noirToggle.getAttribute('aria-pressed')).toBe('true');
   });
@@ -118,8 +121,10 @@ describe('NavigationComponent', () => {
     expect(viewToggle).toBeTruthy();
 
     const label: HTMLElement | null = viewToggle.querySelector('.view-mode-label');
+    const srOnly: HTMLElement | null = viewToggle.querySelector('.sr-only');
     expect(label?.textContent?.trim()).toBe('Cinema');
-    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Cinema. Switch to Classic');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to classic view');
     expect(viewToggle.getAttribute('title')).toBe('Switch to classic view');
     expect(viewToggle.getAttribute('aria-pressed')).toBe('true');
 
@@ -127,7 +132,8 @@ describe('NavigationComponent', () => {
     fixture.detectChanges();
 
     expect(label?.textContent?.trim()).toBe('Classic');
-    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Classic. Switch to Cinema');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to cinema view');
     expect(viewToggle.getAttribute('title')).toBe('Switch to cinema view');
     expect(viewToggle.getAttribute('aria-pressed')).toBe('false');
   });
@@ -387,31 +393,105 @@ describe('NavigationComponent', () => {
     await localeService.loadCopy();
     fixture.detectChanges();
 
-    expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
-    expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
-    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-    expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-    expect(desktopCv?.textContent).toContain('Descargar CV');
+    try {
+      expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
+      expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
+      expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+      expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+      expect(desktopCv?.textContent).toContain('Descargar CV');
 
-    const viewToggle = fixture.nativeElement.querySelector(
-      '.view-mode-toggle'
-    ) as HTMLButtonElement | null;
-    const noirToggle = fixture.nativeElement.querySelector(
-      '.noir-toggle'
-    ) as HTMLButtonElement | null;
-    const effectsToggle = fixture.nativeElement.querySelector(
-      '.effects-toggle'
-    ) as HTMLButtonElement | null;
+      const effectsBtn = fixture.nativeElement.querySelector(
+        '.effects-toggle'
+      ) as HTMLButtonElement | null;
+      expect(effectsBtn?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
+      const viewToggle = fixture.nativeElement.querySelector(
+        '.view-mode-toggle'
+      ) as HTMLButtonElement | null;
+      expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+      expect(viewToggle?.getAttribute('aria-label')).toBeNull();
+      expect(viewToggle?.querySelector('.sr-only')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '— Cambiar a vista clásica'
+      );
+      const noirToggle = fixture.nativeElement.querySelector(
+        '.noir-toggle'
+      ) as HTMLButtonElement | null;
+      expect(noirToggle?.getAttribute('aria-label')).toBeNull();
+      expect(noirToggle?.querySelector('span[lang="en"]')?.textContent?.trim()).toBe('Film Noir');
 
-    expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
-    expect(viewToggle?.getAttribute('aria-label')).toBe('Modo de vista: Cine. Cambiar a Clásico');
-    expect(noirToggle?.getAttribute('aria-label')).toBe('Tema: Sepia. Cambiar a Film Noir');
-    expect(effectsToggle?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
-
-    // Restore EN for test isolation
-    enBtn?.click();
-    fixture.detectChanges();
+      component.toggleMobileMenu();
+      fixture.detectChanges();
+      const scrim = fixture.nativeElement.querySelector(
+        '[data-testid="mobile-nav-scrim"]'
+      ) as HTMLButtonElement | null;
+      expect(scrim?.getAttribute('aria-label')).toBe('Cerrar menú de navegación');
+      component.closeMobileMenu();
+      fixture.detectChanges();
+    } finally {
+      // Restore EN for test isolation
+      enBtn?.click();
+      fixture.detectChanges();
+    }
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+  });
+
+  it('should observe .main-nav height with ResizeObserver and sync --nav-height on document root', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let observedCallback: ResizeObserverCallback | null = null;
+    const observeSpy = vi.fn();
+    const disconnectSpy = vi.fn();
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observedCallback = callback;
+      }
+      observe = observeSpy;
+      unobserve = vi.fn();
+      disconnect = disconnectSpy;
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      localFixture.detectChanges();
+
+      const navEl = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      expect(observeSpy).toHaveBeenCalledWith(navEl);
+      expect(observedCallback).toBeTruthy();
+
+      const callback = observedCallback as unknown as ResizeObserverCallback;
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 118.2, inlineSize: 1280 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('119px');
+
+      // Should not overwrite --nav-height while mobile drawer is open
+      localFixture.componentInstance.mobileMenuOpen.set(true);
+      localFixture.detectChanges();
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 420, inlineSize: 390 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('119px');
+
+      localFixture.destroy();
+      expect(disconnectSpy).toHaveBeenCalled();
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('');
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
   });
 
   it('should request prefetch for only the hovered or focused deferred navigation link', () => {

@@ -385,6 +385,35 @@ describe('ExperienceComponent', () => {
       expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
       expect(expandedAriaLabel).toContain(punctuatedTitle);
     });
+
+    it('should align Spanish visible labels with aria-label prefixes on collapsed and expanded toggles', async () => {
+      const localeService = TestBed.inject(LocaleService);
+      localeService.setLocale('es');
+      await localeService.loadCopy();
+      try {
+        profileService.profile.set(richExperienceProfile);
+        fixture.detectChanges();
+
+        const toggleBtn = fixture.nativeElement.querySelector(
+          '[data-testid="experience-skills-toggle"]'
+        ) as HTMLButtonElement;
+
+        expect(toggleBtn.textContent?.trim()).toBe('+16 MÁS');
+        const collapsedAria = toggleBtn.getAttribute('aria-label');
+        expect(collapsedAria).toBe('+16 más tecnologías de Front End Architect');
+        expect(collapsedAria?.toLowerCase().startsWith('+16 más')).toBe(true);
+
+        toggleBtn.click();
+        fixture.detectChanges();
+
+        expect(toggleBtn.textContent?.trim()).toBe('VER MENOS');
+        const expandedAria = toggleBtn.getAttribute('aria-label');
+        expect(expandedAria).toBe('Ver menos tecnologías de Front End Architect');
+        expect(expandedAria?.toLowerCase().startsWith('ver menos')).toBe(true);
+      } finally {
+        localeService.setLocale('en');
+      }
+    });
   });
 
   describe('structured editorial narrative and architectural notes', () => {
@@ -474,6 +503,7 @@ describe('ExperienceComponent', () => {
       currentNotesBtn?.click();
       fixture.detectChanges();
       expect(currentNotesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(currentNotesBtn?.getAttribute('aria-controls')).toBeNull();
       expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
 
       // Past role notes start collapsed by default and can be toggled independently
@@ -482,11 +512,13 @@ describe('ExperienceComponent', () => {
       ) as HTMLButtonElement | null;
       expect(pastNotesBtn).toBeTruthy();
       expect(pastNotesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(pastNotesBtn?.getAttribute('aria-controls')).toBeNull();
       expect(cards[1].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
 
       pastNotesBtn?.click();
       fixture.detectChanges();
       expect(pastNotesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(pastNotesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-past-notes');
       expect(cards[1].querySelector('[data-testid="experience-scope"]')?.textContent).toContain(
         'Past scope details.'
       );

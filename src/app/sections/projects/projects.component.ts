@@ -99,7 +99,7 @@ interface ArchiveMediaLink {
                     [class.active]="activeTabIndex() === i"
                     [id]="'project-tab-' + project.id"
                     [attr.aria-selected]="activeTabIndex() === i"
-                    [attr.aria-controls]="'project-panel-' + project.id"
+                    [attr.aria-controls]="activeTabIndex() === i ? 'project-panel-' + project.id : null"
                     [attr.tabindex]="activeTabIndex() === i ? 0 : -1"
                     (click)="selectTab(i)"
                     (keydown)="onTabKeydown($event, i)"
@@ -483,6 +483,7 @@ interface ArchiveMediaLink {
     :host {
       --gold-border: color-mix(in srgb, var(--color-gold), transparent 35%);
       --gold-line: color-mix(in srgb, var(--color-gold), transparent 60%);
+      --cb: var(--border-control-gold);
     }
 
     .projects-marquee, .project-card, .spotlight-content {
@@ -496,7 +497,7 @@ interface ArchiveMediaLink {
     .reel-tablist {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      border: 1px solid var(--gold-border);
+      border: 1px solid var(--cb);
       background: var(--color-cream-light);
     }
 
@@ -516,7 +517,7 @@ interface ArchiveMediaLink {
       &.active { background: var(--surface-inverse); color: var(--color-on-dark); border-bottom-color: var(--color-gold); }
     }
 
-    .reel-tab + .reel-tab { border-left: 1px solid var(--gold-border); }
+    .reel-tab + .reel-tab { border-left: 1px solid var(--cb); }
 
     .project-playbill {
       display: flex;
@@ -773,7 +774,7 @@ interface ArchiveMediaLink {
     @container section-container (max-width: 640px) {
       .reel-tablist, .spotlight-body.has-preview, .archive-grid { grid-template-columns: 1fr; }
       .reel-tab { text-align: left; }
-      .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--gold-border); }
+      .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--cb); }
       .spotlight-media { max-width: 420px; margin-inline: auto; }
       .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
       .archive-grid { gap: 0.9rem; }

@@ -248,14 +248,16 @@ describe('ModalDialogComponent', () => {
     localeService.setLocale('es');
     await localeService.loadCopy();
     fixture.detectChanges();
-    expect(closeBtn.textContent?.trim()).toBe('Cerrar ×');
-    expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo');
+    try {
+      expect(closeBtn.textContent?.trim()).toBe('Cerrar ×');
+      expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo');
 
-    host.closeLabel.set('Cerrar diálogo personalizado');
-    fixture.detectChanges();
-    expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo personalizado');
-
-    localeService.setLocale('en');
-    fixture.detectChanges();
+      host.closeLabel.set('Cerrar diálogo personalizado');
+      fixture.detectChanges();
+      expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo personalizado');
+    } finally {
+      localeService.setLocale('en');
+      fixture.detectChanges();
+    }
   });
 });

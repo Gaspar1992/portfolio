@@ -795,7 +795,7 @@ describe('SkillsComponent', () => {
       ],
     };
 
-    it('should render accessible buttons with aria-expanded and aria-controls across all tiers', () => {
+    it('should render accessible buttons with aria-expanded and conditional aria-controls across all tiers', () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -806,7 +806,7 @@ describe('SkillsComponent', () => {
 
       for (const btn of Array.from(buttons)) {
         expect(btn.getAttribute('aria-expanded')).toBe('false');
-        expect(btn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
+        expect(btn.getAttribute('aria-controls')).toBeNull();
       }
     });
 
@@ -821,6 +821,14 @@ describe('SkillsComponent', () => {
       fixture.detectChanges();
 
       expect(angularBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(angularBtn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
+
+      const otherButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('button.skill-btn') as NodeListOf<HTMLButtonElement>
+      ).filter((btn) => btn !== angularBtn);
+      for (const btn of otherButtons) {
+        expect(btn.getAttribute('aria-controls')).toBeNull();
+      }
 
       const panel = fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]');
       expect(panel).toBeTruthy();
@@ -835,6 +843,7 @@ describe('SkillsComponent', () => {
       angularBtn.click();
       fixture.detectChanges();
       expect(angularBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(angularBtn.getAttribute('aria-controls')).toBeNull();
       expect(
         fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
       ).toBeNull();
@@ -976,9 +985,228 @@ describe('SkillsComponent', () => {
       expect(component.selectedSkillName()).toBe('AI');
       expect(highlightService.pendingSkillSelection()).toBeNull();
 
-      const panel = fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]');
+      const panel = fixture.nativeElement.querySelector(
+        '[data-testid="skill-evidence-panel"]'
+      ) as HTMLElement;
       expect(panel).toBeTruthy();
       expect(panel.textContent).toContain('Evidence for AI');
+
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+      expect(status.textContent?.trim()).toBe('Showing evidence for AI: 1 role.');
+    });
+
+    it('should mount a persistent polite status live region before interaction', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+      expect(status).toBeTruthy();
+      expect(status.classList.contains('sr-only')).toBe(true);
+      expect(status.getAttribute('role')).toBe('status');
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.getAttribute('aria-atomic')).toBe('true');
+      expect(status.textContent?.trim()).toBe('');
+    });
+
+    it('should announce status on open, switch, empty state, and close', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const aiBtn = fixture.nativeElement.querySelector('#skill-btn-ai') as HTMLButtonElement;
+      const playwrightBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-playwright'
+      ) as HTMLButtonElement;
+      const dockerBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-docker'
+      ) as HTMLButtonElement;
+
+      // Open with both roles and projects
+      angularBtn.click();
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe(
+        'Showing evidence for Angular: 2 roles and 1 project.'
+      );
+
+      // Switch to skill with only roles
+      aiBtn.click();
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe('Showing evidence for AI: 1 role.');
+
+      // Switch across groups to skill with only projects
+      playwrightBtn.click();
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe('Showing evidence for Playwright: 1 project.');
+
+      // Switch to skill with empty evidence
+      dockerBtn.click();
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe(
+        'No linked roles or projects recorded for Docker yet.'
+      );
+
+      // Close by clicking active skill button again
+      dockerBtn.click();
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe('Closed evidence panel for Docker.');
+    });
+
+    it('should move focus to #skill-evidence-panel on open and switch across groups', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const aiBtn = fixture.nativeElement.querySelector('#skill-btn-ai') as HTMLButtonElement;
+      const dockerBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-docker'
+      ) as HTMLButtonElement;
+
+      // Open in headliners group
+      angularBtn.focus();
+      angularBtn.click();
+      fixture.detectChanges();
+
+      const headlinerPanel = fixture.nativeElement.querySelector(
+        '#skill-evidence-panel'
+      ) as HTMLElement;
+      expect(headlinerPanel).toBeTruthy();
+      expect(headlinerPanel.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(headlinerPanel);
+
+      // Switch within the same group (headliners -> headliners)
+      aiBtn.focus();
+      aiBtn.click();
+      fixture.detectChanges();
+      const sameGroupPanel = fixture.nativeElement.querySelector(
+        '#skill-evidence-panel'
+      ) as HTMLElement;
+      expect(document.activeElement).toBe(sameGroupPanel);
+
+      // Switch across groups (headliners -> additional)
+      dockerBtn.focus();
+      dockerBtn.click();
+      fixture.detectChanges();
+      const crossGroupPanel = fixture.nativeElement.querySelector(
+        '#skill-evidence-panel'
+      ) as HTMLElement;
+      expect(crossGroupPanel).toBeTruthy();
+      expect(document.activeElement).toBe(crossGroupPanel);
+
+      // Clicking the active skill button again keeps focus on that button
+      dockerBtn.focus();
+      dockerBtn.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+      expect(document.activeElement).toBe(dockerBtn);
+    });
+
+    it('should restore focus to trigger button on close button click', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      angularBtn.click();
+      fixture.detectChanges();
+
+      const closeBtn = fixture.nativeElement.querySelector(
+        '[data-testid="evidence-close-btn"]'
+      ) as HTMLButtonElement;
+      closeBtn.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+      expect(document.activeElement).toBe(angularBtn);
+    });
+
+    it('should dismiss panel on Escape from a focused trigger button and restore focus', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+
+      angularBtn.click();
+      fixture.detectChanges();
+
+      // Simulate focus being on the trigger button when Escape is pressed
+      angularBtn.focus();
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      const stopPropagationSpy = vi.spyOn(escapeEvent, 'stopPropagation');
+      angularBtn.dispatchEvent(escapeEvent);
+      fixture.detectChanges();
+
+      expect(stopPropagationSpy).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+      expect(document.activeElement).toBe(angularBtn);
+      expect(status.textContent?.trim()).toBe('Closed evidence panel for Angular.');
+    });
+
+    it('should dismiss panel on Escape from inside #skill-evidence-panel without duplicate close calls', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const closeSpy = vi.spyOn(component, 'closeEvidencePanel');
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+
+      angularBtn.click();
+      fixture.detectChanges();
+
+      const panel = fixture.nativeElement.querySelector('#skill-evidence-panel') as HTMLElement;
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      panel.dispatchEvent(escapeEvent);
+      fixture.detectChanges();
+
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+      expect(document.activeElement).toBe(angularBtn);
+      expect(status.textContent?.trim()).toBe('Closed evidence panel for Angular.');
+
+      // Repeated closeEvidencePanel calls are idempotent and do not alter status
+      component.closeEvidencePanel(true);
+      fixture.detectChanges();
+      expect(status.textContent?.trim()).toBe('Closed evidence panel for Angular.');
+    });
+
+    it('should ignore Escape inside #skills when no evidence panel is open', () => {
+      profileService.profile.set(interactiveProfile);
+      fixture.detectChanges();
+
+      const angularBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      const stopPropagationSpy = vi.spyOn(escapeEvent, 'stopPropagation');
+      angularBtn.dispatchEvent(escapeEvent);
+      fixture.detectChanges();
+
+      expect(stopPropagationSpy).not.toHaveBeenCalled();
+      expect(status.textContent?.trim()).toBe('');
     });
   });
 
