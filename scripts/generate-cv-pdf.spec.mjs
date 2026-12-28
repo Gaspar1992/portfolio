@@ -8,6 +8,7 @@ import {
   buildCvHtml,
   buildCvManifest,
   computeCvContentHash,
+  getExpectedCvUrls,
   inspectCvPdf,
   resolveCvEmail,
   resolvePortfolioUrl,
@@ -241,7 +242,16 @@ describe('generate-cv-pdf', () => {
     expect(resolvePortfolioUrl(profileWithEmailAndWebsite)).toBe(
       'https://custom-portfolio.example.com/'
     );
+    expect(resolvePortfolioUrl(profileWithEmailAndWebsite, 'es')).toBe(
+      'https://custom-portfolio.example.com/?lang=es'
+    );
     expect(resolvePortfolioUrl(baseProfile)).toBe('https://gaspar1992.github.io/portfolio/');
+    expect(resolvePortfolioUrl(baseProfile, 'es')).toBe(
+      'https://gaspar1992.github.io/portfolio/?lang=es'
+    );
+    expect(getExpectedCvUrls(baseProfile, 'es')).toContain(
+      'https://gaspar1992.github.io/portfolio/?lang=es'
+    );
   });
 
   it('resolves CV email with priority CV_CONTACT_EMAIL > CV_EMAIL > contactInfo.email > email', () => {
@@ -310,6 +320,17 @@ describe('generate-cv-pdf', () => {
         'https://linkedin.com/in/grodriguez1992',
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ])
+    );
+    expect(repoCheck.pdfInspectionEs.pageCount).toBe(2);
+    expect(repoCheck.pdfInspectionEs.hasOrphanFinalPage).toBe(false);
+    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(4);
+    expect(repoCheck.pdfInspectionEs.links).toEqual(
+      expect.arrayContaining([
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/?lang=es',
         'https://github.com/Gaspar1992/angular-helpers',
       ])
     );
@@ -390,7 +411,7 @@ describe('generate-cv-pdf', () => {
     }
   });
 
-  it('renders localized Spanish CV HTML with lang="es", Actualidad, Spanish headings, and Alcance/Impacto/Reto/Arquitectura labels', () => {
+  it('renders localized Spanish CV HTML with lang="es", Actualidad, Spanish headings, ?lang=es link, and zero hardcoded English labels', () => {
     const mergedEs = {
       ...mergeProfileData(syncedProfile, editorialEsProfile),
       honors: [{ title: 'Premio Extraordinario', description: 'Reconocimiento académico.' }],
@@ -398,7 +419,13 @@ describe('generate-cv-pdf', () => {
     const htmlEs = buildCvHtml(mergedEs, 'es');
 
     expect(htmlEs).toContain('<html lang="es">');
+    expect(htmlEs).toContain('aria-label="Curriculum Vitae — Página 1"');
+    expect(htmlEs).toContain('aria-label="Curriculum Vitae — Página 2"');
+    expect(htmlEs).toContain('aria-label="Stack Principal"');
+    expect(htmlEs).toContain('<span class="featured-skills-label">Stack Principal</span>');
+    expect(htmlEs).toContain('<span>CURRICULUM VITAE · CARRETE II / II</span>');
     expect(htmlEs).toContain('<h2>Experiencia Profesional</h2>');
+    expect(htmlEs).toContain('<h2>Trayectoria Anterior</h2>');
     expect(htmlEs).toContain('<h2>Formación</h2>');
     expect(htmlEs).toContain('<h2>Idiomas</h2>');
     expect(htmlEs).toContain('<h2>Certificaciones</h2>');
@@ -411,22 +438,39 @@ describe('generate-cv-pdf', () => {
     expect(htmlEs).toContain('<dt>Arquitectura</dt>');
     expect(htmlEs).toContain('<dt>Impacto</dt>');
     expect(htmlEs).toContain('Arquitecto Front End');
+    expect(htmlEs).toContain('href="https://gaspar1992.github.io/portfolio/?lang=es"');
+
+    // Ensure no hardcoded English labels leak into Spanish HTML body
+    const bodyEs = htmlEs.slice(htmlEs.indexOf('<body>'));
+    expect(bodyEs).not.toContain('Core Stack');
+    expect(bodyEs).not.toContain('Earlier Career');
+    expect(bodyEs).not.toContain('REEL II / II');
+    expect(bodyEs).not.toContain('Page 1');
+    expect(bodyEs).not.toContain('Page 2');
   });
 
-  it('verifies dual EN and ES CV freshness and detects ES drift', () => {
+  it('verifies dual EN and ES CV freshness and detects ES drift and structural PDF regressions', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'cv-dual-check-'));
     try {
       const pdfEnPath = join(tempDir, 'cv-en.pdf');
       const pdfEsPath = join(tempDir, 'cv-es.pdf');
       const manifestPath = join(tempDir, 'cv-manifest.json');
       const realPdfEn = readFileSync(join(ROOT, 'public/cv-gaspar-rodriguez.pdf'));
+      const realPdfEs = readFileSync(join(ROOT, 'public/cv-gaspar-rodriguez-es.pdf'));
       writeFileSync(pdfEnPath, realPdfEn);
-      writeFileSync(pdfEsPath, realPdfEn);
+      writeFileSync(pdfEsPath, realPdfEs);
 
       const mergedEn = mergeProfileData(syncedProfile, editorialProfile);
       const mergedEs = mergeProfileData(syncedProfile, editorialEsProfile);
       const htmlEn = buildCvHtml(mergedEn, 'en');
       const htmlEs = buildCvHtml(mergedEs, 'es');
+
+      const requiredEsLinks = [
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/?lang=es',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ];
 
       const staleEsManifest = {
         ...buildCvManifest(mergedEn, htmlEn, htmlEs),
@@ -453,6 +497,60 @@ describe('generate-cv-pdf', () => {
         manifestPath,
       });
       expect(freshCheck.ok).toBe(true);
+
+      // Spanish PDF exceeding 2-page budget fails
+      writeFileSync(
+        pdfEsPath,
+        buildSyntheticPdf({ pageTextOps: [80, 80, 80], links: requiredEsLinks })
+      );
+      const overflowEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(overflowEsCheck.ok).toBe(false);
+      expect(
+        overflowEsCheck.errors.some((err) =>
+          err.includes('CV PDF (ES) exceeds maximum page budget')
+        )
+      ).toBe(true);
+
+      // Spanish PDF with orphan final page fails
+      writeFileSync(pdfEsPath, buildSyntheticPdf({ pageTextOps: [80, 3], links: requiredEsLinks }));
+      const orphanEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(orphanEsCheck.ok).toBe(false);
+      expect(
+        orphanEsCheck.errors.some((err) =>
+          err.includes('CV PDF (ES) has an orphan or nearly empty final page')
+        )
+      ).toBe(true);
+
+      // Spanish PDF missing ?lang=es portfolio link fails
+      writeFileSync(
+        pdfEsPath,
+        buildSyntheticPdf({
+          pageTextOps: [80, 80],
+          links: [
+            'https://linkedin.com/in/grodriguez1992',
+            'https://github.com/Gaspar1992',
+            'https://gaspar1992.github.io/portfolio/',
+            'https://github.com/Gaspar1992/angular-helpers',
+          ],
+        })
+      );
+      const missingLocalizedLinkCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(missingLocalizedLinkCheck.ok).toBe(false);
+      expect(missingLocalizedLinkCheck.errors).toContain(
+        'CV PDF (ES) is missing clickable link annotation for https://gaspar1992.github.io/portfolio/?lang=es'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
