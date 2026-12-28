@@ -2036,4 +2036,148 @@ describe('KeyboardNavigationService', () => {
     TestBed.flushEffects();
     expect(resizeObserverSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should refresh pending navigation timeout during active scroll progress and realignment up to the max cap', () => {
+    vi.useFakeTimers();
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    let viewportScrollTop = 0;
+    Object.defineProperty(viewport, 'scrollTop', {
+      get: () => viewportScrollTop,
+      set: (value: number) => {
+        viewportScrollTop = value;
+      },
+      configurable: true,
+    });
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (typeof options?.top === 'number' && options.behavior === 'instant') {
+        viewportScrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as typeof viewport.scrollTo;
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+    let contactOffsetTop = 2000;
+    Object.defineProperty(contactSlide, 'offsetTop', {
+      get: () => contactOffsetTop,
+      configurable: true,
+    });
+    Object.defineProperty(contactSlide, 'offsetParent', {
+      get: () => viewport,
+      configurable: true,
+    });
+    viewport.appendChild(contactSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn().mockReturnValue({
+        display: 'block',
+        overflowY: 'scroll',
+        scrollPaddingTop: '24px',
+      })
+    );
+
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(true);
+    flushRenderAndEffects();
+
+    // Start smooth navigation to Contact (index 7)
+    service.navigateToSection(7, 'smooth');
+    scrollToSpy.mockClear();
+
+    // Simulate slow smooth scroll progress at 2000ms (before the 2500ms idle timeout)
+    vi.advanceTimersByTime(2000);
+    viewportScrollTop = 1000;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // At 3500ms total (past original 2500ms), pending navigation should still be active and realign
+    vi.advanceTimersByTime(1500);
+    contactOffsetTop = 3200;
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 3200, behavior: 'instant' });
+
+    // Once idle for 2500ms, pending navigation expires and no longer realigns
+    scrollToSpy.mockClear();
+    vi.advanceTimersByTime(2500);
+    contactOffsetTop = 3600;
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it('should keep an off-screen focused element in viewport after Standard Mode DOM mutations', () => {
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const originalInnerHeight = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    viewport.appendChild(heroSlide);
+    document.body.appendChild(viewport);
+
+    const footerButton = document.createElement('button');
+    footerButton.type = 'button';
+    footerButton.textContent = 'Download CV';
+    const scrollIntoViewSpy = vi.fn();
+    footerButton.scrollIntoView = scrollIntoViewSpy;
+    vi.spyOn(footerButton, 'getBoundingClientRect').mockReturnValue({
+      top: 900,
+      bottom: 944,
+      left: 200,
+      right: 360,
+      width: 160,
+      height: 44,
+      x: 200,
+      y: 900,
+      toJSON: () => ({}),
+    });
+    document.body.appendChild(footerButton);
+
+    try {
+      viewModeService.mode.set('standard');
+      flushRenderAndEffects();
+
+      // Without focus on footerButton, mutation should not scroll anything
+      mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+      expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+
+      // With focus on footerButton pushed below viewport, mutation scrolls it back into view
+      footerButton.focus();
+      mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'instant', block: 'nearest' });
+    } finally {
+      Object.defineProperty(window, 'innerHeight', {
+        value: originalInnerHeight,
+        configurable: true,
+      });
+    }
+  });
 });

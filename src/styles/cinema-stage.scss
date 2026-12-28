@@ -827,6 +827,7 @@
     flex: 1;
     overflow-y: scroll;
     overflow-x: hidden;
+    overflow-anchor: none;
     scroll-snap-type: y proximity;
     @media (prefers-reduced-motion: no-preference) {
       scroll-behavior: smooth;
