@@ -22,16 +22,25 @@
     "github": "https://github.com/Gaspar1992",
     "twitter": null
   },
-  "languages": [
+  "languageEnrichments": [
     {
+      "match": {
+        "language": "Spanish"
+      },
       "language": "Español",
       "proficiency": "Competencia bilingüe o nativa"
     },
     {
+      "match": {
+        "language": "Catalan"
+      },
       "language": "Catalán",
       "proficiency": "Competencia básica profesional"
     },
     {
+      "match": {
+        "language": "English"
+      },
       "language": "Inglés",
       "proficiency": "Competencia básica profesional"
     }
@@ -245,7 +254,8 @@
   "educationEnrichments": [
     {
       "match": {
-        "id": "edu-001"
+        "school": "Universitat d'Alacant",
+        "startDate": "2018-09-01"
       },
       "degree": "Máster Universitario",
       "fieldOfStudy": "Desarrollo de Aplicaciones y Servicios Web",
@@ -253,7 +263,8 @@
     },
     {
       "match": {
-        "id": "edu-002"
+        "school": "Universitat d'Alacant",
+        "startDate": "2012-09-01"
       },
       "degree": "Grado Universitario",
       "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación"

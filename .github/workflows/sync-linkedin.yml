@@ -95,6 +95,10 @@ jobs:
             echo "::error::Generated CV PDF is missing or empty: public/cv-gaspar-rodriguez.pdf"
             exit 1
           fi
+          if [ ! -s public/cv-gaspar-rodriguez-es.pdf ]; then
+            echo "::error::Generated ES CV PDF is missing or empty: public/cv-gaspar-rodriguez-es.pdf"
+            exit 1
+          fi
           if [ ! -s public/cv-manifest.json ]; then
             echo "::error::Generated CV manifest is missing or empty: public/cv-manifest.json"
             exit 1
@@ -130,7 +134,7 @@ jobs:
 
       - name: Upload synced profile, CV, and metadata artifacts
         if: steps.diff.outputs.changed == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linkedin-sync-outputs
           path: |
@@ -142,6 +146,7 @@ jobs:
             public/og-card-manifest.json
             src/index.html
             public/manifest.json
+            public/sitemap.xml
           if-no-files-found: error
           retention-days: 1
 
@@ -161,7 +166,7 @@ jobs:
 
       - name: Upload sync report artifact
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linkedin-sync-report
           path: /tmp/linkedin-sync-report.json
@@ -186,14 +191,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download synced profile, CV, and metadata artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linkedin-sync-outputs
           path: /tmp/linkedin-sync-outputs
 
       - name: Download sync report artifact
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linkedin-sync-report
           path: /tmp
@@ -208,6 +213,7 @@ jobs:
           cp /tmp/linkedin-sync-outputs/public/og-card-manifest.json public/og-card-manifest.json
           cp /tmp/linkedin-sync-outputs/src/index.html src/index.html
           cp /tmp/linkedin-sync-outputs/public/manifest.json public/manifest.json
+          cp /tmp/linkedin-sync-outputs/public/sitemap.xml public/sitemap.xml
 
       - name: Push branch and open or update Pull Request
         id: pr
@@ -226,7 +232,8 @@ jobs:
             public/og-card.png \
             public/og-card-manifest.json \
             src/index.html \
-            public/manifest.json
+            public/manifest.json \
+            public/sitemap.xml
 
           if git diff --cached --quiet; then
             echo "No staged changes to commit."
@@ -311,7 +318,7 @@ jobs:
 
       - name: Download sync report artifact
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linkedin-sync-report
           path: /tmp
