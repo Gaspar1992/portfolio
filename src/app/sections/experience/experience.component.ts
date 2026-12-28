@@ -1,17 +1,15 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { LocaleService, type ProfileExperience, ProfileService } from '@core';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import {
-  DateRangePipe,
   getAchievements,
   getFirstParagraph,
-  LocaleService,
   normalizeSkillName,
-  type ProfileExperience,
-  ProfileService,
-  SectionHighlightService,
   sortSkillsByPriority,
-} from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent } from '@shared/ui';
+} from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 

@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { LocaleService, ProfileService, type ProfileSkill, SectionHighlightService } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { LocaleService, ProfileService, type ProfileSkill } from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
   'front-end development',

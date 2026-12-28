@@ -9,21 +9,21 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
-  ContactContextService,
-  DateRangePipe,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
-  normalizeSkillName,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
-  resolveSkillEvidenceKeys,
-  SectionHighlightService,
   ViewModeService,
 } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { normalizeSkillName, resolveSkillEvidenceKeys } from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
+import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
 import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
 

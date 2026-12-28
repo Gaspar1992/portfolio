@@ -1,19 +1,21 @@
 import { Component, computed, DOCUMENT, effect, inject, signal, untracked } from '@angular/core';
 import {
-  compareExpertSkills,
-  compareHeadlinerSkills,
   LocaleService,
-  markHeadliners,
-  normalizeSkillName,
   type ProfileExperience,
   type ProfileProject,
   ProfileService,
   type ProfileSkill,
-  resolveSkillEvidenceKeys,
-  SectionHighlightService,
-  type SkillScoreCandidate,
 } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import {
+  compareExpertSkills,
+  compareHeadlinerSkills,
+  markHeadliners,
+  normalizeSkillName,
+  resolveSkillEvidenceKeys,
+  type SkillScoreCandidate,
+} from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent } from '@shared/ui';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 
 @Component({
   selector: 'app-certifications',

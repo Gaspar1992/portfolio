@@ -1,12 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import {
-  ContactContextService,
-  formatLocationDisplay,
-  LocaleService,
-  ProfileService,
-  RecruiterBriefService,
-} from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
+import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
   selector: 'app-contact',

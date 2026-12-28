@@ -1,6 +1,6 @@
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
-import { ModalDialogComponent } from '@shared/ui';
+import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 
 @Component({
   selector: 'app-keyboard-shortcuts',

@@ -9,12 +9,8 @@ import {
   UpperCasePipe,
   ViewModeService,
 } from '@core';
-import {
-  FooterComponent,
-  KeyboardShortcutsComponent,
-  NavigationComponent,
-  SectionIndicatorComponent,
-} from '@layout';
+import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';

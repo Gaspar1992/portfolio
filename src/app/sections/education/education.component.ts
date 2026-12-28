@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { DateRangePipe, LocaleService, ProfileService } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { LocaleService, ProfileService } from '@core';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
   selector: 'app-education',
