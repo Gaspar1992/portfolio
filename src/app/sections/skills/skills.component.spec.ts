@@ -1,11 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  type LinkedInProfile,
-  type ProfileExperience,
-  ProfileService,
-  SectionHighlightService,
-} from '@core';
+import { type LinkedInProfile, type ProfileExperience, ProfileService } from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import profileJson from '../../../assets/data/profile.synced.json';
 import { SkillEvidencePanelComponent } from './skill-evidence-panel.component';

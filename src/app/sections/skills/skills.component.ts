@@ -12,20 +12,22 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  compareExpertSkills,
-  compareHeadlinerSkills,
   LocaleService,
-  markHeadliners,
-  normalizeSkillName,
   type ProfileExperience,
   type ProfileProject,
   ProfileService,
   type ProfileSkill,
-  resolveSkillEvidenceKeys,
-  SectionHighlightService,
-  type SkillScoreCandidate,
 } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import {
+  compareExpertSkills,
+  compareHeadlinerSkills,
+  markHeadliners,
+  normalizeSkillName,
+  resolveSkillEvidenceKeys,
+  type SkillScoreCandidate,
+} from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
@@ -575,11 +577,12 @@ export class SkillsComponent {
   private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
   private readonly evidencePanel = viewChild(SkillEvidencePanelComponent);
 
   private statusAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
 
   private readonly currentYear = new Date().getFullYear();
@@ -589,6 +592,7 @@ export class SkillsComponent {
   readonly evidenceStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.clearStatusAnnounceTimer();
     });

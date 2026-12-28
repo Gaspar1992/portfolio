@@ -1,4 +1,14 @@
-import { Component, computed, DestroyRef, DOCUMENT, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  inject,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
   getPortfolioUrl,
@@ -6,16 +16,13 @@ import {
   type LinkedInProfile,
   LocaleService,
   ProfileService,
+  type ProfileShell,
   RecruiterBriefService,
   UpperCasePipe,
   ViewModeService,
 } from '@core';
-import {
-  FooterComponent,
-  KeyboardShortcutsComponent,
-  NavigationComponent,
-  SectionIndicatorComponent,
-} from '@layout';
+import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
@@ -24,6 +31,8 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
+
+const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
 @Component({
   selector: 'app-root',
@@ -47,6 +56,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 })
 export class App {
   protected profileService = inject(ProfileService);
+  protected shell = this.profileService.shell;
   protected profile = this.profileService.profile;
   protected readonly localeService = inject(LocaleService);
   protected readonly copy = this.localeService.copy;
@@ -58,6 +68,9 @@ export class App {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly prefetchedSections = computed<ReadonlySet<string>>(
+    () => this.keyboardNav.prefetchedSections?.() ?? EMPTY_PREFETCH_SET
+  );
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
@@ -87,9 +100,12 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private idlePrefetchId: number | null = null;
+  private idlePrefetchUsesIdleCallback = false;
   private isDestroyed = false;
 
   protected readonly briefCopied = signal(false);
@@ -97,16 +113,21 @@ export class App {
 
   constructor() {
     effect(() => {
-      const data = this.profile();
+      const data = this.shell();
       const locale = this.localeService.locale();
       if (data) {
         this.updatePageMetadata(data, locale);
       }
     });
 
+    if (isPlatformBrowser(this.platformId)) {
+      this.scheduleFullProfileIdlePrefetch();
+    }
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.cancelFullProfileIdlePrefetch();
     });
   }
 
@@ -121,6 +142,14 @@ export class App {
     return String(reel).padStart(2, '0');
   }
 
+  protected shouldPrefetchSection(sectionId: string): boolean {
+    return this.prefetchedSections().has(sectionId);
+  }
+
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
+  }
+
   navigateToSection(index: number): void {
     this.keyboardNav.navigateToSection(index);
   }
@@ -130,7 +159,7 @@ export class App {
   }
 
   async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    const copied = await this.recruiterBriefService.copyBrief(this.shell());
     if (this.isDestroyed) return;
 
     this.briefCopied.set(copied);
@@ -178,12 +207,49 @@ export class App {
     }
   }
 
-  private updatePageMetadata(profile: LinkedInProfile, locale: 'en' | 'es'): void {
+  private scheduleFullProfileIdlePrefetch(): void {
+    const win = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
+    };
+
+    const runPrefetch = () => {
+      this.idlePrefetchId = null;
+      if (this.isDestroyed) return;
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+        // Deferred sections or explicit loadProfile() can retry later
+      });
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      this.idlePrefetchUsesIdleCallback = true;
+      this.idlePrefetchId = win.requestIdleCallback(runPrefetch, { timeout: 2000 });
+    } else {
+      this.idlePrefetchUsesIdleCallback = false;
+      this.idlePrefetchId = window.setTimeout(runPrefetch, 1500);
+    }
+  }
+
+  private cancelFullProfileIdlePrefetch(): void {
+    if (this.idlePrefetchId === null) {
+      return;
+    }
+    const win = globalThis as typeof globalThis & {
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (this.idlePrefetchUsesIdleCallback && typeof win.cancelIdleCallback === 'function') {
+      win.cancelIdleCallback(this.idlePrefetchId);
+    } else {
+      clearTimeout(this.idlePrefetchId);
+    }
+    this.idlePrefetchId = null;
+  }
+
+  private updatePageMetadata(profile: ProfileShell | LinkedInProfile, locale: 'en' | 'es'): void {
     const name = profile.fullName;
     const headline = profile.headline?.trim() || 'Developer';
     const title = `${name} | ${headline}`;
-    const description =
-      profile.valueProposition?.trim() || profile.summary?.trim() || `${name} — ${headline}`;
+    const summary = 'summary' in profile ? profile.summary?.trim() : undefined;
+    const description = profile.valueProposition?.trim() || summary || `${name} — ${headline}`;
     const portfolioUrl = getPortfolioUrl(locale);
 
     this.titleService.setTitle(title);

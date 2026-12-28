@@ -1,5 +1,6 @@
 import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
-import { DateRangePipe, LocaleService, type ProfileExperience, type ProfileProject } from '@core';
+import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
 
 export interface SkillEvidence {
   experiences: ProfileExperience[];
