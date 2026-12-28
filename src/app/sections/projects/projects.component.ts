@@ -678,8 +678,9 @@ export class ProjectsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly profileService = inject(ProfileService);
   readonly copy = inject(LocaleService).copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
   private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -707,6 +708,7 @@ export class ProjectsComponent {
   readonly briefStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();

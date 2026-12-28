@@ -554,8 +554,9 @@ export class SkillsComponent {
   private readonly document = inject(DOCUMENT);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
 
   private readonly currentYear = new Date().getFullYear();
@@ -564,6 +565,7 @@ export class SkillsComponent {
   readonly selectedSkillGroup = signal<SkillGroup | null>(null);
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     effect(() => {
       const request = this.highlightService.pendingSkillSelection();
       const headliners = this.headlinerSkills();

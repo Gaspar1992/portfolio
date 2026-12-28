@@ -506,6 +506,7 @@ export class ContactComponent {
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -514,7 +515,7 @@ export class ContactComponent {
   private inquiryBriefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly inquiryContext = this.contactContextService.context;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly copy = this.localeService.copy;
@@ -537,6 +538,7 @@ export class ContactComponent {
   readonly copyStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearCopyTimers();

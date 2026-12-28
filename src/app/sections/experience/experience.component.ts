@@ -338,13 +338,15 @@ const INITIAL_VISIBLE_SKILLS = 5;
 })
 export class ExperienceComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly profileService = inject(ProfileService);
   readonly copy = inject(LocaleService).copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
 
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
   readonly expandedNotes = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     effect(() => {
       const highlighted = this.highlightService.highlightedExperienceIds();
       const activeSkill = this.highlightService.activeSkillName();

@@ -327,9 +327,14 @@ import { DisclosurePanelComponent } from '@shared/ui';
 })
 export class CertificationsComponent {
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+
+  constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
+  }
 
   readonly featuredCertifications = computed(() => {
     const certs = this.profile()?.certifications ?? [];

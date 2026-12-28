@@ -279,8 +279,13 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 })
 export class AboutComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly profileService = inject(ProfileService);
   readonly copy = inject(LocaleService).copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
+
+  constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
+  }
 
   readonly firstParagraph = computed(() => {
     const summary = this.profile()?.summary || '';

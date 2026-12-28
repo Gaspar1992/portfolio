@@ -125,7 +125,7 @@
         <app-hero class="cinema-slide"></app-hero>
 
         <!-- Sections -->
-        @if (profile()) {
+        @if (shell()) {
         <!-- About -->
         @defer (on viewport; prefetch on idle) {
         <app-about class="cinema-slide"></app-about>
@@ -344,8 +344,8 @@
                 <span>✦</span>
               </div>
             </div>
-            <p class="the-end-author">{{ profile()?.fullName | uppercase }}</p>
-            @if (profile()?.headline; as headline) {
+            <p class="the-end-author">{{ shell()?.fullName | uppercase }}</p>
+            @if (shell()?.headline; as headline) {
             <p class="the-end-headline">{{ headline }}</p>
             }
             <p class="the-end-credits">{{ copy().app.endCredits }}</p>
@@ -358,7 +358,7 @@
               >
                 <span>{{ copy().nav.downloadCv }}<span class="sr-only"> (PDF)</span></span>
               </a>
-              @if (profile()?.linkedInUrl; as linkedInUrl) {
+              @if (shell()?.linkedInUrl; as linkedInUrl) {
               <a
                 href="{{ linkedInUrl }}"
                 target="_blank"
@@ -417,7 +417,7 @@
     </div>
   </main>
 
-  @if (profile()) {
+  @if (shell()) {
   <!-- Top-level footer landmark -->
   <app-footer></app-footer>
   }

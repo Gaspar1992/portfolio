@@ -255,7 +255,12 @@ import { SectionCopyLinkComponent } from '@layout';
 })
 export class EducationComponent {
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
 
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+
+  constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
+  }
 }

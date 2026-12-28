@@ -10,6 +10,7 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   ProfileService,
+  type ProfileShell,
   type ThemeMode,
   type ViewMode,
   ViewModeService,
@@ -47,8 +48,26 @@ describe('App', () => {
     honors: [],
   };
 
+  const sampleShell: ProfileShell = {
+    firstName: 'Test',
+    lastName: 'User',
+    fullName: 'Test User',
+    headline: 'Test Developer',
+    valueProposition: null,
+    locationDisplay: null,
+    linkedInUrl: null,
+    location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    featuredSkills: ['Angular', 'TypeScript'],
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    careerStartYear: 2016,
+    architectSince: 2022,
+    featuredProjectsCount: 3,
+  };
+
   const mockProfileService = {
+    shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
+    ensureFullProfileLoaded: vi.fn().mockResolvedValue(sampleProfile),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -92,7 +111,9 @@ describe('App', () => {
   };
 
   beforeEach(async () => {
+    mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
+    mockProfileService.ensureFullProfileLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
@@ -125,8 +146,8 @@ describe('App', () => {
   it('should update page title and metadata using valueProposition when available', () => {
     const setTitleSpy = vi.spyOn(titleService, 'setTitle');
     const updateTagSpy = vi.spyOn(metaService, 'updateTag');
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       headline: 'Front End Architect · Angular & AI Systems',
       valueProposition: 'Designing scalable Angular platforms and AI workflows.',
     });
@@ -160,7 +181,7 @@ describe('App', () => {
 
   it('should fall back to summary and then headline when valueProposition is missing', () => {
     const updateTagSpy = vi.spyOn(metaService, 'updateTag');
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleProfile);
     fixture.detectChanges();
 
     expect(updateTagSpy).toHaveBeenCalledWith({
@@ -169,10 +190,9 @@ describe('App', () => {
     });
 
     updateTagSpy.mockClear();
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       valueProposition: null,
-      summary: null,
     });
     fixture.detectChanges();
 
@@ -188,7 +208,7 @@ describe('App', () => {
   });
 
   it('should not mount desktop Cinema DOM nodes on mobile viewports', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     fixture.detectChanges();
@@ -202,7 +222,7 @@ describe('App', () => {
   });
 
   it('should mount desktop Cinema DOM nodes when in desktop Cinema Mode and unmount in Classic Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -225,7 +245,7 @@ describe('App', () => {
   });
 
   it('should defer below-the-fold sections and keyboard shortcuts until triggered', async () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -284,7 +304,7 @@ describe('App', () => {
   });
 
   it('should render footer as a top-level landmark outside main inside .film-container', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const container = fixture.nativeElement.querySelector('.film-container');
@@ -297,7 +317,7 @@ describe('App', () => {
   });
 
   it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -338,7 +358,7 @@ describe('App', () => {
   });
 
   it('should update Cinema Mode header hint when single-character shortcuts are disabled', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockTheme.set('sepia');
@@ -358,7 +378,7 @@ describe('App', () => {
   });
 
   it('should render active reel count and KEYS hint in Desktop Cinema Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
@@ -370,7 +390,7 @@ describe('App', () => {
   });
 
   it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -409,7 +429,7 @@ describe('App', () => {
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
-    mockProfileService.profile.set(sampleProfile);
+    mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
@@ -443,8 +463,8 @@ describe('App', () => {
       configurable: true,
     });
 
-    mockProfileService.profile.set({
-      ...sampleProfile,
+    mockProfileService.shell.set({
+      ...sampleShell,
       linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
     });
     mockMode.set('cinema');
