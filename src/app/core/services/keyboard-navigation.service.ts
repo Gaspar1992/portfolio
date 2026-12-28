@@ -26,6 +26,8 @@ const SCROLL_BOUNDARY_EPSILON = 2;
 const SCROLL_SHIFT_TOLERANCE = 8;
 const CINEMA_TARGET_SCROLL_PADDING_PX = 24;
 const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
+const PENDING_NAV_TIMEOUT_MS = 1000;
+const PENDING_NAV_MAX_PLACEHOLDER_WAIT_MS = 10000;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 const BASE_SECTION_IDS = [
@@ -38,6 +40,16 @@ const BASE_SECTION_IDS = [
   'certifications',
   'contact',
 ] as const;
+
+const DEFERRED_SECTION_IDS: ReadonlySet<string> = new Set([
+  'about',
+  'experience',
+  'projects',
+  'skills',
+  'education',
+  'certifications',
+  'contact',
+]);
 
 @Injectable({
   providedIn: 'root',
@@ -56,6 +68,8 @@ export class KeyboardNavigationService {
   private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private pendingNavSectionId: string | null = null;
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pendingNavStartedAt = 0;
+  private pendingNavAwaitingPlaceholder = false;
   private pendingNavElement: HTMLElement | null = null;
   private pendingNavTargetElement: HTMLElement | null = null;
   private pendingNavTargetIds: readonly string[] | null = null;
@@ -98,6 +112,8 @@ export class KeyboardNavigationService {
   readonly activeSlideOverflowTop = signal(false);
   readonly activeSlideOverflowBottom = signal(false);
   readonly activeHashSubPath = signal<string | null>(null);
+  private readonly requestedPrefetchSections = signal<ReadonlySet<string>>(new Set());
+  readonly prefetchedSections = this.requestedPrefetchSections.asReadonly();
 
   constructor() {
     this.setupKeyboardNavigation();
@@ -116,10 +132,24 @@ export class KeyboardNavigationService {
       this.hasRendered.set(true);
     });
 
+    this.destroyRef.onDestroy(() => {
+      this.clearPendingNavigation();
+    });
+
     effect(() => {
       const maxIndex = Math.max(0, this.sections().length - 1);
       if (untracked(() => this.currentSectionIndex()) > maxIndex) {
         this.currentSectionIndex.set(maxIndex);
+      }
+    });
+
+    effect(() => {
+      if (!this.isDesktopCinema()) return;
+      const currentIndex = this.currentSectionIndex();
+      if (currentIndex <= 0) return;
+      const nextSection = this.sections()[currentIndex + 1];
+      if (nextSection) {
+        untracked(() => this.requestSectionPrefetch(nextSection.id));
       }
     });
 
@@ -189,6 +219,23 @@ export class KeyboardNavigationService {
     });
   }
 
+  requestSectionPrefetch(sectionId: string): void {
+    if (!DEFERRED_SECTION_IDS.has(sectionId)) {
+      return;
+    }
+    const current = this.requestedPrefetchSections();
+    if (current.has(sectionId)) {
+      return;
+    }
+    const next = new Set(current);
+    next.add(sectionId);
+    this.requestedPrefetchSections.set(next);
+  }
+
+  shouldPrefetchSection(sectionId: string): boolean {
+    return this.requestedPrefetchSections().has(sectionId);
+  }
+
   setSingleKeyShortcutsEnabled(enabled: boolean): void {
     this.singleKeyShortcutsEnabled.set(enabled);
     this.writeStorage(SINGLE_KEY_SHORTCUTS_STORAGE_KEY, String(enabled));
@@ -238,9 +285,45 @@ export class KeyboardNavigationService {
     }
   }
 
+  private isSectionPlaceholder(sectionId: string): boolean {
+    const element = this.getSectionElement(sectionId);
+    if (!element) {
+      return false;
+    }
+    if (element.classList?.contains('section-placeholder')) {
+      return true;
+    }
+    if (typeof element.closest === 'function' && element.closest('.section-placeholder')) {
+      return true;
+    }
+    return false;
+  }
+
+  private schedulePendingNavigationCleanup(): void {
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+      this.pendingNavTimerId = null;
+    }
+    this.pendingNavTimerId = setTimeout(() => {
+      this.pendingNavTimerId = null;
+      if (
+        this.pendingNavSectionId &&
+        this.isSectionPlaceholder(this.pendingNavSectionId) &&
+        Date.now() - this.pendingNavStartedAt < PENDING_NAV_MAX_PLACEHOLDER_WAIT_MS
+      ) {
+        this.pendingNavAwaitingPlaceholder = true;
+        this.schedulePendingNavigationCleanup();
+        return;
+      }
+      this.clearPendingNavigation();
+    }, PENDING_NAV_TIMEOUT_MS);
+  }
+
   private setPendingNavigation(sectionId: string, target?: HTMLElement | readonly string[]): void {
     this.clearPendingNavigation();
     this.pendingNavSectionId = sectionId;
+    this.pendingNavStartedAt = Date.now();
+    this.pendingNavAwaitingPlaceholder = this.isSectionPlaceholder(sectionId);
     if (Array.isArray(target)) {
       this.pendingNavTargetIds = target;
     } else if (target) {
@@ -250,9 +333,7 @@ export class KeyboardNavigationService {
         this.pendingNavTargetIds = [targetElement.id];
       }
     }
-    this.pendingNavTimerId = setTimeout(() => {
-      this.clearPendingNavigation();
-    }, 1000);
+    this.schedulePendingNavigationCleanup();
   }
 
   private clearPendingNavigation(): void {
@@ -265,6 +346,8 @@ export class KeyboardNavigationService {
       this.pendingNavRealignRafId = null;
     }
     this.pendingNavSectionId = null;
+    this.pendingNavStartedAt = 0;
+    this.pendingNavAwaitingPlaceholder = false;
     this.pendingNavElement = null;
     this.pendingNavTargetElement = null;
     this.pendingNavTargetIds = null;
@@ -1077,6 +1160,7 @@ export class KeyboardNavigationService {
         targetIndex = this.sections().findIndex((section) => section.id === parsed.sectionId);
         if (targetIndex === -1) return;
         targetSubPath = parsed.subPath;
+        this.requestSectionPrefetch(parsed.sectionId);
       }
 
       this.activeHashSubPath.set(targetSubPath);
@@ -1094,6 +1178,7 @@ export class KeyboardNavigationService {
 
     const initialParsed = this.parseSectionHash(window.location?.hash);
     if (initialParsed && this.sectionIndexById().has(initialParsed.sectionId)) {
+      this.requestSectionPrefetch(initialParsed.sectionId);
       this.activeHashSubPath.set(initialParsed.subPath);
       this.setPendingNavigation(initialParsed.sectionId);
       this.initialHashRafId = requestAnimationFrame(() => {
@@ -1164,6 +1249,7 @@ export class KeyboardNavigationService {
     if (index < 0 || index >= activeSections.length) return;
 
     const section = activeSections[index];
+    this.requestSectionPrefetch(section.id);
     const targetElement = this.getSectionElement(section.id);
     const targetSlide =
       targetElement && typeof targetElement.closest === 'function'
@@ -1394,6 +1480,14 @@ export class KeyboardNavigationService {
     if (!this.pendingNavSectionId) return;
     const element = this.getSectionElement(this.pendingNavSectionId);
     if (!element) return;
+
+    const currentlyPlaceholder = this.isSectionPlaceholder(this.pendingNavSectionId);
+    if (currentlyPlaceholder) {
+      this.pendingNavAwaitingPlaceholder = true;
+    } else if (this.pendingNavAwaitingPlaceholder) {
+      this.pendingNavAwaitingPlaceholder = false;
+      this.schedulePendingNavigationCleanup();
+    }
 
     const targetElement = this.resolvePendingTargetElement(element);
     const activeNavElement = targetElement ?? element;

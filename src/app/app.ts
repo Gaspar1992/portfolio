@@ -24,6 +24,8 @@ import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
 
+const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -57,6 +59,9 @@ export class App {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly prefetchedSections = computed<ReadonlySet<string>>(
+    () => this.keyboardNav.prefetchedSections?.() ?? EMPTY_PREFETCH_SET
+  );
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
@@ -117,6 +122,14 @@ export class App {
 
   protected formatReelNumber(reel: number): string {
     return String(reel).padStart(2, '0');
+  }
+
+  protected shouldPrefetchSection(sectionId: string): boolean {
+    return this.prefetchedSections().has(sectionId);
+  }
+
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
   }
 
   navigateToSection(index: number): void {

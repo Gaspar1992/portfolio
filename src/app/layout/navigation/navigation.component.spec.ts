@@ -22,11 +22,13 @@ describe('NavigationComponent', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
     isMobileMenuOpen: signal(false),
   };
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
     mockKeyboardNav.isMobileMenuOpen.set(false);
 
     await TestBed.configureTestingModule({
@@ -347,5 +349,27 @@ describe('NavigationComponent', () => {
     enBtn?.click();
     fixture.detectChanges();
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+  });
+
+  it('should request prefetch for only the hovered or focused deferred navigation link', () => {
+    const projectsLink = fixture.nativeElement.querySelector(
+      'a[href="#projects"]'
+    ) as HTMLAnchorElement;
+    const contactLink = fixture.nativeElement.querySelector(
+      'a[href="#contact"]'
+    ) as HTMLAnchorElement;
+
+    expect(projectsLink).toBeTruthy();
+    expect(contactLink).toBeTruthy();
+
+    projectsLink.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('projects');
+
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
+
+    contactLink.dispatchEvent(new FocusEvent('focus'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('contact');
   });
 });

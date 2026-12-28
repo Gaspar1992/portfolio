@@ -1805,4 +1805,162 @@ describe('KeyboardNavigationService', () => {
     });
     expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
   });
+
+  it('should prefetch 0 sections on initial Hero load and only record valid deferred section IDs', () => {
+    flushRenderAndEffects();
+
+    expect(service.prefetchedSections().size).toBe(0);
+
+    service.requestSectionPrefetch('hero');
+    service.requestSectionPrefetch('the-end');
+    service.requestSectionPrefetch('unknown');
+    expect(service.prefetchedSections().size).toBe(0);
+
+    service.requestSectionPrefetch('projects');
+    expect(service.shouldPrefetchSection('projects')).toBe(true);
+    expect(service.prefetchedSections().size).toBe(1);
+    expect(service.shouldPrefetchSection('about')).toBe(false);
+    expect(service.shouldPrefetchSection('contact')).toBe(false);
+  });
+
+  it('should prefetch only the immediate next section in Desktop Cinema Mode after leaving Hero', () => {
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(true);
+    flushRenderAndEffects();
+
+    // Staying on Hero (index 0) must not prefetch About
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(service.prefetchedSections().size).toBe(0);
+
+    // Navigating to About (index 1) prefetches About and only the immediate next slide (Experience)
+    service.navigateToSection(1);
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience']);
+    expect(service.shouldPrefetchSection('projects')).toBe(false);
+
+    // Stepping to Experience (index 2) prefetches only the next slide (Projects)
+    service.navigateToSection(2);
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience', 'projects']);
+    expect(service.shouldPrefetchSection('skills')).toBe(false);
+  });
+
+  it('should not prefetch the next section in Classic Mode when navigating away from Hero', () => {
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    service.navigateToSection(1); // about
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about']);
+    expect(service.shouldPrefetchSection('experience')).toBe(false);
+  });
+
+  it('should immediately mark a valid initial URL hash target section for prefetching', () => {
+    TestBed.resetTestingModule();
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, hash: '#projects/angular-nx-platform' },
+      history: { state: null, pushState: vi.fn(), replaceState: vi.fn() },
+    });
+
+    TestBed.configureTestingModule({});
+    const hashService = TestBed.inject(KeyboardNavigationService);
+
+    expect(hashService.shouldPrefetchSection('projects')).toBe(true);
+    expect(hashService.prefetchedSections().size).toBe(1);
+  });
+
+  it('should keep pending scroll realignment active past 1000 ms while target is still a .section-placeholder', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+      Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+      Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+      viewport.scrollTop = 0;
+
+      const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+        if (typeof options?.top === 'number') {
+          viewport.scrollTop = options.top;
+        }
+      });
+      viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+      // Contact placeholder uses a wrapper div.section-placeholder around section#contact.section-placeholder-anchor
+      const contactWrapper = document.createElement('div');
+      contactWrapper.className = 'cinema-slide section-placeholder';
+      Object.defineProperty(contactWrapper, 'offsetTop', { value: 2400, configurable: true });
+      Object.defineProperty(contactWrapper, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      const contactAnchor = document.createElement('section');
+      contactAnchor.className = 'section-placeholder-anchor';
+      contactAnchor.id = 'contact';
+      contactWrapper.appendChild(contactAnchor);
+      viewport.appendChild(contactWrapper);
+      document.body.appendChild(viewport);
+
+      vi.stubGlobal(
+        'getComputedStyle',
+        vi.fn(
+          () =>
+            ({
+              display: 'block',
+              overflowY: 'scroll',
+              scrollPaddingTop: '24px',
+            }) as CSSStyleDeclaration
+        )
+      );
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('contact', 'smooth');
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 2400, behavior: 'smooth' });
+      scrollToSpy.mockClear();
+
+      // Advance well beyond the standard 1000 ms timeout while chunk is still loading
+      vi.advanceTimersByTime(3500);
+
+      // Chunk finishes loading: placeholder wrapper is replaced by hydrated section at shifted offsetTop
+      const hydratedContact = document.createElement('section');
+      hydratedContact.className = 'cinema-slide';
+      hydratedContact.id = 'contact';
+      Object.defineProperty(hydratedContact, 'offsetTop', { value: 2780, configurable: true });
+      Object.defineProperty(hydratedContact, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(hydratedContact, contactWrapper);
+      mutationCallbacks[0]([], {} as MutationObserver);
+
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 2780, behavior: 'instant' });
+      expect(viewport.scrollTop).toBe(2780);
+      scrollToSpy.mockClear();
+
+      // After hydration + 1000 ms grace period, pending navigation clears and stops realigning
+      vi.advanceTimersByTime(1100);
+      Object.defineProperty(hydratedContact, 'offsetTop', { value: 2950, configurable: true });
+      mutationCallbacks[0]([], {} as MutationObserver);
+      expect(scrollToSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -76,6 +76,7 @@ describe('App', () => {
     singleKeyShortcutsEnabled: signal(true),
     activeSlideOverflowTop: signal(false),
     activeSlideOverflowBottom: signal(false),
+    prefetchedSections: signal<ReadonlySet<string>>(new Set()),
     getTotalSections: vi.fn().mockReturnValue(8),
     getAllSections: vi.fn().mockReturnValue([
       { id: 'hero', label: 'Home' },
@@ -89,6 +90,7 @@ describe('App', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -101,6 +103,8 @@ describe('App', () => {
     mockKeyboardNavService.currentSectionIndex.set(0);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
     mockKeyboardNavService.activeSlideOverflowBottom.set(false);
+    mockKeyboardNavService.prefetchedSections.set(new Set());
+    mockKeyboardNavService.requestSectionPrefetch.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -469,5 +473,28 @@ describe('App', () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
     expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
+
+  it('should request section prefetch when hovering or focusing a Cinema Mode chapter button', () => {
+    mockProfileService.profile.set(sampleProfile);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const chapterButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('.screen-chapter-btn')
+    ) as HTMLButtonElement[];
+    expect(chapterButtons.length).toBe(8);
+
+    // Index 5 in mockKeyboardNavService is 'projects', index 7 is 'contact'
+    chapterButtons[5].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledWith('projects');
+
+    mockKeyboardNavService.requestSectionPrefetch.mockClear();
+
+    chapterButtons[7].dispatchEvent(new FocusEvent('focus'));
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledWith('contact');
   });
 });
