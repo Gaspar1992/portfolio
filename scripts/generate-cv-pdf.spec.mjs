@@ -313,6 +313,17 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992/angular-helpers',
       ])
     );
+    expect(repoCheck.pdfInspectionEs.pageCount).toBe(2);
+    expect(repoCheck.pdfInspectionEs.hasOrphanFinalPage).toBe(false);
+    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(4);
+    expect(repoCheck.pdfInspectionEs.links).toEqual(
+      expect.arrayContaining([
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ])
+    );
     expect(repoCheck.expectedManifest.featuredProjects).toEqual([
       'Angular-helpers',
       'Angular & Nx Platform',
@@ -398,7 +409,13 @@ describe('generate-cv-pdf', () => {
     const htmlEs = buildCvHtml(mergedEs, 'es');
 
     expect(htmlEs).toContain('<html lang="es">');
+    expect(htmlEs).toContain('aria-label="Currículum Vítae — Página 1"');
+    expect(htmlEs).toContain('aria-label="Currículum Vítae — Página 2"');
+    expect(htmlEs).toContain('aria-label="Stack Principal"');
+    expect(htmlEs).toContain('<span class="featured-skills-label">Stack Principal</span>');
+    expect(htmlEs).toContain('<span>CURRÍCULUM VÍTAE · CARRETE II / II</span>');
     expect(htmlEs).toContain('<h2>Experiencia Profesional</h2>');
+    expect(htmlEs).toContain('<h2>Trayectoria Anterior</h2>');
     expect(htmlEs).toContain('<h2>Formación</h2>');
     expect(htmlEs).toContain('<h2>Idiomas</h2>');
     expect(htmlEs).toContain('<h2>Certificaciones</h2>');
@@ -411,13 +428,25 @@ describe('generate-cv-pdf', () => {
     expect(htmlEs).toContain('<dt>Arquitectura</dt>');
     expect(htmlEs).toContain('<dt>Impacto</dt>');
     expect(htmlEs).toContain('Arquitecto Front End');
+
+    // Reject all six former hardcoded English chrome strings
+    const bodyEs = htmlEs.slice(htmlEs.indexOf('<body>'));
+    expect(htmlEs).not.toContain('aria-label="Core Stack"');
+    expect(htmlEs).not.toContain('>Core Stack<');
+    expect(bodyEs).not.toContain('Core Stack');
+    expect(htmlEs).not.toContain('Curriculum Vitae — Page 1');
+    expect(htmlEs).not.toContain('Curriculum Vitae — Page 2');
+    expect(htmlEs).not.toContain('CURRICULUM VITAE · REEL II / II');
+    expect(htmlEs).not.toContain('<h2>Earlier Career</h2>');
+    expect(htmlEs).not.toContain('Earlier Career');
   });
 
-  it('verifies dual EN and ES CV freshness and detects ES drift', () => {
+  it('verifies dual EN and ES CV freshness and detects ES drift and structural PDF failures', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'cv-dual-check-'));
     try {
       const pdfEnPath = join(tempDir, 'cv-en.pdf');
       const pdfEsPath = join(tempDir, 'cv-es.pdf');
+      const missingEsPath = join(tempDir, 'cv-es-missing.pdf');
       const manifestPath = join(tempDir, 'cv-manifest.json');
       const realPdfEn = readFileSync(join(ROOT, 'public/cv-gaspar-rodriguez.pdf'));
       writeFileSync(pdfEnPath, realPdfEn);
@@ -427,6 +456,13 @@ describe('generate-cv-pdf', () => {
       const mergedEs = mergeProfileData(syncedProfile, editorialEsProfile);
       const htmlEn = buildCvHtml(mergedEn, 'en');
       const htmlEs = buildCvHtml(mergedEs, 'es');
+
+      const requiredLinks = [
+        'https://linkedin.com/in/grodriguez1992',
+        'https://github.com/Gaspar1992',
+        'https://gaspar1992.github.io/portfolio/',
+        'https://github.com/Gaspar1992/angular-helpers',
+      ];
 
       const staleEsManifest = {
         ...buildCvManifest(mergedEn, htmlEn, htmlEs),
@@ -453,6 +489,77 @@ describe('generate-cv-pdf', () => {
         manifestPath,
       });
       expect(freshCheck.ok).toBe(true);
+
+      // 1. Missing ES PDF fails
+      const missingEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: missingEsPath,
+        manifestPath,
+      });
+      expect(missingEsCheck.ok).toBe(false);
+      expect(missingEsCheck.errors.some((err) => err.includes('Missing generated ES CV PDF'))).toBe(
+        true
+      );
+
+      // 2. Corrupt 9-byte ES PDF fails
+      writeFileSync(pdfEsPath, 'not-a-pdf', 'utf8');
+      const corruptEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(corruptEsCheck.ok).toBe(false);
+      expect(
+        corruptEsCheck.errors.some((err) => err.includes('Invalid or empty CV PDF (ES) file'))
+      ).toBe(true);
+
+      // 3. Exceeding 2-page budget on ES PDF fails
+      writeFileSync(
+        pdfEsPath,
+        buildSyntheticPdf({ pageTextOps: [80, 80, 80], links: requiredLinks })
+      );
+      const overflowEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(overflowEsCheck.ok).toBe(false);
+      expect(
+        overflowEsCheck.errors.some((err) =>
+          err.includes('CV PDF (ES) exceeds maximum page budget')
+        )
+      ).toBe(true);
+
+      // 4. Orphan/nearly empty final page on ES PDF fails
+      writeFileSync(pdfEsPath, buildSyntheticPdf({ pageTextOps: [80, 3], links: requiredLinks }));
+      const orphanEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(orphanEsCheck.ok).toBe(false);
+      expect(
+        orphanEsCheck.errors.some((err) =>
+          err.includes('CV PDF (ES) has an orphan or nearly empty final page')
+        )
+      ).toBe(true);
+
+      // 5. Missing clickable links on ES PDF fails
+      writeFileSync(pdfEsPath, buildSyntheticPdf({ pageTextOps: [80, 80], links: [] }));
+      const noLinksEsCheck = verifyCvFreshness({
+        outputPath: pdfEnPath,
+        outputEsPath: pdfEsPath,
+        manifestPath,
+      });
+      expect(noLinksEsCheck.ok).toBe(false);
+      expect(
+        noLinksEsCheck.errors.some((err) =>
+          err.includes('CV PDF (ES) contains 0 clickable /Subtype /Link annotations')
+        )
+      ).toBe(true);
+      expect(noLinksEsCheck.errors).toContain(
+        'CV PDF (ES) is missing clickable link annotation for https://github.com/Gaspar1992/angular-helpers'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

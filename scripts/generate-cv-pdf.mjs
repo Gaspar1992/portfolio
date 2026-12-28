@@ -57,12 +57,17 @@ const CV_COPY = {
     intlLocale: 'en-US',
     present: 'Present',
     careerStart: 'Career start:',
+    coreStackLabel: 'Core Stack',
     experienceHeading: 'Professional Credits',
+    earlierCareerHeading: 'Earlier Career',
     educationHeading: 'Education',
     languagesHeading: 'Languages',
     credentialsHeading: 'Credentials',
     honorsHeading: 'Honors &amp; Awards',
     projectsHeading: 'Selected Productions',
+    pageOneAriaLabel: 'Curriculum Vitae — Page 1',
+    pageTwoAriaLabel: 'Curriculum Vitae — Page 2',
+    pageTwoFolio: 'CURRICULUM VITAE · REEL II / II',
     scopeLabel: 'Scope:',
     impactLabel: 'Impact:',
     challengeLabel: 'Challenge',
@@ -75,12 +80,17 @@ const CV_COPY = {
     intlLocale: 'es-ES',
     present: 'Actualidad',
     careerStart: 'Inicio de trayectoria:',
+    coreStackLabel: 'Stack Principal',
     experienceHeading: 'Experiencia Profesional',
+    earlierCareerHeading: 'Trayectoria Anterior',
     educationHeading: 'Formación',
     languagesHeading: 'Idiomas',
     credentialsHeading: 'Certificaciones',
     honorsHeading: 'Reconocimientos y Premios',
     projectsHeading: 'Proyectos Destacados',
+    pageOneAriaLabel: 'Currículum Vítae — Página 1',
+    pageTwoAriaLabel: 'Currículum Vítae — Página 2',
+    pageTwoFolio: 'CURRÍCULUM VÍTAE · CARRETE II / II',
     scopeLabel: 'Alcance:',
     impactLabel: 'Impacto:',
     challengeLabel: 'Reto',
@@ -89,6 +99,14 @@ const CV_COPY = {
     footer: '★ FIN DE CARRETE ★ FIN ★',
   },
 };
+
+const DISALLOWED_ES_CHROME_STRINGS = [
+  CV_COPY.en.coreStackLabel,
+  CV_COPY.en.earlierCareerHeading,
+  CV_COPY.en.pageTwoFolio,
+  CV_COPY.en.pageOneAriaLabel,
+  CV_COPY.en.pageTwoAriaLabel,
+];
 
 // ========================================================================
 // 1. Helpers
@@ -242,8 +260,8 @@ export function buildCvHtml(profile, locale = 'en') {
     : [];
 
   const featuredSkillsHtml = featuredSkills.length
-    ? `<section class="featured-skills" aria-label="Core Stack">
-        <span class="featured-skills-label">Core Stack</span>
+    ? `<section class="featured-skills" aria-label="${copy.coreStackLabel}">
+        <span class="featured-skills-label">${copy.coreStackLabel}</span>
         <ul class="featured-skills-list">
           ${featuredSkills.map((skill) => `<li>${escapeHtml(skill)}</li>`).join('')}
         </ul>
@@ -412,14 +430,14 @@ export function buildCvHtml(profile, locale = 'en') {
 
   const pageTwoHtml = hasPageTwoContent
     ? `
-    <section class="cv-page cv-page--two" aria-label="Curriculum Vitae — Page 2">
+    <section class="cv-page cv-page--two" aria-label="${copy.pageTwoAriaLabel}">
       <div class="page-folio">
         <span>${escapeHtml((profile.fullName || '').toUpperCase())}</span>
-        <span>CURRICULUM VITAE · REEL II / II</span>
+        <span>${copy.pageTwoFolio}</span>
       </div>
 
       <div class="page-two-content">
-        ${earlierExperienceHtml ? `<h2>Earlier Career</h2>${earlierExperienceHtml}` : ''}
+        ${earlierExperienceHtml ? `<h2>${copy.earlierCareerHeading}</h2>${earlierExperienceHtml}` : ''}
 
         ${educationHtml ? `<h2>${copy.educationHeading}</h2>${educationHtml}` : ''}
 
@@ -934,7 +952,7 @@ export function buildCvHtml(profile, locale = 'en') {
     </style>
   </head>
   <body>
-    <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="Curriculum Vitae — Page 1">
+    <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="${copy.pageOneAriaLabel}">
       <header class="header">
         <div class="year">MCMXXVI · ${copy.careerStart} ${careerStartYear}</div>
         <h1>
@@ -982,17 +1000,6 @@ export function buildCvManifest(profile, html, esHtml = null) {
   }
 
   return manifest;
-}
-
-function validatePdfFile(pdfPath, errors) {
-  if (!existsSync(pdfPath)) {
-    errors.push(`Missing generated CV PDF at ${pdfPath}`);
-    return;
-  }
-  const pdfBuffer = readFileSync(pdfPath);
-  if (pdfBuffer.length === 0 || !pdfBuffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-    errors.push(`Invalid or empty PDF file at ${pdfPath}`);
-  }
 }
 
 // ========================================================================
@@ -1103,6 +1110,96 @@ export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
   return [...expected];
 }
 
+function verifyCvLocale({
+  locale,
+  profile,
+  html,
+  pdfPath,
+  indexHtmlPath = INDEX_HTML_PATH,
+  maxPages = MAX_CV_PAGES,
+  errors,
+}) {
+  const isEs = locale === 'es';
+  const htmlLabel = isEs ? 'Generated CV HTML (ES)' : 'Generated CV HTML';
+  const pdfLabel = isEs ? 'CV PDF (ES)' : 'CV PDF';
+
+  // HTML content checks: education fieldOfStudy, featuredSkills, and ES chrome localization
+  for (const ed of profile.education || []) {
+    const fieldOfStudy = ed?.fieldOfStudy?.trim();
+    if (fieldOfStudy && !html.includes(escapeHtml(fieldOfStudy))) {
+      errors.push(`${htmlLabel} is missing education fieldOfStudy: "${fieldOfStudy}"`);
+    }
+  }
+
+  for (const skill of profile.featuredSkills || []) {
+    const trimmed = typeof skill === 'string' ? skill.trim() : '';
+    if (trimmed && !html.includes(escapeHtml(trimmed))) {
+      errors.push(`${htmlLabel} is missing featuredSkill: "${trimmed}"`);
+    }
+  }
+
+  if (isEs) {
+    const bodyStart = html.indexOf('<body>');
+    const renderedBody = bodyStart >= 0 ? html.slice(bodyStart) : html;
+    for (const leakedEnglish of DISALLOWED_ES_CHROME_STRINGS) {
+      if (renderedBody.includes(leakedEnglish)) {
+        errors.push(`${htmlLabel} contains untranslated English chrome: "${leakedEnglish}"`);
+      }
+    }
+  }
+
+  let inspection = null;
+  if (!existsSync(pdfPath)) {
+    errors.push(
+      isEs ? `Missing generated ES CV PDF at ${pdfPath}` : `Missing generated CV PDF at ${pdfPath}`
+    );
+    return inspection;
+  }
+
+  const pdfBuffer = readFileSync(pdfPath);
+  inspection = inspectCvPdf(pdfBuffer);
+
+  if (!inspection.isValidHeader) {
+    errors.push(
+      isEs
+        ? `Invalid or empty ${pdfLabel} file at ${pdfPath}`
+        : `Invalid or empty PDF file at ${pdfPath}`
+    );
+    return inspection;
+  }
+
+  if (inspection.pageCount === 0) {
+    errors.push(`${pdfLabel} contains 0 pages at ${pdfPath}`);
+  } else if (inspection.pageCount > maxPages) {
+    errors.push(
+      `${pdfLabel} exceeds maximum page budget of ${maxPages} pages (got ${inspection.pageCount})`
+    );
+  }
+
+  if (inspection.hasOrphanFinalPage) {
+    const last = inspection.pages[inspection.pages.length - 1];
+    errors.push(
+      `${pdfLabel} has an orphan or nearly empty final page (page ${inspection.pageCount}: ${last.textOpCount} text ops)`
+    );
+  }
+
+  const expectedUrls = getExpectedCvUrls(profile, indexHtmlPath);
+  if (expectedUrls.length > 0 && inspection.linkAnnotationCount === 0) {
+    errors.push(`${pdfLabel} contains 0 clickable /Subtype /Link annotations`);
+  }
+  for (const expectedUrl of expectedUrls) {
+    const normalizedExpected = expectedUrl.replace(/\/+$/, '');
+    const found = inspection.links.some(
+      (link) => link === expectedUrl || link.replace(/\/+$/, '') === normalizedExpected
+    );
+    if (!found) {
+      errors.push(`${pdfLabel} is missing clickable link annotation for ${expectedUrl}`);
+    }
+  }
+
+  return inspection;
+}
+
 export function verifyCvFreshness({
   syncedProfilePath = SYNCED_PROFILE_PATH,
   editorialProfilePath = EDITORIAL_PROFILE_PATH,
@@ -1121,73 +1218,36 @@ export function verifyCvFreshness({
   const editorialProfile = JSON.parse(readFileSync(editorialProfilePath, 'utf-8'));
   const profile = mergeProfileData(syncedProfile, editorialProfile);
   const expectedHtml = buildCvHtml(profile, 'en');
+  let profileEs = null;
   let expectedEsHtml = null;
   if (checkEs) {
     const editorialEsProfile = JSON.parse(readFileSync(editorialEsProfilePath, 'utf-8'));
-    const profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
+    profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
     expectedEsHtml = buildCvHtml(profileEs, 'es');
   }
   const expectedManifest = buildCvManifest(profile, expectedHtml, expectedEsHtml);
 
-  // HTML content checks: education fieldOfStudy & featuredSkills
-  for (const ed of profile.education || []) {
-    const fieldOfStudy = ed?.fieldOfStudy?.trim();
-    if (fieldOfStudy && !expectedHtml.includes(escapeHtml(fieldOfStudy))) {
-      errors.push(`Generated CV HTML is missing education fieldOfStudy: "${fieldOfStudy}"`);
-    }
-  }
+  const pdfInspection = verifyCvLocale({
+    locale: 'en',
+    profile,
+    html: expectedHtml,
+    pdfPath: outputPath,
+    indexHtmlPath,
+    maxPages,
+    errors,
+  });
 
-  for (const skill of profile.featuredSkills || []) {
-    const trimmed = typeof skill === 'string' ? skill.trim() : '';
-    if (trimmed && !expectedHtml.includes(escapeHtml(trimmed))) {
-      errors.push(`Generated CV HTML is missing featuredSkill: "${trimmed}"`);
-    }
-  }
-
-  let pdfInspection = null;
-  if (!existsSync(outputPath)) {
-    errors.push(`Missing generated CV PDF at ${outputPath}`);
-  } else {
-    const pdfBuffer = readFileSync(outputPath);
-    pdfInspection = inspectCvPdf(pdfBuffer);
-
-    if (!pdfInspection.isValidHeader) {
-      errors.push(`Invalid or empty PDF file at ${outputPath}`);
-    } else {
-      if (pdfInspection.pageCount === 0) {
-        errors.push(`CV PDF contains 0 pages at ${outputPath}`);
-      } else if (pdfInspection.pageCount > maxPages) {
-        errors.push(
-          `CV PDF exceeds maximum page budget of ${maxPages} pages (got ${pdfInspection.pageCount})`
-        );
-      }
-
-      if (pdfInspection.hasOrphanFinalPage) {
-        const last = pdfInspection.pages[pdfInspection.pages.length - 1];
-        errors.push(
-          `CV PDF has an orphan or nearly empty final page (page ${pdfInspection.pageCount}: ${last.textOpCount} text ops)`
-        );
-      }
-
-      const expectedUrls = getExpectedCvUrls(profile, indexHtmlPath);
-      if (expectedUrls.length > 0 && pdfInspection.linkAnnotationCount === 0) {
-        errors.push('CV PDF contains 0 clickable /Subtype /Link annotations');
-      }
-      for (const expectedUrl of expectedUrls) {
-        const normalizedExpected = expectedUrl.replace(/\/+$/, '');
-        const found = pdfInspection.links.some(
-          (link) => link === expectedUrl || link.replace(/\/+$/, '') === normalizedExpected
-        );
-        if (!found) {
-          errors.push(`CV PDF is missing clickable link annotation for ${expectedUrl}`);
-        }
-      }
-    }
-  }
-
-  if (checkEs && !existsSync(resolvedEsOutputPath)) {
-    errors.push(`Missing generated ES CV PDF at ${resolvedEsOutputPath}`);
-  }
+  const pdfInspectionEs = checkEs
+    ? verifyCvLocale({
+        locale: 'es',
+        profile: profileEs,
+        html: expectedEsHtml,
+        pdfPath: resolvedEsOutputPath,
+        indexHtmlPath,
+        maxPages,
+        errors,
+      })
+    : null;
 
   if (!existsSync(manifestPath)) {
     errors.push(`Missing CV freshness manifest at ${manifestPath}`);
@@ -1214,6 +1274,7 @@ export function verifyCvFreshness({
     errors,
     expectedManifest,
     pdfInspection,
+    pdfInspectionEs,
   };
 }
 
@@ -1271,15 +1332,25 @@ async function generateCvPdf() {
   writeFileSync(DEBUG_PATH, htmlEn, 'utf-8');
   console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
 
-  const inspection = inspectCvPdf(readFileSync(OUTPUT_PATH));
-  console.log(
-    `[cv-pdf] Verified PDF: ${inspection.pageCount} page(s), ${inspection.linkAnnotationCount} clickable link(s).`
-  );
-  if (inspection.pageCount > MAX_CV_PAGES || inspection.hasOrphanFinalPage) {
-    console.error(
-      `[cv-pdf] Layout budget violation: ${inspection.pageCount} page(s), orphanFinalPage=${inspection.hasOrphanFinalPage}`
+  for (const [label, path] of [
+    ['EN', OUTPUT_PATH],
+    ['ES', OUTPUT_ES_PATH],
+  ]) {
+    const inspection = inspectCvPdf(readFileSync(path));
+    console.log(
+      `[cv-pdf] Verified ${label} PDF: ${inspection.pageCount} page(s), ${inspection.linkAnnotationCount} clickable link(s).`
     );
-    process.exit(1);
+    if (
+      !inspection.isValidHeader ||
+      inspection.pageCount === 0 ||
+      inspection.pageCount > MAX_CV_PAGES ||
+      inspection.hasOrphanFinalPage
+    ) {
+      console.error(
+        `[cv-pdf] ${label} layout budget violation: validHeader=${inspection.isValidHeader}, ${inspection.pageCount} page(s), orphanFinalPage=${inspection.hasOrphanFinalPage}`
+      );
+      process.exit(1);
+    }
   }
   console.log('[cv-pdf] Done.');
 }
@@ -1300,7 +1371,7 @@ if (isMainModule) {
       process.exit(1);
     }
     console.log(
-      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) and public/cv-gaspar-rodriguez-es.pdf are in sync with profile data.`
+      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) and public/cv-gaspar-rodriguez-es.pdf (${result.pdfInspectionEs.pageCount} pages, ${result.pdfInspectionEs.linkAnnotationCount} links) are in sync with profile data.`
     );
   } else {
     await generateCvPdf();
