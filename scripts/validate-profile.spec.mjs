@@ -12,6 +12,7 @@ import {
   checkGeneratedProfileShell,
   DEFAULT_EDITORIAL_ES_PATH,
   DEFAULT_EDITORIAL_PATH,
+  DEFAULT_GENERATED_ES_PATH,
   DEFAULT_GENERATED_PATH,
   DEFAULT_GENERATED_SHELL_PATH,
   DEFAULT_PROFILE_PATH,
@@ -72,6 +73,61 @@ describe('validate-profile', () => {
     const editorial = validateEditorialFile(DEFAULT_EDITORIAL_PATH);
     expect(editorial.experienceEnrichments?.length).toBeGreaterThan(0);
     expect(editorial.projectEnrichments?.length).toBeGreaterThan(0);
+  });
+
+  it('succeeds on the real src/assets/data/profile.editorial.es.json and validates merged Spanish output', () => {
+    const editorialEs = validateEditorialFile(DEFAULT_EDITORIAL_ES_PATH);
+    expect(editorialEs.educationEnrichments).toHaveLength(2);
+    expect(editorialEs.educationEnrichments?.[0].match).toEqual({
+      school: "Universitat d'Alacant",
+      startDate: '2018-09-01',
+    });
+    expect(editorialEs.languageEnrichments).toHaveLength(3);
+
+    const mergedEs = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
+    expect(mergedEs.education[0].degree).toBe('Máster Universitario');
+    expect(mergedEs.education[1].degree).toBe('Grado Universitario');
+    expect(mergedEs.languages).toEqual([
+      { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+      { language: 'Catalán', proficiency: 'Competencia básica profesional' },
+      { language: 'Inglés', proficiency: 'Competencia básica profesional' },
+    ]);
+    expect(mergedEs.email).toBeNull();
+    expect(mergedEs.contactInfo.email).toBeNull();
+
+    buildGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+      outputPath: DEFAULT_GENERATED_ES_PATH,
+    });
+    expect(existsSync(DEFAULT_GENERATED_ES_PATH)).toBe(true);
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: DEFAULT_GENERATED_ES_PATH,
+      })
+    ).not.toThrow();
+  });
+
+  it('accepts YYYY-MM startDate in educationEnrichments and rejects unknown keys in education/language enrichments', () => {
+    const editorialEs = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    editorialEs.educationEnrichments[0].match.startDate = '2018-09';
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorialEs))
+    ).not.toThrow();
+
+    const badEducationMatch = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    badEducationMatch.educationEnrichments[0].match.unknownField = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badEducationMatch))).toThrow(
+      /educationEnrichments\.0\.match|Unrecognized key/i
+    );
+
+    const badLanguageEnrichment = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    badLanguageEnrichment.languageEnrichments[0].unknownField = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badLanguageEnrichment))).toThrow(
+      /languageEnrichments\.0|Unrecognized key/i
+    );
   });
 
   it('validates the merged synced + editorial profile with structured experience narratives', () => {
@@ -220,6 +276,34 @@ describe('validate-profile', () => {
     expect(() =>
       validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(editorial))
     ).toThrow(/skills.*Deleted LinkedIn Skill/);
+  });
+
+  it('fails validation when educationEnrichments, certificationEnrichments, or languageEnrichments contain orphaned keys', () => {
+    const orphanedEduEs = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    orphanedEduEs.educationEnrichments[0].match.school = 'Renamed University';
+    expect(() =>
+      validateMergedProfile(
+        DEFAULT_PROFILE_PATH,
+        writeTempJson(orphanedEduEs, 'profile.editorial.es.json')
+      )
+    ).toThrow(
+      /profile\.editorial\.es\.json[\s\S]*educationEnrichments.*renamed university::2018-09/i
+    );
+
+    const orphanedCertEn = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    orphanedCertEn.certificationEnrichments[0].match.name = 'Nonexistent Certification';
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(orphanedCertEn))
+    ).toThrow(/certificationEnrichments.*Nonexistent Certification/);
+
+    const orphanedLangEs = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    orphanedLangEs.languageEnrichments[0].match.language = 'Klingon';
+    expect(() =>
+      validateMergedProfile(
+        DEFAULT_PROFILE_PATH,
+        writeTempJson(orphanedLangEs, 'profile.editorial.es.json')
+      )
+    ).toThrow(/profile\.editorial\.es\.json[\s\S]*languageEnrichments.*Klingon/);
   });
 
   it('generates src/assets/data/profile.generated.json matching parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {

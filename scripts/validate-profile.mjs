@@ -14,7 +14,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseLinkedInProfile,
@@ -100,11 +100,12 @@ export function validateEditorialFile(filePath = DEFAULT_EDITORIAL_PATH) {
   return parseProfileEditorial(parsed);
 }
 
-export function validateOrphanedEditorialKeys(synced, editorial) {
+export function validateOrphanedEditorialKeys(synced, editorial, label) {
   const orphans = findOrphanedEditorialKeys(synced, editorial);
   if (orphans.hasOrphans) {
+    const scope = label ? ` in ${label}` : '';
     throw new Error(
-      `Orphaned profile editorial keys detected (${orphans.totalCount}):\n${formatOrphanedEditorialKeys(orphans)}`
+      `Orphaned profile editorial keys detected${scope} (${orphans.totalCount}):\n${formatOrphanedEditorialKeys(orphans)}`
     );
   }
   return orphans;
@@ -116,7 +117,7 @@ export function validateMergedProfile(
 ) {
   const synced = validateProfileFile(syncedPath);
   const editorial = validateEditorialFile(editorialPath);
-  validateOrphanedEditorialKeys(synced, editorial);
+  validateOrphanedEditorialKeys(synced, editorial, basename(editorialPath));
   return parseLinkedInProfile(mergeProfileData(synced, editorial));
 }
 

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   effect,
   inject,
   PLATFORM_ID,
@@ -10,6 +11,7 @@ import {
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
+  getPortfolioUrl,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
@@ -91,6 +93,7 @@ export class App {
   protected readonly currentSectionLabel = computed(
     () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
   );
+  private readonly document = inject(DOCUMENT);
   private titleService = inject(Title);
   private metaService = inject(Meta);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
@@ -236,17 +239,70 @@ export class App {
     const title = `${name} | ${headline}`;
     const summary = 'summary' in profile ? profile.summary?.trim() : undefined;
     const description = profile.valueProposition?.trim() || summary || `${name} — ${headline}`;
+    const portfolioUrl = getPortfolioUrl(locale);
 
     this.titleService.setTitle(title);
 
     this.metaService.updateTag({ name: 'description', content: description });
+    this.metaService.updateTag({
+      name: 'language',
+      content: locale === 'es' ? 'Spanish' : 'English',
+    });
     this.metaService.updateTag({ property: 'og:title', content: title });
     this.metaService.updateTag({ property: 'og:description', content: description });
+    this.metaService.updateTag({ property: 'og:url', content: portfolioUrl });
     this.metaService.updateTag({
       property: 'og:locale',
       content: locale === 'es' ? 'es_ES' : 'en_US',
     });
     this.metaService.updateTag({ name: 'twitter:title', content: title });
     this.metaService.updateTag({ name: 'twitter:description', content: description });
+
+    this.updateJsonLdMetadata(headline, description, locale);
+  }
+
+  private updateJsonLdMetadata(headline: string, description: string, locale: 'en' | 'es'): void {
+    const script = this.document?.querySelector<HTMLScriptElement>(
+      'script[type="application/ld+json"]'
+    );
+    if (!script?.textContent) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(script.textContent) as {
+        '@graph'?: Array<Record<string, unknown>>;
+      };
+      const graph = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [];
+      let changed = false;
+
+      for (const node of graph) {
+        if (node?.['@type'] === 'Person') {
+          node['jobTitle'] = headline;
+          node['description'] = description;
+          changed = true;
+        } else if (node?.['@type'] === 'WebSite') {
+          node['inLanguage'] = locale;
+          node['description'] = `${headline} — ${description}`;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        script.textContent = JSON.stringify(parsed, null, 2).replace(
+          /[<>&\u2028\u2029]/g,
+          (ch) =>
+            ({
+              '<': '\\u003c',
+              '>': '\\u003e',
+              '&': '\\u0026',
+              '\u2028': '\\u2028',
+              '\u2029': '\\u2029',
+            })[ch] ?? ch
+        );
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
   }
 }
