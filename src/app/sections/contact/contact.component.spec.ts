@@ -1,6 +1,12 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import {
+  ContactContextService,
+  type ContactInquiryContext,
+  type LinkedInProfile,
+  LocaleService,
+  ProfileService,
+} from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
@@ -437,5 +443,117 @@ describe('ContactComponent', () => {
     expect(writeText.mock.calls[0][0]).toContain('John Doe');
     expect(copyBriefBtn.textContent?.trim()).toBe('Brief Copied');
     expect(briefStatus.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
+
+  it('should render direct LinkedIn action alongside Copy Architecture Brief, hide fallback box when inquiryContext is active, and copy unified brief', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const contactContextService = TestBed.inject(ContactContextService);
+    const sampleInquiry: ContactInquiryContext = {
+      projectId: 'proj-004',
+      projectSlug: 'angular-helpers',
+      projectName: 'Angular-helpers',
+      projectCategory: 'Open Source',
+      layerCode: 'L2',
+      layerTitle: 'Web Worker Sandbox',
+      adrCode: 'ADR-02',
+      adrTitle: 'Web Worker ReDoS Sandbox',
+      briefText:
+        'Dispatch untrusted regex evaluations to a dedicated Web Worker with a strict timeout watchdog.',
+    };
+
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+    contactContextService.setContext(sampleInquiry);
+    fixture.detectChanges();
+
+    const directAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-inquiry-direct-action"]'
+    ) as HTMLAnchorElement;
+    const copyInquiryBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-brief"]'
+    ) as HTMLButtonElement;
+    const fallbackBox = fixture.nativeElement.querySelector('.contact-email-fallback-box');
+    const recruiterBriefBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-recruiter-brief"]'
+    );
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+
+    expect(directAction).toBeTruthy();
+    expect(directAction.getAttribute('href')).toBe('https://linkedin.com/in/johndoe');
+    expect(directAction.getAttribute('target')).toBe('_blank');
+    expect(directAction.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(directAction.textContent?.trim()).toBe('Message on LinkedIn');
+    expect(copyInquiryBtn).toBeTruthy();
+    expect(fallbackBox).toBeNull();
+    expect(recruiterBriefBtn).toBeNull();
+
+    await component.copyInquiryBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedText = writeText.mock.calls[0][0] as string;
+    expect(copiedText).toContain('John Doe');
+    expect(copiedText).toContain('Angular-helpers');
+    expect(copiedText).toContain('ADR-02');
+    expect(statusRegion.textContent?.trim()).toBe('Architecture brief copied to clipboard');
+
+    // Clear Context hides inquiry banner, restores fallback box, and announces status
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+    ).toBeTruthy();
+    expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
+  });
+
+  it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('es');
+
+    profileService.profile.set(mockProfile);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      projectSlug: 'angular-helpers',
+      projectName: 'Angular-helpers',
+      projectCategory: null,
+      layerCode: null,
+      layerTitle: null,
+      adrCode: 'ADR-02',
+      adrTitle: 'Web Worker ReDoS Sandbox',
+      briefText: 'Worker sandbox protects the main thread.',
+    });
+    fixture.detectChanges();
+
+    const directAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-inquiry-direct-action"]'
+    ) as HTMLAnchorElement;
+    expect(directAction).toBeTruthy();
+    expect(directAction.getAttribute('href')).toBe('mailto:john.doe@example.com');
+    expect(directAction.textContent?.trim()).toBe('Enviar correo');
+
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+    expect(statusRegion.textContent?.trim()).toBe('Contexto de consulta de arquitectura limpiado');
+
+    localeService.setLocale('en');
   });
 });

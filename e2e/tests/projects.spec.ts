@@ -264,10 +264,17 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'AI Systems & MCPs'
     );
     await expect(page.locator('[data-testid="contact-inquiry-topic"]')).toContainText('ADR-02');
+    await expect(page.locator('[data-testid="contact-inquiry-direct-action"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-inquiry-direct-action"]')).toHaveAttribute(
+      'href',
+      /linkedin\.com/
+    );
     await expect(page.locator('[data-testid="contact-copy-brief"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toHaveCount(0);
 
-    // Clear Context returns to general contact mode
+    // Clear Context returns to general contact mode and restores Copy Recruiter Brief
     await page.locator('[data-testid="contact-clear-context"]').click();
     await expect(inquiryBanner).toHaveCount(0);
+    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();
   });
 });

@@ -1040,6 +1040,20 @@
     }
   }
 
+  [data-view-mode="cinema"] app-contact.cinema-slide {
+    section {
+      padding-block: 0.75rem 1rem;
+    }
+
+    .contact-card {
+      padding: 1rem 1.5rem;
+    }
+
+    .contact-divider {
+      margin-block: 0.3rem 0.65rem;
+    }
+  }
+
   // Diapositiva de apertura: OPENING TITLE CARD (Placa de Apertura de Época)
   [data-view-mode="cinema"] app-hero.cinema-slide {
     .hero-section {

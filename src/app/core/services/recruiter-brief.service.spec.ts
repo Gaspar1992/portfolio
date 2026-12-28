@@ -79,4 +79,30 @@ describe('RecruiterBriefService', () => {
     const result = await service.copyBrief(sampleProfile);
     expect(result).toBe(false);
   });
+
+  it('includes active ContactInquiryContext when copying unified brief', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const result = await service.copyBrief(sampleProfile, 'en', {
+      projectId: 'proj-004',
+      projectSlug: 'angular-helpers',
+      projectName: 'Angular-helpers',
+      projectCategory: null,
+      layerCode: 'L2',
+      layerTitle: 'Worker Sandbox',
+      adrCode: 'ADR-02',
+      adrTitle: 'Web Worker ReDoS Sandbox',
+      briefText: 'Timeout watchdog protects the main thread.',
+    });
+
+    expect(result).toBe(true);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('Gaspar Rodríguez Valero');
+    expect(writeText.mock.calls[0][0]).toContain('Angular-helpers');
+    expect(writeText.mock.calls[0][0]).toContain('ADR-02');
+  });
 });

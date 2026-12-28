@@ -185,10 +185,13 @@ export interface UiCopy {
     profileSr: string;
     inquiryKicker: string;
     clearContext: string;
+    messageOnLinkedIn: string;
+    emailAboutArchitecture: string;
     copyArchitectureBrief: string;
     architectureBriefCopied: string;
     architectureBriefCopiedStatus: string;
     architectureBriefCopyErrorStatus: string;
+    inquiryContextClearedStatus: string;
     copyRecruiterBrief: string;
     recruiterBriefCopied: string;
     recruiterBriefCopiedStatus: string;
@@ -440,10 +443,13 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       profileSr: ' profile',
       inquiryKicker: 'Architecture Inquiry Context',
       clearContext: 'Clear Context',
+      messageOnLinkedIn: 'Message on LinkedIn',
+      emailAboutArchitecture: 'Send Email',
       copyArchitectureBrief: 'Copy Architecture Brief',
       architectureBriefCopied: 'Architecture Brief Copied',
       architectureBriefCopiedStatus: 'Architecture brief copied to clipboard',
       architectureBriefCopyErrorStatus: 'Unable to copy architecture brief',
+      inquiryContextClearedStatus: 'Architecture inquiry context cleared',
       copyRecruiterBrief: 'Copy Recruiter Brief',
       recruiterBriefCopied: 'Brief Copied',
       recruiterBriefCopiedStatus: 'Recruiter brief copied to clipboard',
@@ -693,10 +699,13 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       profileSr: ' (perfil)',
       inquiryKicker: 'Contexto de consulta de arquitectura',
       clearContext: 'Limpiar contexto',
+      messageOnLinkedIn: 'Escribir en LinkedIn',
+      emailAboutArchitecture: 'Enviar correo',
       copyArchitectureBrief: 'Copiar resumen de arquitectura',
       architectureBriefCopied: 'Resumen de arquitectura copiado',
       architectureBriefCopiedStatus: 'Resumen de arquitectura copiado al portapapeles',
       architectureBriefCopyErrorStatus: 'No se pudo copiar el resumen de arquitectura',
+      inquiryContextClearedStatus: 'Contexto de consulta de arquitectura limpiado',
       copyRecruiterBrief: 'Copiar resumen para recruiter',
       recruiterBriefCopied: 'Resumen copiado',
       recruiterBriefCopiedStatus: 'Resumen para recruiter copiado al portapapeles',
