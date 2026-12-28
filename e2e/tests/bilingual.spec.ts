@@ -126,15 +126,32 @@ test.describe('Bilingual EN/ES Support', () => {
     );
   });
 
-  test('respects ?lang=es query parameter on initial load', async ({ page }) => {
+  test('respects ?lang=es query parameter on initial load', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?lang=es');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+    await expect(page.locator('[data-testid="hero-headline"]')).toContainText(
+      'Arquitecto Front End'
+    );
+    await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText(
+      'Arquitecto desde'
+    );
     await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
       'href',
       'cv-gaspar-rodriguez-es.pdf'
     );
+    await expect(page.locator('[data-testid="footer"]')).toContainText('España');
+    await expect(page).toHaveTitle(/Arquitecto Front End/);
+
+    // Copy Recruiter Brief from #contact (single home for primary recruiter actions)
+    await page.locator('#contact').scrollIntoViewIfNeeded();
+    const copyBriefBtn = page.locator('[data-testid="contact-copy-recruiter-brief"]');
+    await expect(copyBriefBtn).toBeVisible();
+    await copyBriefBtn.click();
+    await expect(copyBriefBtn).toContainText('Resumen copiado');
   });
 
   test('switches language from mobile navigation drawer', async ({ page }) => {

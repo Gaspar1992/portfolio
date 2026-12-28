@@ -1,11 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import {
-  getCareerStartYear,
-  KeyboardNavigationService,
-  LocaleService,
-  ProfileService,
-  UpperCasePipe,
-} from '@core';
+import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe } from '@core';
 
 @Component({
   selector: 'app-footer',
@@ -16,9 +10,9 @@ import {
         <div class="footer-content">
           <div class="footer-brand">
             <span class="footer-name">{{
-              profile()?.fullName | uppercase
+              shell()?.fullName | uppercase
             }}</span>
-            <span class="footer-tagline">{{ profile()?.headline }}</span>
+            <span class="footer-tagline">{{ shell()?.headline }}</span>
           </div>
 
           <div class="footer-year">
@@ -151,12 +145,15 @@ import {
 export class FooterComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
 
-  profile = inject(ProfileService).profile;
+  shell = inject(ProfileService).shell;
   readonly copy = inject(LocaleService).copy;
 
-  careerStartYear = computed(() => getCareerStartYear(this.profile()?.experience));
+  careerStartYear = computed(() => {
+    const startYear = this.shell()?.careerStartYear;
+    return startYear !== null && startYear !== undefined ? String(startYear) : '2017';
+  });
   locationLabel = computed(() =>
-    [this.profile()?.location?.city, this.profile()?.location?.country]
+    [this.shell()?.location?.city, this.shell()?.location?.country]
       .filter((part): part is string => Boolean(part?.trim()))
       .join(', ')
   );
