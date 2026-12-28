@@ -64,6 +64,7 @@
       ],
       "scope": "Enterprise Angular platforms, Nx monorepos, design systems, and team mentoring.",
       "impact": "Accelerated cross-team delivery consistency and established reusable AI-assisted engineering standards.",
+      "relatedProjectIds": ["proj-005", "proj-006"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -300,8 +301,14 @@
         "name": "Tradams - RetroGame"
       },
       "featured": false,
+      "badge": "Z80 · Amstrad CPC 464",
       "category": "YouTube",
       "ctaLabel": "Watch on YouTube",
+      "narrative": {
+        "challenge": "Building a real-time roguelike dungeon crawler within the strict 64 KB RAM and 4 MHz Z80 CPU limits of the Amstrad CPC 464.",
+        "architecture": "Hand-tuned Z80 assembly and machine code routines structured on the CPCTelera engine for deterministic frame pacing, sprite blitting, and tilemap rendering.",
+        "impact": "Byte-level memory budgets translate directly into zero-jank Angular rendering."
+      },
       "technologies": ["Assembly language", "Machine language", "CPCTelera"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
@@ -310,8 +317,14 @@
         "name": "Vesper"
       },
       "featured": false,
+      "badge": "C++ · OpenGL",
       "category": "Academic Archive",
       "ctaLabel": "Academic Archive",
+      "narrative": {
+        "challenge": "Implementing a third-person 3D rescue game from scratch with custom rendering, camera control, and real-time collision handling.",
+        "architecture": "Custom C++ game loop and OpenGL rendering pipeline managing scene-graph transforms, lighting, and entity lifecycles without high-level engine abstractions.",
+        "impact": "Manual scene-graph control built lasting discipline for GPU-friendly UI composition."
+      },
       "technologies": ["C++", "OpenGL"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
@@ -321,8 +334,14 @@
         "name": "Dangerous Dave"
       },
       "featured": false,
+      "badge": "C++ · SFML",
       "category": "YouTube",
       "ctaLabel": "Watch on YouTube",
+      "narrative": {
+        "challenge": "Recreating the responsive physics, enemy patterns, and level progression of the classic Dangerous Dave platformer.",
+        "architecture": "Object-oriented C++ and SFML architecture using deterministic game-loop state machines for player movement, tile collisions, and multi-level progression.",
+        "impact": "Deterministic game-loop state machines mirror predictable frontend state architecture."
+      },
       "technologies": ["C++", "SFML"],
       "images": []
     }
@@ -361,11 +380,15 @@
           "nodes": [
             {
               "title": "REGEX FACADE",
-              "subtitle": "Typed Request Envelope"
+              "subtitle": "Typed Request Envelope",
+              "role": "Ingress Contract",
+              "detail": "Wraps untrusted patterns into typed request envelopes and returns non-blocking Observables to Angular forms and signals."
             },
             {
               "title": "BROWSER API ADAPTERS",
-              "subtitle": "SSR-Safe Token Guards"
+              "subtitle": "SSR-Safe Token Guards",
+              "role": "SSR & DI Boundary",
+              "detail": "Isolates Clipboard, Geolocation, and browser globals behind tree-shakeable InjectionTokens for safe SSR and unit testing."
             }
           ],
           "decisionId": "ah-adr-01"
@@ -387,11 +410,15 @@
           "nodes": [
             {
               "title": "SAFE REGEX RESULT",
-              "subtitle": "Bounded Execution"
+              "subtitle": "Bounded Execution",
+              "role": "Bounded Output",
+              "detail": "Returns discriminated match or timeout outcomes after watchdog-enforced worker execution, preventing main-thread freezes."
             },
             {
               "title": "PERMISSION GUARD",
-              "subtitle": "Typed Error Bus"
+              "subtitle": "Typed Error Bus",
+              "role": "Error Normalization",
+              "detail": "Probes browser feature support and permission states upfront, mapping native rejections to actionable typed error codes."
             }
           ],
           "decisionId": "ah-adr-03"
@@ -492,11 +519,15 @@
           "nodes": [
             {
               "title": "HOST SHELL A",
-              "subtitle": "Enterprise Portal"
+              "subtitle": "Enterprise Portal",
+              "role": "Portal Entrypoint",
+              "detail": "Composes lazy domain routes, authentication guards, and shared shell chrome without holding domain business logic."
             },
             {
               "title": "HOST SHELL B",
-              "subtitle": "Operations Suite"
+              "subtitle": "Operations Suite",
+              "role": "Operations Entrypoint",
+              "detail": "Reuses the same domain libraries under an independent release cadence and operations-specific environment tokens."
             }
           ],
           "decisionId": "nx-adr-01"
@@ -518,11 +549,15 @@
           "nodes": [
             {
               "title": "03 · SHARED UI",
-              "subtitle": "Design System Primitives"
+              "subtitle": "Design System Primitives",
+              "role": "Design System Core",
+              "detail": "Publishes pure, stateless Angular UI primitives and design tokens shared across all host shells as a single source of truth."
             },
             {
               "title": "AFFECTED CI GATE",
-              "subtitle": "Graph-Scoped PRs"
+              "subtitle": "Graph-Scoped PRs",
+              "role": "Graph-Scoped Verification",
+              "detail": "Runs lint, boundary checks, unit tests, and builds strictly on Nx graph nodes impacted by each pull request."
             }
           ],
           "decisionId": "nx-adr-03"
@@ -575,11 +610,15 @@
       "artifacts": [
         {
           "label": "Nx Boundary Matrix",
-          "summary": "Scope/type tag rules (domain -> feature -> ui/data-access -> util) enforced at lint time."
+          "summary": "Scope/type tag rules (domain -> feature -> ui/data-access -> util) enforced at lint time.",
+          "specNote": "scope:* -> type:feature -> type:ui | type:data-access -> type:util",
+          "proofBadge": "Private Enterprise"
         },
         {
           "label": "Affected Pipeline Blueprint",
-          "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache."
+          "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache.",
+          "specNote": "nx affected -t lint,test,build --base=origin/main",
+          "proofBadge": "Private Enterprise"
         }
       ],
       "ctaLabel": "Platform Case Study",
@@ -624,11 +663,15 @@
           "nodes": [
             {
               "title": "ANGULAR SKILLS",
-              "subtitle": "Signals & Standalone"
+              "subtitle": "Signals & Standalone",
+              "role": "Architecture Playbook",
+              "detail": "Versioned Markdown instructions codifying standalone components, signals, zoneless testing, and repository conventions."
             },
             {
               "title": "A11Y & QA RULES",
-              "subtitle": "WCAG AA Checklists"
+              "subtitle": "WCAG AA Checklists",
+              "role": "Quality Guardrails",
+              "detail": "Codified WCAG 2.2 AA checklists, contrast thresholds, and lint rules loaded on demand before implementation and review."
             }
           ],
           "decisionId": "ai-adr-01"
@@ -650,11 +693,15 @@
           "nodes": [
             {
               "title": "PLAN & BUILD",
-              "subtitle": "Scoped Context"
+              "subtitle": "Scoped Context",
+              "role": "Scoped Execution Subagent",
+              "detail": "Operates in an isolated context window to plan minimal diffs and implement changes strictly within defined module boundaries."
             },
             {
               "title": "VERIFY & AUDIT",
-              "subtitle": "Tests & Lint Gates"
+              "subtitle": "Tests & Lint Gates",
+              "role": "Deterministic Gate Subagent",
+              "detail": "Independently executes TypeScript, Biome, Vitest, and Playwright accessibility checks before changes reach human review."
             }
           ],
           "decisionId": "ai-adr-03"
@@ -673,7 +720,8 @@
             "Unstructured per-developer system prompts",
             "Giant monolithic instruction files bloating every prompt"
           ],
-          "evidence": "Repeatable scaffolding and audit playbooks reviewed in git alongside application code."
+          "evidence": "Repeatable scaffolding and audit playbooks reviewed in git alongside application code.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs"
         },
         {
           "id": "ai-adr-02",
@@ -687,7 +735,8 @@
             "Manual clipboard context assembly",
             "Unrestricted shell access without structured schemas"
           ],
-          "evidence": "Structured tool contracts keep design references, code diffs, and CI logs synchronized."
+          "evidence": "Structured tool contracts keep design references, code diffs, and CI logs synchronized.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/sync-static-metadata.mjs"
         },
         {
           "id": "ai-adr-03",
@@ -701,13 +750,15 @@
             "Single monolithic prompt session for all tasks",
             "Merging AI-generated diffs without automated browser gates"
           ],
-          "evidence": "Every change passes deterministic TypeScript, Biome, Vitest, and Playwright verification gates."
+          "evidence": "Every change passes deterministic TypeScript, Biome, Vitest, and Playwright verification gates.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         }
       ],
       "artifacts": [
         {
           "label": "Agentic Verification Protocol",
-          "summary": "Plan -> Implement -> Lint/Unit/E2E gate workflow with isolated subagent contexts."
+          "summary": "Plan -> Implement -> Lint/Unit/E2E gate workflow with isolated subagent contexts.",
+          "url": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         },
         {
           "label": "Portfolio Live Reference",

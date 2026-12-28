@@ -57,6 +57,7 @@ export const profileExperienceSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const profileEducationSchema = strictObject({
@@ -103,6 +104,8 @@ export const profileProjectPreviewSchema = strictObject({
 export const profileProjectBlueprintNodeSchema = strictObject({
   title: nonEmptyString,
   subtitle: optional(string()),
+  role: optional(string()),
+  detail: optional(string()),
 });
 
 export const profileProjectLayerSchema = strictObject({
@@ -132,6 +135,8 @@ export const profileProjectArtifactSchema = strictObject({
   label: nonEmptyString,
   summary: nonEmptyString,
   url: optional(nullable(safeHttpUrlSchema)),
+  specNote: optional(nullable(nonEmptyString)),
+  proofBadge: optional(nullable(nonEmptyString)),
 });
 
 const blueprintVariantValues = new Set(['worker-sandbox', 'nx-monorepo', 'agentic-mcp']);
@@ -256,6 +261,7 @@ export const experienceEnrichmentSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const educationMatchKeySchema = strictObject({

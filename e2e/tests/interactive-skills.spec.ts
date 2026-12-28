@@ -224,11 +224,11 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     }
   });
 
-  test('should hide mobile reel indicator at tablet width and restore Escape focus on mobile', async ({
+  test('should hide mobile reel indicator at desktop width and restore Escape focus on mobile', async ({
     page,
   }) => {
-    // At tablet width (768x1024), #nav-list is permanently visible so .mobile-reel-indicator must be hidden
-    await page.setViewportSize({ width: 768, height: 1024 });
+    // At desktop width (1024x768), #nav-list is permanently visible so .mobile-reel-indicator must be hidden
+    await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/#skills');
 
     const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
@@ -363,4 +363,79 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       await assertCardTopVisible('#project-panel-proj-005');
     });
   }
+
+  test('should showcase current role with expanded notes, open Related Production case study, and cross-link skills from Experience and Projects', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#experience');
+
+    const experienceItems = page.locator('[data-testid="experience-item"]');
+    await expect(experienceItems).toHaveCount(6);
+
+    const take01 = page.locator('#experience-item-exp-001');
+    await expect(take01).toHaveClass(/is-current/);
+    await expect(take01.locator('[data-testid="experience-current-badge"]')).toHaveText(
+      'HEADLINER · CURRENT ROLE'
+    );
+    await expect(take01.locator('[data-testid="experience-notes-toggle"]')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    await expect(take01.locator('[data-testid="experience-scope"]')).toBeVisible();
+    await expect(take01.locator('[data-testid="experience-impact"]')).toBeVisible();
+
+    // Previous roles (TAKE 02 to TAKE 06) remain collapsed by default
+    for (let i = 1; i < 6; i++) {
+      const prevRole = experienceItems.nth(i);
+      await expect(prevRole.locator('[data-testid="experience-current-badge"]')).toHaveCount(0);
+      await expect(prevRole.locator('[data-testid="experience-notes-toggle"]')).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      );
+      await expect(prevRole.locator('[data-testid="experience-notes-panel"]')).toHaveCount(0);
+    }
+
+    // Related Productions chips on TAKE 01
+    const relatedChips = take01.locator('[data-testid="experience-related-project-chip"]');
+    await expect(relatedChips).toHaveCount(2);
+    await expect(relatedChips.nth(0)).toContainText('Angular & Nx Platform');
+    await expect(relatedChips.nth(1)).toContainText('AI Systems & MCPs');
+
+    // Clicking Angular & Nx Platform chip jumps to #projects/angular-nx-platform and highlights panel
+    await relatedChips.nth(0).click();
+    await expect
+      .poll(() => page.evaluate(() => window.location.hash))
+      .toBe('#projects/angular-nx-platform');
+
+    const nxPanel = page.locator('#project-panel-proj-005');
+    await expect(nxPanel).toBeVisible();
+    await expect(nxPanel).toHaveClass(/is-highlighted/);
+
+    // Clicking Nx Monorepo technology button in #projects opens Evidence for Nx monorepo in #skills
+    const nxTechBtn = nxPanel
+      .locator('[data-testid="project-skill-tag"]')
+      .filter({ hasText: 'Nx Monorepo' });
+    await expect(nxTechBtn).toBeVisible();
+    await nxTechBtn.click();
+
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+    const evidencePanel = page.locator('[data-testid="skill-evidence-panel"]');
+    await expect(evidencePanel).toBeVisible();
+    await expect(evidencePanel).toContainText('Evidence for Nx monorepo');
+
+    // Return to #experience and click TypeScript skill button to open Evidence for TypeScript
+    await page.locator('a[href="#experience"]:not(.skip-link)').first().click();
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#experience');
+
+    const tsSkillBtn = take01
+      .locator('[data-testid="experience-skill-tag"]')
+      .filter({ hasText: 'TypeScript' });
+    await expect(tsSkillBtn).toBeVisible();
+    await tsSkillBtn.click();
+
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+    await expect(evidencePanel).toBeVisible();
+    await expect(evidencePanel).toContainText('Evidence for TypeScript');
+  });
 });

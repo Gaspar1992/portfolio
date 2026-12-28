@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
@@ -18,7 +18,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title">{{ copy().contact.title }}</h2>
+              <h2 class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
                 [sectionLabel]="copy().contact.title" />
@@ -31,7 +31,11 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
             </div>
 
             @if (inquiryContext(); as ctx) {
-              <div class="contact-inquiry-banner" data-testid="contact-inquiry-context">
+              <div
+                class="contact-inquiry-banner"
+                tabindex="-1"
+                data-testid="contact-inquiry-context"
+              >
                 <div class="inquiry-banner-header">
                   <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
                   <button
@@ -662,6 +666,7 @@ export class ContactComponent {
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private previousInquiryKey: string | null = null;
   private isDestroyed = false;
 
   profile = this.profileService.profile;
@@ -694,12 +699,28 @@ export class ContactComponent {
       this.clearBriefTimers();
       this.clearInquiryBriefTimers();
     });
+
+    effect(() => {
+      const ctx = this.inquiryContext();
+      const nextKey = ctx ? `${ctx.projectId}\0${ctx.briefText}` : null;
+      if (this.previousInquiryKey !== null && this.previousInquiryKey !== nextKey) {
+        this.resetInquiryBriefCopyState();
+      }
+      this.previousInquiryKey = nextKey;
+    });
   }
 
   clearInquiryContext(): void {
-    this.inquiryBriefCopied.set(false);
+    this.previousInquiryKey = null;
+    this.resetInquiryBriefCopyState();
     this.contactContextService.clearContext();
     this.announceInquiryBriefStatus(this.copy().contact.inquiryContextClearedStatus);
+  }
+
+  private resetInquiryBriefCopyState(): void {
+    this.clearInquiryBriefTimers();
+    this.inquiryBriefCopied.set(false);
+    this.inquiryBriefStatusMessage.set('');
   }
 
   async copyInquiryBrief(): Promise<void> {
@@ -707,7 +728,7 @@ export class ContactComponent {
     if (!ctx) return;
 
     const copied = await this.recruiterBriefService.copyBrief(this.profile(), undefined, ctx);
-    if (this.isDestroyed) return;
+    if (this.isDestroyed || this.inquiryContext()?.briefText !== ctx.briefText) return;
 
     this.inquiryBriefCopied.set(copied);
     this.announceInquiryBriefStatus(

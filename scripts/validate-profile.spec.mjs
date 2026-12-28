@@ -528,4 +528,35 @@ describe('validate-profile', () => {
       /import\(\s*['"][^'"]*profile\.generated\.es\.json['"]\s*\)/
     );
   });
+
+  it('validates optional role and detail metadata on all 12 blueprint subnodes in EN and ES profiles', () => {
+    for (const editorialPath of [DEFAULT_EDITORIAL_PATH, DEFAULT_EDITORIAL_ES_PATH]) {
+      const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
+      const featuredWithLayers = merged.projects.filter(
+        (project) => project.featured !== false && Array.isArray(project.layers)
+      );
+      expect(featuredWithLayers).toHaveLength(3);
+
+      const allSubnodes = featuredWithLayers.flatMap((project) =>
+        (project.layers ?? []).flatMap((layer) => layer.nodes ?? [])
+      );
+      expect(allSubnodes).toHaveLength(12);
+      for (const node of allSubnodes) {
+        expect(node.role?.trim().length).toBeGreaterThan(0);
+        expect(node.detail?.trim().length).toBeGreaterThan(0);
+      }
+    }
+
+    // Backward compatibility: omitting optional role/detail still passes schema validation
+    const legacyEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    for (const project of legacyEditorial.projects ?? []) {
+      for (const layer of project.layers ?? []) {
+        for (const node of layer.nodes ?? []) {
+          delete node.role;
+          delete node.detail;
+        }
+      }
+    }
+    expect(() => validateEditorialFile(writeTempEditorial(legacyEditorial))).not.toThrow();
+  });
 });
