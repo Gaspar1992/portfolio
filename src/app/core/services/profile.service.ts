@@ -1,14 +1,16 @@
 /**
  * Servicio para consumir los datos del perfil sincronizados desde LinkedIn.
- * Los datos base en inglés (profile.generated.json) y la edición en español
- * (profile.generated.es.json) se pre-combinan y validan en build time desde
- * profile.synced.json (cero Zod y cero merge en runtime). La edición ES se carga
- * mediante importación dinámica solo cuando el idioma activo es 'es'.
+ * Solo el resumen ligero multi-idioma (profile.shell.generated.json) se importa
+ * estáticamente para el render inicial síncrono (hero, prueba social, metadatos,
+ * footer y brief de recruiter). Los perfiles completos en inglés
+ * (profile.generated.json) y español (profile.generated.es.json) se cargan
+ * dinámicamente por idioma bajo demanda (cero Zod y cero merge en runtime).
  */
 
 import { computed, effect, Injectable, inject, signal } from '@angular/core';
-import generatedProfileData from '../../../assets/data/profile.generated.json';
-import type { LinkedInProfile } from '../schemas/profile.schema';
+import generatedProfileShell from '../../../assets/data/profile.shell.generated.json';
+import type { Locale } from '../i18n/ui-copy';
+import type { LinkedInProfile, ProfileShell, ProfileShellBundle } from '../schemas/profile.schema';
 import { LocaleService } from './locale.service';
 
 export type {
@@ -22,30 +24,44 @@ export type {
   ProfileLocation,
   ProfileMeta,
   ProfileProject,
+  ProfileShell,
+  ProfileShellBundle,
   ProfileSkill,
 } from '../schemas/profile.schema';
 
-const englishProfileData = generatedProfileData as unknown as LinkedInProfile;
+const profileShellBundle = generatedProfileShell as unknown as ProfileShellBundle;
 
-let cachedSpanishProfileData: LinkedInProfile | null = null;
-let spanishProfilePromise: Promise<LinkedInProfile> | null = null;
+const cachedProfiles: Partial<Record<Locale, LinkedInProfile>> = {};
+const profilePromises: Partial<Record<Locale, Promise<LinkedInProfile>>> = {};
 
-async function loadSpanishProfileData(): Promise<LinkedInProfile> {
-  if (cachedSpanishProfileData) {
-    return cachedSpanishProfileData;
+async function loadLocaleProfileData(locale: Locale): Promise<LinkedInProfile> {
+  const cached = cachedProfiles[locale];
+  if (cached) {
+    return cached;
   }
-  if (!spanishProfilePromise) {
-    spanishProfilePromise = import('../../../assets/data/profile.generated.es.json')
+
+  let pending = profilePromises[locale];
+  if (!pending) {
+    const loader =
+      locale === 'es'
+        ? import('../../../assets/data/profile.generated.es.json')
+        : import('../../../assets/data/profile.generated.json');
+
+    pending = loader
       .then((module) => {
-        cachedSpanishProfileData = (module.default ?? module) as unknown as LinkedInProfile;
-        return cachedSpanishProfileData;
+        const data = (module.default ?? module) as unknown as LinkedInProfile;
+        cachedProfiles[locale] = data;
+        return data;
       })
       .catch((error) => {
-        spanishProfilePromise = null;
+        delete profilePromises[locale];
         throw error;
       });
+
+    profilePromises[locale] = pending;
   }
-  return spanishProfilePromise;
+
+  return pending;
 }
 
 @Injectable({
@@ -53,66 +69,83 @@ async function loadSpanishProfileData(): Promise<LinkedInProfile> {
 })
 export class ProfileService {
   private readonly localeService = inject(LocaleService);
-  private loadedLocale: 'en' | 'es' = 'en';
+  private loadedLocale: Locale | null = null;
+  private fullProfileRequested = false;
 
-  readonly profile = signal<LinkedInProfile | null>(englishProfileData);
+  readonly shell = computed<ProfileShell>(
+    () => profileShellBundle[this.localeService.locale()] ?? profileShellBundle.en
+  );
+  readonly profile = signal<LinkedInProfile | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly error = computed(() => undefined);
 
   constructor() {
     effect(() => {
       const targetLocale = this.localeService.locale();
-      if (targetLocale === this.loadedLocale) {
+      if (!this.fullProfileRequested) {
+        return;
+      }
+      if (targetLocale === this.loadedLocale && this.profile() !== null) {
         return;
       }
 
-      if (targetLocale === 'en') {
-        this.loadedLocale = 'en';
-        this.isLoading.set(false);
-        this.profile.set(englishProfileData);
-        return;
-      }
-
-      if (cachedSpanishProfileData) {
-        this.loadedLocale = 'es';
-        this.isLoading.set(false);
-        this.profile.set(cachedSpanishProfileData);
-        return;
-      }
-
-      this.isLoading.set(true);
-      void loadSpanishProfileData()
-        .then((spanishProfile) => {
-          if (this.localeService.locale() !== 'es') {
-            return;
-          }
-          this.loadedLocale = 'es';
-          this.profile.set(spanishProfile);
-        })
-        .catch(() => {
-          // Keep current profile as graceful fallback if dynamic chunk fails
-        })
-        .finally(() => {
-          if (this.localeService.locale() === 'es') {
-            this.isLoading.set(false);
-          }
-        });
+      void this.ensureFullProfileLoaded().catch(() => {
+        // Keep current profile as graceful fallback if dynamic chunk fails
+      });
     });
+  }
+
+  /**
+   * Asegura que el chunk completo del perfil para el idioma activo esté cargado.
+   * Llamado por entrada en viewport de secciones diferidas, prefetch en idle o loadProfile().
+   */
+  async ensureFullProfileLoaded(): Promise<LinkedInProfile> {
+    this.fullProfileRequested = true;
+    const targetLocale = this.localeService.locale();
+
+    if (targetLocale === this.loadedLocale) {
+      const current = this.profile();
+      if (current !== null) {
+        this.isLoading.set(false);
+        return current;
+      }
+    }
+
+    const cached = cachedProfiles[targetLocale];
+    if (cached) {
+      if (this.localeService.locale() === targetLocale) {
+        this.loadedLocale = targetLocale;
+        this.isLoading.set(false);
+        this.profile.set(cached);
+      }
+      return cached;
+    }
+
+    this.isLoading.set(true);
+    try {
+      const loadedProfile = await loadLocaleProfileData(targetLocale);
+      if (this.localeService.locale() === targetLocale) {
+        this.loadedLocale = targetLocale;
+        this.profile.set(loadedProfile);
+      }
+      return loadedProfile;
+    } finally {
+      if (this.localeService.locale() === targetLocale) {
+        this.isLoading.set(false);
+      }
+    }
   }
 
   /**
    * Carga los datos del perfil del idioma activo (compatibilidad de API)
    */
   async loadProfile(): Promise<LinkedInProfile> {
-    if (this.localeService.locale() === 'es') {
-      const spanishProfile = await loadSpanishProfileData();
-      if (this.localeService.locale() === 'es') {
-        this.loadedLocale = 'es';
-        this.profile.set(spanishProfile);
-      }
-      return spanishProfile;
+    const targetLocale = this.localeService.locale();
+    const current = this.profile();
+    if (current && (this.loadedLocale === targetLocale || this.loadedLocale === null)) {
+      return current;
     }
-    return this.profile() ?? englishProfileData;
+    return this.ensureFullProfileLoaded();
   }
 
   /**

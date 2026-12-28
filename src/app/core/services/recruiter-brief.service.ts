@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import type { Locale } from '../i18n/ui-copy';
-import type { LinkedInProfile } from '../schemas/profile.schema';
-import { buildRecruiterBrief } from '../utils/recruiter-brief';
+import { buildRecruiterBrief, type ProfileSummarySource } from '../utils/recruiter-brief';
 import type { ContactInquiryContext } from './contact-context.service';
 import { LocaleService } from './locale.service';
 
@@ -12,7 +11,7 @@ export class RecruiterBriefService {
   private readonly localeService = inject(LocaleService);
 
   buildBrief(
-    profile: LinkedInProfile | null | undefined,
+    profile: ProfileSummarySource | null | undefined,
     locale?: Locale,
     inquiryContext?: ContactInquiryContext | null
   ): string {
@@ -20,7 +19,7 @@ export class RecruiterBriefService {
   }
 
   async copyBrief(
-    profile: LinkedInProfile | null | undefined,
+    profile: ProfileSummarySource | null | undefined,
     locale?: Locale,
     inquiryContext?: ContactInquiryContext | null
   ): Promise<boolean> {

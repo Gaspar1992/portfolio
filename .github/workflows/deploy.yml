@@ -70,10 +70,21 @@ jobs:
       - name: Generate favicons from SVG
         run: node scripts/generate-favicon.mjs
 
+      - name: Check CV PDF freshness
+        id: cv_check
+        run: |
+          if pnpm run check:cv; then
+            echo "needs_regen=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_regen=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install Playwright Chromium for CV PDF
+        if: steps.cv_check.outputs.needs_regen == 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Generate CV PDF from current profile data
+        if: steps.cv_check.outputs.needs_regen == 'true'
         run: pnpm run cv
 
       - name: Build generated profile
