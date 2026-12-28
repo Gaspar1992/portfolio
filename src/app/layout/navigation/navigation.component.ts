@@ -80,6 +80,10 @@ export class NavigationComponent {
     this.mobileMenuOpen.set(false);
   }
 
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
+  }
+
   navigateToSection(sectionId: string, event?: Event): void {
     event?.preventDefault();
     const sections = this.keyboardNav.getAllSections();

@@ -97,11 +97,33 @@ describe('ProfileService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should initialize profile synchronously and return null when cleared', () => {
-    expect(service.profile()).not.toBeNull();
-    service.profile.set(null);
+  it('should initialize shell synchronously and keep full profile lazy until requested', () => {
+    const shell = service.shell();
+    expect(shell.fullName).toBe('Gaspar Rodríguez Valero');
+    expect(shell.careerStartYear).toBe(2016);
+    expect(shell.architectSince).toBe(2022);
+    expect(shell.featuredProjectsCount).toBe(3);
+    expect(shell.contactInfo.email).toBeNull();
+
     expect(service.profile()).toBeNull();
     expect(service.getLastSyncedAt()).toBeNull();
+  });
+
+  it('should switch shell synchronously when LocaleService switches to es without loading full profile', () => {
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('es');
+    TestBed.flushEffects();
+
+    const esShell = service.shell();
+    expect(esShell.headline).toContain('Arquitecto Front End');
+    expect(esShell.location.country).toBe('España');
+    expect(esShell.careerStartYear).toBe(2016);
+    expect(esShell.architectSince).toBe(2022);
+    expect(esShell.featuredProjectsCount).toBe(3);
+    expect(service.profile()).toBeNull();
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
   });
 
   it('should format last synced date', async () => {
@@ -124,38 +146,39 @@ describe('ProfileService', () => {
     expect(data).toEqual(mockProfile);
   });
 
-  it('should compose synced and editorial data without personal email', () => {
-    const data = service.profile();
+  it('should compose synced and editorial data without personal email', async () => {
+    const data = await service.ensureFullProfileLoaded();
     expect(data).not.toBeNull();
-    expect(data?.email).toBeNull();
-    expect(data?.contactInfo.email).toBeNull();
-    expect(data?.contactInfo.github).toBe('https://github.com/Gaspar1992');
-    expect(data?.profilePictureUrl).toBe('profile-photo-medium.webp');
-    expect(data?.experience[0].skills.length).toBeGreaterThan(0);
-    expect(data?.projects.some((p) => p.id === 'proj-004')).toBe(true);
+    expect(data.email).toBeNull();
+    expect(data.contactInfo.email).toBeNull();
+    expect(data.contactInfo.github).toBe('https://github.com/Gaspar1992');
+    expect(data.profilePictureUrl).toBe('profile-photo-medium.webp');
+    expect(data.experience[0].skills.length).toBeGreaterThan(0);
+    expect(data.projects.some((p) => p.id === 'proj-004')).toBe(true);
   });
 
-  it('should expose pre-merged profile identical to parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {
+  it('should expose pre-merged profile identical to parseLinkedInProfile(mergeProfileData(synced, editorial))', async () => {
     const expected = parseLinkedInProfile(
       mergeProfileData(
         rawProfileData as unknown as LinkedInProfile,
         editorialProfileData as ProfileEditorialOverrides
       )
     );
+    await service.ensureFullProfileLoaded();
     expect(service.profile()).toEqual(expected);
   });
 
-  it('should validate the real src/assets/data/profile.synced.json against the shared Zod schema', () => {
+  it('should validate the real src/assets/data/profile.synced.json against the shared Zod schema', async () => {
     const result = linkedInProfileSchema.safeParse(rawProfileData);
     expect(result.success).toBe(true);
 
-    const loaded = service.profile();
+    const loaded = await service.ensureFullProfileLoaded();
     expect(loaded).not.toBeNull();
-    expect(loaded?._meta.profileId).toBe('grodriguez1992');
-    expect(loaded?.skills.length).toBeGreaterThan(0);
-    expect(loaded?.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
-    expect(loaded?.projects.some((proj) => Array.isArray(proj.images))).toBe(true);
-    expect(loaded?.projects.some((proj) => Boolean(proj.associatedWith))).toBe(true);
+    expect(loaded._meta.profileId).toBe('grodriguez1992');
+    expect(loaded.skills.length).toBeGreaterThan(0);
+    expect(loaded.skills.every((skill) => typeof skill.expert === 'boolean')).toBe(true);
+    expect(loaded.projects.some((proj) => Array.isArray(proj.images))).toBe(true);
+    expect(loaded.projects.some((proj) => Boolean(proj.associatedWith))).toBe(true);
   });
 
   it('should reject invalid profile payloads via parseLinkedInProfile', () => {

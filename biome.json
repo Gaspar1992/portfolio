@@ -21,6 +21,55 @@
         "noUnusedVariables": "warn"
       },
       "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@shared/ui": "Import deferred UI modules directly from @shared/ui/* (for example, @shared/ui/modal-dialog/modal-dialog.component) so esbuild does not hoist deferred-only code into the initial bundle.",
+              "@layout": {
+                "importNames": [
+                  "CopyLinkState",
+                  "KeyboardShortcutsComponent",
+                  "SectionCopyLinkComponent"
+                ],
+                "message": "Import deferred layout components directly from @layout/* (for example, @layout/keyboard-shortcuts/keyboard-shortcuts.component) so esbuild does not hoist deferred-only code into the initial bundle."
+              },
+              "@core": {
+                "importNames": [
+                  "CANONICAL_SKILL_LABELS",
+                  "ContactContextService",
+                  "ContactInquiryContext",
+                  "DateRangePipe",
+                  "GENERIC_PODIUM_SKILLS",
+                  "HEADLINER_COUNT",
+                  "HighlightSection",
+                  "HighlightTargetRequest",
+                  "SKILL_ALIASES",
+                  "SKILL_PRIORITY_WEIGHTS",
+                  "SKILL_TAXONOMY_ALIASES",
+                  "SectionHighlightService",
+                  "SkillScoreCandidate",
+                  "SkillSelectionRequest",
+                  "compareExpertSkills",
+                  "compareHeadlinerSkills",
+                  "formatArchitectureBrief",
+                  "getAchievements",
+                  "getFirstParagraph",
+                  "getSkillPriority",
+                  "isGenericSkill",
+                  "markHeadliners",
+                  "normalizeSkillDisplayLabel",
+                  "normalizeSkillName",
+                  "resolveProjectDecision",
+                  "resolveProjectLayer",
+                  "resolveSkillEvidenceKeys",
+                  "sortSkillsByPriority"
+                ],
+                "message": "Import deferred-only @core modules directly from @core/* (for example, @core/pipes/date-range.pipe or @core/utils/profile-curation.mjs) so esbuild does not hoist deferred-only code into the initial bundle."
+              }
+            }
+          }
+        },
         "useImportType": "error"
       }
     }
