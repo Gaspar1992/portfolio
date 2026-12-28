@@ -207,7 +207,7 @@ test.describe('Bilingual EN/ES Support', () => {
     const blueprintSvg = page.locator('[data-testid="blueprint-svg"]').first();
     await expect(blueprintSvg).toBeVisible();
     await expect(blueprintSvg.locator('.bp-hint')).toHaveText(
-      'SELECCIONA CUALQUIER CAPA CON CLIC O FLECHAS'
+      'SELECCIONA UNA CAPA O SUBNODO CON CLIC O TECLADO'
     );
     await expect(blueprintSvg).toHaveAttribute('aria-label', /plano de arquitectura interactivo/);
     await expect(blueprintSvg).not.toHaveAttribute(
