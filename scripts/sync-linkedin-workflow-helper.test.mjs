@@ -329,6 +329,7 @@ function runExtractedPublishPrStep({ prFixture, repositoryOwner = 'Gaspar1992' }
       'public/og-card-manifest.json',
       'src/index.html',
       'public/manifest.json',
+      'public/sitemap.xml',
     ];
 
     runGit(['init', '--bare', bareRemote], tempDir);

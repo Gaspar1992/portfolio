@@ -28,9 +28,9 @@ export interface BlueprintNodeSelection {
         class="blueprint-svg"
         viewBox="0 0 460 476"
         role="group"
-        [attr.aria-label]="projectName() + ' interactive architecture blueprint'"
+        [attr.aria-label]="projectName() + copy().projects.blueprintSvgAriaSuffix"
         data-testid="blueprint-svg">
-        <title>{{ projectName() }} — {{ subtitle() }}</title>
+        <title>{{ projectName() }} — {{ resolvedSubtitle() }}</title>
 
         <!-- Art Deco double frame -->
         <rect x="2" y="2" width="456" height="472" class="bp-frame-outer" />
@@ -47,7 +47,7 @@ export interface BlueprintNodeSelection {
           {{ projectName() }}
         </text>
         <text x="230" y="61" text-anchor="middle" class="bp-subtitle">
-          {{ subtitle() }}
+          {{ resolvedSubtitle() }}
         </text>
         <line x1="32" y1="76" x2="428" y2="76" class="bp-divider" />
 
@@ -275,7 +275,7 @@ export interface BlueprintNodeSelection {
             class="bp-layer"
             [class.is-active]="activeLayerId() === layer.id"
             [attr.aria-pressed]="activeLayerId() === layer.id"
-            [attr.aria-label]="'Layer ' + layer.code + ': ' + layer.title + ' — ' + layer.subtitle"
+            [attr.aria-label]="copy().projects.layerLabelPrefix + layer.code + ': ' + layer.title + ' — ' + layer.subtitle"
             [attr.data-layer-id]="layer.id"
             data-testid="blueprint-layer"
             (click)="selectLayer(layer.id)"
@@ -502,7 +502,7 @@ export interface BlueprintNodeSelection {
             type="button"
             class="blueprint-expand-btn"
             aria-haspopup="dialog"
-            [attr.aria-label]="'Expand architecture blueprint and ADR inspector for ' + projectName()"
+            [attr.aria-label]="copy().projects.blueprintExpandAriaPrefix + projectName()"
             (click)="expandRequested.emit($event.currentTarget)"
             data-testid="inspect-diagram-btn">
             {{ copy().projects.blueprintHint }}
@@ -745,7 +745,7 @@ export interface BlueprintNodeSelection {
 export class ProjectBlueprintComponent {
   readonly copy = inject(LocaleService).copy;
   readonly projectName = input.required<string>();
-  readonly subtitle = input<string>('Architecture Blueprint');
+  readonly subtitle = input<string | null>(null);
   readonly variant = input<BlueprintVariant>('nx-monorepo');
   readonly layers = input.required<ReadonlyArray<ProfileProjectLayer>>();
   readonly activeLayerId = input<string | null>(null);
@@ -759,6 +759,10 @@ export class ProjectBlueprintComponent {
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
   private readonly subnodeNodes = viewChildren<ElementRef<SVGGElement>>('subnodeNode');
+
+  readonly resolvedSubtitle = computed(
+    () => this.subtitle()?.trim() || this.copy().projects.blueprintFallbackSubtitle
+  );
 
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
 

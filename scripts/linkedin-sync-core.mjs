@@ -843,6 +843,85 @@ export function evaluateProfileFreshness(profile, options = {}) {
   };
 }
 
+const ORPHAN_SECTIONS = [
+  'experienceEnrichments',
+  'educationEnrichments',
+  'certificationEnrichments',
+  'projectEnrichments',
+  'languageEnrichments',
+  'skills',
+];
+
+function createEmptyOrphans() {
+  return {
+    experienceEnrichments: [],
+    educationEnrichments: [],
+    certificationEnrichments: [],
+    projectEnrichments: [],
+    languageEnrichments: [],
+    skills: [],
+    byLocale: {},
+    totalCount: 0,
+    hasOrphans: false,
+  };
+}
+
+function collectOrphanedEditorialKeys(profile, options = {}) {
+  const editorialMap = new Map();
+  if (options.editorials && typeof options.editorials === 'object') {
+    for (const [locale, editorial] of Object.entries(options.editorials)) {
+      if (editorial) {
+        editorialMap.set(locale, editorial);
+      }
+    }
+  } else {
+    if (options.editorial) {
+      editorialMap.set('en', options.editorial);
+    }
+    if (options.editorialEs) {
+      editorialMap.set('es', options.editorialEs);
+    }
+  }
+
+  if (editorialMap.size === 0) {
+    return createEmptyOrphans();
+  }
+
+  const byLocale = {};
+  const aggregated = {
+    experienceEnrichments: new Set(),
+    educationEnrichments: new Set(),
+    certificationEnrichments: new Set(),
+    projectEnrichments: new Set(),
+    languageEnrichments: new Set(),
+    skills: new Set(),
+  };
+  let totalCount = 0;
+
+  for (const [locale, editorial] of editorialMap.entries()) {
+    const localeOrphans = findOrphanedEditorialKeys(profile, editorial);
+    byLocale[locale] = localeOrphans;
+    totalCount += localeOrphans.totalCount;
+    for (const section of ORPHAN_SECTIONS) {
+      for (const key of localeOrphans[section] ?? []) {
+        aggregated[section].add(key);
+      }
+    }
+  }
+
+  return {
+    experienceEnrichments: [...aggregated.experienceEnrichments],
+    educationEnrichments: [...aggregated.educationEnrichments],
+    certificationEnrichments: [...aggregated.certificationEnrichments],
+    projectEnrichments: [...aggregated.projectEnrichments],
+    languageEnrichments: [...aggregated.languageEnrichments],
+    skills: [...aggregated.skills],
+    byLocale,
+    totalCount,
+    hasOrphans: totalCount > 0,
+  };
+}
+
 export function processApifySync(items, existing, options = {}) {
   const now = options.now instanceof Date ? options.now : new Date();
   const nowIso = now.toISOString();
@@ -857,13 +936,7 @@ export function processApifySync(items, existing, options = {}) {
     totalTrackedFields: TRACKED_FIELDS.length,
   };
 
-  const emptyOrphans = {
-    experienceEnrichments: [],
-    projectEnrichments: [],
-    skills: [],
-    totalCount: 0,
-    hasOrphans: false,
-  };
+  const emptyOrphans = createEmptyOrphans();
 
   const validation = validateApifyPayload(items, existing, expectedProfileUrl);
   if (!validation.valid) {
@@ -907,9 +980,7 @@ export function processApifySync(items, existing, options = {}) {
     verifiedAt: nowIso,
   });
 
-  const orphanedEditorialKeys = options.editorial
-    ? findOrphanedEditorialKeys(mapped.profile, options.editorial)
-    : emptyOrphans;
+  const orphanedEditorialKeys = collectOrphanedEditorialKeys(mapped.profile, options);
 
   return {
     ok: true,
@@ -929,20 +1000,25 @@ export function processApifySync(items, existing, options = {}) {
 function formatOrphanedEditorialSummaryParts(orphanedEditorialKeys) {
   if (!orphanedEditorialKeys) return [];
   const parts = [];
-  if (
-    Array.isArray(orphanedEditorialKeys.experienceEnrichments) &&
-    orphanedEditorialKeys.experienceEnrichments.length > 0
-  ) {
-    parts.push(`experienceEnrichments: ${orphanedEditorialKeys.experienceEnrichments.join(', ')}`);
+  const byLocale = orphanedEditorialKeys.byLocale;
+  if (byLocale && typeof byLocale === 'object' && Object.keys(byLocale).length > 0) {
+    for (const [locale, localeOrphans] of Object.entries(byLocale)) {
+      if (!localeOrphans) continue;
+      for (const section of ORPHAN_SECTIONS) {
+        const keys = localeOrphans[section];
+        if (Array.isArray(keys) && keys.length > 0) {
+          parts.push(`[${locale}] ${section}: ${keys.join(', ')}`);
+        }
+      }
+    }
+    return parts;
   }
-  if (
-    Array.isArray(orphanedEditorialKeys.projectEnrichments) &&
-    orphanedEditorialKeys.projectEnrichments.length > 0
-  ) {
-    parts.push(`projectEnrichments: ${orphanedEditorialKeys.projectEnrichments.join(', ')}`);
-  }
-  if (Array.isArray(orphanedEditorialKeys.skills) && orphanedEditorialKeys.skills.length > 0) {
-    parts.push(`skills: ${orphanedEditorialKeys.skills.join(', ')}`);
+
+  for (const section of ORPHAN_SECTIONS) {
+    const keys = orphanedEditorialKeys[section];
+    if (Array.isArray(keys) && keys.length > 0) {
+      parts.push(`${section}: ${keys.join(', ')}`);
+    }
   }
   return parts;
 }
