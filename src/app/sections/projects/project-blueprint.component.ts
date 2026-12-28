@@ -23,7 +23,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
         class="blueprint-svg"
         viewBox="0 0 460 476"
         role="group"
-        [attr.aria-label]="projectName() + ' interactive architecture blueprint'"
+        [attr.aria-label]="projectName() + copy().projects.blueprintGroupAriaSuffix"
         data-testid="blueprint-svg">
         <title>{{ projectName() }} — {{ subtitle() }}</title>
 
@@ -92,7 +92,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
             class="bp-layer"
             [class.is-active]="activeLayerId() === layer.id"
             [attr.aria-pressed]="activeLayerId() === layer.id"
-            [attr.aria-label]="'Layer ' + layer.code + ': ' + layer.title + ' — ' + layer.subtitle"
+            [attr.aria-label]="getLayerAriaLabel(layer, i)"
             [attr.data-layer-id]="layer.id"
             data-testid="blueprint-layer"
             (click)="selectLayer(layer.id)"
@@ -217,10 +217,9 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
             type="button"
             class="blueprint-expand-btn"
             aria-haspopup="dialog"
-            [attr.aria-label]="'Expand architecture blueprint and ADR inspector for ' + projectName()"
             (click)="expandRequested.emit($event.currentTarget)"
             data-testid="inspect-diagram-btn">
-            {{ copy().projects.blueprintHint }}
+            {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
           </button>
         </div>
       }
@@ -479,6 +478,33 @@ export class ProjectBlueprintComponent {
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
 
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
+
+  getLayerAriaLabel(layer: ProfileProjectLayer, index?: number): string {
+    const rendersNodes = index !== 1 && Boolean(layer.nodes && layer.nodes.length >= 2);
+    if (rendersNodes && layer.nodes) {
+      const [firstNode, secondNode] = layer.nodes;
+      const visibleText = [
+        firstNode?.title,
+        firstNode?.subtitle,
+        secondNode?.title,
+        secondNode?.subtitle,
+        String(layer.order),
+      ]
+        .map((part) => part?.trim())
+        .filter((part): part is string => Boolean(part))
+        .join(' · ');
+
+      const layerContext = `${this.copy().projects.layerLabelPrefix}${layer.code}: ${layer.title}`;
+      return `${visibleText} — ${layerContext}`;
+    }
+
+    const visibleText = [`${layer.code} · ${layer.title}`, layer.subtitle, String(layer.order)]
+      .map((part) => part?.trim())
+      .filter((part): part is string => Boolean(part))
+      .join(' · ');
+
+    return visibleText;
+  }
 
   selectLayer(layerId: string): void {
     this.layerSelected.emit(layerId);

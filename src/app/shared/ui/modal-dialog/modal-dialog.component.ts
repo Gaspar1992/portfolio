@@ -9,7 +9,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { OverlayFocusDirective } from '@core';
+import { LocaleService, OverlayFocusDirective } from '@core';
 import { ModalScrollLockService } from '../modal-scroll-lock.service';
 
 export type ModalDialogVariant = 'centered' | 'docked-right';
@@ -60,7 +60,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
             [attr.data-testid]="closeButtonTestId()"
             (click)="requestClose()"
           >
-            <span aria-hidden="true">Close ×</span>
+            <span aria-hidden="true">{{ isSpanish() ? 'Cerrar' : 'Close' }} ×</span>
           </button>
         </header>
 
@@ -217,6 +217,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 export class ModalDialogComponent {
   private readonly scrollLock = inject(ModalScrollLockService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly isSpanish = inject(LocaleService).isSpanish;
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
   private readonly lockOwner = {};
 

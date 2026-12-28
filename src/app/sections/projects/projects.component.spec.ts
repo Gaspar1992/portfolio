@@ -3,10 +3,11 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
+  LocaleService,
   ProfileService,
   ViewModeService,
 } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
@@ -14,6 +15,7 @@ describe('ProjectsComponent', () => {
   let fixture: ComponentFixture<ProjectsComponent>;
   let profileService: ProfileService;
   let viewModeService: ViewModeService;
+  let localeService: LocaleService;
 
   const mockProfile: LinkedInProfile = {
     _meta: {
@@ -115,7 +117,13 @@ describe('ProjectsComponent', () => {
     component = fixture.componentInstance;
     profileService = TestBed.inject(ProfileService);
     viewModeService = TestBed.inject(ViewModeService);
+    localeService = TestBed.inject(LocaleService);
     viewModeService.theme.set('sepia');
+    localeService.setLocale('en');
+  });
+
+  afterEach(() => {
+    localeService.setLocale('en');
   });
 
   it('should create', () => {
@@ -453,5 +461,134 @@ describe('ProjectsComponent', () => {
     expect(img).toBeTruthy();
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
+  });
+
+  it('should align blueprint layer, SVG group, and expand button accessible names with visible labels in English and Spanish', () => {
+    const blueprintProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-bp',
+          name: 'Angular-helpers',
+          blueprintVariant: 'worker-sandbox',
+          blueprintSubtitle: 'Worker Isolation',
+          defaultLayerId: 'layer-2',
+          layers: [
+            {
+              id: 'layer-1',
+              order: 1,
+              code: '01',
+              title: 'MAIN THREAD FACADE',
+              subtitle: 'Non-Blocking Callers',
+              decisionId: 'adr-1',
+              nodes: [
+                { title: 'REGEX FACADE', subtitle: 'Typed Envelope' },
+                { title: 'BROWSER ADAPTERS', subtitle: 'SSR-Safe Guards' },
+              ],
+            },
+            {
+              id: 'layer-2',
+              order: 2,
+              code: '02',
+              title: 'WEB WORKER SANDBOX',
+              subtitle: 'Off-Thread Execution',
+              decisionId: 'adr-2',
+            },
+            {
+              id: 'layer-3',
+              order: 3,
+              code: '03',
+              title: 'ERROR CONTRACT',
+              subtitle: 'Structured Results',
+              decisionId: 'adr-3',
+              nodes: [
+                { title: 'SAFE RESULT' },
+                { title: 'PERMISSION GUARD', subtitle: 'Error Bus' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(blueprintProfile);
+    fixture.detectChanges();
+
+    const svg = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-svg"]'
+    ) as SVGSVGElement;
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Angular-helpers interactive architecture blueprint'
+    );
+
+    const layers: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+    );
+    expect(layers.length).toBe(3);
+
+    expect(layers[0].getAttribute('aria-label')).toBe(
+      'REGEX FACADE · Typed Envelope · BROWSER ADAPTERS · SSR-Safe Guards · 1 — Layer 01: MAIN THREAD FACADE'
+    );
+    expect(layers[1].getAttribute('aria-label')).toBe(
+      '02 · WEB WORKER SANDBOX · Off-Thread Execution · 2'
+    );
+    expect(layers[2].getAttribute('aria-label')).toBe(
+      'SAFE RESULT · PERMISSION GUARD · Error Bus · 3 — Layer 03: ERROR CONTRACT'
+    );
+    for (const layerEl of layers) {
+      expect(layerEl.getAttribute('aria-label')).not.toContain('undefined');
+    }
+
+    const expandBtn = fixture.nativeElement.querySelector(
+      'button.blueprint-expand-btn'
+    ) as HTMLButtonElement;
+    expect(expandBtn.getAttribute('aria-label')).toBeNull();
+    expect(expandBtn.textContent?.trim()).toBe(
+      'Click any layer to inspect · Expand Blueprint: Angular-helpers'
+    );
+    expect(expandBtn.querySelector('.sr-only')?.textContent).toBe(': Angular-helpers');
+
+    // Switch to Spanish and verify reactive localized accessible names
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Angular-helpers: plano interactivo de arquitectura'
+    );
+    expect(layers[0].getAttribute('aria-label')).toBe(
+      'REGEX FACADE · Typed Envelope · BROWSER ADAPTERS · SSR-Safe Guards · 1 — Capa 01: MAIN THREAD FACADE'
+    );
+    expect(layers[1].getAttribute('aria-label')).toBe(
+      '02 · WEB WORKER SANDBOX · Off-Thread Execution · 2'
+    );
+    expect(layers[2].getAttribute('aria-label')).toBe(
+      'SAFE RESULT · PERMISSION GUARD · Error Bus · 3 — Capa 03: ERROR CONTRACT'
+    );
+    expect(expandBtn.getAttribute('aria-label')).toBeNull();
+    expect(expandBtn.textContent?.trim()).toBe(
+      'Haz clic en cualquier capa para inspeccionar · Ampliar plano: Angular-helpers'
+    );
+  });
+
+  it('should align legacy diagram-trigger aria-label with visible chip text in English and Spanish', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      'button.diagram-trigger'
+    ) as HTMLButtonElement;
+    const visibleChip = trigger.querySelector('.inspect-diagram-chip')?.textContent?.trim();
+    expect(visibleChip).toBe('Inspect Diagram');
+    expect(trigger.getAttribute('aria-label')).toBe('Inspect Diagram: E-commerce Platform');
+    expect(trigger.getAttribute('aria-label')?.startsWith(visibleChip ?? '')).toBe(true);
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    const visibleChipEs = trigger.querySelector('.inspect-diagram-chip')?.textContent?.trim();
+    expect(visibleChipEs).toBe('Ver Diagrama');
+    expect(trigger.getAttribute('aria-label')).toBe('Ver Diagrama: E-commerce Platform');
+    expect(trigger.getAttribute('aria-label')?.startsWith(visibleChipEs ?? '')).toBe(true);
   });
 });

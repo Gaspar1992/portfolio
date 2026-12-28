@@ -260,6 +260,84 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     ).toEqual([]);
   });
 
+  test('axe-core WCAG 2.2 featured project blueprints, lightbox modal, and Spanish mode have zero label-content-name-mismatch violations', async ({
+    page,
+  }) => {
+    const classicSepiaState = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepiaState).toBeDefined();
+    if (!classicSepiaState) return;
+
+    await applyA11yState(page, classicSepiaState);
+
+    const assertNoLabelMismatch = async (selector: string, contextLabel: string) => {
+      const results = await new AxeBuilder({ page })
+        .include(selector)
+        .withTags([...WCAG_22_TAGS])
+        .analyze();
+
+      const diagnostics: AxeViolationNodeDiagnostic[] = results.violations
+        .filter((violation) => violation.id === 'label-content-name-mismatch')
+        .flatMap((violation) =>
+          violation.nodes.map((node) => {
+            const rawSelector = node.target.map((part) => String(part)).join(' ');
+            return {
+              ruleId: violation.id,
+              impact: violation.impact ?? 'unknown',
+              wcagTags: violation.tags.filter((tag) => tag.startsWith('wcag')),
+              selector: rawSelector,
+              normalizedSelector: normalizeSelector(rawSelector),
+              failureSummary: (node.failureSummary ?? violation.help).replace(/\s+/g, ' ').trim(),
+            };
+          })
+        );
+
+      expect(diagnostics, formatAxeViolationDiagnostics(contextLabel, diagnostics)).toEqual([]);
+    };
+
+    const verifyProjectsInLocale = async (localeLabel: string) => {
+      const projectsAnchor = page.locator('#projects');
+      await projectsAnchor.scrollIntoViewIfNeeded();
+
+      const projectsSection = page.locator('[data-testid="projects-section"]');
+      await expect(projectsSection).toBeVisible();
+
+      const tabs = projectsSection.locator('[data-testid="project-tab"]');
+      await expect(tabs).toHaveCount(3);
+      const tabCount = await tabs.count();
+
+      for (let i = 0; i < tabCount; i++) {
+        await tabs.nth(i).click();
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        await expect(projectsSection.locator('[data-testid="project-blueprint"]')).toBeVisible();
+        await assertNoLabelMismatch('#projects', `${localeLabel} project tab ${i + 1}`);
+      }
+
+      // Open the expanded blueprint lightbox modal and verify zero label mismatches
+      const expandBtn = projectsSection.locator('[data-testid="inspect-diagram-btn"]');
+      await expandBtn.click();
+      const lightbox = page.locator('[data-testid="diagram-lightbox"]');
+      await expect(lightbox).toBeVisible();
+      await expect(lightbox.locator('[data-testid="diagram-lightbox-blueprint"]')).toBeVisible();
+      await assertNoLabelMismatch(
+        '[data-testid="diagram-lightbox"]',
+        `${localeLabel} blueprint lightbox modal`
+      );
+
+      await page.keyboard.press('Escape');
+      await expect(lightbox).not.toBeVisible();
+    };
+
+    await verifyProjectsInLocale('en');
+
+    // Switch to Spanish locale and re-verify all 3 featured projects and the lightbox modal
+    const spanishBtn = page.locator('button[title="Cambiar idioma a español"] >> visible=true');
+    await expect(spanishBtn).toBeVisible();
+    await spanishBtn.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+    await verifyProjectsInLocale('es');
+  });
+
   for (const state of A11Y_STATES.filter(
     (s) => s.name === 'cinema-sepia-desktop' || s.name === 'classic-sepia-desktop'
   )) {

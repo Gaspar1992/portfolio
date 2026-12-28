@@ -108,6 +108,7 @@ export interface UiCopy {
     adrArtifactsHeading: string;
     adrOpenArtifact: string;
     blueprintHint: string;
+    blueprintGroupAriaSuffix: string;
     archiveTitle: string;
     productionSingular: string;
     productionPlural: string;
@@ -340,7 +341,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       tablistAriaLabel: 'Featured productions',
       prodPrefix: 'PROD.',
       inspectDiagram: 'Inspect Diagram',
-      inspectDiagramAriaPrefix: 'Inspect architecture diagram for ',
+      inspectDiagramAriaPrefix: 'Inspect Diagram: ',
       challengeLabel: 'Challenge:',
       architectureLabel: 'Architecture:',
       impactLabel: 'Impact:',
@@ -361,6 +362,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Verifiable Artifacts',
       adrOpenArtifact: 'Open',
       blueprintHint: 'Click any layer to inspect · Expand Blueprint',
+      blueprintGroupAriaSuffix: ' interactive architecture blueprint',
       archiveTitle: 'Early Works & University Archive',
       productionSingular: 'Production',
       productionPlural: 'Productions',
@@ -593,7 +595,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       tablistAriaLabel: 'Proyectos destacados',
       prodPrefix: 'PROD.',
       inspectDiagram: 'Ver Diagrama',
-      inspectDiagramAriaPrefix: 'Ver diagrama de arquitectura de ',
+      inspectDiagramAriaPrefix: 'Ver Diagrama: ',
       challengeLabel: 'Reto:',
       architectureLabel: 'Arquitectura:',
       impactLabel: 'Impacto:',
@@ -614,6 +616,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Artefactos verificables',
       adrOpenArtifact: 'Abrir',
       blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
+      blueprintGroupAriaSuffix: ': plano interactivo de arquitectura',
       archiveTitle: 'Archivo Universitario y Primeros Proyectos',
       productionSingular: 'Proyecto',
       productionPlural: 'Proyectos',
