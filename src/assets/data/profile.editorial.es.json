@@ -632,11 +632,15 @@
       "artifacts": [
         {
           "label": "Matriz de Fronteras Nx",
-          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint."
+          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint.",
+          "specNote": "scope:* -> type:feature -> type:ui | type:data-access -> type:util",
+          "proofBadge": "Empresa Privada"
         },
         {
           "label": "Blueprint de Pipeline Afectado",
-          "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida."
+          "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida.",
+          "specNote": "nx affected -t lint,test,build --base=origin/main",
+          "proofBadge": "Empresa Privada"
         }
       ],
       "ctaLabel": "Caso de Estudio de Plataforma",
@@ -730,7 +734,8 @@
             "System prompts no estructurados por cada desarrollador",
             "Un único archivo monolítico que satura cada prompt"
           ],
-          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación."
+          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs"
         },
         {
           "id": "ai-adr-02",
@@ -744,7 +749,8 @@
             "Ensamblado manual de contexto por portapapeles",
             "Acceso libre a shell sin esquemas estructurados"
           ],
-          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI."
+          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/sync-static-metadata.mjs"
         },
         {
           "id": "ai-adr-03",
@@ -758,13 +764,15 @@
             "Una sola sesión monolítica para todas las tareas",
             "Mergear diffs generados por IA sin gates automatizados en navegador"
           ],
-          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright."
+          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         }
       ],
       "artifacts": [
         {
           "label": "Protocolo de Verificación Agéntica",
-          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados."
+          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados.",
+          "url": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         },
         {
           "label": "Referencia Viva en Portfolio",

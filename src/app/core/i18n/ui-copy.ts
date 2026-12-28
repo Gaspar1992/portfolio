@@ -107,6 +107,8 @@ export interface UiCopy {
     adrVerifySource: string;
     adrArtifactsHeading: string;
     adrOpenArtifact: string;
+    dossierSanitizedBadge: string;
+    dossierVerifiedBadge: string;
     blueprintHint: string;
     archiveTitle: string;
     productionSingular: string;
@@ -360,6 +362,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrVerifySource: 'Verify source',
       adrArtifactsHeading: 'Verifiable Artifacts',
       adrOpenArtifact: 'Open',
+      dossierSanitizedBadge: 'Sanitized Spec',
+      dossierVerifiedBadge: 'Verified Proof',
       blueprintHint: 'Click any layer to inspect · Expand Blueprint',
       archiveTitle: 'Early Works & University Archive',
       productionSingular: 'Production',
@@ -613,6 +617,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrVerifySource: 'Verificar fuente',
       adrArtifactsHeading: 'Artefactos verificables',
       adrOpenArtifact: 'Abrir',
+      dossierSanitizedBadge: 'Espec. sanitizada',
+      dossierVerifiedBadge: 'Prueba verificada',
       blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
       archiveTitle: 'Archivo Universitario y Primeros Proyectos',
       productionSingular: 'Proyecto',

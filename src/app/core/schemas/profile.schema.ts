@@ -132,6 +132,8 @@ export const profileProjectArtifactSchema = strictObject({
   label: nonEmptyString,
   summary: nonEmptyString,
   url: optional(nullable(safeHttpUrlSchema)),
+  specNote: optional(nullable(nonEmptyString)),
+  proofBadge: optional(nullable(nonEmptyString)),
 });
 
 const blueprintVariantValues = new Set(['worker-sandbox', 'nx-monorepo', 'agentic-mcp']);

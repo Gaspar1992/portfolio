@@ -25,6 +25,7 @@ import {
 import { SectionCopyLinkComponent } from '@layout';
 import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
+import { ProjectArtifactsDossierComponent } from './project-artifacts-dossier.component';
 import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
 
 type Project = LinkedInProfile['projects'][number];
@@ -36,6 +37,7 @@ type Project = LinkedInProfile['projects'][number];
     DisclosurePanelComponent,
     ModalDialogComponent,
     ProjectAdrPanelComponent,
+    ProjectArtifactsDossierComponent,
     ProjectBlueprintComponent,
     SectionCopyLinkComponent,
   ],
@@ -114,6 +116,10 @@ type Project = LinkedInProfile['projects'][number];
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
                           (layerSelected)="selectLayer(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
+
+                        <app-project-artifacts-dossier
+                          [projectId]="project.id"
+                          [artifacts]="project.artifacts ?? []" />
                       </div>
                     } @else if (project.preview) {
                       <div class="spotlight-media" data-testid="project-preview">
@@ -470,6 +476,12 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .spotlight-media--blueprint {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      position: sticky;
+      top: calc(var(--nav-height) + 1rem);
+      align-self: start;
       border: 0;
       padding: 0;
       background: transparent;
@@ -661,6 +673,7 @@ type Project = LinkedInProfile['projects'][number];
       .reel-tab { text-align: left; }
       .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--gold-border); }
       .spotlight-media { max-width: 420px; margin-inline: auto; }
+      .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
       .archive-grid { gap: 0.9rem; }
       .archive-list-item + .archive-list-item {
         border-left: 0;

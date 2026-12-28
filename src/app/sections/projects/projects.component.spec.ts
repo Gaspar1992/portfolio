@@ -454,4 +454,128 @@ describe('ProjectsComponent', () => {
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
   });
+
+  it('should render inline Verifiable Artifacts dossier under interactive blueprint without duplicating in right-column ADR panel', () => {
+    const profileWithDossier: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-private',
+          name: 'Angular & Nx Platform',
+          url: null,
+          startDate: '2025-06-01',
+          layers: [
+            {
+              id: 'nx-layer-1',
+              order: 1,
+              code: '01',
+              title: 'THIN HOST SHELLS',
+              subtitle: 'Routing Composition',
+              decisionId: 'nx-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'nx-adr-01',
+              layerId: 'nx-layer-1',
+              code: 'ADR-01',
+              title: 'ENFORCED NX BOUNDARIES',
+              context: 'Context text',
+              decision: 'Decision text',
+              tradeoff: 'Tradeoff text',
+              alternatives: ['Alt 1'],
+              evidence: 'Evidence text',
+            },
+          ],
+          artifacts: [
+            {
+              label: 'Nx Boundary Matrix',
+              summary: 'Scope/type tag rules enforced at lint time.',
+              specNote: 'scope:* -> type:feature -> type:ui | type:data-access -> type:util',
+              proofBadge: 'Private Enterprise',
+            },
+          ],
+        },
+        {
+          ...mockProfile.projects[1],
+          id: 'proj-verified',
+          name: 'AI Systems & MCPs',
+          url: null,
+          startDate: '2025-01-01',
+          layers: [
+            {
+              id: 'ai-layer-1',
+              order: 1,
+              code: '01',
+              title: 'VERSIONED SKILLS',
+              subtitle: 'Repo Conventions',
+              decisionId: 'ai-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ai-adr-01',
+              layerId: 'ai-layer-1',
+              code: 'ADR-01',
+              title: 'VERSIONED DOMAIN SKILLS',
+              context: 'Context text',
+              decision: 'Decision text',
+              tradeoff: 'Tradeoff text',
+              alternatives: ['Alt 1'],
+              evidence: 'Evidence text',
+              evidenceUrl:
+                'https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs',
+            },
+          ],
+          artifacts: [
+            {
+              label: 'Portfolio Live Reference',
+              summary: 'Applied in Gaspar1992/portfolio.',
+              url: 'https://github.com/Gaspar1992/portfolio',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithDossier);
+    fixture.detectChanges();
+
+    const dossier = fixture.nativeElement.querySelector(
+      '[data-testid="project-artifacts-dossier"]'
+    );
+    expect(dossier).toBeTruthy();
+    expect(
+      dossier.querySelector('[data-testid="artifacts-dossier-badge"]').textContent.trim()
+    ).toBe('Sanitized Spec');
+    expect(dossier.querySelectorAll('[data-testid="artifact-dossier-item"]').length).toBe(1);
+    expect(dossier.querySelector('[data-testid="artifact-spec-note"]').textContent).toContain(
+      'scope:* -> type:feature'
+    );
+    expect(dossier.querySelector('[data-testid="artifact-proof-badge"]').textContent.trim()).toBe(
+      'Private Enterprise'
+    );
+    // Right-column ADR panel remains compact without duplicating artifacts
+    const mainAdrPanel = fixture.nativeElement.querySelector('[data-testid="project-adr-panel"]');
+    expect(mainAdrPanel.querySelector('[data-testid="adr-artifacts"]')).toBeNull();
+
+    // Switch to verified project tab
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
+    fixture.detectChanges();
+
+    const verifiedDossier = fixture.nativeElement.querySelector(
+      '[data-testid="project-artifacts-dossier"]'
+    );
+    expect(
+      verifiedDossier.querySelector('[data-testid="artifacts-dossier-badge"]').textContent.trim()
+    ).toBe('Verified Proof');
+    const dossierLink = verifiedDossier.querySelector(
+      '[data-testid="artifact-dossier-link"]'
+    ) as HTMLAnchorElement | null;
+    expect(dossierLink).toBeTruthy();
+    expect(dossierLink?.getAttribute('href')).toBe('https://github.com/Gaspar1992/portfolio');
+    expect(dossierLink?.textContent).toContain('Open');
+  });
 });

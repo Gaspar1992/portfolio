@@ -575,11 +575,15 @@
       "artifacts": [
         {
           "label": "Nx Boundary Matrix",
-          "summary": "Scope/type tag rules (domain -> feature -> ui/data-access -> util) enforced at lint time."
+          "summary": "Scope/type tag rules (domain -> feature -> ui/data-access -> util) enforced at lint time.",
+          "specNote": "scope:* -> type:feature -> type:ui | type:data-access -> type:util",
+          "proofBadge": "Private Enterprise"
         },
         {
           "label": "Affected Pipeline Blueprint",
-          "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache."
+          "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache.",
+          "specNote": "nx affected -t lint,test,build --base=origin/main",
+          "proofBadge": "Private Enterprise"
         }
       ],
       "ctaLabel": "Platform Case Study",
@@ -673,7 +677,8 @@
             "Unstructured per-developer system prompts",
             "Giant monolithic instruction files bloating every prompt"
           ],
-          "evidence": "Repeatable scaffolding and audit playbooks reviewed in git alongside application code."
+          "evidence": "Repeatable scaffolding and audit playbooks reviewed in git alongside application code.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs"
         },
         {
           "id": "ai-adr-02",
@@ -687,7 +692,8 @@
             "Manual clipboard context assembly",
             "Unrestricted shell access without structured schemas"
           ],
-          "evidence": "Structured tool contracts keep design references, code diffs, and CI logs synchronized."
+          "evidence": "Structured tool contracts keep design references, code diffs, and CI logs synchronized.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/sync-static-metadata.mjs"
         },
         {
           "id": "ai-adr-03",
@@ -701,13 +707,15 @@
             "Single monolithic prompt session for all tasks",
             "Merging AI-generated diffs without automated browser gates"
           ],
-          "evidence": "Every change passes deterministic TypeScript, Biome, Vitest, and Playwright verification gates."
+          "evidence": "Every change passes deterministic TypeScript, Biome, Vitest, and Playwright verification gates.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         }
       ],
       "artifacts": [
         {
           "label": "Agentic Verification Protocol",
-          "summary": "Plan -> Implement -> Lint/Unit/E2E gate workflow with isolated subagent contexts."
+          "summary": "Plan -> Implement -> Lint/Unit/E2E gate workflow with isolated subagent contexts.",
+          "url": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         },
         {
           "label": "Portfolio Live Reference",

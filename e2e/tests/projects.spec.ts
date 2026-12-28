@@ -270,4 +270,91 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await page.locator('[data-testid="contact-clear-context"]').click();
     await expect(inquiryBanner).toHaveCount(0);
   });
+
+  test('should anchor blueprint sticky on desktop, render inline verifiable artifacts across all 3 featured projects, and expose verified links', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#projects');
+    await page.waitForSelector('[data-testid="projects-section"]');
+
+    const projectsSection = page.locator('[data-testid="projects-section"]');
+    await projectsSection.scrollIntoViewIfNeeded();
+
+    const blueprintColumn = projectsSection.locator('.spotlight-media--blueprint');
+    await expect(blueprintColumn).toHaveCSS('position', 'sticky');
+
+    // Tab 1 (proj-004 Angular-helpers): inline dossier visible without opening lightbox
+    const dossier = projectsSection.locator('[data-testid="project-artifacts-dossier"]');
+    await expect(dossier).toBeVisible();
+    await expect(dossier.locator('[data-testid="artifact-dossier-item"]')).toHaveCount(1);
+    await expect(dossier.locator('[data-testid="artifact-dossier-link"]').first()).toHaveAttribute(
+      'href',
+      /github\.com\/Gaspar1992\/angular-helpers/
+    );
+    await expect(
+      projectsSection.locator('[data-testid="project-adr-panel"] [data-testid="adr-artifacts"]')
+    ).toHaveCount(0);
+
+    // Tab 2 (proj-005 Angular & Nx Platform): sanitized enterprise specs visible inline
+    const tabs = projectsSection.locator('[data-testid="project-tab"]');
+    await tabs.nth(1).click();
+    await expect(dossier).toBeVisible();
+    await expect(dossier.locator('[data-testid="artifacts-dossier-badge"]')).toContainText(
+      'Sanitized Spec'
+    );
+    await expect(dossier.locator('[data-testid="artifact-dossier-item"]')).toHaveCount(2);
+    await expect(dossier).toContainText('Nx Boundary Matrix');
+    await expect(dossier).toContainText('Affected Pipeline Blueprint');
+    await expect(dossier.locator('[data-testid="artifact-spec-note"]')).toHaveCount(2);
+    await expect(dossier.locator('[data-testid="artifact-proof-badge"]')).toHaveCount(2);
+    await expect(dossier.locator('[data-testid="artifact-proof-badge"]').first()).toContainText(
+      'Private Enterprise'
+    );
+
+    // Tab 3 (proj-006 AI Systems & MCPs): verified source links on all 3 ADRs and dossier Open links
+    await tabs.nth(2).click();
+    await expect(dossier).toBeVisible();
+    await expect(dossier.locator('[data-testid="artifacts-dossier-badge"]')).toContainText(
+      'Verified Proof'
+    );
+    await expect(dossier.locator('[data-testid="artifact-dossier-item"]')).toHaveCount(2);
+    const dossierLinks = dossier.locator('[data-testid="artifact-dossier-link"]');
+    await expect(dossierLinks).toHaveCount(2);
+    await expect(dossierLinks.nth(0)).toHaveAttribute(
+      'href',
+      /github\.com\/Gaspar1992\/portfolio\/blob\/main\/\.github\/workflows\/tests\.yml/
+    );
+    await expect(dossierLinks.nth(1)).toHaveAttribute(
+      'href',
+      'https://github.com/Gaspar1992/portfolio'
+    );
+
+    const blueprintLayers = projectsSection.locator('[data-testid="blueprint-layer"]');
+    const adrEvidenceLink = projectsSection.locator(
+      '[data-testid="project-adr-panel"] .adr-evidence-link'
+    );
+
+    // Default Layer 2 -> ADR-02
+    await expect(adrEvidenceLink).toHaveAttribute(
+      'href',
+      /github\.com\/Gaspar1992\/portfolio\/blob\/main\/scripts\/sync-static-metadata\.mjs/
+    );
+    // Layer 1 -> ADR-01
+    await blueprintLayers.nth(0).click();
+    await expect(adrEvidenceLink).toHaveAttribute(
+      'href',
+      /github\.com\/Gaspar1992\/portfolio\/blob\/main\/scripts\/validate-profile\.mjs/
+    );
+    // Layer 3 -> ADR-03
+    await blueprintLayers.nth(2).click();
+    await expect(adrEvidenceLink).toHaveAttribute(
+      'href',
+      /github\.com\/Gaspar1992\/portfolio\/blob\/main\/\.github\/workflows\/tests\.yml/
+    );
+
+    // Narrow mobile viewport disables sticky positioning
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(blueprintColumn).toHaveCSS('position', 'static');
+  });
 });
