@@ -256,5 +256,37 @@ describe('recruiter-brief utilities', () => {
       };
       expect(computeHeroProofMetrics(emptyShell, refDate, 'en')).toEqual([]);
     });
+
+    it('appends active project, layer, and ADR context when inquiryContext is provided', () => {
+      const inquiryContext = {
+        projectId: 'proj-004',
+        projectSlug: 'angular-helpers',
+        projectName: 'Angular-helpers',
+        projectCategory: 'Open Source',
+        layerId: 'ah-layer-2',
+        layerCode: 'L2',
+        layerTitle: 'Web Worker Sandbox',
+        adrId: 'ah-adr-02',
+        adrCode: 'ADR-02',
+        adrTitle: 'Web Worker ReDoS Sandbox',
+        briefText:
+          'Dispatch untrusted regex evaluations to a dedicated Web Worker with a strict timeout watchdog.',
+      };
+
+      const enBrief = buildRecruiterBrief(baseProfile, 'en', inquiryContext);
+      expect(enBrief).toContain(
+        'Gaspar Rodríguez Valero — Front End Architect · Angular & AI Systems'
+      );
+      expect(enBrief).toContain('Architecture Inquiry: Angular-helpers (Open Source)');
+      expect(enBrief).toContain('Layer: L2 — Web Worker Sandbox');
+      expect(enBrief).toContain('Decision: ADR-02: Web Worker ReDoS Sandbox');
+      expect(enBrief).toContain('Context: Dispatch untrusted regex evaluations');
+
+      const esBrief = buildRecruiterBrief(baseProfile, 'es', inquiryContext);
+      expect(esBrief).toContain('Consulta de Arquitectura: Angular-helpers (Open Source)');
+      expect(esBrief).toContain('Capa: L2 — Web Worker Sandbox');
+      expect(esBrief).toContain('Decisión: ADR-02: Web Worker ReDoS Sandbox');
+      expect(esBrief).toContain('Contexto: Dispatch untrusted regex evaluations');
+    });
   });
 });

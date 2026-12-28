@@ -78,8 +78,13 @@ import {
                       target="_blank"
                       rel="noopener noreferrer"
                       class="adr-evidence-link">
-                      {{ copy().projects.adrOpenArtifact }}
+                      {{ copy().projects.adrOpenArtifact }}<span class="sr-only">: {{ artifact.label }}</span>
                     </a>
+                  } @else if (artifact.proofBadge) {
+                    <span class="adr-artifact-badge">{{ artifact.proofBadge }}</span>
+                  }
+                  @if (artifact.specNote) {
+                    <code class="adr-artifact-spec">{{ artifact.specNote }}</code>
                   }
                 </li>
               }
@@ -204,6 +209,26 @@ import {
 
       .adr-artifact-item strong {
         color: var(--ink-primary);
+      }
+
+      .adr-artifact-badge {
+        margin-inline-start: 0.4rem;
+        font-style: italic;
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+      }
+
+      .adr-artifact-spec {
+        display: block;
+        margin-top: 0.25rem;
+        padding: 0.2rem 0.45rem;
+        border-left: 2px solid var(--color-gold);
+        background: var(--surface-subtle);
+        color: var(--ink-primary);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.72rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
     `,
   ],

@@ -146,11 +146,9 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="footer"]')).toContainText('España');
     await expect(page).toHaveTitle(/Arquitecto Front End/);
 
-    // Copy Recruiter Brief directly from footer using synchronous shell summary
-    await page.locator('[data-testid="footer-copy-brief"]').click();
-    await expect(page.locator('[data-testid="footer-copy-brief"]')).toContainText(
-      'Resumen copiado'
-    );
+    // Footer colophon keeps only Rewind Reel without duplicate recruiter brief controls
+    await expect(page.locator('[data-testid="footer-copy-brief"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="footer-back-to-top"]')).toBeVisible();
   });
 
   test('switches language from mobile navigation drawer', async ({ page }) => {
@@ -223,7 +221,7 @@ test.describe('Bilingual EN/ES Support', () => {
     const blueprintSvg = page.locator('[data-testid="blueprint-svg"]').first();
     await expect(blueprintSvg).toBeVisible();
     await expect(blueprintSvg.locator('.bp-hint')).toHaveText(
-      'SELECCIONA CUALQUIER CAPA CON CLIC O FLECHAS'
+      'SELECCIONA UNA CAPA O SUBNODO CON CLIC O TECLADO'
     );
     await expect(blueprintSvg).toHaveAttribute('aria-label', /plano de arquitectura interactivo/);
     await expect(blueprintSvg).not.toHaveAttribute(

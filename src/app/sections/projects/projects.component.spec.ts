@@ -465,6 +465,146 @@ describe('ProjectsComponent', () => {
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
   });
 
+  it('should render Systems Foundations Vault header, badges, takeaways, inline emblems, and multiple deduplicated media links', () => {
+    const vaultProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        mockProfile.projects[0],
+        {
+          id: 'proj-001',
+          name: 'Tradams - RetroGame',
+          featured: false,
+          badge: 'Z80 · Amstrad CPC 464',
+          description: 'Roguelike dungeon crawler for Amstrad CPC 464.',
+          narrative: {
+            challenge: '64 KB RAM budget.',
+            architecture: 'Z80 assembly with CPCTelera.',
+            impact:
+              'Byte-level memory budgets translate directly into zero-jank Angular rendering.',
+          },
+          url: 'https://www.youtube.com/watch?v=Xv-AejgvziU',
+          images: [
+            'https://www.youtube.com/watch?v=Xv-AejgvziU',
+            '',
+            'javascript:alert(1)',
+            'https://www.youtube.com/watch?v=a5fIzhD71VM',
+          ],
+          technologies: ['Assembly language', 'Machine language', 'CPCTelera'],
+          startDate: '2017-01-01',
+          endDate: '2018-01-01',
+        },
+        {
+          id: 'proj-002',
+          name: 'Vesper',
+          featured: false,
+          badge: 'C++ · OpenGL',
+          description: 'Third-person 3D rescue game in C++ and OpenGL.',
+          narrative: {
+            challenge: 'Manual 3D rendering.',
+            architecture: 'Custom C++ scene graph.',
+            impact:
+              'Manual scene-graph control built lasting discipline for GPU-friendly UI composition.',
+          },
+          url: null,
+          images: [],
+          associatedWith: "Universitat d'Alacant",
+          ctaLabel: 'Academic Archive',
+          technologies: ['C++', 'OpenGL'],
+          startDate: '2016-09-01',
+          endDate: '2017-06-01',
+        },
+        {
+          id: 'proj-003',
+          name: 'Dangerous Dave',
+          featured: false,
+          badge: 'C++ · SFML',
+          description: 'Classic platformer recreation in C++ and SFML.',
+          narrative: {
+            challenge: 'Responsive platformer physics.',
+            architecture: 'Deterministic game-loop state machines.',
+            impact:
+              'Deterministic game-loop state machines mirror predictable frontend state architecture.',
+          },
+          url: 'https://www.youtube.com/watch?v=ovoS_6A6TxA&index=4',
+          images: [],
+          ctaLabel: 'Watch on YouTube',
+          technologies: ['C++', 'SFML'],
+          startDate: '2016-06-01',
+          endDate: '2016-07-01',
+        },
+      ],
+    };
+
+    profileService.profile.set(vaultProfile);
+    fixture.detectChanges();
+
+    const archiveToggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="projects-archive-toggle"]'
+    );
+    expect(archiveToggle.textContent).toContain('Systems Foundations Vault (2016–2018)');
+    expect(
+      archiveToggle.querySelector('[data-testid="disclosure-subtitle"]')?.textContent
+    ).toContain('Low-level systems & graphics foundations');
+
+    archiveToggle.click();
+    fixture.detectChanges();
+
+    const archiveCards: HTMLElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="archive-project-card"]')
+    );
+    expect(archiveCards.length).toBe(3);
+
+    // Card 1: Tradams - RetroGame (two deduplicated YouTube demo links + badge + takeaway + emblem)
+    const tradamsCard = archiveCards[0];
+    expect(tradamsCard.querySelector('[data-testid="archive-project-emblem"]')).toBeTruthy();
+    expect(
+      tradamsCard.querySelector('[data-testid="archive-project-badge"]')?.textContent?.trim()
+    ).toBe('Z80 · Amstrad CPC 464');
+    expect(
+      tradamsCard.querySelector('[data-testid="archive-project-takeaway"]')?.textContent?.trim()
+    ).toBe('Byte-level memory budgets translate directly into zero-jank Angular rendering.');
+    const tradamsLinks: HTMLAnchorElement[] = Array.from(
+      tradamsCard.querySelectorAll('[data-testid="project-link"]')
+    );
+    expect(tradamsLinks.length).toBe(2);
+    expect(tradamsLinks[0].getAttribute('href')).toBe(
+      'https://www.youtube.com/watch?v=Xv-AejgvziU'
+    );
+    expect(tradamsLinks[0].textContent).toContain('Watch Demo 1');
+    expect(tradamsLinks[0].querySelector('.sr-only')?.textContent).toBe(': Tradams - RetroGame');
+    expect(tradamsLinks[1].getAttribute('href')).toBe(
+      'https://www.youtube.com/watch?v=a5fIzhD71VM'
+    );
+    expect(tradamsLinks[1].textContent).toContain('Watch Demo 2');
+    expect(tradamsLinks[1].querySelector('.sr-only')?.textContent).toBe(': Tradams - RetroGame');
+
+    // Card 2: Vesper (no URLs -> academic archive fallback label)
+    const vesperCard = archiveCards[1];
+    expect(vesperCard.querySelector('[data-testid="archive-project-emblem"]')).toBeTruthy();
+    expect(
+      vesperCard.querySelector('[data-testid="archive-project-badge"]')?.textContent?.trim()
+    ).toBe('C++ · OpenGL');
+    expect(
+      vesperCard.querySelector('[data-testid="archive-project-takeaway"]')?.textContent?.trim()
+    ).toContain('Manual scene-graph control');
+    expect(vesperCard.querySelectorAll('[data-testid="project-link"]').length).toBe(0);
+    expect(
+      vesperCard.querySelector('[data-testid="project-archive-badge"]')?.textContent?.trim()
+    ).toBe("Academic Archive · Universitat d'Alacant");
+
+    // Card 3: Dangerous Dave (single URL -> Watch on YouTube CTA)
+    const daveCard = archiveCards[2];
+    expect(daveCard.querySelector('[data-testid="archive-project-emblem"]')).toBeTruthy();
+    expect(
+      daveCard.querySelector('[data-testid="archive-project-badge"]')?.textContent?.trim()
+    ).toBe('C++ · SFML');
+    const daveLinks: HTMLAnchorElement[] = Array.from(
+      daveCard.querySelectorAll('[data-testid="project-link"]')
+    );
+    expect(daveLinks.length).toBe(1);
+    expect(daveLinks[0].textContent).toContain('Watch on YouTube');
+  });
+
   it('should store structured IDs in ContactContextService and format briefs identically for EN and ES', () => {
     const contactContextService = TestBed.inject(ContactContextService);
     const localeService = TestBed.inject(LocaleService);

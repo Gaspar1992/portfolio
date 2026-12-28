@@ -1303,11 +1303,12 @@ export class KeyboardNavigationService {
     sectionId: string,
     behavior: ScrollBehavior = 'smooth',
     target?: HTMLElement | readonly string[],
-    historyMode: HistoryMode = 'push'
+    historyMode: HistoryMode = 'push',
+    subPath?: string | null
   ): boolean {
     const index = this.sectionIndexById().get(sectionId);
     if (index === undefined) return false;
-    this.navigateToSection(index, behavior, undefined, target, historyMode);
+    this.navigateToSection(index, behavior, subPath, target, historyMode);
     return true;
   }
 
@@ -1381,6 +1382,9 @@ export class KeyboardNavigationService {
 
     if (explicitSubPath !== undefined) {
       resolvedSubPath = explicitSubPath?.replace(/^\/+/, '').trim() || null;
+      if (this.activeHashSubPath() !== resolvedSubPath) {
+        this.activeHashSubPath.set(resolvedSubPath);
+      }
     } else if (currentParsed?.sectionId === sectionId && currentParsed.subPath) {
       resolvedSubPath = currentParsed.subPath;
     } else if (currentParsed?.sectionId !== sectionId && this.activeHashSubPath() !== null) {

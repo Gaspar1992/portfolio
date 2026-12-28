@@ -14,7 +14,7 @@
   [class.mobile-open]="mobileMenuOpen()"
   [attr.aria-label]="copy().nav.mainNavAriaLabel"
   [appOverlayFocus]="mobileMenuOpen"
-  [overlayTrigger]="mobileMenuToggle"
+  [overlayTrigger]="activeMenuTrigger() ?? mobileMenuToggle"
   [overlayRestoreFocusOnClose]="false"
   [overlayTrapFocus]="true"
   (overlayEscape)="closeMobileMenu()"
@@ -24,7 +24,7 @@
     #mobileMenuToggle
     class="mobile-menu-toggle"
     type="button"
-    (click)="toggleMobileMenu()"
+    (click)="toggleMobileMenu(mobileMenuToggle)"
     [attr.aria-expanded]="mobileMenuOpen()"
     aria-controls="nav-list"
     [attr.aria-label]="copy().nav.toggleMenuAriaLabel"
@@ -34,11 +34,12 @@
     <span class="hamburger-line"></span>
   </button>
 
-  <!-- Compact Reel Indicator for Mobile & Tablet (< 1024px) -->
+  <!-- Compact Reel Indicator for Mobile (<= 640px) -->
   <button
+    #mobileReelIndicator
     type="button"
     class="mobile-reel-indicator"
-    (click)="toggleMobileMenu()"
+    (click)="toggleMobileMenu(mobileReelIndicator)"
     [attr.aria-expanded]="mobileMenuOpen()"
     aria-controls="nav-list"
     data-testid="mobile-reel-indicator"

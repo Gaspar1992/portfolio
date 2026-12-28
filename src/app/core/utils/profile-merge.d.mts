@@ -16,6 +16,7 @@ export interface ExperienceEnrichment {
   highlights?: string[];
   scope?: string | null;
   impact?: string | null;
+  relatedProjectIds?: string[];
 }
 
 export interface EducationMatchKey {

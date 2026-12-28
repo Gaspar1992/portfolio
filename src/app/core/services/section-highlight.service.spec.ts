@@ -204,4 +204,22 @@ describe('SectionHighlightService', () => {
     expect(service.pendingSkillSelection()?.skillName).toBe('Architectural Design');
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'instant');
   });
+
+  it('should forward optional subPath to KeyboardNavigationService when highlighting a project', () => {
+    service.highlightAndNavigate({
+      section: 'projects',
+      itemIds: ['proj-005'],
+      focusItemId: 'proj-005',
+      subPath: 'angular-nx-platform',
+    });
+
+    expect(service.highlightedProjectIds().has('proj-005')).toBe(true);
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
+      'projects',
+      expect.any(String),
+      ['project-panel-proj-005', 'project-item-proj-005'],
+      'push',
+      'angular-nx-platform'
+    );
+  });
 });
