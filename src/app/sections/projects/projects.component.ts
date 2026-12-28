@@ -79,7 +79,7 @@ type Project = LinkedInProfile['projects'][number];
                     [class.active]="activeTabIndex() === i"
                     [id]="'project-tab-' + project.id"
                     [attr.aria-selected]="activeTabIndex() === i"
-                    [attr.aria-controls]="'project-panel-' + project.id"
+                    [attr.aria-controls]="activeTabIndex() === i ? 'project-panel-' + project.id : null"
                     [attr.tabindex]="activeTabIndex() === i ? 0 : -1"
                     (click)="selectTab(i)"
                     (keydown)="onTabKeydown($event, i)"

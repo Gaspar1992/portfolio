@@ -103,7 +103,7 @@ describe('DisclosurePanelComponent', () => {
     expect(toggle.getAttribute('type')).toBe('button');
     expect(toggle.getAttribute('id')).toBe('sample-toggle');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('aria-controls')).toBe('sample-panel');
+    expect(toggle.getAttribute('aria-controls')).toBeNull();
     expect(chevron).toBeTruthy();
     expect(chevron.getAttribute('width')).toBe('20');
     expect(chevron.getAttribute('height')).toBe('20');
@@ -119,6 +119,7 @@ describe('DisclosurePanelComponent', () => {
 
     expect(host.expanded()).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe('sample-panel');
     expect(chevron.classList.contains('expanded')).toBe(true);
 
     const panel = fixture.nativeElement.querySelector(
@@ -138,6 +139,7 @@ describe('DisclosurePanelComponent', () => {
 
     expect(host.expanded()).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBeNull();
     expect(chevron.classList.contains('expanded')).toBe(false);
     expect(fixture.nativeElement.querySelector('[data-testid="sample-panel"]')).toBeNull();
   });

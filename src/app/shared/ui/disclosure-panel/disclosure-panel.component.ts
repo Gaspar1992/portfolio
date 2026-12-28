@@ -21,7 +21,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         class="disclosure-toggle"
         [id]="resolvedToggleId()"
         [attr.aria-expanded]="expanded()"
-        [attr.aria-controls]="panelId()"
+        [attr.aria-controls]="expanded() ? panelId() : null"
         [attr.data-testid]="toggleTestId()"
         (click)="toggle()"
       >

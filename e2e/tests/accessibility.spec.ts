@@ -751,4 +751,135 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       }
     });
   }
+
+  for (const state of A11Y_STATES) {
+    test(`WCAG 2.2 SC 4.1.2: every aria-controls token resolves to a live DOM ID before and after toggling controls [${state.name}]`, async ({
+      page,
+    }) => {
+      await applyA11yState(page, state);
+
+      const assertAllAriaControlsResolve = async (phase: string) => {
+        const audit = await page.evaluate(() => {
+          const elements = Array.from(document.querySelectorAll<HTMLElement>('[aria-controls]'));
+          const dangling: string[] = [];
+
+          for (const el of elements) {
+            const raw = el.getAttribute('aria-controls') ?? '';
+            const tokens = raw.trim().split(/\s+/).filter(Boolean);
+            const tag = el.tagName.toLowerCase();
+            const idPart = el.id ? `#${el.id}` : '';
+            const testId = el.getAttribute('data-testid');
+            const testIdPart = testId ? `[data-testid="${testId}"]` : '';
+            const descriptor = `${tag}${idPart}${testIdPart}[aria-controls="${raw}"]`;
+
+            if (tokens.length === 0) {
+              dangling.push(`${descriptor} -> empty aria-controls attribute`);
+              continue;
+            }
+
+            for (const token of tokens) {
+              if (!document.getElementById(token)) {
+                dangling.push(`${descriptor} -> missing #${token}`);
+              }
+            }
+          }
+
+          return { total: elements.length, dangling };
+        });
+
+        expect(
+          audit.total,
+          `Expected at least one live [aria-controls] binding during phase "${phase}" in state "${state.name}"`
+        ).toBeGreaterThan(0);
+        expect(
+          audit.dangling,
+          `[WCAG 2.2 SC 4.1.2] Dangling aria-controls references during phase "${phase}" in state "${state.name}":\n${audit.dangling.join('\n')}`
+        ).toEqual([]);
+      };
+
+      // Hydrate all deferred sections so every interactive control is mounted in the DOM
+      for (const [sectionId, componentSelector] of [
+        ['experience', 'app-experience'],
+        ['projects', 'app-projects'],
+        ['skills', 'app-skills'],
+        ['certifications', 'app-certifications'],
+      ] as const) {
+        await page.evaluate((id) => {
+          document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        }, sectionId);
+        await expect(page.locator(componentSelector)).toBeVisible();
+      }
+
+      // 1. Initial collapsed state across all sections
+      await assertAllAriaControlsResolve('initial-collapsed');
+
+      // 2. Experience architectural notes disclosure (expand -> collapse)
+      const notesToggle = page
+        .locator('#experience [data-testid="experience-notes-toggle"]')
+        .first();
+      await notesToggle.scrollIntoViewIfNeeded();
+      await expect(notesToggle).toBeVisible();
+      await expect(notesToggle).not.toHaveAttribute('aria-controls');
+      await notesToggle.click();
+      await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(notesToggle).toHaveAttribute('aria-controls', /^exp-notes-/);
+      await assertAllAriaControlsResolve('experience-notes-expanded');
+      await notesToggle.click();
+      await expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(notesToggle).not.toHaveAttribute('aria-controls');
+      await assertAllAriaControlsResolve('experience-notes-collapsed');
+
+      // 3. Projects featured tabs (switch active tab) and archive disclosure (expand -> collapse)
+      const projectTabs = page.locator('#projects [data-testid="project-tab"]');
+      await projectTabs.first().scrollIntoViewIfNeeded();
+      await expect(projectTabs.nth(0)).toHaveAttribute('aria-controls', /^project-panel-/);
+      await expect(projectTabs.nth(1)).not.toHaveAttribute('aria-controls');
+      await projectTabs.nth(1).click();
+      await expect(projectTabs.nth(0)).not.toHaveAttribute('aria-controls');
+      await expect(projectTabs.nth(1)).toHaveAttribute('aria-controls', /^project-panel-/);
+      await assertAllAriaControlsResolve('projects-second-tab-active');
+
+      const projectsArchiveToggle = page.locator(
+        '#projects [data-testid="projects-archive-toggle"]'
+      );
+      await projectsArchiveToggle.scrollIntoViewIfNeeded();
+      await expect(projectsArchiveToggle).not.toHaveAttribute('aria-controls');
+      await projectsArchiveToggle.click();
+      await expect(projectsArchiveToggle).toHaveAttribute(
+        'aria-controls',
+        'projects-archive-panel'
+      );
+      await assertAllAriaControlsResolve('projects-archive-expanded');
+      await projectsArchiveToggle.click();
+      await expect(projectsArchiveToggle).not.toHaveAttribute('aria-controls');
+      await assertAllAriaControlsResolve('projects-archive-collapsed');
+
+      // 4. Skills evidence panel (expand -> collapse)
+      const angularSkillBtn = page.locator('#skills #skill-btn-angular');
+      await angularSkillBtn.scrollIntoViewIfNeeded();
+      await expect(angularSkillBtn).not.toHaveAttribute('aria-controls');
+      await angularSkillBtn.click();
+      await expect(angularSkillBtn).toHaveAttribute('aria-controls', 'skill-evidence-panel');
+      await assertAllAriaControlsResolve('skills-evidence-expanded');
+      await angularSkillBtn.click();
+      await expect(angularSkillBtn).not.toHaveAttribute('aria-controls');
+      await assertAllAriaControlsResolve('skills-evidence-collapsed');
+
+      // 5. Certifications archive disclosure (expand -> collapse)
+      const certsArchiveToggle = page.locator(
+        '#certifications [data-testid="certifications-archive-toggle"]'
+      );
+      await certsArchiveToggle.scrollIntoViewIfNeeded();
+      await expect(certsArchiveToggle).not.toHaveAttribute('aria-controls');
+      await certsArchiveToggle.click();
+      await expect(certsArchiveToggle).toHaveAttribute(
+        'aria-controls',
+        'certifications-archive-panel'
+      );
+      await assertAllAriaControlsResolve('certifications-archive-expanded');
+      await certsArchiveToggle.click();
+      await expect(certsArchiveToggle).not.toHaveAttribute('aria-controls');
+      await assertAllAriaControlsResolve('certifications-archive-collapsed');
+    });
+  }
 });

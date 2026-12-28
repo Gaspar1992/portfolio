@@ -134,7 +134,9 @@ describe('ProjectsComponent', () => {
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(tabs[0].getAttribute('aria-controls')).toBe('project-panel-proj1');
     expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[1].getAttribute('aria-controls')).toBeNull();
     expect(tabs[2].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[2].getAttribute('aria-controls')).toBeNull();
 
     const projectCards = fixture.nativeElement.querySelectorAll('[role="tabpanel"].project-card');
     expect(projectCards.length).toBe(1);
@@ -151,7 +153,10 @@ describe('ProjectsComponent', () => {
     fixture.detectChanges();
 
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[0].getAttribute('aria-controls')).toBeNull();
     expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].getAttribute('aria-controls')).toBe('project-panel-proj2');
+    expect(tabs[2].getAttribute('aria-controls')).toBeNull();
     const activeHeading = fixture.nativeElement.querySelector('.project-card h3');
     expect(activeHeading.textContent).toContain('Task Management App');
   });

@@ -799,7 +799,7 @@ describe('SkillsComponent', () => {
       ],
     };
 
-    it('should render accessible buttons with aria-expanded and aria-controls across all tiers', () => {
+    it('should render accessible buttons with aria-expanded and conditional aria-controls across all tiers', () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -810,7 +810,7 @@ describe('SkillsComponent', () => {
 
       for (const btn of Array.from(buttons)) {
         expect(btn.getAttribute('aria-expanded')).toBe('false');
-        expect(btn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
+        expect(btn.getAttribute('aria-controls')).toBeNull();
       }
     });
 
@@ -825,6 +825,14 @@ describe('SkillsComponent', () => {
       fixture.detectChanges();
 
       expect(angularBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(angularBtn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
+
+      const otherButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('button.skill-btn') as NodeListOf<HTMLButtonElement>
+      ).filter((btn) => btn !== angularBtn);
+      for (const btn of otherButtons) {
+        expect(btn.getAttribute('aria-controls')).toBeNull();
+      }
 
       const panel = fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]');
       expect(panel).toBeTruthy();
@@ -839,6 +847,7 @@ describe('SkillsComponent', () => {
       angularBtn.click();
       fixture.detectChanges();
       expect(angularBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(angularBtn.getAttribute('aria-controls')).toBeNull();
       expect(
         fixture.nativeElement.querySelector('[data-testid="skill-evidence-panel"]')
       ).toBeNull();

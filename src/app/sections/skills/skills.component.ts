@@ -198,7 +198,7 @@ function scoreSkill(
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
-                    aria-controls="skill-evidence-panel"
+                    [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'headliners')"
                     data-testid="skill-btn-headliner">
                     <span class="skill-name">{{ skill.name }}</span>
@@ -240,7 +240,7 @@ function scoreSkill(
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
-                    aria-controls="skill-evidence-panel"
+                    [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'expert')"
                     data-testid="skill-btn-expert">
                     <span class="skill-name">{{ skill.name }}</span>
@@ -284,7 +284,7 @@ function scoreSkill(
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
-                    aria-controls="skill-evidence-panel"
+                    [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'additional')"
                     data-testid="skill-btn-additional">
                     <span class="skill-name">{{ skill.name }}</span>

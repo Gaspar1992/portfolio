@@ -436,7 +436,7 @@ describe('ExperienceComponent', () => {
 
       expect(notesBtn).toBeTruthy();
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
-      expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
+      expect(notesBtn?.getAttribute('aria-controls')).toBeNull();
       expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
 
       notesBtn?.click();
@@ -446,6 +446,7 @@ describe('ExperienceComponent', () => {
         '[data-testid="experience-notes-panel"]'
       ) as HTMLElement | null;
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('true');
+      expect(notesBtn?.getAttribute('aria-controls')).toBe('exp-notes-exp-editorial');
       expect(notesPanel).toBeTruthy();
       expect(notesPanel?.getAttribute('id')).toBe('exp-notes-exp-editorial');
       expect(notesPanel?.getAttribute('role')).toBe('region');
@@ -460,6 +461,7 @@ describe('ExperienceComponent', () => {
       fixture.detectChanges();
 
       expect(notesBtn?.getAttribute('aria-expanded')).toBe('false');
+      expect(notesBtn?.getAttribute('aria-controls')).toBeNull();
       expect(cards[0].querySelector('[data-testid="experience-notes-panel"]')).toBeNull();
     });
 
