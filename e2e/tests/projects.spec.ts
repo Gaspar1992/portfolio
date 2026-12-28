@@ -134,7 +134,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     const archiveToggle = projectsSection.locator('[data-testid="projects-archive-toggle"]');
     await expect(archiveToggle).toBeVisible();
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(archiveToggle).toContainText('Early Works & University Archive (2016–2018)');
+    await expect(archiveToggle).toContainText('Systems Foundations Vault (2016–2018)');
     await expect(projectsSection.locator('[data-testid="projects-archive-panel"]')).toHaveCount(0);
 
     // Expand archive via click and inspect enriched cards
@@ -146,19 +146,34 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(archiveCards).toHaveCount(3);
 
     const tradamsCard = archiveCards.filter({ hasText: 'Tradams - RetroGame' });
+    await expect(tradamsCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(tradamsCard.locator('[data-testid="archive-project-badge"]')).toContainText(
+      'Z80 · Amstrad CPC 464'
+    );
     await expect(tradamsCard.locator('[data-testid="archive-project-date"]')).toContainText('2017');
     await expect(tradamsCard.locator('[data-testid="archive-project-description"]')).toContainText(
       'Amstrad CPC 464'
     );
-    await expect(tradamsCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(3);
-    await expect(tradamsCard.locator('[data-testid="project-link"]')).toContainText(
-      'Watch on YouTube'
+    await expect(tradamsCard.locator('[data-testid="archive-project-takeaway"]')).toContainText(
+      'Byte-level memory budgets'
     );
+    await expect(tradamsCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(3);
+    const tradamsLinks = tradamsCard.locator('[data-testid="project-link"]');
+    await expect(tradamsLinks).toHaveCount(2);
+    await expect(tradamsLinks.nth(0)).toContainText('Watch Demo 1');
+    await expect(tradamsLinks.nth(1)).toContainText('Watch Demo 2');
 
     const vesperCard = archiveCards.filter({ hasText: 'Vesper' });
+    await expect(vesperCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(vesperCard.locator('[data-testid="archive-project-badge"]')).toContainText(
+      'C++ · OpenGL'
+    );
     await expect(vesperCard.locator('[data-testid="archive-project-date"]')).toContainText('2016');
     await expect(vesperCard.locator('[data-testid="archive-project-description"]')).toContainText(
       'Third-person video game'
+    );
+    await expect(vesperCard.locator('[data-testid="archive-project-takeaway"]')).toContainText(
+      'Manual scene-graph control'
     );
     await expect(vesperCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(2);
     await expect(vesperCard.locator('[data-testid="project-link"]')).toHaveCount(0);
@@ -167,9 +182,16 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     );
 
     const daveCard = archiveCards.filter({ hasText: 'Dangerous Dave' });
+    await expect(daveCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(daveCard.locator('[data-testid="archive-project-badge"]')).toContainText(
+      'C++ · SFML'
+    );
     await expect(daveCard.locator('[data-testid="archive-project-date"]')).toContainText('2016');
     await expect(daveCard.locator('[data-testid="archive-project-description"]')).toContainText(
       'Dangerous Dave'
+    );
+    await expect(daveCard.locator('[data-testid="archive-project-takeaway"]')).toContainText(
+      'Deterministic game-loop state machines'
     );
     await expect(daveCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(2);
     await expect(daveCard.locator('[data-testid="project-link"]')).toContainText(

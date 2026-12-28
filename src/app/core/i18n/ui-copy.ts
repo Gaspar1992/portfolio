@@ -109,6 +109,7 @@ export interface UiCopy {
     adrOpenArtifact: string;
     blueprintHint: string;
     archiveTitle: string;
+    archiveSubtitle: string;
     productionSingular: string;
     productionPlural: string;
     archiveGridAriaLabel: string;
@@ -118,6 +119,7 @@ export interface UiCopy {
     lightboxCloseLabel: string;
     exploreGithub: string;
     watchYoutube: string;
+    watchDemoPrefix: string;
     viewProject: string;
     academicArchive: string;
     archivePlatform: string;
@@ -361,7 +363,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Verifiable Artifacts',
       adrOpenArtifact: 'Open',
       blueprintHint: 'Click any layer to inspect · Expand Blueprint',
-      archiveTitle: 'Early Works & University Archive',
+      archiveTitle: 'Systems Foundations Vault',
+      archiveSubtitle:
+        'Low-level systems & graphics foundations shaping modern frontend performance.',
       productionSingular: 'Production',
       productionPlural: 'Productions',
       archiveGridAriaLabel: 'Archived university projects',
@@ -371,6 +375,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       lightboxCloseLabel: 'Close diagram lightbox',
       exploreGithub: 'Explore on GitHub',
       watchYoutube: 'Watch on YouTube',
+      watchDemoPrefix: 'Watch Demo',
       viewProject: 'View Project',
       academicArchive: 'Academic Archive',
       archivePlatform: 'ARCHIVE',
@@ -614,7 +619,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Artefactos verificables',
       adrOpenArtifact: 'Abrir',
       blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
-      archiveTitle: 'Archivo Universitario y Primeros Proyectos',
+      archiveTitle: 'Bóveda de Fundamentos de Sistemas',
+      archiveSubtitle:
+        'Fundamentos de sistemas y gráficos de bajo nivel que moldean el rendimiento frontend moderno.',
       productionSingular: 'Proyecto',
       productionPlural: 'Proyectos',
       archiveGridAriaLabel: 'Proyectos universitarios archivados',
@@ -624,6 +631,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       lightboxCloseLabel: 'Cerrar visor de diagrama',
       exploreGithub: 'Explorar en GitHub',
       watchYoutube: 'Ver en YouTube',
+      watchDemoPrefix: 'Ver Demo',
       viewProject: 'Ver Proyecto',
       academicArchive: 'Archivo Académico',
       archivePlatform: 'ARCHIVO',

@@ -354,9 +354,15 @@
         "name": "Tradams - RetroGame"
       },
       "featured": false,
+      "badge": "Z80 · Amstrad CPC 464",
       "category": "YouTube",
       "ctaLabel": "Ver en YouTube",
       "description": "Proyecto de videojuego para Amstrad CPC 464 de género Roguelike, Dungeon Crawl y acción-aventura. Desarrollado en lenguaje ensamblador y código máquina con el motor CPCTelera.",
+      "narrative": {
+        "challenge": "Construir un roguelike de exploración de mazmorras en tiempo real dentro de los límites estrictos de 64 KB de RAM y CPU Z80 a 4 MHz del Amstrad CPC 464.",
+        "architecture": "Rutinas en ensamblador Z80 y código máquina sobre el motor CPCTelera para lograr ritmo de fotogramas determinista, dibujado de sprites y gestión de mapas de tiles.",
+        "impact": "Gestionar presupuestos de memoria al byte se traduce directamente en un renderizado Angular sin saltos."
+      },
       "technologies": ["Ensamblador", "Lenguaje máquina", "CPCTelera"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
@@ -365,9 +371,15 @@
         "name": "Vesper"
       },
       "featured": false,
+      "badge": "C++ · OpenGL",
       "category": "Archivo Académico",
       "ctaLabel": "Archivo Académico",
       "description": "Videojuego en tercera persona donde el protagonista rescata a sus amigos de monstruos. Proyecto universitario de programación de videojuegos desarrollado en C++ y OpenGL.",
+      "narrative": {
+        "challenge": "Implementar un videojuego 3D en tercera persona desde cero con renderizado propio, control de cámara y detección de colisiones en tiempo real.",
+        "architecture": "Bucle de juego en C++ y pipeline gráfico en OpenGL gestionando transformaciones de grafo de escena, iluminación y ciclo de vida de entidades sin motores de alto nivel.",
+        "impact": "El control manual del grafo de escena forjó una disciplina duradera para componer interfaces amigables con la GPU."
+      },
       "technologies": ["C++", "OpenGL"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
@@ -377,9 +389,15 @@
         "name": "Dangerous Dave"
       },
       "featured": false,
+      "badge": "C++ · SFML",
       "category": "YouTube",
       "ctaLabel": "Ver en YouTube",
       "description": "Primer proyecto universitario de videojuegos. Recreación del clásico Dangerous Dave implementando los dos primeros niveles y parte del tercero con C++ y SFML.",
+      "narrative": {
+        "challenge": "Recrear las físicas precisas, patrones de enemigos y progresión de niveles del clásico plataformas Dangerous Dave.",
+        "architecture": "Arquitectura orientada a objetos en C++ y SFML con máquinas de estados deterministas en el bucle de juego para movimiento, colisiones por tiles y progresión multinivel.",
+        "impact": "Las máquinas de estados deterministas en bucles de juego reflejan una arquitectura de estado frontend predecible."
+      },
       "technologies": ["C++", "SFML"],
       "images": []
     }

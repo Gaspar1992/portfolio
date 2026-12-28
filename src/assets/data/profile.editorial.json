@@ -300,8 +300,14 @@
         "name": "Tradams - RetroGame"
       },
       "featured": false,
+      "badge": "Z80 · Amstrad CPC 464",
       "category": "YouTube",
       "ctaLabel": "Watch on YouTube",
+      "narrative": {
+        "challenge": "Building a real-time roguelike dungeon crawler within the strict 64 KB RAM and 4 MHz Z80 CPU limits of the Amstrad CPC 464.",
+        "architecture": "Hand-tuned Z80 assembly and machine code routines structured on the CPCTelera engine for deterministic frame pacing, sprite blitting, and tilemap rendering.",
+        "impact": "Byte-level memory budgets translate directly into zero-jank Angular rendering."
+      },
       "technologies": ["Assembly language", "Machine language", "CPCTelera"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
@@ -310,8 +316,14 @@
         "name": "Vesper"
       },
       "featured": false,
+      "badge": "C++ · OpenGL",
       "category": "Academic Archive",
       "ctaLabel": "Academic Archive",
+      "narrative": {
+        "challenge": "Implementing a third-person 3D rescue game from scratch with custom rendering, camera control, and real-time collision handling.",
+        "architecture": "Custom C++ game loop and OpenGL rendering pipeline managing scene-graph transforms, lighting, and entity lifecycles without high-level engine abstractions.",
+        "impact": "Manual scene-graph control built lasting discipline for GPU-friendly UI composition."
+      },
       "technologies": ["C++", "OpenGL"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
@@ -321,8 +333,14 @@
         "name": "Dangerous Dave"
       },
       "featured": false,
+      "badge": "C++ · SFML",
       "category": "YouTube",
       "ctaLabel": "Watch on YouTube",
+      "narrative": {
+        "challenge": "Recreating the responsive physics, enemy patterns, and level progression of the classic Dangerous Dave platformer.",
+        "architecture": "Object-oriented C++ and SFML architecture using deterministic game-loop state machines for player movement, tile collisions, and multi-level progression.",
+        "impact": "Deterministic game-loop state machines mirror predictable frontend state architecture."
+      },
       "technologies": ["C++", "SFML"],
       "images": []
     }
