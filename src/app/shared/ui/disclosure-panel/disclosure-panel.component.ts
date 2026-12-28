@@ -25,7 +25,12 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         [attr.data-testid]="toggleTestId()"
         (click)="toggle()"
       >
-        <span class="disclosure-label">{{ label() }}</span>
+        <span class="disclosure-heading">
+          <span class="disclosure-label">{{ label() }}</span>
+          @if (subtitle()) {
+            <span class="disclosure-subtitle" data-testid="disclosure-subtitle">{{ subtitle() }}</span>
+          }
+        </span>
         <svg
           class="disclosure-chevron"
           [class.expanded]="expanded()"
@@ -101,8 +106,25 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
       }
     }
 
+    .disclosure-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+
     .disclosure-label {
       min-width: 0;
+    }
+
+    .disclosure-subtitle {
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: 0.01em;
+      text-transform: none;
+      color: var(--ink-secondary);
     }
 
     .disclosure-chevron {
@@ -140,6 +162,7 @@ export class DisclosurePanelComponent {
   private readonly injector = inject(Injector);
 
   readonly label = input.required<string>();
+  readonly subtitle = input<string | null>(null);
   readonly panelId = input.required<string>();
   readonly toggleId = input<string | null>(null);
   readonly containerTestId = input<string | null>(null);

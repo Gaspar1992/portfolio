@@ -1,59 +1,48 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { ProfileService, type ProfileShell } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent } from './hero.component';
 
 describe('HeroComponent', () => {
   let component: HeroComponent;
   let fixture: ComponentFixture<HeroComponent>;
-  let profileService: ProfileService;
+  let shellSignal: WritableSignal<ProfileShell | null>;
 
-  const mockProfile: LinkedInProfile = {
-    _meta: {
-      source: 'linkedin',
-      syncedAt: '2024-01-15T10:00:00Z',
-      profileId: 'test-id',
-    },
+  const mockShell: ProfileShell = {
     firstName: 'John',
     lastName: 'Doe',
     fullName: 'John Doe',
     headline: 'Senior Full Stack Developer',
-    email: 'john@example.com',
+    valueProposition: null,
+    locationDisplay: null,
     linkedInUrl: 'https://linkedin.com/in/johndoe',
-    vanityName: 'johndoe',
-    profilePictureUrl: null,
     location: {
       city: 'Madrid',
       country: 'Spain',
       countryCode: 'ES',
     },
-    summary: 'Experienced developer',
-    industry: 'Technology',
-    experience: [],
-    education: [],
-    skills: [],
-    certifications: [],
-    projects: [],
-    languages: [],
+    featuredSkills: [],
     contactInfo: {
-      email: 'john@example.com',
+      email: null,
       website: null,
       github: null,
       twitter: null,
     },
-    interests: [],
-    honors: [],
+    careerStartYear: null,
+    architectSince: null,
+    featuredProjectsCount: 0,
   };
 
   beforeEach(async () => {
+    shellSignal = signal<ProfileShell | null>(null);
     await TestBed.configureTestingModule({
       imports: [HeroComponent],
       providers: [
         {
           provide: ProfileService,
           useValue: {
-            profile: signal<LinkedInProfile | null>(null),
+            shell: shellSignal,
           },
         },
       ],
@@ -61,7 +50,6 @@ describe('HeroComponent', () => {
 
     fixture = TestBed.createComponent(HeroComponent);
     component = fixture.componentInstance;
-    profileService = TestBed.inject(ProfileService);
   });
 
   it('should create', () => {
@@ -69,7 +57,7 @@ describe('HeroComponent', () => {
   });
 
   it('should display profile name in uppercase', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const titleLines = fixture.nativeElement.querySelectorAll('.title-line');
@@ -78,7 +66,7 @@ describe('HeroComponent', () => {
   });
 
   it('should display headline as subtitle', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const subtitle = fixture.nativeElement.querySelector('.hero-subtitle');
@@ -86,7 +74,7 @@ describe('HeroComponent', () => {
   });
 
   it('should display location', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const location = fixture.nativeElement.querySelector('.hero-location');
@@ -95,7 +83,7 @@ describe('HeroComponent', () => {
   });
 
   it('should have correct accessibility attributes', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const section = fixture.nativeElement.querySelector('section');
@@ -111,7 +99,7 @@ describe('HeroComponent', () => {
   });
 
   it('should render only Download CV and Explore Projects primary actions', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const actions = fixture.nativeElement.querySelectorAll('.hero-actions > *');
@@ -128,7 +116,7 @@ describe('HeroComponent', () => {
   });
 
   it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
@@ -143,7 +131,7 @@ describe('HeroComponent', () => {
   });
 
   it('should handle null profile gracefully', () => {
-    profileService.profile.set(null);
+    shellSignal.set(null);
     fixture.detectChanges();
 
     const componentElement = fixture.nativeElement;
@@ -152,75 +140,18 @@ describe('HeroComponent', () => {
   });
 
   it('should omit proof strip when experience and featured projects are empty', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="hero-proof-strip"]')).toBeNull();
   });
 
-  it('should render proof strip with calculated metrics from merged profile', () => {
-    profileService.profile.set({
-      ...mockProfile,
-      experience: [
-        {
-          id: 'exp-1',
-          title: 'Front End Architect',
-          company: 'knowmad mood',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: 'Full-time',
-          startDate: '2022-07-01',
-          endDate: null,
-          isCurrent: true,
-          description: null,
-          skills: [],
-        },
-        {
-          id: 'exp-2',
-          title: 'Web Developer',
-          company: 'Grupo Enfoca',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: 'Internship',
-          startDate: '2016-08-01',
-          endDate: '2017-06-01',
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-      ],
-      projects: [
-        {
-          id: 'p1',
-          name: 'Angular-helpers',
-          description: null,
-          technologies: [],
-          startDate: '2026-01-01',
-          endDate: null,
-          url: null,
-          featured: true,
-        },
-        {
-          id: 'p2',
-          name: 'Angular & Nx Platform',
-          description: null,
-          technologies: [],
-          startDate: '2025-01-01',
-          endDate: null,
-          url: null,
-          featured: true,
-        },
-        {
-          id: 'p3',
-          name: 'AI Systems & MCPs',
-          description: null,
-          technologies: [],
-          startDate: '2025-01-01',
-          endDate: null,
-          url: null,
-          featured: true,
-        },
-      ],
+  it('should render proof strip with calculated metrics from precomputed shell scalars', () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
     });
     fixture.detectChanges();
 
@@ -240,7 +171,7 @@ describe('HeroComponent', () => {
   });
 
   it('should render scroll indicator as an accessible button that navigates to about', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const navigateSpy = vi.spyOn(component, 'navigateToSection');

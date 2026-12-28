@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { type LinkedInProfile, LOCALE_STORAGE_KEY, LocaleService, ProfileService } from '@core';
+import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
@@ -145,6 +146,10 @@ describe('ContactComponent', () => {
   });
 
   afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -437,5 +442,266 @@ describe('ContactComponent', () => {
     expect(writeText.mock.calls[0][0]).toContain('John Doe');
     expect(copyBriefBtn.textContent?.trim()).toBe('Brief Copied');
     expect(briefStatus.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
+
+  it('should render direct LinkedIn action alongside Copy Architecture Brief, hide fallback box when inquiryContext is active, and copy unified brief', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const contactContextService = TestBed.inject(ContactContextService);
+    const profileNoEmail: LinkedInProfile = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          category: 'Open Source',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          layers: [
+            {
+              id: 'ah-layer-2',
+              order: 2,
+              code: 'L2',
+              title: 'Web Worker Sandbox',
+              subtitle: 'Isolated regex evaluation',
+              decisionId: 'ah-adr-02',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-02',
+              layerId: 'ah-layer-2',
+              code: 'ADR-02',
+              title: 'Web Worker ReDoS Sandbox',
+              context: 'Untrusted regexes can block the main thread.',
+              decision:
+                'Dispatch untrusted regex evaluations to a dedicated Web Worker with a strict timeout watchdog.',
+              tradeoff: 'Requires structured-cloneable payloads.',
+              alternatives: ['Main thread execution'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+    profileService.profile.set(profileNoEmail);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-2',
+      adrId: 'ah-adr-02',
+    });
+    fixture.detectChanges();
+
+    const directAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-inquiry-direct-action"]'
+    ) as HTMLAnchorElement;
+    const copyInquiryBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-brief"]'
+    ) as HTMLButtonElement;
+    const fallbackBox = fixture.nativeElement.querySelector('.contact-email-fallback-box');
+    const recruiterBriefBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-recruiter-brief"]'
+    );
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+
+    expect(directAction).toBeTruthy();
+    expect(directAction.getAttribute('href')).toBe('https://linkedin.com/in/johndoe');
+    expect(directAction.getAttribute('target')).toBe('_blank');
+    expect(directAction.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(directAction.textContent?.trim()).toBe('Message on LinkedIn');
+    expect(copyInquiryBtn).toBeTruthy();
+    expect(fallbackBox).toBeNull();
+    expect(recruiterBriefBtn).toBeNull();
+
+    await component.copyInquiryBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedText = writeText.mock.calls[0][0] as string;
+    expect(copiedText).toContain('John Doe');
+    expect(copiedText).toContain('Angular-helpers');
+    expect(copiedText).toContain('ADR-02');
+    expect(statusRegion.textContent?.trim()).toBe('Architecture brief copied to clipboard');
+
+    // Clear Context hides inquiry banner, restores fallback box, and announces status
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+    ).toBeTruthy();
+    expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
+  });
+
+  it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Utilidades tipadas',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          decisions: [
+            {
+              id: 'ah-adr-02',
+              layerId: 'ah-layer-2',
+              code: 'ADR-02',
+              title: 'Web Worker ReDoS Sandbox',
+              context: 'Contexto',
+              decision: 'Worker sandbox protects the main thread.',
+              tradeoff: 'Payloads clonables.',
+              alternatives: ['Hilo principal'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      adrId: 'ah-adr-02',
+    });
+    fixture.detectChanges();
+
+    const directAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-inquiry-direct-action"]'
+    ) as HTMLAnchorElement;
+    expect(directAction).toBeTruthy();
+    expect(directAction.getAttribute('href')).toBe('mailto:john.doe@example.com');
+    expect(directAction.textContent?.trim()).toBe('Enviar correo');
+
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+    expect(statusRegion.textContent?.trim()).toBe('Contexto de consulta de arquitectura limpiado');
+
+    localeService.setLocale('en');
+  });
+
+  it('should update contact inquiry topic and brief reactively when switching from English to Spanish', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const localeService = TestBed.inject(LocaleService);
+
+    const enProfileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          layers: [
+            {
+              id: 'ah-layer-1',
+              order: 1,
+              code: 'L1',
+              title: 'Worker Sandbox',
+              subtitle: 'Isolated',
+              decisionId: 'ah-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-01',
+              layerId: 'ah-layer-1',
+              code: 'ADR-01',
+              title: 'Worker isolation',
+              context: 'Context',
+              decision: 'Use dedicated workers.',
+              tradeoff: 'Cloneable payloads only.',
+              alternatives: ['Main thread'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    const esProfileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...enProfileWithProject.projects[0],
+          layers: [
+            {
+              id: 'ah-layer-1',
+              order: 1,
+              code: 'L1',
+              title: 'Sandbox de Workers',
+              subtitle: 'Aislado',
+              decisionId: 'ah-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-01',
+              layerId: 'ah-layer-1',
+              code: 'ADR-01',
+              title: 'Aislamiento en workers',
+              context: 'Contexto',
+              decision: 'Usar workers dedicados.',
+              tradeoff: 'Solo payloads clonables.',
+              alternatives: ['Hilo principal'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(enProfileWithProject);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+    fixture.detectChanges();
+
+    const topicEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-topic"]') as HTMLElement;
+    const briefEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-brief"]') as HTMLElement;
+
+    expect(topicEl().textContent).toContain('ADR-01: Worker isolation');
+    expect(briefEl().textContent).toContain('Tradeoff: Cloneable payloads only.');
+
+    localeService.locale.set('es');
+    profileService.profile.set(esProfileWithProject);
+    fixture.detectChanges();
+
+    expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
+    expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
   });
 });

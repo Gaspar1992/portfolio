@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, ViewModeService } from '@core';
+import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
@@ -22,11 +22,13 @@ describe('NavigationComponent', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
     isMobileMenuOpen: signal(false),
   };
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
     mockKeyboardNav.isMobileMenuOpen.set(false);
 
     await TestBed.configureTestingModule({
@@ -184,16 +186,14 @@ describe('NavigationComponent', () => {
 
   it('should trap Tab and Shift+Tab focus inside nav when mobile menu is open', () => {
     const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
-    const reelIndicator = fixture.nativeElement.querySelector(
-      '.mobile-reel-indicator'
-    ) as HTMLButtonElement;
+    const firstNavLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
     const noirToggle = fixture.nativeElement.querySelector('.noir-toggle') as HTMLButtonElement;
 
     component.toggleMobileMenu();
     fixture.detectChanges();
 
     // Pressing Shift+Tab on first visible focusable wraps to last visible focusable inside nav
-    reelIndicator.focus();
+    firstNavLink.focus();
     const shiftTab = new KeyboardEvent('keydown', {
       key: 'Tab',
       shiftKey: true,
@@ -212,7 +212,7 @@ describe('NavigationComponent', () => {
     });
     nav.dispatchEvent(forwardTab);
     expect(forwardTab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(reelIndicator);
+    expect(document.activeElement).toBe(firstNavLink);
   });
 
   it('should close mobile menu and restore focus to .mobile-menu-toggle on Escape', () => {
@@ -255,6 +255,53 @@ describe('NavigationComponent', () => {
 
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
     expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(toggleBtn);
+  });
+
+  it('should close mobile menu and restore focus to .mobile-reel-indicator on Escape when opened by it', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const reelIndicator = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-reel-indicator"]'
+    ) as HTMLButtonElement;
+    const firstLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+
+    reelIndicator.click();
+    fixture.detectChanges();
+    firstLink.focus();
+
+    expect(nav.classList.contains('mobile-open')).toBe(true);
+    expect(reelIndicator.getAttribute('aria-expanded')).toBe('true');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(nav.classList.contains('mobile-open')).toBe(false);
+    expect(reelIndicator.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(reelIndicator);
+  });
+
+  it('should close mobile menu on nav link selection without snapping focus back to .mobile-reel-indicator', () => {
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const reelIndicator = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-reel-indicator"]'
+    ) as HTMLButtonElement;
+    const experienceLink = fixture.nativeElement.querySelector(
+      'a[href="#experience"]'
+    ) as HTMLAnchorElement;
+
+    reelIndicator.click();
+    fixture.detectChanges();
+    experienceLink.focus();
+
+    experienceLink.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(reelIndicator);
     expect(document.activeElement).not.toBe(toggleBtn);
   });
 
@@ -314,7 +361,8 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.hasAttribute('download')).toBe(true);
   });
 
-  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', () => {
+  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', async () => {
+    const localeService = TestBed.inject(LocaleService);
     const enBtn = fixture.nativeElement.querySelector(
       '[data-testid="lang-switch-en"]'
     ) as HTMLButtonElement | null;
@@ -336,6 +384,8 @@ describe('NavigationComponent', () => {
 
     esBtn?.click();
     fixture.detectChanges();
+    await localeService.loadCopy();
+    fixture.detectChanges();
 
     expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
     expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
@@ -343,9 +393,46 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(desktopCv?.textContent).toContain('Descargar CV');
 
+    const viewToggle = fixture.nativeElement.querySelector(
+      '.view-mode-toggle'
+    ) as HTMLButtonElement | null;
+    const noirToggle = fixture.nativeElement.querySelector(
+      '.noir-toggle'
+    ) as HTMLButtonElement | null;
+    const effectsToggle = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+
+    expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+    expect(viewToggle?.getAttribute('aria-label')).toBe('Modo de vista: Cine. Cambiar a Clásico');
+    expect(noirToggle?.getAttribute('aria-label')).toBe('Tema: Sepia. Cambiar a Film Noir');
+    expect(effectsToggle?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
+
     // Restore EN for test isolation
     enBtn?.click();
     fixture.detectChanges();
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+  });
+
+  it('should request prefetch for only the hovered or focused deferred navigation link', () => {
+    const projectsLink = fixture.nativeElement.querySelector(
+      'a[href="#projects"]'
+    ) as HTMLAnchorElement;
+    const contactLink = fixture.nativeElement.querySelector(
+      'a[href="#contact"]'
+    ) as HTMLAnchorElement;
+
+    expect(projectsLink).toBeTruthy();
+    expect(contactLink).toBeTruthy();
+
+    projectsLink.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('projects');
+
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
+
+    contactLink.dispatchEvent(new FocusEvent('focus'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('contact');
   });
 });

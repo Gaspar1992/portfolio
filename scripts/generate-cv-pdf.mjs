@@ -16,7 +16,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { chromium } from '@playwright/test';
 import {
   getAchievements,
   getFirstParagraph,
@@ -57,12 +56,17 @@ const CV_COPY = {
     intlLocale: 'en-US',
     present: 'Present',
     careerStart: 'Career start:',
+    coreStackLabel: 'Core Stack',
     experienceHeading: 'Professional Credits',
+    earlierCareerHeading: 'Earlier Career',
     educationHeading: 'Education',
     languagesHeading: 'Languages',
     credentialsHeading: 'Credentials',
     honorsHeading: 'Honors &amp; Awards',
     projectsHeading: 'Selected Productions',
+    pageTwoFolio: 'CURRICULUM VITAE · REEL II / II',
+    pageOneAriaLabel: 'Curriculum Vitae — Page 1',
+    pageTwoAriaLabel: 'Curriculum Vitae — Page 2',
     scopeLabel: 'Scope:',
     impactLabel: 'Impact:',
     challengeLabel: 'Challenge',
@@ -75,12 +79,17 @@ const CV_COPY = {
     intlLocale: 'es-ES',
     present: 'Actualidad',
     careerStart: 'Inicio de trayectoria:',
+    coreStackLabel: 'Stack Principal',
     experienceHeading: 'Experiencia Profesional',
+    earlierCareerHeading: 'Trayectoria Anterior',
     educationHeading: 'Formación',
     languagesHeading: 'Idiomas',
     credentialsHeading: 'Certificaciones',
     honorsHeading: 'Reconocimientos y Premios',
     projectsHeading: 'Proyectos Destacados',
+    pageTwoFolio: 'CURRICULUM VITAE · CARRETE II / II',
+    pageOneAriaLabel: 'Curriculum Vitae — Página 1',
+    pageTwoAriaLabel: 'Curriculum Vitae — Página 2',
     scopeLabel: 'Alcance:',
     impactLabel: 'Impacto:',
     challengeLabel: 'Reto',
@@ -121,12 +130,35 @@ export const readCanonicalPortfolioUrl = (indexHtmlPath = INDEX_HTML_PATH) => {
   return FALLBACK_PORTFOLIO_URL;
 };
 
-export const resolvePortfolioUrl = (profile, indexHtmlPath = INDEX_HTML_PATH) => {
-  const website = profile?.contactInfo?.website?.trim();
-  if (isSafeHttpUrl(website)) {
-    return website;
+const localizePortfolioUrl = (baseUrl, locale = 'en') => {
+  if (locale !== 'es') {
+    return baseUrl;
   }
-  return readCanonicalPortfolioUrl(indexHtmlPath);
+  try {
+    const parsed = new URL(baseUrl);
+    parsed.searchParams.set('lang', 'es');
+    return parsed.toString();
+  } catch {
+    return baseUrl.includes('?') ? `${baseUrl}&lang=es` : `${baseUrl}?lang=es`;
+  }
+};
+
+export const resolvePortfolioUrl = (
+  profile,
+  indexHtmlPathOrLocale = INDEX_HTML_PATH,
+  locale = 'en'
+) => {
+  let indexHtmlPath = INDEX_HTML_PATH;
+  let resolvedLocale = locale;
+  if (indexHtmlPathOrLocale === 'en' || indexHtmlPathOrLocale === 'es') {
+    resolvedLocale = indexHtmlPathOrLocale;
+  } else if (typeof indexHtmlPathOrLocale === 'string') {
+    indexHtmlPath = indexHtmlPathOrLocale;
+  }
+
+  const website = profile?.contactInfo?.website?.trim();
+  const baseUrl = isSafeHttpUrl(website) ? website : readCanonicalPortfolioUrl(indexHtmlPath);
+  return localizePortfolioUrl(baseUrl, resolvedLocale);
 };
 
 const formatDisplayUrl = (url = '') =>
@@ -242,8 +274,8 @@ export function buildCvHtml(profile, locale = 'en') {
     : [];
 
   const featuredSkillsHtml = featuredSkills.length
-    ? `<section class="featured-skills" aria-label="Core Stack">
-        <span class="featured-skills-label">Core Stack</span>
+    ? `<section class="featured-skills" aria-label="${copy.coreStackLabel}">
+        <span class="featured-skills-label">${copy.coreStackLabel}</span>
         <ul class="featured-skills-list">
           ${featuredSkills.map((skill) => `<li>${escapeHtml(skill)}</li>`).join('')}
         </ul>
@@ -298,7 +330,7 @@ export function buildCvHtml(profile, locale = 'en') {
     ? profile.contactInfo.github.trim()
     : null;
   const githubDisplay = githubUrl ? formatDisplayUrl(githubUrl) : '';
-  const portfolioUrl = resolvePortfolioUrl(profile);
+  const portfolioUrl = resolvePortfolioUrl(profile, INDEX_HTML_PATH, locale);
   const portfolioDisplay = formatDisplayUrl(portfolioUrl);
 
   const contactItems = [];
@@ -412,14 +444,14 @@ export function buildCvHtml(profile, locale = 'en') {
 
   const pageTwoHtml = hasPageTwoContent
     ? `
-    <section class="cv-page cv-page--two" aria-label="Curriculum Vitae — Page 2">
+    <section class="cv-page cv-page--two" aria-label="${copy.pageTwoAriaLabel}">
       <div class="page-folio">
         <span>${escapeHtml((profile.fullName || '').toUpperCase())}</span>
-        <span>CURRICULUM VITAE · REEL II / II</span>
+        <span>${copy.pageTwoFolio}</span>
       </div>
 
       <div class="page-two-content">
-        ${earlierExperienceHtml ? `<h2>Earlier Career</h2>${earlierExperienceHtml}` : ''}
+        ${earlierExperienceHtml ? `<h2>${copy.earlierCareerHeading}</h2>${earlierExperienceHtml}` : ''}
 
         ${educationHtml ? `<h2>${copy.educationHeading}</h2>${educationHtml}` : ''}
 
@@ -934,7 +966,7 @@ export function buildCvHtml(profile, locale = 'en') {
     </style>
   </head>
   <body>
-    <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="Curriculum Vitae — Page 1">
+    <section class="cv-page cv-page--one${hasPageTwoContent ? ' has-next-page' : ''}" aria-label="${copy.pageOneAriaLabel}">
       <header class="header">
         <div class="year">MCMXXVI · ${copy.careerStart} ${careerStartYear}</div>
         <h1>
@@ -1079,7 +1111,15 @@ export function inspectCvPdf(pdfBuffer) {
   };
 }
 
-export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
+export function getExpectedCvUrls(profile, indexHtmlPathOrLocale = INDEX_HTML_PATH, locale = 'en') {
+  let indexHtmlPath = INDEX_HTML_PATH;
+  let resolvedLocale = locale;
+  if (indexHtmlPathOrLocale === 'en' || indexHtmlPathOrLocale === 'es') {
+    resolvedLocale = indexHtmlPathOrLocale;
+  } else if (typeof indexHtmlPathOrLocale === 'string') {
+    indexHtmlPath = indexHtmlPathOrLocale;
+  }
+
   const expected = new Set();
   const cvEmail = resolveCvEmail(profile);
   if (cvEmail) {
@@ -1091,7 +1131,7 @@ export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
   if (isSafeHttpUrl(profile?.contactInfo?.github)) {
     expected.add(profile.contactInfo.github.trim());
   }
-  const portfolioUrl = resolvePortfolioUrl(profile, indexHtmlPath);
+  const portfolioUrl = resolvePortfolioUrl(profile, indexHtmlPath, resolvedLocale);
   if (portfolioUrl) {
     expected.add(portfolioUrl);
   }
@@ -1101,6 +1141,82 @@ export function getExpectedCvUrls(profile, indexHtmlPath = INDEX_HTML_PATH) {
     }
   }
   return [...expected];
+}
+
+function validateCvLocale({
+  locale,
+  profile,
+  expectedHtml,
+  pdfPath,
+  indexHtmlPath,
+  maxPages,
+  errors,
+}) {
+  const label = locale === 'es' ? 'CV PDF (ES)' : 'CV PDF';
+  const htmlLabel = locale === 'es' ? 'Generated CV HTML (ES)' : 'Generated CV HTML';
+
+  // HTML content checks: education fieldOfStudy & featuredSkills
+  for (const ed of profile.education || []) {
+    const fieldOfStudy = ed?.fieldOfStudy?.trim();
+    if (fieldOfStudy && !expectedHtml.includes(escapeHtml(fieldOfStudy))) {
+      errors.push(`${htmlLabel} is missing education fieldOfStudy: "${fieldOfStudy}"`);
+    }
+  }
+
+  for (const skill of profile.featuredSkills || []) {
+    const trimmed = typeof skill === 'string' ? skill.trim() : '';
+    if (trimmed && !expectedHtml.includes(escapeHtml(trimmed))) {
+      errors.push(`${htmlLabel} is missing featuredSkill: "${trimmed}"`);
+    }
+  }
+
+  if (!existsSync(pdfPath)) {
+    errors.push(
+      locale === 'es'
+        ? `Missing generated ES CV PDF at ${pdfPath}`
+        : `Missing generated CV PDF at ${pdfPath}`
+    );
+    return null;
+  }
+
+  const pdfBuffer = readFileSync(pdfPath);
+  const pdfInspection = inspectCvPdf(pdfBuffer);
+
+  if (!pdfInspection.isValidHeader) {
+    errors.push(`Invalid or empty ${label} file at ${pdfPath}`);
+    return pdfInspection;
+  }
+
+  if (pdfInspection.pageCount === 0) {
+    errors.push(`${label} contains 0 pages at ${pdfPath}`);
+  } else if (pdfInspection.pageCount > maxPages) {
+    errors.push(
+      `${label} exceeds maximum page budget of ${maxPages} pages (got ${pdfInspection.pageCount})`
+    );
+  }
+
+  if (pdfInspection.hasOrphanFinalPage) {
+    const last = pdfInspection.pages[pdfInspection.pages.length - 1];
+    errors.push(
+      `${label} has an orphan or nearly empty final page (page ${pdfInspection.pageCount}: ${last.textOpCount} text ops)`
+    );
+  }
+
+  const expectedUrls = getExpectedCvUrls(profile, indexHtmlPath, locale);
+  if (expectedUrls.length > 0 && pdfInspection.linkAnnotationCount === 0) {
+    errors.push(`${label} contains 0 clickable /Subtype /Link annotations`);
+  }
+  for (const expectedUrl of expectedUrls) {
+    const normalizedExpected = expectedUrl.replace(/\/+$/, '');
+    const found = pdfInspection.links.some(
+      (link) => link === expectedUrl || link.replace(/\/+$/, '') === normalizedExpected
+    );
+    if (!found) {
+      errors.push(`${label} is missing clickable link annotation for ${expectedUrl}`);
+    }
+  }
+
+  return pdfInspection;
 }
 
 export function verifyCvFreshness({
@@ -1121,73 +1237,36 @@ export function verifyCvFreshness({
   const editorialProfile = JSON.parse(readFileSync(editorialProfilePath, 'utf-8'));
   const profile = mergeProfileData(syncedProfile, editorialProfile);
   const expectedHtml = buildCvHtml(profile, 'en');
+  let profileEs = null;
   let expectedEsHtml = null;
   if (checkEs) {
     const editorialEsProfile = JSON.parse(readFileSync(editorialEsProfilePath, 'utf-8'));
-    const profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
+    profileEs = mergeProfileData(syncedProfile, editorialEsProfile);
     expectedEsHtml = buildCvHtml(profileEs, 'es');
   }
   const expectedManifest = buildCvManifest(profile, expectedHtml, expectedEsHtml);
 
-  // HTML content checks: education fieldOfStudy & featuredSkills
-  for (const ed of profile.education || []) {
-    const fieldOfStudy = ed?.fieldOfStudy?.trim();
-    if (fieldOfStudy && !expectedHtml.includes(escapeHtml(fieldOfStudy))) {
-      errors.push(`Generated CV HTML is missing education fieldOfStudy: "${fieldOfStudy}"`);
-    }
-  }
+  const pdfInspection = validateCvLocale({
+    locale: 'en',
+    profile,
+    expectedHtml,
+    pdfPath: outputPath,
+    indexHtmlPath,
+    maxPages,
+    errors,
+  });
 
-  for (const skill of profile.featuredSkills || []) {
-    const trimmed = typeof skill === 'string' ? skill.trim() : '';
-    if (trimmed && !expectedHtml.includes(escapeHtml(trimmed))) {
-      errors.push(`Generated CV HTML is missing featuredSkill: "${trimmed}"`);
-    }
-  }
-
-  let pdfInspection = null;
-  if (!existsSync(outputPath)) {
-    errors.push(`Missing generated CV PDF at ${outputPath}`);
-  } else {
-    const pdfBuffer = readFileSync(outputPath);
-    pdfInspection = inspectCvPdf(pdfBuffer);
-
-    if (!pdfInspection.isValidHeader) {
-      errors.push(`Invalid or empty PDF file at ${outputPath}`);
-    } else {
-      if (pdfInspection.pageCount === 0) {
-        errors.push(`CV PDF contains 0 pages at ${outputPath}`);
-      } else if (pdfInspection.pageCount > maxPages) {
-        errors.push(
-          `CV PDF exceeds maximum page budget of ${maxPages} pages (got ${pdfInspection.pageCount})`
-        );
-      }
-
-      if (pdfInspection.hasOrphanFinalPage) {
-        const last = pdfInspection.pages[pdfInspection.pages.length - 1];
-        errors.push(
-          `CV PDF has an orphan or nearly empty final page (page ${pdfInspection.pageCount}: ${last.textOpCount} text ops)`
-        );
-      }
-
-      const expectedUrls = getExpectedCvUrls(profile, indexHtmlPath);
-      if (expectedUrls.length > 0 && pdfInspection.linkAnnotationCount === 0) {
-        errors.push('CV PDF contains 0 clickable /Subtype /Link annotations');
-      }
-      for (const expectedUrl of expectedUrls) {
-        const normalizedExpected = expectedUrl.replace(/\/+$/, '');
-        const found = pdfInspection.links.some(
-          (link) => link === expectedUrl || link.replace(/\/+$/, '') === normalizedExpected
-        );
-        if (!found) {
-          errors.push(`CV PDF is missing clickable link annotation for ${expectedUrl}`);
-        }
-      }
-    }
-  }
-
-  if (checkEs && !existsSync(resolvedEsOutputPath)) {
-    errors.push(`Missing generated ES CV PDF at ${resolvedEsOutputPath}`);
-  }
+  const pdfInspectionEs = checkEs
+    ? validateCvLocale({
+        locale: 'es',
+        profile: profileEs,
+        expectedHtml: expectedEsHtml,
+        pdfPath: resolvedEsOutputPath,
+        indexHtmlPath,
+        maxPages,
+        errors,
+      })
+    : null;
 
   if (!existsSync(manifestPath)) {
     errors.push(`Missing CV freshness manifest at ${manifestPath}`);
@@ -1214,6 +1293,7 @@ export function verifyCvFreshness({
     errors,
     expectedManifest,
     pdfInspection,
+    pdfInspectionEs,
   };
 }
 
@@ -1233,6 +1313,7 @@ async function generateCvPdf() {
   const manifest = buildCvManifest(profileEn, htmlEn, htmlEs);
 
   console.log('[cv-pdf] Launching Chromium…');
+  const { chromium } = await import('@playwright/test');
   const executablePath = process.env.CHROME_PATH || undefined;
   const args = executablePath ? ['--no-sandbox'] : [];
   const browser = await chromium.launch({ executablePath, args });
@@ -1271,14 +1352,29 @@ async function generateCvPdf() {
   writeFileSync(DEBUG_PATH, htmlEn, 'utf-8');
   console.log(`[cv-pdf] Debug HTML: ${DEBUG_PATH}`);
 
-  const inspection = inspectCvPdf(readFileSync(OUTPUT_PATH));
-  console.log(
-    `[cv-pdf] Verified PDF: ${inspection.pageCount} page(s), ${inspection.linkAnnotationCount} clickable link(s).`
-  );
-  if (inspection.pageCount > MAX_CV_PAGES || inspection.hasOrphanFinalPage) {
-    console.error(
-      `[cv-pdf] Layout budget violation: ${inspection.pageCount} page(s), orphanFinalPage=${inspection.hasOrphanFinalPage}`
+  const inspections = [
+    { label: 'EN', inspection: inspectCvPdf(readFileSync(OUTPUT_PATH)) },
+    { label: 'ES', inspection: inspectCvPdf(readFileSync(OUTPUT_ES_PATH)) },
+  ];
+
+  let hasLayoutViolation = false;
+  for (const { label, inspection } of inspections) {
+    console.log(
+      `[cv-pdf] Verified PDF (${label}): ${inspection.pageCount} page(s), ${inspection.linkAnnotationCount} clickable link(s).`
     );
+    if (
+      !inspection.isValidHeader ||
+      inspection.pageCount === 0 ||
+      inspection.pageCount > MAX_CV_PAGES ||
+      inspection.hasOrphanFinalPage
+    ) {
+      console.error(
+        `[cv-pdf] Layout budget violation (${label}): ${inspection.pageCount} page(s), orphanFinalPage=${inspection.hasOrphanFinalPage}`
+      );
+      hasLayoutViolation = true;
+    }
+  }
+  if (hasLayoutViolation) {
     process.exit(1);
   }
   console.log('[cv-pdf] Done.');
@@ -1300,7 +1396,7 @@ if (isMainModule) {
       process.exit(1);
     }
     console.log(
-      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) and public/cv-gaspar-rodriguez-es.pdf are in sync with profile data.`
+      `[cv-pdf] Freshness check passed: public/cv-gaspar-rodriguez.pdf (${result.pdfInspection.pageCount} pages, ${result.pdfInspection.linkAnnotationCount} links) and public/cv-gaspar-rodriguez-es.pdf (${result.pdfInspectionEs.pageCount} pages, ${result.pdfInspectionEs.linkAnnotationCount} links) are in sync with profile data.`
     );
   } else {
     await generateCvPdf();

@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { LocaleService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.component';
 
@@ -16,8 +17,9 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
       titleId="test-modal-title"
       kicker="Test Kicker"
       title="Test Modal"
-      closeLabel="Close test modal"
+      [closeLabel]="closeLabel()"
       [triggerElement]="trigger"
+      [restoreFocusOnClose]="restoreFocusOnClose()"
       [passthroughKeys]="passthroughKeys()"
       (closed)="onClosed()"
     >
@@ -29,6 +31,8 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
 class TestHostComponent {
   readonly isOpen = signal(false);
   readonly variant = signal<ModalDialogVariant>('centered');
+  readonly restoreFocusOnClose = signal(true);
+  readonly closeLabel = signal<string | null>('Close test modal');
   readonly passthroughKeys = signal<readonly string[]>([]);
   readonly closeCount = signal(0);
 
@@ -204,5 +208,54 @@ describe('ModalDialogComponent', () => {
     expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
     expect(cinemaViewport.style.overflowY).toBe('');
     expect(snapContainer.style.overflowY).toBe('');
+  });
+
+  it('should skip restoring focus on programmatic close when restoreFocusOnClose is false, while still restoring focus on Escape', () => {
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="trigger"]'
+    ) as HTMLButtonElement;
+
+    host.restoreFocusOnClose.set(false);
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    host.isOpen.set(false);
+    fixture.detectChanges();
+    expect(document.activeElement).not.toBe(trigger);
+
+    host.isOpen.set(true);
+    fixture.detectChanges();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(host.isOpen()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('should localize close text and default closeLabel while preserving explicit closeLabel', async () => {
+    const localeService = TestBed.inject(LocaleService);
+    const closeBtn = fixture.nativeElement.querySelector(
+      '[data-testid="test-modal-close"]'
+    ) as HTMLButtonElement;
+
+    expect(closeBtn.textContent?.trim()).toBe('Close ×');
+    expect(closeBtn.getAttribute('aria-label')).toBe('Close test modal');
+
+    host.closeLabel.set(null);
+    fixture.detectChanges();
+    expect(closeBtn.getAttribute('aria-label')).toBe('Close dialog');
+
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+    expect(closeBtn.textContent?.trim()).toBe('Cerrar ×');
+    expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo');
+
+    host.closeLabel.set('Cerrar diálogo personalizado');
+    fixture.detectChanges();
+    expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo personalizado');
+
+    localeService.setLocale('en');
+    fixture.detectChanges();
   });
 });

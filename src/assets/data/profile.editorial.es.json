@@ -22,16 +22,25 @@
     "github": "https://github.com/Gaspar1992",
     "twitter": null
   },
-  "languages": [
+  "languageEnrichments": [
     {
+      "match": {
+        "language": "Spanish"
+      },
       "language": "Español",
       "proficiency": "Competencia bilingüe o nativa"
     },
     {
+      "match": {
+        "language": "Catalan"
+      },
       "language": "Catalán",
       "proficiency": "Competencia básica profesional"
     },
     {
+      "match": {
+        "language": "English"
+      },
       "language": "Inglés",
       "proficiency": "Competencia básica profesional"
     }
@@ -86,6 +95,7 @@
       ],
       "scope": "Plataformas Angular empresariales, monorrepos Nx, sistemas de diseño y mentoría de equipos.",
       "impact": "Aceleró la consistencia de entregas entre equipos y estableció estándares reutilizables de ingeniería asistida por IA.",
+      "relatedProjectIds": ["proj-005", "proj-006"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -245,7 +255,8 @@
   "educationEnrichments": [
     {
       "match": {
-        "id": "edu-001"
+        "school": "Universitat d'Alacant",
+        "startDate": "2018-09-01"
       },
       "degree": "Máster Universitario",
       "fieldOfStudy": "Desarrollo de Aplicaciones y Servicios Web",
@@ -253,7 +264,8 @@
     },
     {
       "match": {
-        "id": "edu-002"
+        "school": "Universitat d'Alacant",
+        "startDate": "2012-09-01"
       },
       "degree": "Grado Universitario",
       "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación"
@@ -354,9 +366,15 @@
         "name": "Tradams - RetroGame"
       },
       "featured": false,
+      "badge": "Z80 · Amstrad CPC 464",
       "category": "YouTube",
       "ctaLabel": "Ver en YouTube",
       "description": "Proyecto de videojuego para Amstrad CPC 464 de género Roguelike, Dungeon Crawl y acción-aventura. Desarrollado en lenguaje ensamblador y código máquina con el motor CPCTelera.",
+      "narrative": {
+        "challenge": "Construir un roguelike de exploración de mazmorras en tiempo real dentro de los límites estrictos de 64 KB de RAM y CPU Z80 a 4 MHz del Amstrad CPC 464.",
+        "architecture": "Rutinas en ensamblador Z80 y código máquina sobre el motor CPCTelera para lograr ritmo de fotogramas determinista, dibujado de sprites y gestión de mapas de tiles.",
+        "impact": "Gestionar presupuestos de memoria al byte se traduce directamente en un renderizado Angular sin saltos."
+      },
       "technologies": ["Ensamblador", "Lenguaje máquina", "CPCTelera"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
@@ -365,9 +383,15 @@
         "name": "Vesper"
       },
       "featured": false,
+      "badge": "C++ · OpenGL",
       "category": "Archivo Académico",
       "ctaLabel": "Archivo Académico",
       "description": "Videojuego en tercera persona donde el protagonista rescata a sus amigos de monstruos. Proyecto universitario de programación de videojuegos desarrollado en C++ y OpenGL.",
+      "narrative": {
+        "challenge": "Implementar un videojuego 3D en tercera persona desde cero con renderizado propio, control de cámara y detección de colisiones en tiempo real.",
+        "architecture": "Bucle de juego en C++ y pipeline gráfico en OpenGL gestionando transformaciones de grafo de escena, iluminación y ciclo de vida de entidades sin motores de alto nivel.",
+        "impact": "El control manual del grafo de escena forjó una disciplina duradera para componer interfaces amigables con la GPU."
+      },
       "technologies": ["C++", "OpenGL"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
@@ -377,9 +401,15 @@
         "name": "Dangerous Dave"
       },
       "featured": false,
+      "badge": "C++ · SFML",
       "category": "YouTube",
       "ctaLabel": "Ver en YouTube",
       "description": "Primer proyecto universitario de videojuegos. Recreación del clásico Dangerous Dave implementando los dos primeros niveles y parte del tercero con C++ y SFML.",
+      "narrative": {
+        "challenge": "Recrear las físicas precisas, patrones de enemigos y progresión de niveles del clásico plataformas Dangerous Dave.",
+        "architecture": "Arquitectura orientada a objetos en C++ y SFML con máquinas de estados deterministas en el bucle de juego para movimiento, colisiones por tiles y progresión multinivel.",
+        "impact": "Las máquinas de estados deterministas en bucles de juego reflejan una arquitectura de estado frontend predecible."
+      },
       "technologies": ["C++", "SFML"],
       "images": []
     }
@@ -418,11 +448,15 @@
           "nodes": [
             {
               "title": "FACHADA REGEX",
-              "subtitle": "Contrato de petición tipado"
+              "subtitle": "Contrato de petición tipado",
+              "role": "Contrato de Entrada",
+              "detail": "Encapsula patrones no confiables en sobres tipados y devuelve Observables no bloqueantes a formularios y signals de Angular."
             },
             {
               "title": "ADAPTADORES WEB API",
-              "subtitle": "Guardas SSR con InjectionToken"
+              "subtitle": "Guardas SSR con InjectionToken",
+              "role": "Frontera SSR y DI",
+              "detail": "Aísla Clipboard, Geolocation y globales del navegador tras InjectionTokens tree-shakeable para SSR y tests unitarios seguros."
             }
           ],
           "decisionId": "ah-adr-01"
@@ -444,11 +478,15 @@
           "nodes": [
             {
               "title": "RESULTADO REGEX SEGURO",
-              "subtitle": "Ejecución acotada"
+              "subtitle": "Ejecución acotada",
+              "role": "Salida Acotada",
+              "detail": "Devuelve resultados discriminados de coincidencia o timeout tras la ejecución vigilada en el worker, evitando congelamientos de UI."
             },
             {
               "title": "GUARDA DE PERMISOS",
-              "subtitle": "Bus de errores tipado"
+              "subtitle": "Bus de errores tipado",
+              "role": "Normalización de Errores",
+              "detail": "Comprueba soporte y estado de permisos antes de invocar la API, traduciendo rechazos nativos a códigos de error tipados."
             }
           ],
           "decisionId": "ah-adr-03"
@@ -549,11 +587,15 @@
           "nodes": [
             {
               "title": "HOST SHELL A",
-              "subtitle": "Portal Empresarial"
+              "subtitle": "Portal Empresarial",
+              "role": "Punto de Entrada Portal",
+              "detail": "Compone rutas lazy de dominio, guardas de autenticación y el marco común sin alojar lógica de negocio local."
             },
             {
               "title": "HOST SHELL B",
-              "subtitle": "Suite de Operaciones"
+              "subtitle": "Suite de Operaciones",
+              "role": "Punto de Entrada Operaciones",
+              "detail": "Reutiliza las mismas librerías de dominio con ciclos de despliegue independientes y tokens de entorno propios de operaciones."
             }
           ],
           "decisionId": "nx-adr-01"
@@ -575,11 +617,15 @@
           "nodes": [
             {
               "title": "03 · UI COMPARTIDA",
-              "subtitle": "Primitivos de Diseño"
+              "subtitle": "Primitivos de Diseño",
+              "role": "Núcleo del Sistema de Diseño",
+              "detail": "Publica primitivos UI de Angular puros y tokens de diseño compartidos por todos los hosts como fuente única de verdad."
             },
             {
               "title": "CI POR AFECTADOS",
-              "subtitle": "PRs acotadas al grafo"
+              "subtitle": "PRs acotadas al grafo",
+              "role": "Verificación por Grafo",
+              "detail": "Ejecuta lint, reglas de fronteras, tests unitarios y compilación únicamente sobre los nodos del grafo Nx afectados por cada PR."
             }
           ],
           "decisionId": "nx-adr-03"
@@ -632,11 +678,15 @@
       "artifacts": [
         {
           "label": "Matriz de Fronteras Nx",
-          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint."
+          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint.",
+          "specNote": "scope:* -> type:feature -> type:ui | type:data-access -> type:util",
+          "proofBadge": "Empresa Privada"
         },
         {
           "label": "Blueprint de Pipeline Afectado",
-          "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida."
+          "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida.",
+          "specNote": "nx affected -t lint,test,build --base=origin/main",
+          "proofBadge": "Empresa Privada"
         }
       ],
       "ctaLabel": "Caso de Estudio de Plataforma",
@@ -681,11 +731,15 @@
           "nodes": [
             {
               "title": "SKILLS ANGULAR",
-              "subtitle": "Signals y Standalone"
+              "subtitle": "Signals y Standalone",
+              "role": "Guía de Arquitectura",
+              "detail": "Instrucciones Markdown versionadas que codifican componentes standalone, signals, testing zoneless y convenciones del repo."
             },
             {
               "title": "REGLAS A11Y Y QA",
-              "subtitle": "Checklists WCAG AA"
+              "subtitle": "Checklists WCAG AA",
+              "role": "Guardrails de Calidad",
+              "detail": "Checklists WCAG 2.2 AA, umbrales de contraste y reglas de lint cargadas bajo demanda antes de implementar y revisar."
             }
           ],
           "decisionId": "ai-adr-01"
@@ -707,11 +761,15 @@
           "nodes": [
             {
               "title": "PLAN Y BUILD",
-              "subtitle": "Contexto acotado"
+              "subtitle": "Contexto acotado",
+              "role": "Subagente de Ejecución",
+              "detail": "Opera en una ventana de contexto aislada para planificar diffs mínimos e implementar cambios dentro de las fronteras definidas."
             },
             {
               "title": "VERIFY Y AUDIT",
-              "subtitle": "Tests y Lint Gates"
+              "subtitle": "Tests y Lint Gates",
+              "role": "Subagente de Verificación",
+              "detail": "Ejecuta de forma independiente TypeScript, Biome, Vitest y pruebas de accesibilidad con Playwright antes de la revisión humana."
             }
           ],
           "decisionId": "ai-adr-03"
@@ -730,7 +788,8 @@
             "System prompts no estructurados por cada desarrollador",
             "Un único archivo monolítico que satura cada prompt"
           ],
-          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación."
+          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs"
         },
         {
           "id": "ai-adr-02",
@@ -744,7 +803,8 @@
             "Ensamblado manual de contexto por portapapeles",
             "Acceso libre a shell sin esquemas estructurados"
           ],
-          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI."
+          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/sync-static-metadata.mjs"
         },
         {
           "id": "ai-adr-03",
@@ -758,13 +818,15 @@
             "Una sola sesión monolítica para todas las tareas",
             "Mergear diffs generados por IA sin gates automatizados en navegador"
           ],
-          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright."
+          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright.",
+          "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         }
       ],
       "artifacts": [
         {
           "label": "Protocolo de Verificación Agéntica",
-          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados."
+          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados.",
+          "url": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         },
         {
           "label": "Referencia Viva en Portfolio",

@@ -57,6 +57,7 @@ export const profileExperienceSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const profileEducationSchema = strictObject({
@@ -103,6 +104,8 @@ export const profileProjectPreviewSchema = strictObject({
 export const profileProjectBlueprintNodeSchema = strictObject({
   title: nonEmptyString,
   subtitle: optional(string()),
+  role: optional(string()),
+  detail: optional(string()),
 });
 
 export const profileProjectLayerSchema = strictObject({
@@ -132,6 +135,8 @@ export const profileProjectArtifactSchema = strictObject({
   label: nonEmptyString,
   summary: nonEmptyString,
   url: optional(nullable(safeHttpUrlSchema)),
+  specNote: optional(nullable(nonEmptyString)),
+  proofBadge: optional(nullable(nonEmptyString)),
 });
 
 const blueprintVariantValues = new Set(['worker-sandbox', 'nx-monorepo', 'agentic-mcp']);
@@ -212,6 +217,27 @@ export const linkedInProfileSchema = strictObject({
   honors: array(profileHonorSchema),
 });
 
+export const profileShellSchema = strictObject({
+  firstName: string(),
+  lastName: string(),
+  fullName: string(),
+  headline: nullable(string()),
+  valueProposition: nullable(string()),
+  locationDisplay: nullable(string()),
+  location: profileLocationSchema,
+  linkedInUrl: nullable(safeHttpUrlSchema),
+  featuredSkills: array(string()),
+  contactInfo: profileContactInfoSchema,
+  careerStartYear: nullable(number().check(int(), nonnegative())),
+  architectSince: nullable(number().check(int(), nonnegative())),
+  featuredProjectsCount: number().check(int(), nonnegative()),
+});
+
+export const profileShellBundleSchema = strictObject({
+  en: profileShellSchema,
+  es: profileShellSchema,
+});
+
 export const profileEditorialContactInfoSchema = strictObject({
   email: optional(nullable(string())),
   website: optional(nullable(safeHttpUrlSchema)),
@@ -235,11 +261,13 @@ export const experienceEnrichmentSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const educationMatchKeySchema = strictObject({
   id: optional(nullable(nonEmptyString)),
   school: optional(nullable(nonEmptyString)),
+  startDate: optional(nullable(union([isoDateSchema, isoYearMonthSchema]))),
 });
 
 export const educationEnrichmentSchema = strictObject({
@@ -260,6 +288,16 @@ export const certificationEnrichmentSchema = strictObject({
   name: optional(nullable(string())),
   featured: optional(boolean()),
   order: optional(number().check(int(), nonnegative())),
+});
+
+export const languageMatchKeySchema = strictObject({
+  language: nonEmptyString,
+});
+
+export const languageEnrichmentSchema = strictObject({
+  match: languageMatchKeySchema,
+  language: optional(nullable(string())),
+  proficiency: optional(nullable(string())),
 });
 
 export const projectMatchKeySchema = strictObject({
@@ -300,6 +338,7 @@ export const profileEditorialSchema = strictObject({
   summary: optional(nullable(string())),
   contactInfo: optional(profileEditorialContactInfoSchema),
   languages: optional(array(profileLanguageSchema)),
+  languageEnrichments: optional(array(languageEnrichmentSchema)),
   skills: optional(union([record(nonEmptyString, boolean()), array(profileSkillSchema)])),
   experienceEnrichments: optional(array(experienceEnrichmentSchema)),
   educationEnrichments: optional(array(educationEnrichmentSchema)),
@@ -325,6 +364,8 @@ export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
 export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
 export type LinkedInProfile = ZodInfer<typeof linkedInProfileSchema>;
+export type ProfileShell = ZodInfer<typeof profileShellSchema>;
+export type ProfileShellBundle = ZodInfer<typeof profileShellBundleSchema>;
 export type ProfileEditorial = ZodInfer<typeof profileEditorialSchema>;
 
 interface ValidationIssue {
@@ -362,6 +403,16 @@ export function parseProfileEditorial(data: unknown): ProfileEditorial {
   if (!result.success) {
     throw new Error(
       `Invalid profile editorial data:\n${formatProfileValidationIssues(result.error.issues)}`
+    );
+  }
+  return result.data;
+}
+
+export function parseProfileShellBundle(data: unknown): ProfileShellBundle {
+  const result = profileShellBundleSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(
+      `Invalid profile shell bundle data:\n${formatProfileValidationIssues(result.error.issues)}`
     );
   }
   return result.data;

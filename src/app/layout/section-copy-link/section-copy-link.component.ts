@@ -204,7 +204,8 @@ export class SectionCopyLinkComponent {
   private static readonly FAILURE_DISMISS_MS = 4000;
 
   private readonly destroyRef = inject(DestroyRef);
-  readonly copy = inject(LocaleService).copy;
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
   private resetTimerId: ReturnType<typeof setTimeout> | null = null;
   private announceTimerId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
@@ -262,6 +263,11 @@ export class SectionCopyLinkComponent {
     }
     try {
       const url = new URL(window.location.href);
+      if (this.localeService.locale() === 'es') {
+        url.searchParams.set('lang', 'es');
+      } else if (url.searchParams.has('lang')) {
+        url.searchParams.set('lang', 'en');
+      }
       url.hash = id;
       return url.toString();
     } catch {

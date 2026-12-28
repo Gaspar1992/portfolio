@@ -813,21 +813,22 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       // 1. Initial collapsed state across all sections
       await assertAllAriaControlsResolve('initial-collapsed');
 
-      // 2. Experience architectural notes disclosure (expand -> collapse)
+      // 2. Experience architectural notes disclosure (default-expanded current role: collapse -> re-expand)
       const notesToggle = page
         .locator('#experience [data-testid="experience-notes-toggle"]')
         .first();
       await notesToggle.scrollIntoViewIfNeeded();
       await expect(notesToggle).toBeVisible();
-      await expect(notesToggle).not.toHaveAttribute('aria-controls');
-      await notesToggle.click();
       await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
       await expect(notesToggle).toHaveAttribute('aria-controls', /^exp-notes-/);
-      await assertAllAriaControlsResolve('experience-notes-expanded');
       await notesToggle.click();
       await expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
       await expect(notesToggle).not.toHaveAttribute('aria-controls');
       await assertAllAriaControlsResolve('experience-notes-collapsed');
+      await notesToggle.click();
+      await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(notesToggle).toHaveAttribute('aria-controls', /^exp-notes-/);
+      await assertAllAriaControlsResolve('experience-notes-expanded');
 
       // 3. Projects featured tabs (switch active tab) and archive disclosure (expand -> collapse)
       const projectTabs = page.locator('#projects [data-testid="project-tab"]');
