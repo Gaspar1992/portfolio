@@ -26,6 +26,7 @@ export const DEFERRED_ONLY_MODULES = Object.freeze([
   'src/app/core/services/section-highlight.service.ts',
   'src/app/core/services/contact-context.service.ts',
   'src/app/core/pipes/date-range.pipe.ts',
+  'src/app/core/utils/architecture-brief.ts',
   'src/app/core/utils/profile-curation.mjs',
 ]);
 

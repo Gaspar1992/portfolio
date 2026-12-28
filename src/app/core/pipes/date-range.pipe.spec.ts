@@ -15,7 +15,7 @@ describe('DateRangePipe', () => {
     expect(pipe.transform('2021-01-15', null, false, 'es')).toBe('2021 — Actualidad');
   });
 
-  it('reacts to LocaleService when instantiated inside Angular DI', () => {
+  it('reacts to LocaleService when instantiated inside Angular DI', async () => {
     TestBed.configureTestingModule({});
     const localeService = TestBed.inject(LocaleService);
     const diPipe = TestBed.runInInjectionContext(() => new DateRangePipe());
@@ -24,8 +24,11 @@ describe('DateRangePipe', () => {
     expect(diPipe.transform('2022-03-01', null, true)).toBe('2022 — Present');
 
     localeService.setLocale('es');
+    TestBed.flushEffects();
+    await localeService.loadCopy();
     expect(diPipe.transform('2022-03-01', null, true)).toBe('2022 — Actualidad');
     localeService.setLocale('en');
+    expect(diPipe.transform('2022-03-01', null, true)).toBe('2022 — Present');
   });
 
   it('formats missing endDate as Present even when isCurrent is false', () => {
