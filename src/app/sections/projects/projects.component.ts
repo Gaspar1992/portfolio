@@ -397,7 +397,7 @@ type Project = LinkedInProfile['projects'][number];
     .reel-tablist {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      border: 1px solid var(--gold-border);
+      border: 1px solid var(--border-control-gold);
       background: var(--color-cream-light);
     }
 
@@ -430,7 +430,7 @@ type Project = LinkedInProfile['projects'][number];
       }
     }
 
-    .reel-tab + .reel-tab { border-left: 1px solid var(--gold-border); }
+    .reel-tab + .reel-tab { border-left: 1px solid var(--border-control-gold); }
 
     .project-playbill {
       display: flex;
@@ -659,7 +659,7 @@ type Project = LinkedInProfile['projects'][number];
     @container section-container (max-width: 640px) {
       .reel-tablist, .spotlight-body.has-preview, .archive-grid { grid-template-columns: 1fr; }
       .reel-tab { text-align: left; }
-      .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--gold-border); }
+      .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--border-control-gold); }
       .spotlight-media { max-width: 420px; margin-inline: auto; }
       .archive-grid { gap: 0.9rem; }
       .archive-list-item + .archive-list-item {

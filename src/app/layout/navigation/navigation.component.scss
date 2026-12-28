@@ -73,7 +73,7 @@
   max-width: 100%;
   padding: 0.35rem 0.65rem;
   background: var(--surface-elevated);
-  border: 1px solid color-mix(in srgb, var(--color-gold), transparent 20%);
+  border: 1px solid var(--border-control-gold);
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: 0.66rem;
@@ -373,7 +373,7 @@
   font-size: 0.7rem;
   color: var(--color-gold-text);
   background: rgba(154, 123, 45, 0.1);
-  border: 1px solid rgba(154, 123, 45, 0.5);
+  border: 1px solid var(--border-control-gold);
   cursor: pointer;
   transition: 0.25s ease;
 

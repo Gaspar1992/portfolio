@@ -153,7 +153,7 @@ export interface SkillEvidence {
         width: 1.85rem;
         height: 1.85rem;
         flex-shrink: 0;
-        border: 1px solid color-mix(in srgb, var(--accent-gold), transparent 30%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-secondary);
         font-size: 1.15rem;

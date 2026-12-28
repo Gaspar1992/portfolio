@@ -751,4 +751,165 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       }
     });
   }
+
+  test('WCAG 2.2 SC 1.4.11: interactive control gold borders resolve to opaque tokens across Sepia, Noir, Cinema, and prefers-contrast: more', async ({
+    page,
+  }) => {
+    const SEPIA_GOLD = 'rgb(140, 110, 38)'; // #8c6e26
+    const NOIR_GOLD = 'rgb(155, 132, 76)'; // #9b844c
+    const SEPIA_HIGH_CONTRAST = 'rgb(90, 69, 0)'; // #5a4500
+    const NOIR_HIGH_CONTRAST = 'rgb(224, 198, 132)'; // #e0c684
+
+    const classicSepia = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    const classicNoir = A11Y_STATES.find((s) => s.name === 'classic-noir-desktop');
+    const cinemaSepia = A11Y_STATES.find((s) => s.name === 'cinema-sepia-desktop');
+    const cinemaNoir = A11Y_STATES.find((s) => s.name === 'cinema-noir-desktop');
+    expect(classicSepia && classicNoir && cinemaSepia && cinemaNoir).toBeTruthy();
+    if (!classicSepia || !classicNoir || !cinemaSepia || !cinemaNoir) return;
+
+    // 1. Classic Sepia desktop & mobile
+    await applyA11yState(page, classicSepia);
+
+    const projectsSection = page.locator('#projects');
+    await projectsSection.scrollIntoViewIfNeeded();
+    await expect(projectsSection.locator('.reel-tablist')).toBeVisible();
+
+    const firstDisclosureToggle = projectsSection.locator('.disclosure-toggle').first();
+    await firstDisclosureToggle.scrollIntoViewIfNeeded();
+    await firstDisclosureToggle.click();
+    await expect(firstDisclosureToggle).toHaveAttribute('aria-expanded', 'true');
+
+    const sepiaProjectsBorders = await page.evaluate(() => {
+      const tablist = document.querySelector('#projects .reel-tablist');
+      const secondTab = document.querySelector('#projects .reel-tab + .reel-tab');
+      const expandBtn = document.querySelector('#projects .blueprint-expand-btn');
+      const inactiveLayerBox = document.querySelector(
+        '#projects .bp-layer:not(.is-active) .bp-layer-box'
+      );
+      const inactiveSubbox = document.querySelector(
+        '#projects .bp-layer:not(.is-active) .bp-subbox'
+      );
+      const disclosurePanel = document.querySelector('#projects .disclosure-panel');
+      const expandedToggle = document.querySelector(
+        '#projects .disclosure-toggle[aria-expanded="true"]'
+      );
+
+      return {
+        tablist: tablist ? window.getComputedStyle(tablist).borderTopColor : null,
+        tabDivider: secondTab ? window.getComputedStyle(secondTab).borderLeftColor : null,
+        expandBtn: expandBtn ? window.getComputedStyle(expandBtn).borderTopColor : null,
+        inactiveLayerBox: inactiveLayerBox
+          ? window.getComputedStyle(inactiveLayerBox).stroke
+          : null,
+        inactiveSubbox: inactiveSubbox ? window.getComputedStyle(inactiveSubbox).stroke : null,
+        disclosurePanel: disclosurePanel
+          ? window.getComputedStyle(disclosurePanel).borderTopColor
+          : null,
+        expandedToggle: expandedToggle
+          ? window.getComputedStyle(expandedToggle).borderBottomColor
+          : null,
+      };
+    });
+
+    expect(sepiaProjectsBorders).toEqual({
+      tablist: SEPIA_GOLD,
+      tabDivider: SEPIA_GOLD,
+      expandBtn: SEPIA_GOLD,
+      inactiveLayerBox: SEPIA_GOLD,
+      inactiveSubbox: SEPIA_GOLD,
+      disclosurePanel: SEPIA_GOLD,
+      expandedToggle: SEPIA_GOLD,
+    });
+
+    // Open Skill Evidence Panel in Sepia and verify .evidence-close-btn
+    const skillsSection = page.locator('#skills');
+    await skillsSection.scrollIntoViewIfNeeded();
+    const skillBtn = skillsSection.locator('.skill-marquee').first();
+    await expect(skillBtn).toBeVisible();
+    await skillBtn.click();
+    const closeBtn = page.locator('[data-testid="evidence-close-btn"]');
+    await expect(closeBtn).toBeVisible();
+    const sepiaCloseBorder = await closeBtn.evaluate(
+      (el) => window.getComputedStyle(el).borderTopColor
+    );
+    expect(sepiaCloseBorder).toBe(SEPIA_GOLD);
+
+    // Check .mobile-reel-indicator in Sepia mobile viewport
+    await page.setViewportSize({ width: 393, height: 851 });
+    const mobileIndicator = page.locator('.mobile-reel-indicator');
+    await expect(mobileIndicator).toBeVisible();
+    const sepiaMobileBorder = await mobileIndicator.evaluate(
+      (el) => window.getComputedStyle(el).borderTopColor
+    );
+    expect(sepiaMobileBorder).toBe(SEPIA_GOLD);
+
+    // Check prefers-contrast: more in Sepia
+    await page.emulateMedia({ contrast: 'more' });
+    await expect
+      .poll(() => mobileIndicator.evaluate((el) => window.getComputedStyle(el).borderTopColor))
+      .toBe(SEPIA_HIGH_CONTRAST);
+    await page.emulateMedia({ contrast: 'no-preference' });
+
+    // 2. Classic Film Noir desktop & mobile
+    await applyA11yState(page, classicNoir);
+
+    const experienceSection = page.locator('#experience');
+    await experienceSection.scrollIntoViewIfNeeded();
+    const expDisclosure = experienceSection.locator('.disclosure-toggle').first();
+    await expDisclosure.scrollIntoViewIfNeeded();
+    await expDisclosure.click();
+    await expect(expDisclosure).toHaveAttribute('aria-expanded', 'true');
+
+    const noirExperienceBorders = await page.evaluate(() => {
+      const disclosurePanel = document.querySelector('#experience .disclosure-panel');
+      const expandedToggle = document.querySelector(
+        '#experience .disclosure-toggle[aria-expanded="true"]'
+      );
+      const skillToggles = Array.from(
+        document.querySelectorAll('#experience button.tag-deco.tag-deco--toggle')
+      );
+      return {
+        disclosurePanel: disclosurePanel
+          ? window.getComputedStyle(disclosurePanel).borderTopColor
+          : null,
+        expandedToggle: expandedToggle
+          ? window.getComputedStyle(expandedToggle).borderBottomColor
+          : null,
+        skillToggleCount: skillToggles.length,
+        skillToggleBorders: skillToggles.map((el) => window.getComputedStyle(el).borderTopColor),
+      };
+    });
+
+    expect(noirExperienceBorders.disclosurePanel).toBe(NOIR_GOLD);
+    expect(noirExperienceBorders.expandedToggle).toBe(NOIR_GOLD);
+    expect(noirExperienceBorders.skillToggleCount).toBeGreaterThanOrEqual(6);
+    for (const borderColor of noirExperienceBorders.skillToggleBorders) {
+      expect(borderColor).toBe(NOIR_GOLD);
+    }
+
+    // Check .mobile-reel-indicator in Noir mobile viewport
+    await page.setViewportSize({ width: 393, height: 851 });
+    const noirMobileBorder = await mobileIndicator.evaluate(
+      (el) => window.getComputedStyle(el).borderTopColor
+    );
+    expect(noirMobileBorder).toBe(NOIR_GOLD);
+
+    // Check prefers-contrast: more in Film Noir
+    await page.emulateMedia({ contrast: 'more' });
+    await expect
+      .poll(() => mobileIndicator.evaluate((el) => window.getComputedStyle(el).borderTopColor))
+      .toBe(NOIR_HIGH_CONTRAST);
+    await page.emulateMedia({ contrast: 'no-preference' });
+
+    // 3. Desktop Cinema Sepia & Noir .effects-toggle
+    for (const cinemaState of [cinemaSepia, cinemaNoir]) {
+      await applyA11yState(page, cinemaState);
+      const effectsToggle = page.locator('.effects-toggle');
+      await expect(effectsToggle).toBeVisible();
+      const effectsBorder = await effectsToggle.evaluate(
+        (el) => window.getComputedStyle(el).borderTopColor
+      );
+      expect(effectsBorder).toBe(NOIR_GOLD);
+    }
+  });
 });

@@ -323,14 +323,14 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
       .bp-layer-box {
         fill: var(--surface-subtle);
-        stroke: color-mix(in srgb, var(--color-gold), transparent 35%);
+        stroke: var(--border-control-gold);
         stroke-width: 1.25;
         transition: fill var(--transition-fast), stroke var(--transition-fast), stroke-width var(--transition-fast);
       }
 
       .bp-subbox {
         fill: var(--surface-card);
-        stroke: color-mix(in srgb, var(--color-gold), transparent 35%);
+        stroke: var(--border-control-gold);
         stroke-width: 1;
         transition: stroke var(--transition-fast), fill var(--transition-fast);
       }
@@ -433,7 +433,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
       .blueprint-expand-btn {
         width: 100%;
         padding: 0.45rem 0.75rem;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-accent);
         font-family: var(--font-display);
