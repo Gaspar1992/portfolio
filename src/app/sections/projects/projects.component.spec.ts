@@ -1,12 +1,15 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  ContactContextService,
   KeyboardNavigationService,
   type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
+  LocaleService,
   ProfileService,
   ViewModeService,
 } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
@@ -116,6 +119,13 @@ describe('ProjectsComponent', () => {
     profileService = TestBed.inject(ProfileService);
     viewModeService = TestBed.inject(ViewModeService);
     viewModeService.theme.set('sepia');
+  });
+
+  afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
   });
 
   it('should create', () => {
@@ -593,5 +603,66 @@ describe('ProjectsComponent', () => {
     );
     expect(daveLinks.length).toBe(1);
     expect(daveLinks[0].textContent).toContain('Watch on YouTube');
+  });
+
+  it('should store structured IDs in ContactContextService and format briefs identically for EN and ES', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const localeService = TestBed.inject(LocaleService);
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+
+    const projectWithBlueprint: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[1],
+      id: 'proj-bp',
+      name: 'Blueprint System',
+      layers: [
+        {
+          id: 'bp-layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Core Layer',
+          subtitle: 'Core',
+          decisionId: 'bp-adr-1',
+        },
+      ],
+      decisions: [
+        {
+          id: 'bp-adr-1',
+          layerId: 'bp-layer-1',
+          code: 'ADR-01',
+          title: 'Isolated Core',
+          context: 'Context',
+          decision: 'Keep core pure.',
+          tradeoff: 'More boilerplate.',
+          alternatives: ['Coupled'],
+          evidence: 'Tests',
+        },
+      ],
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [projectWithBlueprint],
+    });
+    fixture.detectChanges();
+
+    component.discussArchitecture(projectWithBlueprint);
+
+    expect(contactContextService.selection()).toEqual({
+      projectId: 'proj-bp',
+      layerId: 'bp-layer-1',
+      adrId: 'bp-adr-1',
+    });
+    expect(contactContextService.context()?.briefText).toBe(
+      component.buildArchitectureBrief(projectWithBlueprint)
+    );
+
+    localeService.locale.set('es');
+    expect(component.buildArchitectureBrief(projectWithBlueprint)).toContain(
+      'Compromiso: More boilerplate.'
+    );
+    expect(contactContextService.context()?.briefText).toBe(
+      component.buildArchitectureBrief(projectWithBlueprint)
+    );
   });
 });
