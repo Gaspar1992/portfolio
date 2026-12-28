@@ -252,7 +252,11 @@ describe('HeroComponent', () => {
     expect(scrollBtn?.tagName).toBe('BUTTON');
     expect(scrollBtn?.getAttribute('type')).toBe('button');
     expect(scrollBtn?.getAttribute('aria-hidden')).toBeNull();
-    expect(scrollBtn?.getAttribute('aria-label')).toBe('Scroll to About section');
+    expect(scrollBtn?.getAttribute('aria-label')).toBeNull();
+    expect(scrollBtn?.querySelector('.scroll-label')?.getAttribute('aria-hidden')).toBeNull();
+    expect(scrollBtn?.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+      'SCROLL to About section'
+    );
 
     scrollBtn?.click();
     expect(navigateSpy).toHaveBeenCalledWith('about');

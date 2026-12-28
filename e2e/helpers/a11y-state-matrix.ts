@@ -2,6 +2,11 @@ import { expect, type Page } from '@playwright/test';
 
 export type A11yViewMode = 'cinema' | 'standard';
 export type A11yThemeMode = 'sepia' | 'noir';
+export type A11yLocale = 'en' | 'es';
+
+export interface ApplyA11yStateOptions {
+  readonly locale?: A11yLocale;
+}
 
 export type A11yStateName =
   | 'cinema-sepia-desktop'
@@ -90,18 +95,25 @@ export function normalizeSelector(selector: string): string {
  * Applies viewport, mode, and theme state to a Playwright page and waits for
  * the application shell to render in that exact state.
  */
-export async function applyA11yState(page: Page, state: A11yState): Promise<void> {
+export async function applyA11yState(
+  page: Page,
+  state: A11yState,
+  options?: ApplyA11yStateOptions
+): Promise<void> {
   await page.setViewportSize({
     width: state.viewport.width,
     height: state.viewport.height,
   });
 
   await page.addInitScript(
-    ({ mode, theme }) => {
+    ({ mode, theme, locale }) => {
       window.localStorage.setItem('portfolio_view_mode', mode);
       window.localStorage.setItem('portfolio_theme', theme);
+      if (locale) {
+        window.localStorage.setItem('portfolio_locale', locale);
+      }
     },
-    { mode: state.mode, theme: state.theme }
+    { mode: state.mode, theme: state.theme, locale: options?.locale }
   );
 
   await page.goto('/');
@@ -110,6 +122,9 @@ export async function applyA11yState(page: Page, state: A11yState): Promise<void
   const container = page.locator('.film-container');
   await expect(container).toHaveAttribute('data-view-mode', state.mode);
   await expect(container).toHaveAttribute('data-theme', state.theme);
+  if (options?.locale) {
+    await expect(page.locator('html')).toHaveAttribute('lang', options.locale);
+  }
 }
 
 /**

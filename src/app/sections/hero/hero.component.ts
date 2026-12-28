@@ -80,7 +80,7 @@ import {
           @if (proofMetrics().length > 0) {
             <ul
               class="hero-proof-strip"
-              aria-label="Career highlights"
+              [attr.aria-label]="copy().hero.proofStripAriaLabel"
               data-testid="hero-proof-strip"
             >
               @for (metric of proofMetrics(); track metric.id) {
@@ -119,7 +119,6 @@ import {
       <button
         type="button"
         class="scroll-indicator"
-        aria-label="Scroll to About section"
         (click)="navigateToSection('about')"
         data-testid="hero-scroll-button"
       >
@@ -130,7 +129,8 @@ import {
           <span class="focus-bracket focus-bracket--br"></span>
           <span class="recording-symbol">▶</span>
         </span>
-        <span class="scroll-label" aria-hidden="true">{{ copy().hero.scroll }}</span>
+        <span class="scroll-label">{{ copy().hero.scroll }}</span>
+        <span class="sr-only">{{ copy().hero.scrollToAboutSr }}</span>
       </button>
     </section>
   `,

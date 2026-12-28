@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { type LinkedInProfile, LocaleService, ProfileService } from '@core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ExperienceComponent } from './experience.component';
 
@@ -379,6 +379,34 @@ describe('ExperienceComponent', () => {
       expect(expandedAriaLabel).toBe(`Show less technologies for ${punctuatedTitle}`);
       expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
       expect(expandedAriaLabel).toContain(punctuatedTitle);
+    });
+
+    it('should align Spanish visible labels with aria-label prefixes on collapsed and expanded toggles', () => {
+      const localeService = TestBed.inject(LocaleService);
+      localeService.setLocale('es');
+      try {
+        profileService.profile.set(richExperienceProfile);
+        fixture.detectChanges();
+
+        const toggleBtn = fixture.nativeElement.querySelector(
+          '[data-testid="experience-skills-toggle"]'
+        ) as HTMLButtonElement;
+
+        expect(toggleBtn.textContent?.trim()).toBe('+16 MÁS');
+        const collapsedAria = toggleBtn.getAttribute('aria-label');
+        expect(collapsedAria).toBe('+16 más tecnologías de Front End Architect');
+        expect(collapsedAria?.toLowerCase().startsWith('+16 más')).toBe(true);
+
+        toggleBtn.click();
+        fixture.detectChanges();
+
+        expect(toggleBtn.textContent?.trim()).toBe('VER MENOS');
+        const expandedAria = toggleBtn.getAttribute('aria-label');
+        expect(expandedAria).toBe('Ver menos tecnologías de Front End Architect');
+        expect(expandedAria?.toLowerCase().startsWith('ver menos')).toBe(true);
+      } finally {
+        localeService.setLocale('en');
+      }
     });
   });
 

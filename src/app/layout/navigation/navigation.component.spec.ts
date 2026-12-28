@@ -97,8 +97,10 @@ describe('NavigationComponent', () => {
     expect(noirToggle).toBeTruthy();
 
     const label: HTMLElement | null = noirToggle.querySelector('.view-mode-label');
+    const srOnly: HTMLElement | null = noirToggle.querySelector('.sr-only');
     expect(label?.textContent?.trim()).toBe('Sepia');
-    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Sepia. Switch to Film Noir');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to Film Noir theme');
     expect(noirToggle.getAttribute('title')).toBe('Switch to Film Noir theme');
     expect(noirToggle.getAttribute('aria-pressed')).toBe('false');
 
@@ -106,7 +108,8 @@ describe('NavigationComponent', () => {
     fixture.detectChanges();
 
     expect(label?.textContent?.trim()).toBe('Noir');
-    expect(noirToggle.getAttribute('aria-label')).toBe('Theme: Film Noir. Switch to Sepia');
+    expect(noirToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to Sepia theme');
     expect(noirToggle.getAttribute('title')).toBe('Switch to Sepia theme');
     expect(noirToggle.getAttribute('aria-pressed')).toBe('true');
   });
@@ -116,8 +119,10 @@ describe('NavigationComponent', () => {
     expect(viewToggle).toBeTruthy();
 
     const label: HTMLElement | null = viewToggle.querySelector('.view-mode-label');
+    const srOnly: HTMLElement | null = viewToggle.querySelector('.sr-only');
     expect(label?.textContent?.trim()).toBe('Cinema');
-    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Cinema. Switch to Classic');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to classic view');
     expect(viewToggle.getAttribute('title')).toBe('Switch to classic view');
     expect(viewToggle.getAttribute('aria-pressed')).toBe('true');
 
@@ -125,7 +130,8 @@ describe('NavigationComponent', () => {
     fixture.detectChanges();
 
     expect(label?.textContent?.trim()).toBe('Classic');
-    expect(viewToggle.getAttribute('aria-label')).toBe('View mode: Classic. Switch to Cinema');
+    expect(viewToggle.getAttribute('aria-label')).toBeNull();
+    expect(srOnly?.textContent?.replace(/\s+/g, ' ').trim()).toBe('— Switch to cinema view');
     expect(viewToggle.getAttribute('title')).toBe('Switch to cinema view');
     expect(viewToggle.getAttribute('aria-pressed')).toBe('false');
   });
@@ -337,15 +343,42 @@ describe('NavigationComponent', () => {
     esBtn?.click();
     fixture.detectChanges();
 
-    expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
-    expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
-    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-    expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-    expect(desktopCv?.textContent).toContain('Descargar CV');
+    try {
+      expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
+      expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
+      expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+      expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+      expect(desktopCv?.textContent).toContain('Descargar CV');
 
-    // Restore EN for test isolation
-    enBtn?.click();
-    fixture.detectChanges();
+      const effectsBtn = fixture.nativeElement.querySelector(
+        '.effects-toggle'
+      ) as HTMLButtonElement | null;
+      expect(effectsBtn?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
+      const viewToggle = fixture.nativeElement.querySelector(
+        '.view-mode-toggle'
+      ) as HTMLButtonElement | null;
+      expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+      expect(viewToggle?.querySelector('.sr-only')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '— Cambiar a vista clásica'
+      );
+      const noirToggle = fixture.nativeElement.querySelector(
+        '.noir-toggle'
+      ) as HTMLButtonElement | null;
+      expect(noirToggle?.querySelector('span[lang="en"]')?.textContent?.trim()).toBe('Film Noir');
+
+      component.toggleMobileMenu();
+      fixture.detectChanges();
+      const scrim = fixture.nativeElement.querySelector(
+        '[data-testid="mobile-nav-scrim"]'
+      ) as HTMLButtonElement | null;
+      expect(scrim?.getAttribute('aria-label')).toBe('Cerrar menú de navegación');
+      component.closeMobileMenu();
+      fixture.detectChanges();
+    } finally {
+      // Restore EN for test isolation
+      enBtn?.click();
+      fixture.detectChanges();
+    }
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
   });
 });

@@ -108,7 +108,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                     <button
                       type="button"
                       class="tag-deco about-skill-btn"
-                      [attr.aria-label]="'View evidence for ' + skill.name + ' in Technical Repertoire'"
+                      [attr.aria-label]="skill.name + copy().about.skillEvidenceAriaSuffix"
                       (click)="selectSkill(skill.name)"
                       data-testid="about-skill-tag"
                     >

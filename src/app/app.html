@@ -356,7 +356,10 @@
                 class="btn-deco btn-gold the-end-cta"
                 data-testid="the-end-cv-link"
               >
-                <span>{{ copy().nav.downloadCv }}<span class="sr-only"> (PDF)</span></span>
+                <span
+                  >{{ copy().nav.downloadCv
+                  }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span
+                >
               </a>
               @if (profile()?.linkedInUrl; as linkedInUrl) {
               <a
@@ -366,7 +369,10 @@
                 class="btn-deco the-end-cta"
                 data-testid="the-end-linkedin-link"
               >
-                <span>LinkedIn<span class="sr-only"> profile</span></span>
+                <span
+                  ><span [attr.lang]="localeService.isSpanish() ? 'en' : null">LinkedIn</span
+                  ><span class="sr-only">{{ copy().footer.linkedinSr }}</span></span
+                >
               </a>
               }
               <button

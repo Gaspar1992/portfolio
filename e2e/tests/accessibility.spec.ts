@@ -752,3 +752,247 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     });
   }
 });
+
+test.describe('Spanish (lang="es") WCAG 2.2 Accessibility Parity', () => {
+  const collectLabelMismatchDiagnostics = (
+    results: Awaited<ReturnType<AxeBuilder['analyze']>>
+  ): AxeViolationNodeDiagnostic[] =>
+    results.violations
+      .filter((violation) => violation.id === 'label-content-name-mismatch')
+      .flatMap((violation) =>
+        violation.nodes.map((node) => {
+          const rawSelector = node.target.map((part) => String(part)).join(' ');
+          return {
+            ruleId: violation.id,
+            impact: violation.impact ?? 'unknown',
+            wcagTags: violation.tags.filter((tag) => tag.startsWith('wcag')),
+            selector: rawSelector,
+            normalizedSelector: normalizeSelector(rawSelector),
+            failureSummary: (node.failureSummary ?? violation.help).replace(/\s+/g, ' ').trim(),
+          };
+        })
+      );
+
+  test('Spanish Classic mode has zero label-content-name-mismatch on hero, about, nav, and collapsed/expanded Experience toggles', async ({
+    page,
+  }) => {
+    const classicSepiaState = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepiaState).toBeDefined();
+    if (!classicSepiaState) return;
+
+    await applyA11yState(page, classicSepiaState, { locale: 'es' });
+
+    // Hero localized accessible names
+    await expect(page.locator('[data-testid="hero-proof-strip"]')).toHaveAttribute(
+      'aria-label',
+      'Hitos profesionales'
+    );
+    const scrollBtn = page.locator('[data-testid="hero-scroll-button"]');
+    await expect(scrollBtn).toBeVisible();
+    await expect(scrollBtn).toContainText('DESPLAZAR');
+    await expect(scrollBtn).toContainText('a la sección Sobre mí');
+
+    // Navigation toggles localized in Classic mode
+    const viewToggle = page.locator('.view-mode-toggle');
+    await expect(viewToggle.locator('.view-mode-label')).toHaveText('Clásico');
+    await expect(viewToggle).toHaveAttribute('title', 'Cambiar a modo cine');
+
+    const noirToggle = page.locator('.noir-toggle');
+    await expect(noirToggle.locator('.view-mode-label')).toHaveText('Sepia');
+    await expect(noirToggle.locator('span[lang="en"]')).toHaveText('Film Noir');
+
+    // Hydrate About and inspect localized skill button aria-label
+    const aboutSection = page.locator('#about');
+    await aboutSection.scrollIntoViewIfNeeded();
+    await expect(aboutSection).toBeVisible();
+    const firstAboutSkill = aboutSection.locator('[data-testid="about-skill-tag"]').first();
+    await expect(firstAboutSkill).toBeVisible();
+    const aboutSkillAria = await firstAboutSkill.getAttribute('aria-label');
+    expect(aboutSkillAria).toContain('Ver evidencia en Habilidades Técnicas');
+
+    // Hydrate Experience and verify collapsed toggles
+    const experienceSection = page.locator('#experience');
+    await experienceSection.scrollIntoViewIfNeeded();
+    await expect(experienceSection).toBeVisible();
+    const toggles = experienceSection.locator('[data-testid="experience-skills-toggle"]');
+    await expect(toggles.first()).toBeVisible();
+    const toggleCount = await toggles.count();
+    expect(toggleCount).toBeGreaterThan(0);
+
+    // Run axe-core WCAG 2.2 on Hero, About, and collapsed Experience
+    const collapsedResults = await new AxeBuilder({ page })
+      .include('nav.main-nav')
+      .include('#hero')
+      .include('#about')
+      .include('#experience')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    const collapsedMismatches = collectLabelMismatchDiagnostics(collapsedResults);
+    expect(
+      collapsedMismatches,
+      formatAxeViolationDiagnostics(classicSepiaState.name, collapsedMismatches)
+    ).toEqual([]);
+
+    // Expand all Experience skill toggles and re-run axe-core
+    for (let i = 0; i < toggleCount; i++) {
+      const toggle = toggles.nth(i);
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveText('VER MENOS');
+      const expandedAria = await toggle.getAttribute('aria-label');
+      expect(expandedAria?.startsWith('Ver menos tecnologías de ')).toBe(true);
+    }
+
+    const expandedResults = await new AxeBuilder({ page })
+      .include('#experience')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    const expandedMismatches = collectLabelMismatchDiagnostics(expandedResults);
+    expect(
+      expandedMismatches,
+      formatAxeViolationDiagnostics(classicSepiaState.name, expandedMismatches)
+    ).toEqual([]);
+  });
+
+  test('Spanish Cinema mode localizes effects toggle, finale LinkedIn link, keyboard shortcuts modal, and header layout at 1024px', async ({
+    page,
+  }) => {
+    const cinemaSepiaState = A11Y_STATES.find((s) => s.name === 'cinema-sepia-desktop');
+    expect(cinemaSepiaState).toBeDefined();
+    if (!cinemaSepiaState) return;
+
+    await applyA11yState(page, cinemaSepiaState, { locale: 'es' });
+
+    // Header controls localized in Spanish Cinema mode
+    const effectsToggle = page.locator('.effects-toggle');
+    await expect(effectsToggle).toHaveAttribute('aria-label', 'Pausar efectos ambientales');
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveAttribute('aria-label', 'Reanudar efectos ambientales');
+
+    const viewToggle = page.locator('.view-mode-toggle');
+    await expect(viewToggle.locator('.view-mode-label')).toHaveText('Cine');
+
+    // Toggle Noir theme and confirm lang="en" on Noir label in Spanish
+    const noirToggle = page.locator('.noir-toggle');
+    await noirToggle.click();
+    await expect(noirToggle.locator('.view-mode-label')).toHaveText('Noir');
+    await expect(noirToggle.locator('.view-mode-label')).toHaveAttribute('lang', 'en');
+    await noirToggle.click();
+
+    // Open keyboard shortcuts modal and verify Spanish close button + zero axe violations
+    await page.locator('button.keyboard-toggle').click();
+    const panel = page.locator('#keyboard-panel');
+    await expect(panel).toBeVisible();
+    const shortcutsClose = panel.locator('button.modal-close');
+    await expect(shortcutsClose).toHaveText('Cerrar ×');
+    await expect(shortcutsClose).toHaveAttribute('aria-label', 'Cerrar atajos de teclado');
+
+    const modalResults = await new AxeBuilder({ page })
+      .include('#keyboard-panel')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(modalResults.violations).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+
+    // Navigate to Cinema finale slide (#the-end) and verify localized LinkedIn link with lang="en"
+    await page.locator('.screen-chapter-btn').last().click();
+    const theEndLinkedIn = page.locator('[data-testid="the-end-linkedin-link"]');
+    await expect(theEndLinkedIn).toBeVisible();
+    await expect(theEndLinkedIn.locator('span[lang="en"]')).toHaveText('LinkedIn');
+    await expect(theEndLinkedIn.locator('.sr-only')).toHaveText('(perfil)');
+
+    // Check responsive header does not overflow horizontally at 1024px in Spanish
+    await page.setViewportSize({ width: 1024, height: 800 });
+    const navOverflow = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav') as HTMLElement | null;
+      return nav ? nav.scrollWidth - nav.clientWidth : 0;
+    });
+    expect(navOverflow).toBeLessThanOrEqual(0);
+  });
+
+  test('Spanish diagram lightbox and blueprint controls localize labels and pass axe-core', async ({
+    page,
+  }) => {
+    const classicSepiaState = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepiaState).toBeDefined();
+    if (!classicSepiaState) return;
+
+    await applyA11yState(page, classicSepiaState, { locale: 'es' });
+
+    const projectsSection = page.locator('#projects');
+    await projectsSection.scrollIntoViewIfNeeded();
+    await expect(projectsSection).toBeVisible();
+
+    const blueprintSvg = projectsSection.locator('[data-testid="blueprint-svg"]').first();
+    await expect(blueprintSvg).toBeVisible();
+    const svgAria = await blueprintSvg.getAttribute('aria-label');
+    expect(svgAria).toContain('plano interactivo de arquitectura');
+    await expect(blueprintSvg.locator('.bp-hint')).toContainText(
+      'SELECCIONA CUALQUIER CAPA CON CLIC O TECLAS DE FLECHA'
+    );
+
+    const expandBtn = projectsSection.locator('[data-testid="inspect-diagram-btn"]').first();
+    await expect(expandBtn).toContainText('Ampliar plano');
+    await expandBtn.click();
+
+    const lightbox = page.locator('[data-testid="diagram-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    const closeBtn = lightbox.locator('[data-testid="diagram-lightbox-close"]');
+    await expect(closeBtn).toHaveText('Cerrar ×');
+    await expect(closeBtn).toHaveAttribute('aria-label', 'Cerrar visor de diagrama');
+    await expect(lightbox.locator('[data-testid="lightbox-discuss-btn"]')).toContainText(
+      'Hablar sobre esta Arquitectura'
+    );
+    await expect(lightbox.locator('#diagram-lightbox-caption')).toContainText(
+      'Selecciona cualquier capa de arquitectura'
+    );
+
+    const lightboxResults = await new AxeBuilder({ page })
+      .include('[data-testid="diagram-lightbox"]')
+      .exclude('g[data-testid="blueprint-layer"]')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    const lightboxMismatches = collectLabelMismatchDiagnostics(lightboxResults);
+    expect(
+      lightboxMismatches,
+      formatAxeViolationDiagnostics(classicSepiaState.name, lightboxMismatches)
+    ).toEqual([]);
+  });
+
+  test('Spanish mobile menu localizes scrim label, fits 390px viewport, and passes axe-core', async ({
+    page,
+  }) => {
+    const mobileState = A11Y_STATES.find((s) => s.name === 'mobile-cinema-sepia');
+    expect(mobileState).toBeDefined();
+    if (!mobileState) return;
+
+    await applyA11yState(
+      page,
+      { ...mobileState, viewport: { width: 390, height: 844 } },
+      { locale: 'es' }
+    );
+
+    await page.locator('.mobile-menu-toggle').click();
+    const scrim = page.locator('[data-testid="mobile-nav-scrim"]');
+    await expect(scrim).toBeVisible();
+    await expect(scrim).toHaveAttribute('aria-label', 'Cerrar menú de navegación');
+
+    const navOverflow = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav') as HTMLElement | null;
+      return nav ? nav.scrollWidth - nav.clientWidth : 0;
+    });
+    expect(navOverflow).toBeLessThanOrEqual(0);
+
+    const mobileNavResults = await new AxeBuilder({ page })
+      .include('nav.main-nav')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    const mobileMismatches = collectLabelMismatchDiagnostics(mobileNavResults);
+    expect(
+      mobileMismatches,
+      formatAxeViolationDiagnostics(mobileState.name, mobileMismatches)
+    ).toEqual([]);
+  });
+});

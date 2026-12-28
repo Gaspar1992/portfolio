@@ -34,38 +34,22 @@ export const KNOWN_AXE_VIOLATIONS: Readonly<
   Record<A11yStateName, Readonly<Record<string, readonly string[]>>>
 > = {
   'cinema-sepia-desktop': {
-    'label-content-name-mismatch': [
-      '.view-mode-toggle',
-      'button[aria-label="View my work experience"]',
-      '.btn-gold',
-    ],
+    'label-content-name-mismatch': ['button[aria-label="View my work experience"]', '.btn-gold'],
   },
   'cinema-noir-desktop': {
-    'label-content-name-mismatch': [
-      '.noir-toggle',
-      '.view-mode-toggle',
-      'button[aria-label="View my work experience"]',
-      '.btn-gold',
-    ],
+    'label-content-name-mismatch': ['button[aria-label="View my work experience"]', '.btn-gold'],
   },
   'classic-sepia-desktop': {
-    'label-content-name-mismatch': [
-      '.view-mode-toggle',
-      ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS,
-    ],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'classic-noir-desktop': {
-    'label-content-name-mismatch': [
-      '.noir-toggle',
-      '.view-mode-toggle',
-      ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS,
-    ],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'mobile-cinema-sepia': {
     'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
   'mobile-cinema-noir': {
-    'label-content-name-mismatch': ['.noir-toggle', ...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
+    'label-content-name-mismatch': [...CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS],
   },
 };
 

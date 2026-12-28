@@ -9,7 +9,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { OverlayFocusDirective } from '@core';
+import { LocaleService, OverlayFocusDirective } from '@core';
 import { ModalScrollLockService } from '../modal-scroll-lock.service';
 
 export type ModalDialogVariant = 'centered' | 'docked-right';
@@ -56,11 +56,11 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
             #closeBtn
             type="button"
             class="modal-close close-btn"
-            [attr.aria-label]="closeLabel()"
+            [attr.aria-label]="resolvedCloseLabel()"
             [attr.data-testid]="closeButtonTestId()"
             (click)="requestClose()"
           >
-            <span aria-hidden="true">Close ×</span>
+            <span aria-hidden="true">{{ copy().modal.closeButtonText }} ×</span>
           </button>
         </header>
 
@@ -215,10 +215,13 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
   ],
 })
 export class ModalDialogComponent {
+  private readonly localeService = inject(LocaleService);
   private readonly scrollLock = inject(ModalScrollLockService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
   private readonly lockOwner = {};
+
+  readonly copy = this.localeService.copy;
 
   readonly open = input.required<boolean | (() => boolean)>();
   readonly variant = input<ModalDialogVariant>('centered');
@@ -230,12 +233,16 @@ export class ModalDialogComponent {
   readonly dialogTestId = input<string | null>(null);
   readonly closeButtonTestId = input<string | null>(null);
   readonly describedBy = input<string | null>(null);
-  readonly closeLabel = input<string>('Close dialog');
+  readonly closeLabel = input<string | undefined>(undefined);
   readonly triggerElement = input<HTMLElement | null>(null);
   readonly restoreFocusOnClose = input<boolean>(true);
   readonly passthroughKeys = input<readonly string[]>([]);
 
   readonly closed = output<void>();
+
+  readonly resolvedCloseLabel = computed(
+    () => this.closeLabel()?.trim() || this.copy().modal.defaultCloseLabel
+  );
 
   readonly isOpen = computed(() => {
     const value = this.open();

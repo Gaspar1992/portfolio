@@ -251,7 +251,7 @@ test.describe('Responsive Design E2E Tests', () => {
     await expect(cvLink).toBeVisible();
     await expect(projectsBtn).toBeVisible();
     await expect(scrollBtn).toBeVisible();
-    await expect(scrollBtn).toHaveAttribute('aria-label', /scroll to about/i);
+    await expect(scrollBtn).toHaveAccessibleName(/scroll to about/i);
 
     const position = await scrollBtn.evaluate((el) => window.getComputedStyle(el).position);
     expect(position).toBe('static');

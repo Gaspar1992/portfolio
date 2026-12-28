@@ -34,6 +34,7 @@ export interface UiCopy {
   nav: {
     mainNavAriaLabel: string;
     toggleMenuAriaLabel: string;
+    closeMenuAriaLabel: string;
     toggleChapterNavSr: string;
     languageSwitcherAriaLabel: string;
     switchToEnglishAriaLabel: string;
@@ -41,20 +42,29 @@ export interface UiCopy {
     downloadCv: string;
     downloadCvPdfSr: string;
     pauseEffects: string;
+    resumeEffects: string;
     noirLabel: string;
+    sepiaLabel: string;
     noirThemeSr: string;
     switchToSepia: string;
     switchToNoir: string;
+    switchToNoirPrefix: string;
+    switchToNoirSuffix: string;
+    filmNoirTerm: string;
     cinemaModeLabel: string;
+    cinemaLabel: string;
+    classicLabel: string;
     switchToClassic: string;
     switchToCinema: string;
   };
   hero: {
     sectionAriaLabel: string;
     presents: string;
+    proofStripAriaLabel: string;
     downloadCv: string;
     exploreProjects: string;
     scroll: string;
+    scrollToAboutSr: string;
   };
   about: {
     title: string;
@@ -63,6 +73,7 @@ export interface UiCopy {
     initialsAriaLabel: string;
     bioAriaLabel: string;
     topSkillsAriaLabel: string;
+    skillEvidenceAriaSuffix: string;
   };
   experience: {
     title: string;
@@ -108,6 +119,10 @@ export interface UiCopy {
     adrArtifactsHeading: string;
     adrOpenArtifact: string;
     blueprintHint: string;
+    blueprintDefaultSubtitle: string;
+    blueprintSvgAriaSuffix: string;
+    blueprintSvgHint: string;
+    blueprintExpandProjectSrPrefix: string;
     archiveTitle: string;
     productionSingular: string;
     productionPlural: string;
@@ -116,6 +131,7 @@ export interface UiCopy {
     lightboxKicker: string;
     lightboxFallbackTitle: string;
     lightboxCloseLabel: string;
+    lightboxCaption: string;
     exploreGithub: string;
     watchYoutube: string;
     viewProject: string;
@@ -246,6 +262,10 @@ export interface UiCopy {
     copiedStatusSuffix: string;
     copyErrorStatusPrefix: string;
   };
+  modal: {
+    closeButtonText: string;
+    defaultCloseLabel: string;
+  };
   dateRange: {
     present: string;
   };
@@ -287,6 +307,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     nav: {
       mainNavAriaLabel: 'Main navigation',
       toggleMenuAriaLabel: 'Toggle navigation menu',
+      closeMenuAriaLabel: 'Close navigation menu',
       toggleChapterNavSr: ' — Toggle chapter navigation',
       languageSwitcherAriaLabel: 'Language selector',
       switchToEnglishAriaLabel: 'Switch language to English',
@@ -294,20 +315,29 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       downloadCv: 'Download CV',
       downloadCvPdfSr: ' (PDF)',
       pauseEffects: 'Pause ambient effects',
+      resumeEffects: 'Resume ambient effects',
       noirLabel: 'Noir',
+      sepiaLabel: 'Sepia',
       noirThemeSr: ' theme',
       switchToSepia: 'Switch to Sepia theme',
       switchToNoir: 'Switch to Film Noir theme',
+      switchToNoirPrefix: 'Switch to ',
+      switchToNoirSuffix: ' theme',
+      filmNoirTerm: 'Film Noir',
       cinemaModeLabel: 'Cinema Mode',
+      cinemaLabel: 'Cinema',
+      classicLabel: 'Classic',
       switchToClassic: 'Switch to classic view',
       switchToCinema: 'Switch to cinema view',
     },
     hero: {
       sectionAriaLabel: 'Main presentation',
       presents: 'PRESENTS',
+      proofStripAriaLabel: 'Career highlights',
       downloadCv: 'Download CV',
       exploreProjects: 'Explore Projects',
       scroll: 'SCROLL',
+      scrollToAboutSr: ' to About section',
     },
     about: {
       title: 'The Artist',
@@ -316,6 +346,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       initialsAriaLabel: 'Name initials',
       bioAriaLabel: 'Biography',
       topSkillsAriaLabel: 'Top skills',
+      skillEvidenceAriaSuffix: ' — View evidence in Technical Repertoire',
     },
     experience: {
       title: 'Motion Picture Credits',
@@ -361,6 +392,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Verifiable Artifacts',
       adrOpenArtifact: 'Open',
       blueprintHint: 'Click any layer to inspect · Expand Blueprint',
+      blueprintDefaultSubtitle: 'Architecture Blueprint',
+      blueprintSvgAriaSuffix: ' interactive architecture blueprint',
+      blueprintSvgHint: 'SELECT ANY LAYER WITH CLICK OR ARROW KEYS',
+      blueprintExpandProjectSrPrefix: ' — ',
       archiveTitle: 'Early Works & University Archive',
       productionSingular: 'Production',
       productionPlural: 'Productions',
@@ -369,6 +404,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       lightboxKicker: 'Architecture Diagram',
       lightboxFallbackTitle: 'Project Architecture',
       lightboxCloseLabel: 'Close diagram lightbox',
+      lightboxCaption:
+        'Select any architectural layer with click or arrow keys to inspect its ADR decision, tradeoffs, and verifiable evidence.',
       exploreGithub: 'Explore on GitHub',
       watchYoutube: 'Watch on YouTube',
       viewProject: 'View Project',
@@ -501,6 +538,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       copiedStatusSuffix: ' copied to clipboard',
       copyErrorStatusPrefix: 'Unable to copy link to ',
     },
+    modal: {
+      closeButtonText: 'Close',
+      defaultCloseLabel: 'Close dialog',
+    },
     dateRange: {
       present: 'Present',
     },
@@ -540,6 +581,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     nav: {
       mainNavAriaLabel: 'Navegación principal',
       toggleMenuAriaLabel: 'Alternar menú de navegación',
+      closeMenuAriaLabel: 'Cerrar menú de navegación',
       toggleChapterNavSr: ' — Alternar navegación por capítulos',
       languageSwitcherAriaLabel: 'Selector de idioma',
       switchToEnglishAriaLabel: 'Cambiar idioma a inglés',
@@ -547,20 +589,29 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       downloadCv: 'Descargar CV',
       downloadCvPdfSr: ' (PDF)',
       pauseEffects: 'Pausar efectos ambientales',
+      resumeEffects: 'Reanudar efectos ambientales',
       noirLabel: 'Noir',
+      sepiaLabel: 'Sepia',
       noirThemeSr: ' (tema)',
       switchToSepia: 'Cambiar al tema Sepia',
       switchToNoir: 'Cambiar al tema Film Noir',
+      switchToNoirPrefix: 'Cambiar al tema ',
+      switchToNoirSuffix: '',
+      filmNoirTerm: 'Film Noir',
       cinemaModeLabel: 'Modo Cine',
+      cinemaLabel: 'Cine',
+      classicLabel: 'Clásico',
       switchToClassic: 'Cambiar a vista clásica',
       switchToCinema: 'Cambiar a modo cine',
     },
     hero: {
       sectionAriaLabel: 'Presentación principal',
       presents: 'PRESENTA',
+      proofStripAriaLabel: 'Hitos profesionales',
       downloadCv: 'Descargar CV (ES)',
       exploreProjects: 'Explorar Proyectos',
       scroll: 'DESPLAZAR',
+      scrollToAboutSr: ' a la sección Sobre mí',
     },
     about: {
       title: 'Sobre Mí',
@@ -569,6 +620,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       initialsAriaLabel: 'Iniciales del nombre',
       bioAriaLabel: 'Biografía',
       topSkillsAriaLabel: 'Habilidades principales',
+      skillEvidenceAriaSuffix: ' — Ver evidencia en Habilidades Técnicas',
     },
     experience: {
       title: 'Experiencia Profesional',
@@ -583,9 +635,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       technologiesAriaLabel: 'Tecnologías utilizadas',
       showLess: 'VER MENOS',
       moreSuffix: 'MÁS',
-      showLessTechAriaPrefix: 'Mostrar menos tecnologías de ',
-      showMoreTechAriaPrefix: 'Mostrar ',
-      showMoreTechAriaMiddle: ' tecnologías más de ',
+      showLessTechAriaPrefix: 'Ver menos tecnologías de ',
+      showMoreTechAriaPrefix: '+',
+      showMoreTechAriaMiddle: ' más tecnologías de ',
     },
     projects: {
       title: 'Proyectos Destacados',
@@ -614,6 +666,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Artefactos verificables',
       adrOpenArtifact: 'Abrir',
       blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
+      blueprintDefaultSubtitle: 'Plano de Arquitectura',
+      blueprintSvgAriaSuffix: ' — plano interactivo de arquitectura',
+      blueprintSvgHint: 'SELECCIONA CUALQUIER CAPA CON CLIC O TECLAS DE FLECHA',
+      blueprintExpandProjectSrPrefix: ' — ',
       archiveTitle: 'Archivo Universitario y Primeros Proyectos',
       productionSingular: 'Proyecto',
       productionPlural: 'Proyectos',
@@ -622,6 +678,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       lightboxKicker: 'Diagrama de Arquitectura',
       lightboxFallbackTitle: 'Arquitectura del Proyecto',
       lightboxCloseLabel: 'Cerrar visor de diagrama',
+      lightboxCaption:
+        'Selecciona cualquier capa de arquitectura con clic o las teclas de flecha para inspeccionar su decisión ADR, compromisos y evidencia verificable.',
       exploreGithub: 'Explorar en GitHub',
       watchYoutube: 'Ver en YouTube',
       viewProject: 'Ver Proyecto',
@@ -753,6 +811,10 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       copiedStatusPrefix: 'Enlace a ',
       copiedStatusSuffix: ' copiado al portapapeles',
       copyErrorStatusPrefix: 'No se pudo copiar el enlace a ',
+    },
+    modal: {
+      closeButtonText: 'Cerrar',
+      defaultCloseLabel: 'Cerrar diálogo',
     },
     dateRange: {
       present: 'Actualidad',

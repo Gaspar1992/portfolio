@@ -108,7 +108,7 @@ type Project = LinkedInProfile['projects'][number];
                       <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
                         <app-project-blueprint
                           [projectName]="project.name"
-                          [subtitle]="project.blueprintSubtitle ?? 'Architecture Blueprint'"
+                          [subtitle]="project.blueprintSubtitle ?? copy().projects.blueprintDefaultSubtitle"
                           [variant]="getBlueprintVariant(project)"
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
@@ -330,7 +330,7 @@ type Project = LinkedInProfile['projects'][number];
             <div class="lightbox-blueprint-layout" data-testid="diagram-lightbox-blueprint">
               <app-project-blueprint
                 [projectName]="modalProject.name"
-                [subtitle]="modalProject.blueprintSubtitle ?? 'Architecture Blueprint'"
+                [subtitle]="modalProject.blueprintSubtitle ?? copy().projects.blueprintDefaultSubtitle"
                 [variant]="getBlueprintVariant(modalProject)"
                 [layers]="modalProject.layers ?? []"
                 [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
@@ -352,13 +352,13 @@ type Project = LinkedInProfile['projects'][number];
                     class="btn-deco btn-gold"
                     (click)="discussArchitectureFromLightbox(modalProject)"
                     data-testid="lightbox-discuss-btn">
-                    <span>Discuss This Architecture</span>
+                    <span>{{ copy().projects.discussArchitecture }}</span>
                   </button>
                 </div>
               </div>
             </div>
             <p id="diagram-lightbox-caption" class="lightbox-caption">
-              Select any architectural layer with click or arrow keys to inspect its ADR decision, tradeoffs, and verifiable evidence.
+              {{ copy().projects.lightboxCaption }}
             </p>
           } @else if (modalProject.preview) {
             <div class="lightbox-media">

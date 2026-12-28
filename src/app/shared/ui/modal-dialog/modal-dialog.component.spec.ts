@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { LocaleService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.component';
 
@@ -204,5 +205,24 @@ describe('ModalDialogComponent', () => {
     expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
     expect(cinemaViewport.style.overflowY).toBe('');
     expect(snapContainer.style.overflowY).toBe('');
+  });
+
+  it('should render localized visible close text in English and Spanish', () => {
+    const localeService = TestBed.inject(LocaleService);
+    const closeBtn = fixture.nativeElement.querySelector(
+      '[data-testid="test-modal-close"]'
+    ) as HTMLButtonElement;
+
+    expect(closeBtn.textContent?.trim()).toBe('Close ×');
+    expect(closeBtn.getAttribute('aria-label')).toBe('Close test modal');
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+    try {
+      expect(closeBtn.textContent?.trim()).toBe('Cerrar ×');
+    } finally {
+      localeService.setLocale('en');
+      fixture.detectChanges();
+    }
   });
 });
