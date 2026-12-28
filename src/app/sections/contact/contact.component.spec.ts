@@ -1,12 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  ContactContextService,
-  type LinkedInProfile,
-  LOCALE_STORAGE_KEY,
-  LocaleService,
-  ProfileService,
-} from '@core';
+import { type LinkedInProfile, LOCALE_STORAGE_KEY, LocaleService, ProfileService } from '@core';
+import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
