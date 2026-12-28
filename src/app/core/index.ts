@@ -1,5 +1,5 @@
 export * from './directives/overlay-focus.directive';
-export * from './i18n/ui-copy';
+export type * from './i18n/ui-copy';
 export * from './pipes/date-range.pipe';
 export * from './pipes/uppercase.pipe';
 export type * from './schemas/profile.schema';

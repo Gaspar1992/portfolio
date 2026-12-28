@@ -1,7 +1,46 @@
-import { computed, DOCUMENT, effect, Injectable, inject, signal } from '@angular/core';
-import { type Locale, UI_COPY, type UiCopy } from '../i18n/ui-copy';
+import {
+  computed,
+  DOCUMENT,
+  effect,
+  Injectable,
+  InjectionToken,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import type { Locale, UiCopy } from '../i18n/ui-copy';
+import { EN_UI_COPY } from '../i18n/ui-copy.en';
 
 export const LOCALE_STORAGE_KEY = 'portfolio_locale';
+
+let cachedSpanishUiCopy: UiCopy | null = null;
+let spanishUiCopyPromise: Promise<UiCopy> | null = null;
+
+async function loadSpanishUiCopy(): Promise<UiCopy> {
+  if (cachedSpanishUiCopy) {
+    return cachedSpanishUiCopy;
+  }
+  if (!spanishUiCopyPromise) {
+    spanishUiCopyPromise = import('../i18n/ui-copy.es')
+      .then((module) => {
+        cachedSpanishUiCopy = module.ES_UI_COPY;
+        return cachedSpanishUiCopy;
+      })
+      .catch((error) => {
+        spanishUiCopyPromise = null;
+        throw error;
+      });
+  }
+  return spanishUiCopyPromise;
+}
+
+export const SPANISH_UI_COPY_LOADER = new InjectionToken<() => Promise<UiCopy>>(
+  'SPANISH_UI_COPY_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => loadSpanishUiCopy,
+  }
+);
 
 function normalizeLocale(value: string | null | undefined): Locale | null {
   if (!value || typeof value !== 'string') return null;
@@ -16,6 +55,11 @@ function normalizeLocale(value: string | null | undefined): Locale | null {
 })
 export class LocaleService {
   private readonly document = inject(DOCUMENT);
+  private readonly spanishCopyLoader = inject(SPANISH_UI_COPY_LOADER);
+  private readonly spanishCopy = signal<UiCopy | null>(
+    this.spanishCopyLoader === loadSpanishUiCopy ? cachedSpanishUiCopy : null
+  );
+  private inFlightSpanishCopy: Promise<UiCopy> | null = null;
 
   readonly locale = signal<Locale>(this.detectInitialLocale());
   readonly isSpanish = computed(() => this.locale() === 'es');
@@ -23,13 +67,24 @@ export class LocaleService {
   readonly cvPath = computed(() =>
     this.locale() === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf'
   );
-  readonly copy = computed<UiCopy>(() => UI_COPY[this.locale()]);
+  readonly copy = computed<UiCopy>(() =>
+    this.locale() === 'es' ? (this.spanishCopy() ?? EN_UI_COPY) : EN_UI_COPY
+  );
 
   constructor() {
     this.syncDocumentLang(this.locale());
+    if (this.locale() === 'es') {
+      void this.requestSpanishCopy();
+    }
 
     effect(() => {
-      this.syncDocumentLang(this.locale());
+      const activeLocale = this.locale();
+      this.syncDocumentLang(activeLocale);
+      if (activeLocale === 'es') {
+        untracked(() => {
+          void this.requestSpanishCopy();
+        });
+      }
     });
   }
 
@@ -41,11 +96,49 @@ export class LocaleService {
       this.locale.set(nextLocale);
     } else {
       this.syncDocumentLang(nextLocale);
+      if (nextLocale === 'es' && !this.spanishCopy()) {
+        void this.requestSpanishCopy();
+      }
     }
   }
 
   toggleLocale(): void {
     this.setLocale(this.locale() === 'en' ? 'es' : 'en');
+  }
+
+  async loadCopy(): Promise<UiCopy> {
+    if (this.locale() === 'es') {
+      return this.requestSpanishCopy();
+    }
+    return EN_UI_COPY;
+  }
+
+  private requestSpanishCopy(): Promise<UiCopy> {
+    const existing = this.spanishCopy();
+    if (existing) {
+      return Promise.resolve(existing);
+    }
+    if (this.spanishCopyLoader === loadSpanishUiCopy && cachedSpanishUiCopy) {
+      this.spanishCopy.set(cachedSpanishUiCopy);
+      return Promise.resolve(cachedSpanishUiCopy);
+    }
+    if (!this.inFlightSpanishCopy) {
+      this.inFlightSpanishCopy = this.spanishCopyLoader()
+        .then((spanishUiCopy) => {
+          if (this.locale() === 'es') {
+            this.spanishCopy.set(spanishUiCopy);
+          }
+          return this.copy();
+        })
+        .catch(() => {
+          // Keep English copy as non-blocking fallback if the dynamic chunk fails
+          return this.copy();
+        })
+        .finally(() => {
+          this.inFlightSpanishCopy = null;
+        });
+    }
+    return this.inFlightSpanishCopy;
   }
 
   private detectInitialLocale(): Locale {
