@@ -103,6 +103,8 @@ export const profileProjectPreviewSchema = strictObject({
 export const profileProjectBlueprintNodeSchema = strictObject({
   title: nonEmptyString,
   subtitle: optional(string()),
+  role: optional(string()),
+  detail: optional(string()),
 });
 
 export const profileProjectLayerSchema = strictObject({

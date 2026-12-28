@@ -270,4 +270,90 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await page.locator('[data-testid="contact-clear-context"]').click();
     await expect(inquiryBanner).toHaveCount(0);
   });
+
+  test('should highlight active signal flow, inspect subnodes via click/keyboard, sync modal, and respect reduced motion', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#projects');
+    await page.waitForSelector('[data-testid="projects-section"]');
+
+    const spotlight = page.locator('[data-testid="project-card"]').first();
+    const blueprint = spotlight.locator('[data-testid="project-blueprint"]');
+    await expect(blueprint).toBeVisible();
+
+    // Default Layer 2 active -> both upper and lower flow channels are active
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="upper"].is-flow-active')
+    ).toHaveCount(2);
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="lower"].is-flow-active')
+    ).toHaveCount(4);
+
+    // Click Layer 1 subnode REGEX FACADE -> upper active, lower dimmed, compact card shown, ADR-01 synced
+    const subnodes = blueprint.locator('[data-testid="blueprint-subnode"]');
+    await expect(subnodes).toHaveCount(4);
+    await subnodes.nth(0).click();
+
+    await expect(subnodes.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(spotlight.locator('[data-testid="adr-title"]')).toContainText('ADR-01');
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="upper"].is-flow-active')
+    ).toHaveCount(2);
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="lower"].is-flow-dimmed')
+    ).toHaveCount(4);
+
+    const inlineCard = blueprint.locator('[data-testid="blueprint-node-card"]');
+    await expect(inlineCard).toBeVisible();
+    await expect(inlineCard).toContainText('REGEX FACADE');
+    await expect(inlineCard).toContainText('Ingress Contract');
+
+    // Open modal -> active layer and subnode are preserved
+    await spotlight.locator('[data-testid="inspect-diagram-btn"]').click();
+    const lightbox = page.locator('[data-testid="diagram-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    const modalBlueprint = lightbox.locator('[data-testid="project-blueprint"]');
+    await expect(modalBlueprint.locator('[data-testid="blueprint-node-card"]')).toContainText(
+      'REGEX FACADE'
+    );
+    await expect(modalBlueprint.locator('[data-testid="blueprint-node-card"]')).toContainText(
+      'Ingress Contract'
+    );
+
+    // Navigate to Layer 3 subnode via keyboard inside modal and close
+    const modalSubnodes = modalBlueprint.locator('[data-testid="blueprint-subnode"]');
+    await modalSubnodes.nth(0).focus();
+    await page.keyboard.press('End');
+    await expect(modalSubnodes.nth(3)).toHaveAttribute('aria-pressed', 'true');
+    await expect(modalBlueprint.locator('[data-testid="blueprint-node-card"]')).toContainText(
+      'PERMISSION GUARD'
+    );
+    await expect(lightbox.locator('[data-testid="adr-title"]')).toContainText('ADR-03');
+
+    await page.keyboard.press('Escape');
+    await expect(lightbox).not.toBeVisible();
+
+    // Inline card reflects Layer 3 subnode selected in modal
+    await expect(inlineCard).toContainText('PERMISSION GUARD');
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="lower"].is-flow-active')
+    ).toHaveCount(4);
+    await expect(
+      blueprint.locator('.bp-connector[data-flow-channel="upper"].is-flow-dimmed')
+    ).toHaveCount(2);
+
+    // Quick-close dismisses card while keeping Layer 3 active
+    await blueprint.locator('[data-testid="blueprint-node-close"]').click();
+    await expect(inlineCard).toHaveCount(0);
+    await expect(spotlight.locator('[data-testid="adr-title"]')).toContainText('ADR-03');
+
+    // Reduced motion disables pulse animation on active connectors
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const animationName = await blueprint
+      .locator('.bp-connector.is-flow-active')
+      .first()
+      .evaluate((el) => window.getComputedStyle(el).animationName);
+    expect(animationName).toBe('none');
+  });
 });

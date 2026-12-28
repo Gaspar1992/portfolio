@@ -108,6 +108,8 @@ export interface UiCopy {
     adrArtifactsHeading: string;
     adrOpenArtifact: string;
     blueprintHint: string;
+    blueprintSvgHint: string;
+    closeSubnodeLabel: string;
     archiveTitle: string;
     productionSingular: string;
     productionPlural: string;
@@ -361,6 +363,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Verifiable Artifacts',
       adrOpenArtifact: 'Open',
       blueprintHint: 'Click any layer to inspect · Expand Blueprint',
+      blueprintSvgHint: 'SELECT ANY LAYER OR SUBNODE WITH CLICK OR KEYS',
+      closeSubnodeLabel: 'Close subnode details',
       archiveTitle: 'Early Works & University Archive',
       productionSingular: 'Production',
       productionPlural: 'Productions',
@@ -614,6 +618,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       adrArtifactsHeading: 'Artefactos verificables',
       adrOpenArtifact: 'Abrir',
       blueprintHint: 'Haz clic en cualquier capa para inspeccionar · Ampliar plano',
+      blueprintSvgHint: 'SELECCIONA UNA CAPA O SUBNODO CON CLIC O TECLADO',
+      closeSubnodeLabel: 'Cerrar detalle del subnodo',
       archiveTitle: 'Archivo Universitario y Primeros Proyectos',
       productionSingular: 'Proyecto',
       productionPlural: 'Proyectos',

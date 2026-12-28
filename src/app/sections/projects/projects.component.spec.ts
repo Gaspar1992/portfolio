@@ -454,4 +454,160 @@ describe('ProjectsComponent', () => {
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
   });
+
+  it('should preserve active layer and selected subnode when opening and closing the interactive blueprint lightbox', () => {
+    const interactiveProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          blueprintVariant: 'worker-sandbox',
+          defaultLayerId: 'layer-2',
+          layers: [
+            {
+              id: 'layer-1',
+              order: 1,
+              code: '01',
+              title: 'MAIN THREAD ANGULAR FACADE',
+              subtitle: 'Signal-Friendly Services',
+              nodes: [
+                {
+                  title: 'REGEX FACADE',
+                  subtitle: 'Typed Request Envelope',
+                  role: 'Ingress Contract',
+                  detail: 'Wraps untrusted patterns into typed request envelopes.',
+                },
+                {
+                  title: 'BROWSER API ADAPTERS',
+                  subtitle: 'SSR-Safe Token Guards',
+                  role: 'SSR & DI Boundary',
+                  detail: 'Isolates browser globals behind tree-shakeable InjectionTokens.',
+                },
+              ],
+              decisionId: 'adr-01',
+            },
+            {
+              id: 'layer-2',
+              order: 2,
+              code: '02',
+              title: 'WEB WORKER SANDBOX',
+              subtitle: 'Off-Thread Execution',
+              decisionId: 'adr-02',
+            },
+            {
+              id: 'layer-3',
+              order: 3,
+              code: '03',
+              title: 'PERMISSIONS & ERROR CONTRACT',
+              subtitle: 'Structured Fallback Results',
+              nodes: [
+                {
+                  title: 'SAFE REGEX RESULT',
+                  subtitle: 'Bounded Execution',
+                  role: 'Bounded Output',
+                  detail: 'Returns discriminated match or timeout outcomes.',
+                },
+                {
+                  title: 'PERMISSION GUARD',
+                  subtitle: 'Typed Error Bus',
+                  role: 'Error Normalization',
+                  detail: 'Maps native rejections to actionable typed error codes.',
+                },
+              ],
+              decisionId: 'adr-03',
+            },
+          ],
+          decisions: [
+            {
+              id: 'adr-01',
+              layerId: 'layer-1',
+              code: 'ADR-01',
+              title: 'THIN ANGULAR INJECTION FACADE',
+              context: 'Context 1',
+              decision: 'Decision 1',
+              tradeoff: 'Tradeoff 1',
+              alternatives: ['Alt 1'],
+              evidence: 'Evidence 1',
+            },
+            {
+              id: 'adr-02',
+              layerId: 'layer-2',
+              code: 'ADR-02',
+              title: 'WEB WORKER REDOS SANDBOX',
+              context: 'Context 2',
+              decision: 'Decision 2',
+              tradeoff: 'Tradeoff 2',
+              alternatives: ['Alt 2'],
+              evidence: 'Evidence 2',
+            },
+            {
+              id: 'adr-03',
+              layerId: 'layer-3',
+              code: 'ADR-03',
+              title: 'STRUCTURED PERMISSION & ERROR BUS',
+              context: 'Context 3',
+              decision: 'Decision 3',
+              tradeoff: 'Tradeoff 3',
+              alternatives: ['Alt 3'],
+              evidence: 'Evidence 3',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(interactiveProfile);
+    fixture.detectChanges();
+
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox"]'
+    );
+    dialog.showModal = vi.fn(() => dialog.setAttribute('open', ''));
+    dialog.close = vi.fn(() => dialog.removeAttribute('open'));
+
+    const inlineSubnodes = fixture.nativeElement.querySelectorAll(
+      '[data-testid="project-preview"] [data-testid="blueprint-subnode"]'
+    );
+    inlineSubnodes[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="project-preview"] [data-testid="blueprint-node-role"]'
+      )?.textContent
+    ).toContain('Ingress Contract');
+
+    const expandBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="inspect-diagram-btn"]'
+    );
+    expandBtn.click();
+    fixture.detectChanges();
+
+    const modalCard = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox-blueprint"] [data-testid="blueprint-node-card"]'
+    );
+    expect(modalCard).toBeTruthy();
+    expect(modalCard.textContent).toContain('REGEX FACADE');
+    expect(modalCard.textContent).toContain('Ingress Contract');
+
+    // Select a Layer 3 subnode inside the modal and close
+    const modalSubnodes = fixture.nativeElement.querySelectorAll(
+      '[data-testid="diagram-lightbox-blueprint"] [data-testid="blueprint-subnode"]'
+    );
+    modalSubnodes[3].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox-close"]'
+    );
+    closeBtn.click();
+    fixture.detectChanges();
+
+    const inlineCard = fixture.nativeElement.querySelector(
+      '[data-testid="project-preview"] [data-testid="blueprint-node-card"]'
+    );
+    expect(inlineCard).toBeTruthy();
+    expect(inlineCard.textContent).toContain('PERMISSION GUARD');
+    expect(inlineCard.textContent).toContain('Error Normalization');
+  });
 });

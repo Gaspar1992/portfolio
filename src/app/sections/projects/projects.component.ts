@@ -25,7 +25,11 @@ import {
 import { SectionCopyLinkComponent } from '@layout';
 import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
-import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
+import {
+  type BlueprintNodeSelection,
+  type BlueprintVariant,
+  ProjectBlueprintComponent,
+} from './project-blueprint.component';
 
 type Project = LinkedInProfile['projects'][number];
 
@@ -112,7 +116,9 @@ type Project = LinkedInProfile['projects'][number];
                           [variant]="getBlueprintVariant(project)"
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
+                          [activeNode]="getActiveNode(project)"
                           (layerSelected)="selectLayer(project.id, $event)"
+                          (nodeSelected)="selectNode(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
                       </div>
                     } @else if (project.preview) {
@@ -334,9 +340,11 @@ type Project = LinkedInProfile['projects'][number];
                 [variant]="getBlueprintVariant(modalProject)"
                 [layers]="modalProject.layers ?? []"
                 [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
+                [activeNode]="getActiveNode(modalProject)"
                 [expandable]="false"
                 [expanded]="true"
-                (layerSelected)="selectLayer(modalProject.id, $event)" />
+                (layerSelected)="selectLayer(modalProject.id, $event)"
+                (nodeSelected)="selectNode(modalProject.id, $event)" />
 
               <div class="lightbox-adr-column">
                 <app-project-adr-panel
@@ -689,6 +697,7 @@ export class ProjectsComponent {
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
+  readonly selectedNodeByProject = signal<Record<string, BlueprintNodeSelection | null>>({});
   readonly lightboxProject = signal<Project | null>(null);
   readonly lightboxTrigger = signal<HTMLElement | null>(null);
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
@@ -871,10 +880,43 @@ export class ProjectsComponent {
     return decisions[0] ?? null;
   }
 
+  getActiveNode(project: Project): BlueprintNodeSelection | null {
+    const selection = this.selectedNodeByProject()[project.id] ?? null;
+    if (!selection) return null;
+
+    const activeLayer = this.getActiveLayer(project);
+    if (!activeLayer || activeLayer.id !== selection.layerId) return null;
+    if (!activeLayer.nodes || !activeLayer.nodes[selection.nodeIndex]) return null;
+
+    return selection;
+  }
+
   selectLayer(projectId: string, layerId: string): void {
     this.selectedLayerByProject.update((current) => ({
       ...current,
       [projectId]: layerId,
+    }));
+
+    const activeSelection = this.selectedNodeByProject()[projectId];
+    if (activeSelection && activeSelection.layerId !== layerId) {
+      this.selectedNodeByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+  }
+
+  selectNode(projectId: string, selection: BlueprintNodeSelection | null): void {
+    if (selection) {
+      this.selectedLayerByProject.update((current) => ({
+        ...current,
+        [projectId]: selection.layerId,
+      }));
+    }
+
+    this.selectedNodeByProject.update((current) => ({
+      ...current,
+      [projectId]: selection,
     }));
   }
 

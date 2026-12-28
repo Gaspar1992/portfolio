@@ -418,11 +418,15 @@
           "nodes": [
             {
               "title": "FACHADA REGEX",
-              "subtitle": "Contrato de petición tipado"
+              "subtitle": "Contrato de petición tipado",
+              "role": "Contrato de Entrada",
+              "detail": "Encapsula patrones no confiables en sobres tipados y devuelve Observables no bloqueantes a formularios y signals de Angular."
             },
             {
               "title": "ADAPTADORES WEB API",
-              "subtitle": "Guardas SSR con InjectionToken"
+              "subtitle": "Guardas SSR con InjectionToken",
+              "role": "Frontera SSR y DI",
+              "detail": "Aísla Clipboard, Geolocation y globales del navegador tras InjectionTokens tree-shakeable para SSR y tests unitarios seguros."
             }
           ],
           "decisionId": "ah-adr-01"
@@ -444,11 +448,15 @@
           "nodes": [
             {
               "title": "RESULTADO REGEX SEGURO",
-              "subtitle": "Ejecución acotada"
+              "subtitle": "Ejecución acotada",
+              "role": "Salida Acotada",
+              "detail": "Devuelve resultados discriminados de coincidencia o timeout tras la ejecución vigilada en el worker, evitando congelamientos de UI."
             },
             {
               "title": "GUARDA DE PERMISOS",
-              "subtitle": "Bus de errores tipado"
+              "subtitle": "Bus de errores tipado",
+              "role": "Normalización de Errores",
+              "detail": "Comprueba soporte y estado de permisos antes de invocar la API, traduciendo rechazos nativos a códigos de error tipados."
             }
           ],
           "decisionId": "ah-adr-03"
@@ -549,11 +557,15 @@
           "nodes": [
             {
               "title": "HOST SHELL A",
-              "subtitle": "Portal Empresarial"
+              "subtitle": "Portal Empresarial",
+              "role": "Punto de Entrada Portal",
+              "detail": "Compone rutas lazy de dominio, guardas de autenticación y el marco común sin alojar lógica de negocio local."
             },
             {
               "title": "HOST SHELL B",
-              "subtitle": "Suite de Operaciones"
+              "subtitle": "Suite de Operaciones",
+              "role": "Punto de Entrada Operaciones",
+              "detail": "Reutiliza las mismas librerías de dominio con ciclos de despliegue independientes y tokens de entorno propios de operaciones."
             }
           ],
           "decisionId": "nx-adr-01"
@@ -575,11 +587,15 @@
           "nodes": [
             {
               "title": "03 · UI COMPARTIDA",
-              "subtitle": "Primitivos de Diseño"
+              "subtitle": "Primitivos de Diseño",
+              "role": "Núcleo del Sistema de Diseño",
+              "detail": "Publica primitivos UI de Angular puros y tokens de diseño compartidos por todos los hosts como fuente única de verdad."
             },
             {
               "title": "CI POR AFECTADOS",
-              "subtitle": "PRs acotadas al grafo"
+              "subtitle": "PRs acotadas al grafo",
+              "role": "Verificación por Grafo",
+              "detail": "Ejecuta lint, reglas de fronteras, tests unitarios y compilación únicamente sobre los nodos del grafo Nx afectados por cada PR."
             }
           ],
           "decisionId": "nx-adr-03"
@@ -681,11 +697,15 @@
           "nodes": [
             {
               "title": "SKILLS ANGULAR",
-              "subtitle": "Signals y Standalone"
+              "subtitle": "Signals y Standalone",
+              "role": "Guía de Arquitectura",
+              "detail": "Instrucciones Markdown versionadas que codifican componentes standalone, signals, testing zoneless y convenciones del repo."
             },
             {
               "title": "REGLAS A11Y Y QA",
-              "subtitle": "Checklists WCAG AA"
+              "subtitle": "Checklists WCAG AA",
+              "role": "Guardrails de Calidad",
+              "detail": "Checklists WCAG 2.2 AA, umbrales de contraste y reglas de lint cargadas bajo demanda antes de implementar y revisar."
             }
           ],
           "decisionId": "ai-adr-01"
@@ -707,11 +727,15 @@
           "nodes": [
             {
               "title": "PLAN Y BUILD",
-              "subtitle": "Contexto acotado"
+              "subtitle": "Contexto acotado",
+              "role": "Subagente de Ejecución",
+              "detail": "Opera en una ventana de contexto aislada para planificar diffs mínimos e implementar cambios dentro de las fronteras definidas."
             },
             {
               "title": "VERIFY Y AUDIT",
-              "subtitle": "Tests y Lint Gates"
+              "subtitle": "Tests y Lint Gates",
+              "role": "Subagente de Verificación",
+              "detail": "Ejecuta de forma independiente TypeScript, Biome, Vitest y pruebas de accesibilidad con Playwright antes de la revisión humana."
             }
           ],
           "decisionId": "ai-adr-03"
