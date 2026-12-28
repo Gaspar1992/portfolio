@@ -137,40 +137,40 @@ describe('FooterComponent', () => {
     expect(footerYear.textContent).toContain('Est. 2018');
   });
 
-  it('should expose Download CV, LinkedIn, Copy Recruiter Brief, and Rewind Reel actions', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
-
+  it('should render only Rewind Reel action and omit duplicate recruiter controls', () => {
     shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('[data-testid="footer-cv-link"]')?.getAttribute('href')).toBe(
-      'cv-gaspar-rodriguez.pdf'
-    );
-    expect(host.querySelector('[data-testid="footer-linkedin-link"]')?.getAttribute('href')).toBe(
-      'https://linkedin.com/in/johndoe'
-    );
-
-    const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="footer-copy-brief"]');
-    const statusRegion = host.querySelector<HTMLElement>('[data-testid="footer-brief-status"]');
-    expect(copyBtn).toBeTruthy();
-    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
-
-    await component.copyRecruiterBrief();
-    fixture.detectChanges();
-
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
-    expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+    expect(host.querySelector('[data-testid="footer-cv-link"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-linkedin-link"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-copy-brief"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-brief-status"]')).toBeNull();
 
     const backToTopBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="footer-back-to-top"]'
     );
+    expect(backToTopBtn).toBeTruthy();
+    expect(backToTopBtn?.textContent).toContain('Rewind Reel');
+    expect(backToTopBtn?.querySelector('.sr-only')?.textContent).toBe(' — Back to top');
+
     backToTopBtn?.click();
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should omit location divider when profile location is empty', () => {
+    shellSignal.set({
+      ...mockShell,
+      location: {
+        city: '',
+        country: '',
+        countryCode: '',
+      },
+    });
+    fixture.detectChanges();
+
+    const footerYear = fixture.nativeElement.querySelector('.footer-year') as HTMLElement;
+    expect(footerYear.textContent?.trim()).toBe('Est. 2017');
+    expect(footerYear.querySelector('.footer-divider')).toBeNull();
   });
 });

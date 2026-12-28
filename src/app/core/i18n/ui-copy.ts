@@ -199,10 +199,13 @@ export interface UiCopy {
     profileSr: string;
     inquiryKicker: string;
     clearContext: string;
+    messageOnLinkedIn: string;
+    emailAboutArchitecture: string;
     copyArchitectureBrief: string;
     architectureBriefCopied: string;
     architectureBriefCopiedStatus: string;
     architectureBriefCopyErrorStatus: string;
+    inquiryContextClearedStatus: string;
     copyRecruiterBrief: string;
     recruiterBriefCopied: string;
     recruiterBriefCopiedStatus: string;
@@ -212,9 +215,6 @@ export interface UiCopy {
     estLabel: string;
     credits: string;
     theEnd: string;
-    downloadCv: string;
-    downloadCvSr: string;
-    linkedinSr: string;
     rewindReel: string;
     rewindReelSr: string;
   };

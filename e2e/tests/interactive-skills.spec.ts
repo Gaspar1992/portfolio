@@ -224,11 +224,19 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     }
   });
 
-  test('should display and update compact mobile reel indicator below 1024px', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('should hide mobile reel indicator at tablet width and restore Escape focus on mobile', async ({
+    page,
+  }) => {
+    // At tablet width (768x1024), #nav-list is permanently visible so .mobile-reel-indicator must be hidden
+    await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto('/#skills');
 
     const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
+    await expect(page.locator('#nav-list')).toBeVisible();
+    await expect(reelIndicator).toBeHidden();
+
+    // At mobile width (390x844), .mobile-reel-indicator is visible and controls the mobile drawer
+    await page.setViewportSize({ width: 390, height: 844 });
     await expect(reelIndicator).toBeVisible();
     await expect(reelIndicator.locator('.mobile-reel-text')).toHaveText(/REEL 05 \/ 08 • Skills/i);
 
@@ -238,7 +246,15 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(page.locator('#nav-list')).toBeVisible();
     await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toBeVisible();
 
-    // Selecting Projects closes the menu and updates the reel indicator
+    // Pressing Escape closes the drawer and returns focus to .mobile-reel-indicator
+    await page.keyboard.press('Escape');
+    await expect(reelIndicator).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#nav-list')).toBeHidden();
+    await expect(reelIndicator).toBeFocused();
+
+    // Re-opening via the reel indicator and selecting Projects closes the menu and updates the reel indicator
+    await reelIndicator.click();
+    await expect(reelIndicator).toHaveAttribute('aria-expanded', 'true');
     await page.locator('#nav-list a[href="#projects"]').click();
     await expect(reelIndicator).toHaveAttribute('aria-expanded', 'false');
     await expect(reelIndicator.locator('.mobile-reel-text')).toHaveText(
