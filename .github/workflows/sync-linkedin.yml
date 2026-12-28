@@ -142,6 +142,7 @@ jobs:
             public/og-card-manifest.json
             src/index.html
             public/manifest.json
+            public/sitemap.xml
           if-no-files-found: error
           retention-days: 1
 
@@ -208,6 +209,7 @@ jobs:
           cp /tmp/linkedin-sync-outputs/public/og-card-manifest.json public/og-card-manifest.json
           cp /tmp/linkedin-sync-outputs/src/index.html src/index.html
           cp /tmp/linkedin-sync-outputs/public/manifest.json public/manifest.json
+          cp /tmp/linkedin-sync-outputs/public/sitemap.xml public/sitemap.xml
 
       - name: Push branch and open or update Pull Request
         id: pr
@@ -226,7 +228,8 @@ jobs:
             public/og-card.png \
             public/og-card-manifest.json \
             src/index.html \
-            public/manifest.json
+            public/manifest.json \
+            public/sitemap.xml
 
           if git diff --cached --quiet; then
             echo "No staged changes to commit."
