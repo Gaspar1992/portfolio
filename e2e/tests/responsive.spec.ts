@@ -353,4 +353,204 @@ test.describe('Responsive Design E2E Tests', () => {
       }
     }
   });
+
+  test('tablet navigation uses single-row drawer without overlapping hero crest at 768x1024 and 900x1024 in EN and ES', async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 768, height: 1024 },
+      { width: 900, height: 1024 },
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+
+      for (const lang of ['en', 'es'] as const) {
+        await page.goto(lang === 'es' ? '/?lang=es' : '/');
+        await page.waitForSelector('nav.main-nav');
+
+        const mainNav = page.locator('nav.main-nav');
+        const menuToggle = page.locator('.mobile-menu-toggle');
+        const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
+        const navList = page.locator('#nav-list');
+        const langSwitcher = page.locator('[data-testid="lang-switcher"]');
+        const cvLink = page.locator('[data-testid="nav-cv-link"]');
+        const heroCrest = page.locator('.film-badge');
+
+        await expect(mainNav).toBeVisible();
+        await expect(menuToggle).toBeVisible();
+        await expect(reelIndicator).toBeVisible();
+        await expect(navList).toBeHidden();
+        await expect(langSwitcher).toBeVisible();
+        await expect(cvLink).toBeVisible();
+        await expect(heroCrest).toBeVisible();
+
+        const navBox = await mainNav.boundingBox();
+        const crestBox = await heroCrest.boundingBox();
+        const cvBox = await cvLink.boundingBox();
+        const langBox = await langSwitcher.boundingBox();
+        expect(navBox).not.toBeNull();
+        expect(crestBox).not.toBeNull();
+        expect(cvBox).not.toBeNull();
+        expect(langBox).not.toBeNull();
+
+        if (navBox && crestBox && cvBox && langBox) {
+          expect(navBox.height).toBeLessThanOrEqual(64);
+          expect(navBox.y + navBox.height).toBeLessThanOrEqual(crestBox.y);
+          expect(cvBox.height).toBeGreaterThanOrEqual(44);
+          expect(langBox.height).toBeGreaterThanOrEqual(44);
+        }
+
+        const navMetrics = await mainNav.evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+        expect(navMetrics.scrollWidth).toBeLessThanOrEqual(navMetrics.clientWidth);
+      }
+    }
+  });
+
+  test('tablet drawer at 768x1024 shows all 8 links, traps keyboard focus, and closes on scrim, Escape, and link click', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await page.waitForSelector('nav.main-nav');
+
+    const menuToggle = page.locator('.mobile-menu-toggle');
+    const navList = page.locator('#nav-list');
+    const sectionLinks = page.locator('#nav-list a.nav-link:not(.nav-drawer-cv-link)');
+    const scrim = page.locator('[data-testid="mobile-nav-scrim"]');
+
+    // Open drawer and confirm all 8 section links are visible
+    await menuToggle.click();
+    await expect(navList).toBeVisible();
+    await expect(sectionLinks).toHaveCount(8);
+    for (let i = 0; i < 8; i++) {
+      await expect(sectionLinks.nth(i)).toBeVisible();
+    }
+
+    // Verify focus trap stays inside nav.main-nav on Shift+Tab and Tab
+    await menuToggle.focus();
+    await page.keyboard.press('Shift+Tab');
+    const wrappedToLastInsideNav = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav');
+      return Boolean(nav && document.activeElement && nav.contains(document.activeElement));
+    });
+    expect(wrappedToLastInsideNav).toBe(true);
+
+    await page.keyboard.press('Tab');
+    await expect(menuToggle).toBeFocused();
+
+    // Close via Escape
+    await page.keyboard.press('Escape');
+    await expect(navList).toBeHidden();
+    await expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
+
+    // Reopen and close via scrim click
+    await menuToggle.click();
+    await expect(navList).toBeVisible();
+    await expect(scrim).toBeVisible();
+    await scrim.click({ position: { x: 400, y: 900 } });
+    await expect(navList).toBeHidden();
+
+    // Reopen and close via link selection
+    await menuToggle.click();
+    await expect(navList).toBeVisible();
+    await page.locator('#nav-list a[href="#projects"]').click();
+    await expect(navList).toBeHidden();
+    await expect(page.locator('section#projects')).toBeInViewport();
+  });
+
+  test('desktop navigation stays single-row with no overflow, overlap, or clipping from 1024px to 1440px in EN and ES', async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 1024, height: 768, compactControls: true },
+      { width: 1121, height: 800, compactControls: true },
+      { width: 1200, height: 800, compactControls: true },
+      { width: 1280, height: 800, compactControls: false },
+      { width: 1440, height: 900, compactControls: false },
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+      for (const lang of ['en', 'es'] as const) {
+        await page.goto(lang === 'es' ? '/?lang=es' : '/');
+        await page.waitForSelector('nav.main-nav');
+
+        const mainNav = page.locator('nav.main-nav');
+        const viewModeToggle = page.locator('.view-mode-toggle');
+        const noirToggle = page.locator('.noir-toggle');
+        const sectionLinks = page.locator('#nav-list a.nav-link:not(.nav-drawer-cv-link)');
+
+        await expect(mainNav).toBeVisible();
+        await expect(sectionLinks).toHaveCount(8);
+
+        // Verify compact icon-only labels at 1024-1279.98px and expanded labels at >= 1280px
+        if (viewport.compactControls) {
+          await expect(noirToggle.locator('.view-mode-label')).toBeHidden();
+          await expect(viewModeToggle.locator('.view-mode-label')).toBeHidden();
+        } else {
+          await expect(noirToggle.locator('.view-mode-label')).toBeVisible();
+          await expect(viewModeToggle.locator('.view-mode-label')).toBeVisible();
+        }
+        await expect(noirToggle).toHaveAttribute('aria-label', /.+/);
+        await expect(noirToggle).toHaveAttribute('title', /.+/);
+        await expect(viewModeToggle).toHaveAttribute('aria-label', /.+/);
+        await expect(viewModeToggle).toHaveAttribute('title', /.+/);
+
+        for (const mode of ['cinema', 'classic'] as const) {
+          const isCinema = (await viewModeToggle.getAttribute('aria-pressed')) === 'true';
+          if ((mode === 'cinema' && !isCinema) || (mode === 'classic' && isCinema)) {
+            await viewModeToggle.click();
+          }
+          await expect(page.locator('.film-container')).toHaveAttribute(
+            'data-view-mode',
+            mode === 'cinema' ? 'cinema' : 'standard'
+          );
+
+          const metrics = await page.evaluate(() => {
+            const nav = document.querySelector<HTMLElement>('nav.main-nav');
+            const links = Array.from(
+              document.querySelectorAll<HTMLElement>(
+                '#nav-list a.nav-link:not(.nav-drawer-cv-link)'
+              )
+            );
+            const switcher = document.querySelector<HTMLElement>('[data-testid="lang-switcher"]');
+            const controls = Array.from(
+              document.querySelectorAll<HTMLElement>('.nav-view-mode > *')
+            ).filter((el) => getComputedStyle(el).display !== 'none');
+
+            const navRect = nav?.getBoundingClientRect();
+            const firstLinkRect = links[0]?.getBoundingClientRect();
+            const lastLinkRect = links[links.length - 1]?.getBoundingClientRect();
+            const switcherRect = switcher?.getBoundingClientRect();
+            const rightmostRight = controls.reduce(
+              (max, el) => Math.max(max, el.getBoundingClientRect().right),
+              0
+            );
+
+            return {
+              scrollWidth: nav?.scrollWidth ?? 0,
+              clientWidth: nav?.clientWidth ?? 0,
+              navHeight: navRect?.height ?? 0,
+              firstLinkLeft: firstLinkRect?.left ?? -1,
+              lastLinkRight: lastLinkRect?.right ?? 0,
+              langSwitcherLeft: switcherRect?.left ?? 0,
+              rightmostRight,
+              viewportWidth: window.innerWidth,
+            };
+          });
+
+          expect(metrics.navHeight).toBeLessThanOrEqual(64);
+          expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+          expect(metrics.firstLinkLeft).toBeGreaterThanOrEqual(0);
+          expect(metrics.lastLinkRight).toBeLessThan(metrics.langSwitcherLeft);
+          expect(metrics.rightmostRight).toBeLessThanOrEqual(metrics.viewportWidth);
+        }
+      }
+    }
+  });
 });
