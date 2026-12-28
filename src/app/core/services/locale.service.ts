@@ -27,6 +27,7 @@ export class LocaleService {
 
   constructor() {
     this.syncDocumentLang(this.locale());
+    this.syncUrlLangParam(this.locale());
 
     effect(() => {
       this.syncDocumentLang(this.locale());
@@ -35,7 +36,7 @@ export class LocaleService {
 
   setLocale(nextLocale: Locale): void {
     this.writeStorage(LOCALE_STORAGE_KEY, nextLocale);
-    this.syncUrlLangParamIfPresent(nextLocale);
+    this.syncUrlLangParam(nextLocale);
 
     if (this.locale() !== nextLocale) {
       this.locale.set(nextLocale);
@@ -86,7 +87,7 @@ export class LocaleService {
     }
   }
 
-  private syncUrlLangParamIfPresent(locale: Locale): void {
+  private syncUrlLangParam(locale: Locale): void {
     if (
       typeof window === 'undefined' ||
       !window.location?.href ||
@@ -96,8 +97,17 @@ export class LocaleService {
     }
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.has('lang')) {
-        url.searchParams.set('lang', locale);
+      if (locale === 'es') {
+        if (url.searchParams.get('lang') === 'es') {
+          return;
+        }
+        url.searchParams.set('lang', 'es');
+        window.history.replaceState(window.history.state, '', url.toString());
+        return;
+      }
+
+      if (url.searchParams.has('lang') && url.searchParams.get('lang') !== 'en') {
+        url.searchParams.set('lang', 'en');
         window.history.replaceState(window.history.state, '', url.toString());
       }
     } catch {

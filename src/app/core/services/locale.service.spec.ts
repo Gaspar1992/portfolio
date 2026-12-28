@@ -136,4 +136,47 @@ describe('LocaleService', () => {
     expect(TestBed.inject(DOCUMENT).documentElement.lang).toBe('en');
     expect(new URLSearchParams(window.location.search).get('lang')).toBe('en');
   });
+
+  it('adds ?lang=es when toggling from English on / while preserving other query params and #hash', () => {
+    window.history.replaceState({}, '', `${window.location.pathname}?utm_source=linkedin#about`);
+
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(LocaleService);
+
+    expect(service.locale()).toBe('en');
+    expect(window.location.search).toBe('?utm_source=linkedin');
+    expect(window.location.hash).toBe('#about');
+
+    service.setLocale('es');
+    TestBed.flushEffects();
+
+    const paramsEs = new URLSearchParams(window.location.search);
+    expect(paramsEs.get('lang')).toBe('es');
+    expect(paramsEs.get('utm_source')).toBe('linkedin');
+    expect(window.location.hash).toBe('#about');
+
+    service.setLocale('en');
+    TestBed.flushEffects();
+
+    const paramsEn = new URLSearchParams(window.location.search);
+    expect(paramsEn.get('lang')).toBe('en');
+    expect(paramsEn.get('utm_source')).toBe('linkedin');
+    expect(window.location.hash).toBe('#about');
+
+    window.history.replaceState({}, '', window.location.pathname);
+  });
+
+  it('handles restricted history.replaceState environments without throwing', () => {
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      throw new DOMException('Blocked by sandbox', 'SecurityError');
+    });
+
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(LocaleService);
+
+    expect(() => service.setLocale('es')).not.toThrow();
+    expect(service.locale()).toBe('es');
+    expect(replaceStateSpy).toHaveBeenCalled();
+    replaceStateSpy.mockRestore();
+  });
 });

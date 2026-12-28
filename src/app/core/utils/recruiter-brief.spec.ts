@@ -215,6 +215,7 @@ describe('recruiter-brief utilities', () => {
       const brief = buildRecruiterBrief(esProfile, 'es');
       expect(brief).toContain('Ubicación: Alicante, Spain · CET · Remote');
       expect(brief).toContain('Habilidades clave:');
+      expect(brief).toContain('Portfolio: https://gaspar1992.github.io/portfolio/?lang=es');
       expect(brief).toContain(
         'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf'
       );
