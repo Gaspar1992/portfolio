@@ -1,0 +1,215 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { LinkedInProfile } from '../schemas/profile.schema';
+import { formatArchitectureBrief } from '../utils/architecture-brief';
+import { ContactContextService } from './contact-context.service';
+import { LOCALE_STORAGE_KEY, LocaleService } from './locale.service';
+import { ProfileService } from './profile.service';
+
+const baseProfile = {
+  _meta: {
+    source: 'test',
+    syncedAt: '2026-03-16T21:23:05.107Z',
+    profileId: 'test',
+  },
+  firstName: 'Gaspar',
+  lastName: 'Rodríguez Valero',
+  fullName: 'Gaspar Rodríguez Valero',
+  headline: 'Front End Architect',
+  email: null,
+  linkedInUrl: null,
+  vanityName: null,
+  profilePictureUrl: null,
+  location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+  summary: 'Summary',
+  industry: 'Software',
+  experience: [],
+  education: [],
+  skills: [],
+  certifications: [],
+  languages: [],
+  contactInfo: { email: null, website: null, github: null, twitter: null },
+  interests: [],
+  honors: [],
+};
+
+const englishProfile: LinkedInProfile = {
+  ...baseProfile,
+  projects: [
+    {
+      id: 'proj-004',
+      slug: 'angular-helpers',
+      name: 'Angular-helpers',
+      category: 'Open Source',
+      description: 'Typed Angular utilities',
+      url: 'https://github.com/Gaspar1992/angular-helpers',
+      technologies: ['Angular'],
+      startDate: '2026-03-22',
+      endDate: null,
+      defaultLayerId: 'ah-layer-1',
+      layers: [
+        {
+          id: 'ah-layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Worker Sandbox',
+          subtitle: 'Isolated execution',
+          decisionId: 'ah-adr-01',
+        },
+      ],
+      decisions: [
+        {
+          id: 'ah-adr-01',
+          layerId: 'ah-layer-1',
+          code: 'ADR-01',
+          title: 'Zero-dependency worker isolation',
+          context: 'Prevent main-thread jank',
+          decision: 'Run heavy helpers inside dedicated Web Workers.',
+          tradeoff: 'Requires structured-clone payloads.',
+          alternatives: ['Main thread'],
+          evidence: 'Benchmarks',
+        },
+      ],
+    },
+  ],
+};
+
+const spanishProfile: LinkedInProfile = {
+  ...baseProfile,
+  projects: [
+    {
+      ...englishProfile.projects[0],
+      name: 'Angular-helpers (ES)',
+      category: 'Código abierto',
+      description: 'Utilidades tipadas de Angular',
+      layers: [
+        {
+          id: 'ah-layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Sandbox de Workers',
+          subtitle: 'Ejecución aislada',
+          decisionId: 'ah-adr-01',
+        },
+      ],
+      decisions: [
+        {
+          id: 'ah-adr-01',
+          layerId: 'ah-layer-1',
+          code: 'ADR-01',
+          title: 'Aislamiento en workers sin dependencias',
+          context: 'Evitar bloqueos del hilo principal',
+          decision: 'Ejecutar tareas pesadas en Web Workers dedicados.',
+          tradeoff: 'Requiere payloads clonables.',
+          alternatives: ['Hilo principal'],
+          evidence: 'Benchmarks',
+        },
+      ],
+    },
+  ],
+};
+
+describe('ContactContextService', () => {
+  const profileSignal = signal<LinkedInProfile | null>(englishProfile);
+  let service: ContactContextService;
+  let localeService: LocaleService;
+
+  beforeEach(() => {
+    profileSignal.set(englishProfile);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: profileSignal,
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(ContactContextService);
+    localeService = TestBed.inject(LocaleService);
+    localeService.locale.set('en');
+  });
+
+  afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
+  });
+
+  it('stores structured IDs and reactively resolves localized project, layer, ADR, and brief text', () => {
+    service.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+
+    expect(service.selection()).toEqual({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+
+    const enCtx = service.context();
+    expect(enCtx).not.toBeNull();
+    expect(enCtx?.projectName).toBe('Angular-helpers');
+    expect(enCtx?.adrCode).toBe('ADR-01');
+    expect(enCtx?.adrTitle).toBe('Zero-dependency worker isolation');
+    expect(enCtx?.briefText).toContain('Tradeoff: Requires structured-clone payloads.');
+    expect(enCtx?.briefText).toBe(
+      formatArchitectureBrief(
+        englishProfile.projects[0],
+        englishProfile.projects[0].layers?.[0] ?? null,
+        englishProfile.projects[0].decisions?.[0] ?? null,
+        'en'
+      )
+    );
+
+    // Switch to Spanish locale and Spanish profile
+    localeService.locale.set('es');
+    profileSignal.set(spanishProfile);
+
+    const esCtx = service.context();
+    expect(esCtx).not.toBeNull();
+    expect(esCtx?.projectName).toBe('Angular-helpers (ES)');
+    expect(esCtx?.layerTitle).toBe('Sandbox de Workers');
+    expect(esCtx?.adrTitle).toBe('Aislamiento en workers sin dependencias');
+    expect(esCtx?.briefText).toContain('Compromiso: Requiere payloads clonables.');
+    expect(esCtx?.briefText).toBe(
+      formatArchitectureBrief(
+        spanishProfile.projects[0],
+        spanishProfile.projects[0].layers?.[0] ?? null,
+        spanishProfile.projects[0].decisions?.[0] ?? null,
+        'es'
+      )
+    );
+  });
+
+  it('falls back safely to null when projectId is not found or cleared', () => {
+    service.setContext({ projectId: 'missing-project-id' });
+    expect(service.context()).toBeNull();
+
+    service.setContext({ projectId: 'proj-004' });
+    expect(service.context()?.projectId).toBe('proj-004');
+
+    service.clearContext();
+    expect(service.selection()).toBeNull();
+    expect(service.context()).toBeNull();
+  });
+
+  it('localizes Layer label when a project has layers but no ADR decisions', () => {
+    const layerOnlyProject = {
+      ...spanishProfile.projects[0],
+      decisions: [],
+    };
+    const briefEs = formatArchitectureBrief(
+      layerOnlyProject,
+      layerOnlyProject.layers?.[0] ?? null,
+      null,
+      'es'
+    );
+    expect(briefEs).toContain('Capa L1 (Sandbox de Workers)');
+  });
+});

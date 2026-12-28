@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, ViewModeService } from '@core';
+import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
@@ -22,11 +22,13 @@ describe('NavigationComponent', () => {
     ]),
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
     isMobileMenuOpen: signal(false),
   };
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
     mockKeyboardNav.isMobileMenuOpen.set(false);
 
     await TestBed.configureTestingModule({
@@ -314,7 +316,8 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.hasAttribute('download')).toBe(true);
   });
 
-  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', () => {
+  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', async () => {
+    const localeService = TestBed.inject(LocaleService);
     const enBtn = fixture.nativeElement.querySelector(
       '[data-testid="lang-switch-en"]'
     ) as HTMLButtonElement | null;
@@ -336,12 +339,29 @@ describe('NavigationComponent', () => {
 
     esBtn?.click();
     fixture.detectChanges();
+    await localeService.loadCopy();
+    fixture.detectChanges();
 
     expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
     expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(desktopCv?.textContent).toContain('Descargar CV');
+
+    const viewToggle = fixture.nativeElement.querySelector(
+      '.view-mode-toggle'
+    ) as HTMLButtonElement | null;
+    const noirToggle = fixture.nativeElement.querySelector(
+      '.noir-toggle'
+    ) as HTMLButtonElement | null;
+    const effectsToggle = fixture.nativeElement.querySelector(
+      '.effects-toggle'
+    ) as HTMLButtonElement | null;
+
+    expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+    expect(viewToggle?.getAttribute('aria-label')).toBe('Modo de vista: Cine. Cambiar a Clásico');
+    expect(noirToggle?.getAttribute('aria-label')).toBe('Tema: Sepia. Cambiar a Film Noir');
+    expect(effectsToggle?.getAttribute('aria-label')).toBe('Pausar efectos ambientales');
 
     // Restore EN for test isolation
     enBtn?.click();
@@ -407,5 +427,27 @@ describe('NavigationComponent', () => {
       globalThis.ResizeObserver = originalResizeObserver;
       document.documentElement.style.removeProperty('--nav-height');
     }
+  });
+
+  it('should request prefetch for only the hovered or focused deferred navigation link', () => {
+    const projectsLink = fixture.nativeElement.querySelector(
+      'a[href="#projects"]'
+    ) as HTMLAnchorElement;
+    const contactLink = fixture.nativeElement.querySelector(
+      'a[href="#contact"]'
+    ) as HTMLAnchorElement;
+
+    expect(projectsLink).toBeTruthy();
+    expect(contactLink).toBeTruthy();
+
+    projectsLink.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('projects');
+
+    mockKeyboardNav.requestSectionPrefetch.mockClear();
+
+    contactLink.dispatchEvent(new FocusEvent('focus'));
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('contact');
   });
 });
