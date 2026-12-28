@@ -207,6 +207,53 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     });
   }
 
+  test('evaluateIncompleteContrast skips aria-hidden decorative nodes but flags visible low-contrast regressions', async ({
+    page,
+  }) => {
+    const classicSepiaState = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepiaState).toBeDefined();
+    if (!classicSepiaState) return;
+
+    await applyA11yState(page, classicSepiaState, { hydrateDeferredSections: false });
+
+    await page.evaluate(() => {
+      const host = document.createElement('div');
+      host.id = 'a11y-contrast-regression-fixture';
+      host.style.backgroundColor = 'rgb(245, 230, 211)';
+      host.innerHTML = `
+        <div aria-hidden="true">
+          <span id="fixture-aria-hidden-descendant" style="color: rgb(154, 123, 45); font-size: 16px;">✦</span>
+        </div>
+        <span id="fixture-aria-hidden-self" aria-hidden="true" style="color: rgb(154, 123, 45); font-size: 16px;">✓</span>
+        <p id="fixture-visible-normal-fail" style="color: rgb(154, 123, 45); font-size: 16px;">Low contrast body text</p>
+        <p id="fixture-visible-large-pass" style="color: rgb(154, 123, 45); font-size: 24px;">Large text above 3:1</p>
+        <p id="fixture-visible-large-fail" style="color: rgb(190, 170, 140); font-size: 24px;">Large text below 3:1</p>
+      `;
+      document.body.appendChild(host);
+    });
+
+    const failures = await evaluateIncompleteContrast(page, [
+      '#fixture-aria-hidden-descendant',
+      '#fixture-aria-hidden-self',
+      '#fixture-visible-normal-fail',
+      '#fixture-visible-large-pass',
+      '#fixture-visible-large-fail',
+    ]);
+
+    expect(failures.map((f) => f.normalizedSelector)).toEqual([
+      '#fixture-visible-normal-fail',
+      '#fixture-visible-large-fail',
+    ]);
+    expect(failures[0]?.requiredRatio).toBe(4.5);
+    expect(failures[1]?.requiredRatio).toBe(3.0);
+
+    const diagnostics = formatContrastFailureDiagnostics(classicSepiaState.name, failures);
+    expect(diagnostics).toContain('#fixture-visible-normal-fail');
+    expect(diagnostics).toContain('#fixture-visible-large-fail');
+    expect(diagnostics).not.toContain('#fixture-aria-hidden-descendant');
+    expect(diagnostics).not.toContain('#fixture-aria-hidden-self');
+  });
+
   test('axe-core WCAG 2.2 expanded Experience toggles have zero label-content-name-mismatch violations', async ({
     page,
   }) => {

@@ -59,6 +59,22 @@ export const A11Y_STATES: readonly A11yState[] = [
 
 export const WCAG_22_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const;
 
+export const DEFERRED_SECTIONS = [
+  { id: 'about', selector: 'app-about' },
+  { id: 'experience', selector: 'app-experience' },
+  { id: 'projects', selector: 'app-projects' },
+  { id: 'skills', selector: 'app-skills' },
+  { id: 'education', selector: 'app-education' },
+  { id: 'certifications', selector: 'app-certifications' },
+  { id: 'contact', selector: 'app-contact' },
+] as const;
+
+export const DEFERRED_SECTION_SELECTORS = DEFERRED_SECTIONS.map((section) => section.selector);
+
+export interface ApplyA11yStateOptions {
+  readonly hydrateDeferredSections?: boolean;
+}
+
 export interface AxeViolationNodeDiagnostic {
   readonly ruleId: string;
   readonly impact: string;
@@ -87,10 +103,86 @@ export function normalizeSelector(selector: string): string {
 }
 
 /**
- * Applies viewport, mode, and theme state to a Playwright page and waits for
- * the application shell to render in that exact state.
+ * Scrolls through every `@defer (on viewport; prefetch on idle)` section in
+ * `app.html` using whichever scroll container is active (`.cinema-screen-viewport`
+ * in desktop Cinema mode, `window` in Classic and mobile modes), verifies that
+ * zero `.section-placeholder` stubs remain and all 7 deferred host components
+ * are mounted, then resets scroll back to the top.
  */
-export async function applyA11yState(page: Page, state: A11yState): Promise<void> {
+export async function hydrateDeferredSections(page: Page): Promise<void> {
+  // Wait for profile-gated sections to render their placeholders or host elements.
+  await page.locator('app-footer').waitFor({ state: 'attached' });
+
+  for (const section of DEFERRED_SECTIONS) {
+    const hostLocator = page.locator(section.selector);
+    if ((await hostLocator.count()) === 0) {
+      await page.evaluate((sectionId) => {
+        const anchor = document.getElementById(sectionId);
+        const target = anchor?.closest('.section-placeholder') ?? anchor;
+        if (!target) return;
+
+        const cinemaViewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+        const cinemaStyle = cinemaViewport ? window.getComputedStyle(cinemaViewport) : null;
+        const isCinemaScrollContainer = Boolean(
+          cinemaViewport &&
+            cinemaStyle &&
+            (cinemaStyle.overflowY === 'auto' || cinemaStyle.overflowY === 'scroll') &&
+            cinemaViewport.scrollHeight > cinemaViewport.clientHeight
+        );
+
+        if (isCinemaScrollContainer && cinemaViewport) {
+          const targetRect = target.getBoundingClientRect();
+          const viewportRect = cinemaViewport.getBoundingClientRect();
+          const targetTop = Math.max(
+            0,
+            targetRect.top - viewportRect.top + cinemaViewport.scrollTop
+          );
+          cinemaViewport.scrollTo({ top: targetTop, behavior: 'instant' });
+        } else {
+          const targetRect = target.getBoundingClientRect();
+          const targetTop = Math.max(0, targetRect.top + window.scrollY - window.innerHeight / 4);
+          window.scrollTo({ top: targetTop, behavior: 'instant' });
+        }
+
+        target.scrollIntoView({ behavior: 'instant', block: 'center' });
+      }, section.id);
+
+      await expect(hostLocator).toHaveCount(1);
+    }
+  }
+
+  await expect(page.locator('.section-placeholder')).toHaveCount(0);
+  for (const selector of DEFERRED_SECTION_SELECTORS) {
+    await expect(page.locator(selector)).toHaveCount(1);
+  }
+
+  // Reset both potential scroll containers back to the top before scanning.
+  await page.evaluate(() => {
+    const cinemaViewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+    if (cinemaViewport) {
+      cinemaViewport.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+
+  // In desktop Cinema mode, wait for IntersectionObserver to settle back on Reel 01.
+  await expect(page.locator('app-hero')).not.toHaveAttribute('inert', '');
+  const theEndSlide = page.locator('#the-end');
+  if ((await theEndSlide.count()) > 0) {
+    await expect(theEndSlide).toHaveAttribute('inert', '');
+  }
+}
+
+/**
+ * Applies viewport, mode, and theme state to a Playwright page, waits for
+ * the application shell to render in that exact state, and hydrates all
+ * deferred sections by default.
+ */
+export async function applyA11yState(
+  page: Page,
+  state: A11yState,
+  options: ApplyA11yStateOptions = {}
+): Promise<void> {
   await page.setViewportSize({
     width: state.viewport.width,
     height: state.viewport.height,
@@ -110,6 +202,10 @@ export async function applyA11yState(page: Page, state: A11yState): Promise<void
   const container = page.locator('.film-container');
   await expect(container).toHaveAttribute('data-view-mode', state.mode);
   await expect(container).toHaveAttribute('data-theme', state.theme);
+
+  if (options.hydrateDeferredSections ?? true) {
+    await hydrateDeferredSections(page);
+  }
 }
 
 /**
@@ -201,6 +297,8 @@ export async function evaluateIncompleteContrast(
     for (const selector of targetSelectors) {
       const el = document.querySelector(selector);
       if (!el) continue;
+      // WCAG 2.2 SC 1.4.3 Incidental exception: pure decoration hidden from assistive tech.
+      if (el.closest('[aria-hidden="true"]') !== null) continue;
 
       const style = window.getComputedStyle(el);
       const fgRaw = parseRgba(style.color);
