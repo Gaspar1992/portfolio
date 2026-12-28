@@ -1417,7 +1417,34 @@ describe('KeyboardNavigationService', () => {
       vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
     );
 
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      })
+    );
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => {
+        rafCallbacks.delete(id);
+      })
+    );
+    const flushRaf = () => {
+      while (rafCallbacks.size > 0) {
+        const pending = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        for (const [, cb] of pending) {
+          cb(performance.now());
+        }
+      }
+    };
+
     flushRenderAndEffects();
+    flushRaf();
     service.currentSectionIndex.set(7); // 'contact'
 
     // At top of tall Contact slide -> bottom cue visible, top cue hidden
@@ -1425,15 +1452,17 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeSlideOverflowTop()).toBe(false);
     expect(service.activeSlideOverflowBottom()).toBe(true);
 
-    // Mid-slide -> both top and bottom cues visible
+    // Mid-slide -> both top and bottom cues visible after rAF flush
     viewport.scrollTop = 1120;
     viewport.dispatchEvent(new Event('scroll'));
+    flushRaf();
     expect(service.activeSlideOverflowTop()).toBe(true);
     expect(service.activeSlideOverflowBottom()).toBe(true);
 
-    // At bottom of Contact slide (1250 + 600 === 1850) -> bottom cue cleared, top cue visible
+    // At bottom of Contact slide (1250 + 600 === 1850) -> bottom cue cleared, top cue visible after rAF flush
     viewport.scrollTop = 1250;
     viewport.dispatchEvent(new Event('scroll'));
+    flushRaf();
     expect(service.activeSlideOverflowTop()).toBe(true);
     expect(service.activeSlideOverflowBottom()).toBe(false);
   });
@@ -1804,5 +1833,207 @@ describe('KeyboardNavigationService', () => {
       block: 'start',
     });
     expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('should skip no-op inert attribute mutations when slide state is unchanged and clear inert on leaving Desktop Cinema', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const aboutSlide = document.createElement('section');
+    aboutSlide.className = 'cinema-slide';
+    aboutSlide.id = 'about';
+
+    viewport.append(heroSlide, aboutSlide);
+    document.body.appendChild(viewport);
+
+    const heroSetAttr = vi.spyOn(heroSlide, 'setAttribute');
+    const heroRemoveAttr = vi.spyOn(heroSlide, 'removeAttribute');
+    const aboutSetAttr = vi.spyOn(aboutSlide, 'setAttribute');
+    const aboutRemoveAttr = vi.spyOn(aboutSlide, 'removeAttribute');
+
+    // Initial render in Desktop Cinema Mode: only off-screen aboutSlide becomes inert
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(true);
+    expect(heroSetAttr).not.toHaveBeenCalled();
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutSetAttr).toHaveBeenCalledTimes(1);
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+
+    // Repeated sync with unchanged state produces zero DOM attribute mutations
+    heroSetAttr.mockClear();
+    heroRemoveAttr.mockClear();
+    aboutSetAttr.mockClear();
+    aboutRemoveAttr.mockClear();
+
+    service.syncCinemaSlideInertState();
+    service.syncCinemaSlideInertState();
+
+    expect(heroSetAttr).not.toHaveBeenCalled();
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutSetAttr).not.toHaveBeenCalled();
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+
+    // Switching to Standard Mode clears inert only from slides that had it set
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(false);
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutRemoveAttr).toHaveBeenCalledTimes(1);
+
+    // Subsequent syncs in Standard Mode produce zero mutations
+    aboutRemoveAttr.mockClear();
+    service.syncCinemaSlideInertState();
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+  });
+
+  it('should coalesce rapid scroll overflow reads into a single rAF frame and cancel pending rAF on mode change', () => {
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    const requestAnimationFrameSpy = vi.fn((cb: FrameRequestCallback) => {
+      const id = nextRafId++;
+      rafCallbacks.set(id, cb);
+      return id;
+    });
+    const cancelAnimationFrameSpy = vi.fn((id: number) => {
+      rafCallbacks.delete(id);
+    });
+    vi.stubGlobal('requestAnimationFrame', requestAnimationFrameSpy);
+    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+
+    const flushRaf = () => {
+      while (rafCallbacks.size > 0) {
+        const pending = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        for (const [, cb] of pending) {
+          cb(performance.now());
+        }
+      }
+    };
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 1000;
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+    Object.defineProperty(contactSlide, 'offsetTop', { value: 1000, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetParent', { value: viewport, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetHeight', { value: 900, configurable: true });
+    Object.defineProperty(contactSlide, 'scrollHeight', { value: 900, configurable: true });
+
+    viewport.appendChild(contactSlide);
+    document.body.appendChild(viewport);
+
+    const getComputedStyleSpy = vi.fn(
+      () => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration
+    );
+    vi.stubGlobal('getComputedStyle', getComputedStyleSpy);
+
+    flushRenderAndEffects();
+    flushRaf();
+    service.currentSectionIndex.set(7); // 'contact'
+    getComputedStyleSpy.mockClear();
+    requestAnimationFrameSpy.mockClear();
+
+    // Dispatch multiple scroll events within a single frame
+    viewport.scrollTop = 1050;
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.scrollTop = 1100;
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.scrollTop = 1150;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    expect(getComputedStyleSpy).not.toHaveBeenCalled();
+
+    flushRaf();
+    expect(getComputedStyleSpy).toHaveBeenCalledTimes(1);
+    expect(service.activeSlideOverflowTop()).toBe(true);
+    expect(service.activeSlideOverflowBottom()).toBe(true);
+
+    // Pending rAF is cancelled when switching out of Desktop Cinema Mode
+    requestAnimationFrameSpy.mockClear();
+    cancelAnimationFrameSpy.mockClear();
+    viewport.scrollTop = 1200;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+    expect(cancelAnimationFrameSpy).toHaveBeenCalled();
+    expect(rafCallbacks.size).toBe(0);
+    expect(service.activeSlideOverflowTop()).toBe(false);
+    expect(service.activeSlideOverflowBottom()).toBe(false);
+  });
+
+  it('should skip ResizeObserver creation and inert syncs in Standard Mode and mobile viewports', () => {
+    const resizeObserverSpy = vi.fn();
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        resizeObserverSpy();
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    viewport.appendChild(heroSlide);
+    document.body.appendChild(viewport);
+
+    const removeAttrSpy = vi.spyOn(heroSlide, 'removeAttribute');
+    const setAttrSpy = vi.spyOn(heroSlide, 'setAttribute');
+
+    // Standard Mode on desktop: no ResizeObserver created
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    expect(resizeObserverSpy).not.toHaveBeenCalled();
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // MutationObserver callback in Standard Mode produces zero inert mutations
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // Mobile viewport in Cinema Mode: still no ResizeObserver created
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(false);
+    TestBed.flushEffects();
+    expect(resizeObserverSpy).not.toHaveBeenCalled();
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // Switching to Desktop Cinema Mode creates ResizeObserver
+    triggerMediaQueryChange(true);
+    TestBed.flushEffects();
+    expect(resizeObserverSpy).toHaveBeenCalledTimes(1);
   });
 });
