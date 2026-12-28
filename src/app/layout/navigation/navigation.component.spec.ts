@@ -348,4 +348,64 @@ describe('NavigationComponent', () => {
     fixture.detectChanges();
     expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
   });
+
+  it('should observe .main-nav height with ResizeObserver and sync --nav-height on document root', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let observedCallback: ResizeObserverCallback | null = null;
+    const observeSpy = vi.fn();
+    const disconnectSpy = vi.fn();
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observedCallback = callback;
+      }
+      observe = observeSpy;
+      unobserve = vi.fn();
+      disconnect = disconnectSpy;
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      localFixture.detectChanges();
+
+      const navEl = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      expect(observeSpy).toHaveBeenCalledWith(navEl);
+      expect(observedCallback).toBeTruthy();
+
+      const callback = observedCallback as unknown as ResizeObserverCallback;
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 118.2, inlineSize: 1280 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('119px');
+
+      // Should not overwrite --nav-height while mobile drawer is open
+      localFixture.componentInstance.mobileMenuOpen.set(true);
+      localFixture.detectChanges();
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 420, inlineSize: 390 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('119px');
+
+      localFixture.destroy();
+      expect(disconnectSpy).toHaveBeenCalled();
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('');
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
+  });
 });

@@ -1,4 +1,16 @@
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import {
+  type AfterViewInit,
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  effect,
+  inject,
+  PLATFORM_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   KeyboardNavigationService,
   type Locale,
@@ -13,11 +25,15 @@ import {
   templateUrl: './navigation.component.html',
   styleUrl: './navigation.component.scss',
 })
-export class NavigationComponent {
+export class NavigationComponent implements AfterViewInit {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly platformId = inject(PLATFORM_ID);
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly localeService = inject(LocaleService);
+
+  private readonly mainNav = viewChild<ElementRef<HTMLElement>>('mainNav');
 
   readonly locale = this.localeService.locale;
   readonly copy = this.localeService.copy;
@@ -26,12 +42,59 @@ export class NavigationComponent {
 
   constructor() {
     effect(() => {
-      this.keyboardNav.isMobileMenuOpen?.set(this.mobileMenuOpen());
+      const isOpen = this.mobileMenuOpen();
+      this.keyboardNav.isMobileMenuOpen?.set(isOpen);
+      if (!isOpen) {
+        const navEl = this.mainNav()?.nativeElement;
+        if (navEl) {
+          this.syncNavHeight(navEl.getBoundingClientRect().height);
+        }
+      }
     });
 
     this.destroyRef.onDestroy(() => {
       this.keyboardNav.isMobileMenuOpen?.set(false);
     });
+  }
+
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    const navEl = this.mainNav()?.nativeElement;
+    if (!navEl) {
+      return;
+    }
+
+    this.syncNavHeight(navEl.getBoundingClientRect().height);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      if (this.mobileMenuOpen()) {
+        return;
+      }
+      const entry = entries[0];
+      const measuredHeight =
+        entry?.borderBoxSize?.[0]?.blockSize ?? navEl.getBoundingClientRect().height;
+      this.syncNavHeight(measuredHeight);
+    });
+
+    observer.observe(navEl);
+    this.destroyRef.onDestroy(() => {
+      observer.disconnect();
+      this.document.documentElement.style.removeProperty('--nav-height');
+    });
+  }
+
+  private syncNavHeight(height: number): void {
+    if (!Number.isFinite(height) || height <= 0) {
+      return;
+    }
+    this.document.documentElement.style.setProperty('--nav-height', `${Math.ceil(height)}px`);
   }
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());

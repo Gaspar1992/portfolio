@@ -353,4 +353,178 @@ test.describe('Responsive Design E2E Tests', () => {
       }
     }
   });
+
+  test('desktop navigation stays single-row at 100% and reflows cleanly at 200% text resize in Cinema and Classic modes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('nav.main-nav');
+
+    // 1. At 100% text scale, .main-nav stays on a single horizontal row
+    const singleRowMetrics = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav');
+      if (!nav) return null;
+      const items = [
+        ...Array.from(nav.querySelectorAll('#nav-list a.nav-link:not(.nav-drawer-cv-link)')),
+        ...Array.from(nav.querySelectorAll('.nav-view-mode a, .nav-view-mode button')).filter(
+          (el) => (el as HTMLElement).offsetParent !== null
+        ),
+      ];
+      const tops = items.map((el) => Math.round(el.getBoundingClientRect().top));
+      return {
+        scrollWidth: nav.scrollWidth,
+        clientWidth: nav.clientWidth,
+        topSpread: Math.max(...tops) - Math.min(...tops),
+      };
+    });
+    expect(singleRowMetrics).not.toBeNull();
+    if (singleRowMetrics) {
+      expect(singleRowMetrics.scrollWidth).toBeLessThanOrEqual(singleRowMetrics.clientWidth);
+      expect(singleRowMetrics.topSpread).toBeLessThanOrEqual(16);
+    }
+
+    // 2. At 200% text resize, verify Cinema Mode and Classic Mode
+    await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
+
+    const viewModeToggle = page.locator('.view-mode-toggle');
+    for (const mode of ['cinema', 'classic'] as const) {
+      const isCinema = (await viewModeToggle.getAttribute('aria-pressed')) === 'true';
+      if ((mode === 'cinema' && !isCinema) || (mode === 'classic' && isCinema)) {
+        await viewModeToggle.click();
+      }
+      await expect(page.locator('.film-container')).toHaveAttribute(
+        'data-view-mode',
+        mode === 'cinema' ? 'cinema' : 'standard'
+      );
+
+      // Wait for ResizeObserver to sync --nav-height with rendered nav.main-nav height
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const nav = document.querySelector('nav.main-nav');
+            if (!nav) return false;
+            const navVar = Number.parseFloat(
+              getComputedStyle(document.documentElement).getPropertyValue('--nav-height')
+            );
+            const rectHeight = nav.getBoundingClientRect().height;
+            return Math.abs(navVar - rectHeight) <= 2;
+          })
+        )
+        .toBe(true);
+
+      const metrics = await page.evaluate(() => {
+        const nav = document.querySelector('nav.main-nav');
+        if (!nav) return null;
+        const links = Array.from(
+          nav.querySelectorAll('#nav-list a.nav-link:not(.nav-drawer-cv-link)')
+        );
+        const controls = Array.from(
+          nav.querySelectorAll('.nav-view-mode a, .nav-view-mode button')
+        ).filter((el) => (el as HTMLElement).offsetParent !== null);
+        const clipped = [...links, ...controls].filter((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.right > 1280.5 || rect.left < -0.5;
+        });
+        return {
+          navScrollWidth: nav.scrollWidth,
+          navClientWidth: nav.clientWidth,
+          docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          linkCount: links.length,
+          controlCount: controls.length,
+          clippedCount: clipped.length,
+        };
+      });
+
+      expect(metrics).not.toBeNull();
+      if (metrics) {
+        expect(metrics.navScrollWidth).toBeLessThanOrEqual(metrics.navClientWidth);
+        expect(metrics.docOverflow).toBeLessThanOrEqual(0);
+        expect(metrics.linkCount).toBe(8);
+        expect(metrics.controlCount).toBe(mode === 'cinema' ? 6 : 5);
+        expect(metrics.clippedCount).toBe(0);
+      }
+
+      if (mode === 'cinema') {
+        const ctaCheck = await page.evaluate(() => {
+          const cvBtn = document.querySelector('[data-testid="hero-cv-link"]');
+          const projBtn = document.querySelector('[data-testid="hero-projects-link"]');
+          const cvRect = cvBtn?.getBoundingClientRect();
+          const projRect = projBtn?.getBoundingClientRect();
+          if (!cvRect || !projRect) return null;
+          const overlapX =
+            Math.min(cvRect.right, projRect.right) - Math.max(cvRect.left, projRect.left);
+          const overlapY =
+            Math.min(cvRect.bottom, projRect.bottom) - Math.max(cvRect.top, projRect.top);
+          return { overlaps: overlapX > 0 && overlapY > 0 };
+        });
+        expect(ctaCheck).toEqual({ overlaps: false });
+      }
+    }
+  });
+
+  test('mobile headings and copy-link buttons wrap inside 390px at 200% text resize', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForSelector('h1');
+
+    // Mount all deferred below-the-fold sections before resizing text
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(async () => {
+            const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+            const max = document.body.scrollHeight;
+            for (let y = 0; y <= max; y += 700) {
+              window.scrollTo({ top: y, behavior: 'instant' });
+              await nextFrame();
+            }
+            window.scrollTo({ top: max, behavior: 'instant' });
+            await nextFrame();
+          });
+          return page.locator('.section-heading-row').count();
+        },
+        { timeout: 15000 }
+      )
+      .toBeGreaterThanOrEqual(6);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+
+    await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
+    await page.waitForTimeout(200);
+
+    const mobileMetrics = await page.evaluate(() => {
+      const h1 = document.querySelector('h1');
+      const h1Rect = h1?.getBoundingClientRect();
+      const rows = Array.from(document.querySelectorAll('.section-heading-row')).map((row) => {
+        const h2 = row.querySelector('h2');
+        const btn = row.querySelector('.section-copy-link-btn');
+        const h2Rect = h2?.getBoundingClientRect();
+        const btnRect = btn?.getBoundingClientRect();
+        return {
+          id: h2?.id ?? '',
+          h2Overflow: h2 ? h2.scrollWidth - h2.clientWidth : 0,
+          h2Right: h2Rect?.right ?? 0,
+          btnRight: btnRect?.right ?? 0,
+        };
+      });
+      return {
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        h1Overflow: h1 ? h1.scrollWidth - h1.clientWidth : 0,
+        h1Right: h1Rect?.right ?? 0,
+        rows,
+      };
+    });
+
+    expect(mobileMetrics.docOverflow).toBeLessThanOrEqual(0);
+    expect(mobileMetrics.h1Overflow).toBeLessThanOrEqual(1);
+    expect(mobileMetrics.h1Right).toBeLessThanOrEqual(390.5);
+    expect(mobileMetrics.rows.length).toBeGreaterThanOrEqual(6);
+    for (const row of mobileMetrics.rows) {
+      expect(row.h2Overflow, `${row.id} h2 overflow`).toBeLessThanOrEqual(1);
+      expect(row.h2Right, `${row.id} h2 right edge`).toBeLessThanOrEqual(390.5);
+      expect(row.btnRight, `${row.id} copy-link right edge`).toBeLessThanOrEqual(390.5);
+    }
+  });
 });

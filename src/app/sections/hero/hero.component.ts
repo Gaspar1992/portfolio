@@ -178,10 +178,14 @@ import {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .title-line {
         display: block;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .title-accent {
@@ -266,7 +270,7 @@ import {
 
       .hero-actions {
         display: flex;
-        gap: 1rem;
+        gap: 1.25rem 1rem;
         justify-content: center;
         flex-wrap: wrap;
         margin-top: 1.35rem;
@@ -375,7 +379,9 @@ import {
 
       .btn-deco {
         min-height: 48px;
-        min-width: 200px;
+        min-width: min(200px, 100%);
+        max-width: 100%;
+        line-height: 1.25;
 
         span:not(.sr-only) {
           position: relative;
@@ -391,7 +397,7 @@ import {
 
         .btn-deco {
           width: 100%;
-          max-width: 280px;
+          max-width: min(280px, 100%);
         }
 
         .scroll-indicator {
@@ -400,12 +406,13 @@ import {
 
         h1 {
           font-size: 2.5rem;
+          letter-spacing: 0.04em;
         }
       }
 
       @media (max-width: 480px) {
         .hero-section {
-          padding: 5.5rem 1rem 2rem;
+          padding: calc(var(--nav-height) + 1rem) clamp(0.25rem, 2vw, 0.75rem) 2rem;
         }
 
         .hero-proof-strip {
@@ -427,6 +434,7 @@ import {
 
         h1 {
           font-size: 2rem;
+          letter-spacing: 0.03em;
         }
       }
     `,

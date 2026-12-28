@@ -513,7 +513,7 @@
     display: flex;
     flex-direction: column;
     width: var(--cinema-screen-width);
-    height: min(84vh, 880px);
+    height: min(84vh, 880px, calc(100vh - var(--nav-height) - 1.5rem));
     position: relative;
     background: #0f0d0b;
     border: 10px solid #14100d;
@@ -1184,13 +1184,14 @@
     // Botones con estilo billete de cine / programa de mano
     .hero-actions {
       margin-top: 0.75rem;
-      @include mixins.responsive-flex-bar(center, center, 0.65rem);
+      @include mixins.responsive-flex-bar(center, center, 1.5rem 0.75rem);
 
       .btn-deco {
         min-width: auto;
-        min-height: 40px;
-        padding: 0.5rem 1.05rem;
+        min-height: 44px;
+        padding: 0.65rem 1.25rem;
         font-size: 0.72rem;
+        line-height: 1.25;
         letter-spacing: 0.14em;
         text-align: center;
         @include mixins.wrappable-control;
