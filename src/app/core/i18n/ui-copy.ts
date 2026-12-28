@@ -198,9 +198,6 @@ export interface UiCopy {
     estLabel: string;
     credits: string;
     theEnd: string;
-    downloadCv: string;
-    downloadCvSr: string;
-    linkedinSr: string;
     rewindReel: string;
     rewindReelSr: string;
   };
@@ -453,9 +450,6 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       estLabel: 'Est.',
       credits: 'Designed in the style of the Golden Age of Cinema',
       theEnd: 'THE END',
-      downloadCv: 'Download CV',
-      downloadCvSr: ' (PDF)',
-      linkedinSr: ' profile',
       rewindReel: 'Rewind Reel',
       rewindReelSr: ' — Back to top',
     },
@@ -706,9 +700,6 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       estLabel: 'Desde',
       credits: 'Diseñado al estilo de la Edad de Oro del Cine',
       theEnd: 'FIN',
-      downloadCv: 'Descargar CV (ES)',
-      downloadCvSr: ' (PDF)',
-      linkedinSr: ' (perfil)',
       rewindReel: 'Rebobinar',
       rewindReelSr: ' — Volver arriba',
     },
