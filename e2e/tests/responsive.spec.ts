@@ -353,4 +353,117 @@ test.describe('Responsive Design E2E Tests', () => {
       }
     }
   });
+
+  test('hero primary actions remain above the fold without clipping in Cinema Mode and mobile across EN and ES', async ({
+    page,
+  }) => {
+    const cinemaCases = [
+      { width: 1024, height: 768, lang: 'en', theme: 'sepia' },
+      { width: 1024, height: 768, lang: 'es', theme: 'noir' },
+      { width: 1280, height: 720, lang: 'en', theme: 'sepia' },
+      { width: 1280, height: 720, lang: 'es', theme: 'noir' },
+      { width: 1440, height: 900, lang: 'en', theme: 'sepia' },
+    ] as const;
+
+    for (const c of cinemaCases) {
+      await page.setViewportSize({ width: c.width, height: c.height });
+      await page.addInitScript(
+        ({ lang, theme }) => {
+          window.localStorage.setItem('portfolio_locale', lang);
+          window.localStorage.setItem('portfolio_theme', theme);
+          window.localStorage.setItem('portfolio_view_mode', 'cinema');
+        },
+        { lang: c.lang, theme: c.theme }
+      );
+      await page.goto('/');
+      await page.waitForSelector('.cinema-screen-viewport');
+      await page.waitForSelector('[data-testid="hero-cv-link"]');
+
+      const metrics = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const vp = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+        const cv = document.querySelector<HTMLElement>('[data-testid="hero-cv-link"]');
+        const projects = document.querySelector<HTMLElement>('[data-testid="hero-projects-link"]');
+        const accent = document.querySelector<HTMLElement>('.hero-title .title-accent');
+        if (!vp || !cv || !projects || !accent) return null;
+
+        const vpRect = vp.getBoundingClientRect();
+        const cvRect = cv.getBoundingClientRect();
+        const projRect = projects.getBoundingClientRect();
+        const accentRect = accent.getBoundingClientRect();
+        const accentStyle = window.getComputedStyle(accent);
+        const accentLineHeight =
+          Number.parseFloat(accentStyle.lineHeight) ||
+          Number.parseFloat(accentStyle.fontSize) * 1.1;
+
+        return {
+          docOverflow: doc.scrollWidth - doc.clientWidth,
+          cvTop: cvRect.top,
+          cvBottom: cvRect.bottom,
+          cvHeight: cvRect.height,
+          projTop: projRect.top,
+          projBottom: projRect.bottom,
+          projHeight: projRect.height,
+          vpTop: vpRect.top,
+          vpBottom: vpRect.bottom,
+          accentLines: Math.round(accentRect.height / accentLineHeight),
+        };
+      });
+
+      expect(metrics).not.toBeNull();
+      if (metrics) {
+        expect(metrics.docOverflow).toBeLessThanOrEqual(0);
+        expect(metrics.cvTop).toBeGreaterThanOrEqual(metrics.vpTop);
+        expect(metrics.cvBottom).toBeLessThanOrEqual(metrics.vpBottom);
+        expect(metrics.projTop).toBeGreaterThanOrEqual(metrics.vpTop);
+        expect(metrics.projBottom).toBeLessThanOrEqual(metrics.vpBottom);
+        expect(metrics.cvHeight).toBeGreaterThanOrEqual(44);
+        expect(metrics.projHeight).toBeGreaterThanOrEqual(44);
+        expect(metrics.accentLines).toBe(1);
+      }
+    }
+
+    for (const lang of ['en', 'es'] as const) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript((locale) => {
+        window.localStorage.setItem('portfolio_locale', locale);
+        window.localStorage.setItem('portfolio_theme', 'sepia');
+      }, lang);
+      await page.goto('/');
+      await page.waitForSelector('[data-testid="hero-cv-link"]');
+
+      const mobileMetrics = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const cv = document.querySelector<HTMLElement>('[data-testid="hero-cv-link"]');
+        const projects = document.querySelector<HTMLElement>('[data-testid="hero-projects-link"]');
+        if (!cv || !projects) return null;
+
+        const cvRect = cv.getBoundingClientRect();
+        const projRect = projects.getBoundingClientRect();
+        const cvSpan = cv.querySelector('span');
+        const projSpan = projects.querySelector('span');
+
+        return {
+          docOverflow: doc.scrollWidth - doc.clientWidth,
+          cvBottom: cvRect.bottom,
+          cvHeight: cvRect.height,
+          cvLines: cvSpan ? cvSpan.getClientRects().length : 1,
+          projBottom: projRect.bottom,
+          projHeight: projRect.height,
+          projLines: projSpan ? projSpan.getClientRects().length : 1,
+        };
+      });
+
+      expect(mobileMetrics).not.toBeNull();
+      if (mobileMetrics) {
+        expect(mobileMetrics.docOverflow).toBeLessThanOrEqual(0);
+        expect(mobileMetrics.cvBottom).toBeLessThanOrEqual(844);
+        expect(mobileMetrics.projBottom).toBeLessThanOrEqual(844);
+        expect(mobileMetrics.cvHeight).toBeGreaterThanOrEqual(48);
+        expect(mobileMetrics.projHeight).toBeGreaterThanOrEqual(48);
+        expect(mobileMetrics.cvLines).toBe(1);
+        expect(mobileMetrics.projLines).toBe(1);
+      }
+    }
+  });
 });

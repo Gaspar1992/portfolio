@@ -387,15 +387,21 @@ import {
         .hero-actions {
           flex-direction: column;
           align-items: center;
+          gap: 0.75rem;
         }
 
         .btn-deco {
           width: 100%;
-          max-width: 280px;
+          max-width: 300px;
+          min-height: 48px;
+          padding: 0.7rem 1.25rem;
+          font-size: 0.78rem;
+          letter-spacing: 0.1em;
+          white-space: nowrap;
         }
 
         .scroll-indicator {
-          margin-top: 2rem;
+          margin-top: 1.5rem;
         }
 
         h1 {
@@ -405,15 +411,58 @@ import {
 
       @media (max-width: 480px) {
         .hero-section {
-          padding: 5.5rem 1rem 2rem;
+          padding: calc(var(--nav-height-mobile, 3.5rem) + 0.65rem) 1rem 1.5rem;
+        }
+
+        .film-badge {
+          gap: 0.25rem;
+          margin-bottom: 0.75rem;
+        }
+
+        .film-year {
+          font-size: 0.8rem;
+          padding: 0.2rem 0.85rem;
+        }
+
+        .hero-title {
+          gap: 0.25rem;
+          margin-bottom: 0.75rem;
+        }
+
+        .divider-deco {
+          margin-block: 0.75rem;
+        }
+
+        .divider-deco .divider-icon {
+          width: 30px;
+        }
+
+        .hero-subtitle {
+          font-size: 1.12rem;
+          margin-top: 0.35rem;
+          margin-bottom: 0.45rem;
+        }
+
+        .hero-value-proposition {
+          margin-block: 0.4rem 0.55rem;
+          font-size: 0.92rem;
+          line-height: 1.45;
+        }
+
+        .hero-location {
+          font-size: 0.78rem;
+          letter-spacing: 0.16em;
+          margin-top: 0.4rem;
         }
 
         .hero-proof-strip {
-          padding: 0.65rem 0;
+          margin-top: 0.65rem;
+          padding: 0.5rem 0;
         }
 
         .hero-proof-item {
           padding-inline: 0.35rem;
+          gap: 0.15rem;
         }
 
         .hero-proof-value {
@@ -425,8 +474,23 @@ import {
           letter-spacing: 0.1em;
         }
 
+        .hero-actions {
+          margin-top: 0.85rem;
+          gap: 0.65rem;
+        }
+
+        .btn-deco {
+          padding: 0.65rem 1rem;
+          font-size: 0.75rem;
+          letter-spacing: 0.08em;
+        }
+
+        .scroll-indicator {
+          margin-top: 1rem;
+        }
+
         h1 {
-          font-size: 2rem;
+          font-size: 1.9rem;
         }
       }
     `,
