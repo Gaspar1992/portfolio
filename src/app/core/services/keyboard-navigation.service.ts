@@ -26,6 +26,8 @@ const SCROLL_BOUNDARY_EPSILON = 2;
 const SCROLL_SHIFT_TOLERANCE = 8;
 const CINEMA_TARGET_SCROLL_PADDING_PX = 24;
 const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
+const PENDING_NAV_TIMEOUT_MS = 1000;
+const PENDING_NAV_REALIGN_SETTLE_MS = 450;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
 
 const BASE_SECTION_IDS = [
@@ -56,6 +58,7 @@ export class KeyboardNavigationService {
   private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private pendingNavSectionId: string | null = null;
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pendingNavExpiresAt = 0;
   private pendingNavElement: HTMLElement | null = null;
   private pendingNavTargetElement: HTMLElement | null = null;
   private pendingNavTargetIds: readonly string[] | null = null;
@@ -64,6 +67,7 @@ export class KeyboardNavigationService {
   private pendingNavDirection: 1 | -1 | 0 = 0;
   private pendingNavBehavior: ScrollBehavior | null = null;
   private pendingNavRealignRafId: number | null = null;
+  private pendingNavRealignStartScrollTop: number | null = null;
   private initialHashRafId: number | null = null;
   private focusedSectionResizeUntil = 0;
   private focusedSectionResizeId: string | null = null;
@@ -250,9 +254,29 @@ export class KeyboardNavigationService {
         this.pendingNavTargetIds = [targetElement.id];
       }
     }
+    this.pendingNavExpiresAt = Date.now() + PENDING_NAV_TIMEOUT_MS;
     this.pendingNavTimerId = setTimeout(() => {
       this.clearPendingNavigation();
-    }, 1000);
+    }, PENDING_NAV_TIMEOUT_MS);
+  }
+
+  private extendPendingNavigationTimer(): void {
+    if (!this.pendingNavSectionId) return;
+    const now = Date.now();
+    const nextExpiresAt = Math.max(this.pendingNavExpiresAt, now + PENDING_NAV_REALIGN_SETTLE_MS);
+    if (nextExpiresAt <= this.pendingNavExpiresAt && this.pendingNavTimerId !== null) {
+      return;
+    }
+    this.pendingNavExpiresAt = nextExpiresAt;
+    if (this.pendingNavTimerId !== null) {
+      clearTimeout(this.pendingNavTimerId);
+    }
+    this.pendingNavTimerId = setTimeout(
+      () => {
+        this.clearPendingNavigation();
+      },
+      Math.max(0, nextExpiresAt - now)
+    );
   }
 
   private clearPendingNavigation(): void {
@@ -260,6 +284,7 @@ export class KeyboardNavigationService {
       clearTimeout(this.pendingNavTimerId);
       this.pendingNavTimerId = null;
     }
+    this.pendingNavExpiresAt = 0;
     if (this.pendingNavRealignRafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.pendingNavRealignRafId);
       this.pendingNavRealignRafId = null;
@@ -272,6 +297,7 @@ export class KeyboardNavigationService {
     this.pendingNavLastScrollTop = null;
     this.pendingNavDirection = 0;
     this.pendingNavBehavior = null;
+    this.pendingNavRealignStartScrollTop = null;
   }
 
   private restoreActiveSectionPosition(): void {
@@ -660,6 +686,7 @@ export class KeyboardNavigationService {
               this.realignPendingNavigation();
             } else {
               this.handleActiveSectionResize(entries);
+              this.keepFocusedElementInViewport();
             }
             this.updateActiveSlideOverflow();
           })
@@ -677,6 +704,7 @@ export class KeyboardNavigationService {
               this.realignPendingNavigation();
             } else {
               this.handleActiveSectionMutation(records);
+              this.keepFocusedElementInViewport();
             }
             this.updateActiveSlideOverflow();
           })
@@ -838,6 +866,37 @@ export class KeyboardNavigationService {
 
     if (mutatedActive) {
       this.recordFocusedSectionResize(activeSection.id);
+    }
+  }
+
+  private keepFocusedElementInViewport(): void {
+    if (this.isDesktopCinema() || typeof window === 'undefined') return;
+    const focused = this.document.activeElement as HTMLElement | null;
+    if (
+      !focused ||
+      focused === this.document.body ||
+      focused === this.document.documentElement ||
+      typeof focused.getBoundingClientRect !== 'function' ||
+      typeof focused.scrollIntoView !== 'function'
+    ) {
+      return;
+    }
+    if (typeof focused.closest === 'function' && focused.closest('nav.main-nav')) {
+      return;
+    }
+
+    const rect = focused.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+
+    const viewportHeight = window.innerHeight || 0;
+    if (viewportHeight <= 0) {
+      return;
+    }
+
+    if (rect.bottom <= 0 || rect.top >= viewportHeight) {
+      focused.scrollIntoView({ behavior: 'instant', block: 'nearest' });
     }
   }
 
@@ -1364,16 +1423,11 @@ export class KeyboardNavigationService {
     const currentTargetScrollTop =
       this.getPendingTargetScrollTop(cinemaViewport) ?? this.pendingNavTargetScrollTop;
 
-    // When an instant realignment interrupts an in-flight smooth scroll, Chromium's compositor
-    // can commit one residual smooth-scroll frame overshooting past the target before RAF runs.
-    if (this.pendingNavRealignRafId !== null && this.pendingNavDirection !== 0) {
-      const overshotInNavDirection =
-        this.pendingNavDirection === 1
-          ? currentScrollTop > currentTargetScrollTop
-          : currentScrollTop < currentTargetScrollTop;
-      if (overshotInNavDirection) {
-        return;
-      }
+    // While a post-realignment RAF verification is pending, ignore residual compositor
+    // frames from the interrupted smooth scroll (either lagging or overshooting in the
+    // navigation direction) without blocking opposite-direction user scrolls.
+    if (this.isResidualRealignScroll(currentScrollTop, currentTargetScrollTop)) {
+      return;
     }
 
     if (
@@ -1411,6 +1465,7 @@ export class KeyboardNavigationService {
 
       if (
         !targetElementChanged &&
+        !this.isResidualRealignScroll(cinemaViewport.scrollTop, targetScrollTop) &&
         previousTargetScrollTop !== null &&
         this.pendingNavLastScrollTop !== null
       ) {
@@ -1443,7 +1498,53 @@ export class KeyboardNavigationService {
       }
     }
 
+    this.extendPendingNavigationTimer();
     this.scrollToSectionElement(this.pendingNavSectionId, 'instant');
+  }
+
+  private isResidualRealignScroll(currentScrollTop: number, targetScrollTop: number): boolean {
+    if (this.pendingNavRealignRafId === null || this.pendingNavDirection === 0) {
+      return false;
+    }
+    const startScrollTop = this.pendingNavRealignStartScrollTop ?? targetScrollTop;
+    return this.pendingNavDirection === 1
+      ? currentScrollTop >= startScrollTop - SCROLL_BOUNDARY_EPSILON
+      : currentScrollTop <= startScrollTop + SCROLL_BOUNDARY_EPSILON;
+  }
+
+  private schedulePendingNavRealignCheck(
+    sectionId: string,
+    cinemaViewport: HTMLElement,
+    remainingFrames: number
+  ): void {
+    if (typeof requestAnimationFrame !== 'function' || remainingFrames <= 0) {
+      this.pendingNavRealignStartScrollTop = null;
+      return;
+    }
+    if (this.pendingNavRealignRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.pendingNavRealignRafId);
+    }
+    this.pendingNavRealignRafId = requestAnimationFrame(() => {
+      this.pendingNavRealignRafId = null;
+      if (this.pendingNavSectionId !== sectionId) {
+        this.pendingNavRealignStartScrollTop = null;
+        return;
+      }
+      const liveTargetScrollTop = this.getPendingTargetScrollTop(cinemaViewport);
+      if (liveTargetScrollTop !== null) {
+        if (Math.abs(cinemaViewport.scrollTop - liveTargetScrollTop) > SCROLL_BOUNDARY_EPSILON) {
+          cinemaViewport.scrollTo?.({ top: liveTargetScrollTop, behavior: 'instant' });
+          this.pendingNavTargetScrollTop = liveTargetScrollTop;
+          this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
+          this.updateActiveSlideOverflow();
+        }
+      }
+      if (remainingFrames > 1) {
+        this.schedulePendingNavRealignCheck(sectionId, cinemaViewport, remainingFrames - 1);
+      } else {
+        this.pendingNavRealignStartScrollTop = null;
+      }
+    });
   }
 
   private scrollToSectionElement(sectionId: string, behavior: ScrollBehavior): void {
@@ -1480,24 +1581,13 @@ export class KeyboardNavigationService {
         }
         this.pendingNavBehavior = resolvedBehavior;
 
-        if (wasSmoothPending && typeof requestAnimationFrame === 'function') {
-          if (this.pendingNavRealignRafId !== null && typeof cancelAnimationFrame === 'function') {
-            cancelAnimationFrame(this.pendingNavRealignRafId);
-          }
-          this.pendingNavRealignRafId = requestAnimationFrame(() => {
-            this.pendingNavRealignRafId = null;
-            if (this.pendingNavSectionId !== sectionId) return;
-            const liveTargetScrollTop = this.getPendingTargetScrollTop(cinemaViewport);
-            if (liveTargetScrollTop === null) return;
-            if (
-              Math.abs(cinemaViewport.scrollTop - liveTargetScrollTop) > SCROLL_BOUNDARY_EPSILON
-            ) {
-              cinemaViewport.scrollTo?.({ top: liveTargetScrollTop, behavior: 'instant' });
-              this.pendingNavTargetScrollTop = liveTargetScrollTop;
-              this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
-              this.updateActiveSlideOverflow();
-            }
-          });
+        if (
+          resolvedBehavior === 'instant' &&
+          (wasSmoothPending ||
+            Math.abs(targetScrollTop - scrollTopBefore) > SCROLL_BOUNDARY_EPSILON)
+        ) {
+          this.pendingNavRealignStartScrollTop = scrollTopBefore;
+          this.schedulePendingNavRealignCheck(sectionId, cinemaViewport, 2);
         }
       }
     } else {

@@ -1805,4 +1805,169 @@ describe('KeyboardNavigationService', () => {
     });
     expect(experienceSection.scrollIntoView).not.toHaveBeenCalled();
   });
+
+  it('should preserve pending navigation across post-realignment RAF frames and extend settle timer on hydration', () => {
+    vi.useFakeTimers();
+
+    const rafQueue: FrameRequestCallback[] = [];
+    let rafId = 0;
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafQueue.push(cb);
+        return ++rafId;
+      })
+    );
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb);
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 9200, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 615, configurable: true });
+    viewport.scrollTop = 0;
+
+    const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+      if (options?.behavior === 'instant' && typeof options.top === 'number') {
+        viewport.scrollTop = options.top;
+      }
+    });
+    viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+    let contactOffsetTop = 4305;
+    Object.defineProperty(contactSlide, 'offsetTop', {
+      get: () => contactOffsetTop,
+      configurable: true,
+    });
+    Object.defineProperty(contactSlide, 'offsetParent', {
+      value: viewport,
+      configurable: true,
+    });
+
+    viewport.appendChild(contactSlide);
+    document.body.appendChild(viewport);
+
+    vi.stubGlobal(
+      'getComputedStyle',
+      vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
+    );
+
+    flushRenderAndEffects();
+
+    // 1. Start smooth navigation to #contact at t=0
+    service.navigateToSectionById('contact', 'smooth');
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 4305, behavior: 'smooth' });
+    scrollToSpy.mockClear();
+
+    // 2. At t=750ms, deferred sections above expand, shifting #contact to 7566
+    vi.advanceTimersByTime(750);
+    contactOffsetTop = 7566;
+    resizeCallbacks[0](
+      [{ target: contactSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 7566, behavior: 'instant' });
+    expect(rafQueue.length).toBe(1);
+    scrollToSpy.mockClear();
+
+    // 3. Residual compositor overshoot (8237) while RAF guard is active must NOT cancel pending nav
+    viewport.scrollTop = 8237;
+    viewport.dispatchEvent(new Event('scroll'));
+    resizeCallbacks[0](
+      [{ target: contactSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+
+    // 4. First RAF snaps back to 7566 and schedules second frame guard
+    rafQueue.shift()?.(16);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 7566, behavior: 'instant' });
+    expect(rafQueue.length).toBe(1);
+    scrollToSpy.mockClear();
+
+    // Complete second RAF frame
+    rafQueue.shift()?.(32);
+
+    // 5. At t=1100ms (past original 1000ms, within 450ms settle extension from t=750ms),
+    // final hydration shifts #contact to 7623 and must still realign.
+    vi.advanceTimersByTime(350);
+    contactOffsetTop = 7623;
+    resizeCallbacks[0](
+      [{ target: contactSlide } as unknown as ResizeObserverEntry],
+      resizeObservers[0] as unknown as ResizeObserver
+    );
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 7623, behavior: 'instant' });
+    expect(viewport.scrollTop).toBe(7623);
+
+    vi.useRealTimers();
+  });
+
+  it('should keep a focused footer element inside viewport when deferred content mutates above it in Classic mode', () => {
+    viewModeService.mode.set('standard');
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    document.body.appendChild(viewport);
+
+    const footerButton = document.createElement('button');
+    footerButton.type = 'button';
+    footerButton.textContent = 'Download CV';
+    footerButton.scrollIntoView = vi.fn();
+    footerButton.getBoundingClientRect = vi.fn(
+      () =>
+        ({
+          top: 812,
+          bottom: 856,
+          left: 288,
+          right: 448,
+          width: 160,
+          height: 44,
+          x: 288,
+          y: 812,
+          toJSON: () => ({}),
+        }) as DOMRect
+    );
+    document.body.appendChild(footerButton);
+    footerButton.focus();
+
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+
+    flushRenderAndEffects();
+
+    mutationCallbacks[0]([], {} as MutationObserver);
+
+    expect(footerButton.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'nearest',
+    });
+  });
 });
