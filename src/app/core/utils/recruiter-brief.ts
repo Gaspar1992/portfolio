@@ -8,9 +8,14 @@ export interface HeroProofMetric {
   label: string;
 }
 
-const PORTFOLIO_URL = 'https://gaspar1992.github.io/portfolio/';
+const PORTFOLIO_URL_EN = 'https://gaspar1992.github.io/portfolio/';
+const PORTFOLIO_URL_ES = 'https://gaspar1992.github.io/portfolio/?lang=es';
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
+
+export function getPortfolioUrl(locale: Locale = 'en'): string {
+  return locale === 'es' ? PORTFOLIO_URL_ES : PORTFOLIO_URL_EN;
+}
 
 const BRIEF_LABELS: Record<
   Locale,
@@ -22,6 +27,7 @@ const BRIEF_LABELS: Record<
     focus: string;
     keySkills: string;
     website: string;
+    portfolioUrl: string;
     cvUrl: string;
   }
 > = {
@@ -33,6 +39,7 @@ const BRIEF_LABELS: Record<
     focus: 'Focus',
     keySkills: 'Key Skills',
     website: 'Website',
+    portfolioUrl: PORTFOLIO_URL_EN,
     cvUrl: CV_URL_EN,
   },
   es: {
@@ -43,6 +50,7 @@ const BRIEF_LABELS: Record<
     focus: 'Enfoque',
     keySkills: 'Habilidades clave',
     website: 'Web',
+    portfolioUrl: PORTFOLIO_URL_ES,
     cvUrl: CV_URL_ES,
   },
 };
@@ -179,7 +187,7 @@ export function buildRecruiterBrief(
   if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
     verifiedLinks.push(`${labels.website}: ${profile.contactInfo.website}`);
   }
-  verifiedLinks.push(`Portfolio: ${PORTFOLIO_URL}`);
+  verifiedLinks.push(`Portfolio: ${labels.portfolioUrl}`);
   verifiedLinks.push(`CV (PDF): ${labels.cvUrl}`);
 
   if (verifiedLinks.length > 0) {

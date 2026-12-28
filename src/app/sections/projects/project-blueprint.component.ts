@@ -465,10 +465,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 export class ProjectBlueprintComponent {
   readonly copy = inject(LocaleService).copy;
   readonly projectName = input.required<string>();
-  readonly subtitle = input<string | undefined>(undefined);
-  readonly resolvedSubtitle = computed(
-    () => this.subtitle()?.trim() || this.copy().projects.blueprintDefaultSubtitle
-  );
+  readonly subtitle = input<string | null>(null);
   readonly variant = input<BlueprintVariant>('nx-monorepo');
   readonly layers = input.required<ReadonlyArray<ProfileProjectLayer>>();
   readonly activeLayerId = input<string | null>(null);
@@ -479,6 +476,10 @@ export class ProjectBlueprintComponent {
   readonly expandRequested = output<EventTarget | null>();
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
+
+  readonly resolvedSubtitle = computed(
+    () => this.subtitle()?.trim() || this.copy().projects.blueprintFallbackSubtitle
+  );
 
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
 

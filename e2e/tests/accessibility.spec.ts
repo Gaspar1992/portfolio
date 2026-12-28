@@ -928,9 +928,9 @@ test.describe('Spanish (lang="es") WCAG 2.2 Accessibility Parity', () => {
     const blueprintSvg = projectsSection.locator('[data-testid="blueprint-svg"]').first();
     await expect(blueprintSvg).toBeVisible();
     const svgAria = await blueprintSvg.getAttribute('aria-label');
-    expect(svgAria).toContain('plano interactivo de arquitectura');
+    expect(svgAria).toContain('plano de arquitectura interactivo');
     await expect(blueprintSvg.locator('.bp-hint')).toContainText(
-      'SELECCIONA CUALQUIER CAPA CON CLIC O TECLAS DE FLECHA'
+      'SELECCIONA CUALQUIER CAPA CON CLIC O FLECHAS'
     );
 
     const expandBtn = projectsSection.locator('[data-testid="inspect-diagram-btn"]').first();
@@ -946,7 +946,7 @@ test.describe('Spanish (lang="es") WCAG 2.2 Accessibility Parity', () => {
       'Hablar sobre esta Arquitectura'
     );
     await expect(lightbox.locator('#diagram-lightbox-caption')).toContainText(
-      'Selecciona cualquier capa de arquitectura'
+      'Selecciona cualquier capa arquitectónica'
     );
 
     const lightboxResults = await new AxeBuilder({ page })

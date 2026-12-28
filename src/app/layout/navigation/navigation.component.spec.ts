@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, ViewModeService } from '@core';
+import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
@@ -320,7 +320,8 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.hasAttribute('download')).toBe(true);
   });
 
-  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', () => {
+  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', async () => {
+    const localeService = TestBed.inject(LocaleService);
     const enBtn = fixture.nativeElement.querySelector(
       '[data-testid="lang-switch-en"]'
     ) as HTMLButtonElement | null;
@@ -342,6 +343,8 @@ describe('NavigationComponent', () => {
 
     esBtn?.click();
     fixture.detectChanges();
+    await localeService.loadCopy();
+    fixture.detectChanges();
 
     try {
       expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
@@ -358,12 +361,14 @@ describe('NavigationComponent', () => {
         '.view-mode-toggle'
       ) as HTMLButtonElement | null;
       expect(viewToggle?.querySelector('.view-mode-label')?.textContent?.trim()).toBe('Cine');
+      expect(viewToggle?.getAttribute('aria-label')).toBeNull();
       expect(viewToggle?.querySelector('.sr-only')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         '— Cambiar a vista clásica'
       );
       const noirToggle = fixture.nativeElement.querySelector(
         '.noir-toggle'
       ) as HTMLButtonElement | null;
+      expect(noirToggle?.getAttribute('aria-label')).toBeNull();
       expect(noirToggle?.querySelector('span[lang="en"]')?.textContent?.trim()).toBe('Film Noir');
 
       component.toggleMobileMenu();

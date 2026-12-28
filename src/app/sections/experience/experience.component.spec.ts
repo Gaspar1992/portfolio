@@ -381,9 +381,10 @@ describe('ExperienceComponent', () => {
       expect(expandedAriaLabel).toContain(punctuatedTitle);
     });
 
-    it('should align Spanish visible labels with aria-label prefixes on collapsed and expanded toggles', () => {
+    it('should align Spanish visible labels with aria-label prefixes on collapsed and expanded toggles', async () => {
       const localeService = TestBed.inject(LocaleService);
       localeService.setLocale('es');
+      await localeService.loadCopy();
       try {
         profileService.profile.set(richExperienceProfile);
         fixture.detectChanges();

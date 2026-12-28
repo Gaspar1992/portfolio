@@ -17,7 +17,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
       titleId="test-modal-title"
       kicker="Test Kicker"
       title="Test Modal"
-      closeLabel="Close test modal"
+      [closeLabel]="closeLabel()"
       [triggerElement]="trigger"
       [passthroughKeys]="passthroughKeys()"
       (closed)="onClosed()"
@@ -30,6 +30,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
 class TestHostComponent {
   readonly isOpen = signal(false);
   readonly variant = signal<ModalDialogVariant>('centered');
+  readonly closeLabel = signal<string | null>('Close test modal');
   readonly passthroughKeys = signal<readonly string[]>([]);
   readonly closeCount = signal(0);
 
@@ -207,7 +208,7 @@ describe('ModalDialogComponent', () => {
     expect(snapContainer.style.overflowY).toBe('');
   });
 
-  it('should render localized visible close text in English and Spanish', () => {
+  it('should localize close text and default closeLabel while preserving explicit closeLabel', async () => {
     const localeService = TestBed.inject(LocaleService);
     const closeBtn = fixture.nativeElement.querySelector(
       '[data-testid="test-modal-close"]'
@@ -216,10 +217,20 @@ describe('ModalDialogComponent', () => {
     expect(closeBtn.textContent?.trim()).toBe('Close ×');
     expect(closeBtn.getAttribute('aria-label')).toBe('Close test modal');
 
+    host.closeLabel.set(null);
+    fixture.detectChanges();
+    expect(closeBtn.getAttribute('aria-label')).toBe('Close dialog');
+
     localeService.setLocale('es');
+    await localeService.loadCopy();
     fixture.detectChanges();
     try {
       expect(closeBtn.textContent?.trim()).toBe('Cerrar ×');
+      expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo');
+
+      host.closeLabel.set('Cerrar diálogo personalizado');
+      fixture.detectChanges();
+      expect(closeBtn.getAttribute('aria-label')).toBe('Cerrar diálogo personalizado');
     } finally {
       localeService.setLocale('en');
       fixture.detectChanges();
