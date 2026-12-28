@@ -64,9 +64,9 @@
   background: var(--color-white);
 }
 
-/* Compact Reel Indicator (< 1024px) */
+/* Compact Reel Indicator (<= 640px) */
 .mobile-reel-indicator {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
   min-width: 0;
@@ -263,6 +263,7 @@
   }
 
   .mobile-reel-indicator {
+    display: inline-flex;
     flex: 0 1 auto;
     min-width: 44px;
     min-height: 44px;
@@ -418,13 +419,9 @@
 }
 
 @media (max-width: 1023.98px) {
-  .mobile-reel-indicator,
   .noir-toggle {
     min-width: 44px;
     min-height: 44px;
-  }
-
-  .noir-toggle {
     padding: 0.5rem 0.85rem;
   }
 }
@@ -434,10 +431,6 @@
     flex-wrap: nowrap;
     padding: 0.65rem clamp(0.75rem, 1.5vw, 1.5rem);
     gap: 0.5rem;
-  }
-
-  .mobile-reel-indicator {
-    display: none;
   }
 
   .nav-list {

@@ -184,16 +184,14 @@ describe('NavigationComponent', () => {
 
   it('should trap Tab and Shift+Tab focus inside nav when mobile menu is open', () => {
     const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
-    const reelIndicator = fixture.nativeElement.querySelector(
-      '.mobile-reel-indicator'
-    ) as HTMLButtonElement;
+    const firstNavLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
     const noirToggle = fixture.nativeElement.querySelector('.noir-toggle') as HTMLButtonElement;
 
     component.toggleMobileMenu();
     fixture.detectChanges();
 
     // Pressing Shift+Tab on first visible focusable wraps to last visible focusable inside nav
-    reelIndicator.focus();
+    firstNavLink.focus();
     const shiftTab = new KeyboardEvent('keydown', {
       key: 'Tab',
       shiftKey: true,
@@ -212,7 +210,7 @@ describe('NavigationComponent', () => {
     });
     nav.dispatchEvent(forwardTab);
     expect(forwardTab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(reelIndicator);
+    expect(document.activeElement).toBe(firstNavLink);
   });
 
   it('should close mobile menu and restore focus to .mobile-menu-toggle on Escape', () => {
@@ -255,6 +253,53 @@ describe('NavigationComponent', () => {
 
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
     expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(toggleBtn);
+  });
+
+  it('should close mobile menu and restore focus to .mobile-reel-indicator on Escape when opened by it', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const reelIndicator = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-reel-indicator"]'
+    ) as HTMLButtonElement;
+    const firstLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+
+    reelIndicator.click();
+    fixture.detectChanges();
+    firstLink.focus();
+
+    expect(nav.classList.contains('mobile-open')).toBe(true);
+    expect(reelIndicator.getAttribute('aria-expanded')).toBe('true');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(nav.classList.contains('mobile-open')).toBe(false);
+    expect(reelIndicator.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(reelIndicator);
+  });
+
+  it('should close mobile menu on nav link selection without snapping focus back to .mobile-reel-indicator', () => {
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const reelIndicator = fixture.nativeElement.querySelector(
+      '[data-testid="mobile-reel-indicator"]'
+    ) as HTMLButtonElement;
+    const experienceLink = fixture.nativeElement.querySelector(
+      'a[href="#experience"]'
+    ) as HTMLAnchorElement;
+
+    reelIndicator.click();
+    fixture.detectChanges();
+    experienceLink.focus();
+
+    experienceLink.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(2);
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(document.activeElement).not.toBe(reelIndicator);
     expect(document.activeElement).not.toBe(toggleBtn);
   });
 
