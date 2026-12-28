@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   DateRangePipe,
   getAchievements,
@@ -6,6 +6,7 @@ import {
   LocaleService,
   normalizeSkillName,
   type ProfileExperience,
+  type ProfileProject,
   ProfileService,
   SectionHighlightService,
   sortSkillsByPriority,
@@ -50,13 +51,21 @@ const INITIAL_VISIBLE_SKILLS = 5;
               <article 
                 class="reel-frame timeline-item" 
                 [id]="'experience-item-' + exp.id"
+                [class.is-current]="exp.isCurrent"
                 [class.is-highlighted]="isHighlighted(exp.id)"
                 [attr.tabindex]="isHighlighted(exp.id) ? -1 : null"
                 [attr.aria-label]="exp.title + copy().experience.atConnector + exp.company" 
                 data-testid="experience-item">
-                <div class="frame-slate" aria-hidden="true">
-                  <span class="slate-take">{{ copy().experience.takeLabel }} {{ formatFrameNumber(i + 1) }}</span>
-                  <span class="slate-scene">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
+                <div class="frame-slate">
+                  <div class="slate-left">
+                    <span class="slate-take" aria-hidden="true">{{ copy().experience.takeLabel }} {{ formatFrameNumber(i + 1) }}</span>
+                    @if (exp.isCurrent) {
+                      <span class="slate-headliner-badge" data-testid="experience-current-badge">
+                        {{ copy().experience.currentRoleBadge }}
+                      </span>
+                    }
+                  </div>
+                  <span class="slate-scene" aria-hidden="true">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
                 </div>
                 <div class="card-deco frame-card timeline-card">
                   <header class="timeline-header">
@@ -111,6 +120,42 @@ const INITIAL_VISIBLE_SKILLS = 5;
                     </app-disclosure-panel>
                   }
 
+                  @if (getRelatedProjects(exp); as relatedProjects) {
+                    @if (relatedProjects.length > 0) {
+                      <div class="related-productions" data-testid="experience-related-projects">
+                        <span class="related-productions-label">
+                          {{
+                            relatedProjects.length === 1
+                              ? copy().experience.relatedProductionSingular
+                              : copy().experience.relatedProductionsLabel
+                          }}
+                        </span>
+                        <ul
+                          class="related-productions-list"
+                          role="list"
+                          [attr.aria-label]="copy().experience.relatedProductionsAriaLabel">
+                          @for (project of relatedProjects; track project.id) {
+                            <li class="related-production-item">
+                              <button
+                                type="button"
+                                class="related-production-chip"
+                                [attr.aria-label]="
+                                  copy().experience.openRelatedProjectAriaPrefix +
+                                  project.name +
+                                  copy().experience.openRelatedProjectAriaSuffix
+                                "
+                                (click)="openRelatedProject(project)"
+                                data-testid="experience-related-project-chip">
+                                <span>{{ project.name }}</span>
+                                <span class="chip-arrow" aria-hidden="true">→</span>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  }
+
                   @if (exp.skills.length > 0) {
                     <ul
                       class="timeline-tags"
@@ -118,7 +163,22 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       role="list"
                       [attr.aria-label]="copy().experience.technologiesAriaLabel">
                       @for (skill of getVisibleSkills(exp); track skill) {
-                        <li class="tag-deco" [class.is-skill-match]="isMatchingSkill(exp.id, skill)">{{ skill }}</li>
+                        <li class="timeline-tag-item">
+                          <button
+                            type="button"
+                            class="tag-deco experience-skill-btn"
+                            [class.is-skill-match]="isMatchingSkill(exp.id, skill)"
+                            [attr.aria-label]="
+                              copy().experience.viewSkillEvidenceAriaPrefix +
+                              skill +
+                              copy().experience.viewSkillEvidenceAriaSuffix
+                            "
+                            (click)="selectSkill(skill)"
+                            data-testid="experience-skill-tag">
+                            <span class="tag-label">{{ skill }}</span>
+                            <span class="tag-arrow" aria-hidden="true">→</span>
+                          </button>
+                        </li>
                       }
                       @if (getHiddenSkillsCount(exp) > 0) {
                         <li class="tag-toggle-item">
@@ -198,8 +258,10 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
     .frame-slate {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 0.4rem;
       padding: 0.35rem 0.8rem;
       background: linear-gradient(135deg, var(--color-black) 50%, var(--color-cream) 50%) 0 0 / 0.6rem 0.6rem;
       border: 2px solid var(--color-gold);
@@ -210,10 +272,45 @@ const INITIAL_VISIBLE_SKILLS = 5;
       text-shadow: 1px 1px 0 var(--color-black);
     }
 
+    .slate-left {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
     .slate-take, .slate-scene {
       background: rgba(13, 13, 13, 0.85);
       padding: 0.1rem 0.5rem;
       border: 1px solid var(--color-gold-light);
+    }
+
+    .slate-headliner-badge {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+      border: 1px solid var(--color-black);
+      padding: 0.12rem 0.55rem;
+      font: 700 0.66rem/1.2 var(--font-display);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      text-shadow: none;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .reel-frame.is-current {
+      .frame-slate {
+        border-width: 3px;
+        border-color: var(--accent-gold-strong);
+      }
+
+      .frame-card {
+        border-width: 3px;
+        border-color: var(--accent-gold-strong);
+        box-shadow:
+          inset 0 0 0 4px var(--color-cream-dark),
+          inset 0 0 0 6px var(--accent-gold),
+          var(--shadow-md);
+      }
     }
 
     .frame-card {
@@ -309,6 +406,79 @@ const INITIAL_VISIBLE_SKILLS = 5;
       margin-inline-end: 0.5rem;
     }
 
+    .related-productions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem 1rem;
+      margin-block: 0.9rem 0.25rem;
+      padding-block: 0.65rem;
+      border-block-start: 1px solid color-mix(in srgb, var(--color-gold), transparent 60%);
+      border-block-end: 1px solid color-mix(in srgb, var(--color-gold), transparent 60%);
+    }
+
+    .related-productions-label {
+      font: 600 0.68rem / 1.2 var(--font-display);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+    }
+
+    .related-productions-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .related-production-item {
+      display: inline-flex;
+    }
+
+    .related-production-chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.42rem 0.8rem;
+      background: var(--surface-inverse);
+      color: var(--color-gold-light);
+      border: 1px solid var(--color-gold);
+      font: 600 0.7rem / 1.2 var(--font-display);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition:
+        background-color var(--transition-fast),
+        color var(--transition-fast),
+        border-color var(--transition-fast),
+        transform var(--transition-fast);
+
+      &:hover,
+      &:focus-visible {
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
+        border-color: var(--accent-gold-strong);
+      }
+
+      &:hover .chip-arrow,
+      &:focus-visible .chip-arrow {
+        transform: translateX(2px);
+      }
+    }
+
+    .chip-arrow,
+    .tag-arrow {
+      font-size: 0.72rem;
+      line-height: 1;
+      transition:
+        transform var(--transition-fast),
+        opacity var(--transition-fast);
+    }
+
     .timeline-tags {
       list-style: none;
       margin: 1rem 0 0;
@@ -318,15 +488,62 @@ const INITIAL_VISIBLE_SKILLS = 5;
       align-items: center;
     }
 
+    .timeline-tag-item {
+      display: inline-flex;
+    }
+
+    .experience-skill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      appearance: none;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
+        border-color: var(--accent-gold-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--accent-gold-strong);
+        outline-offset: 2px;
+      }
+
+      &:hover .tag-arrow,
+      &:focus-visible .tag-arrow {
+        transform: translateX(2px);
+        opacity: 1;
+      }
+    }
+
+    .experience-skill-btn .tag-arrow {
+      opacity: 0.72;
+    }
+
     @container section-container (max-width: 720px) {
       .frame-card {
         padding: 1rem;
         &::before, &::after { display: none; }
       }
+
+      .related-productions {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .reel-frame, .reel-frame:hover {
+      .reel-frame, .reel-frame:hover,
+      .related-production-chip,
+      .related-production-chip:hover .chip-arrow,
+      .related-production-chip:focus-visible .chip-arrow,
+      .experience-skill-btn,
+      .experience-skill-btn:hover,
+      .tag-arrow,
+      .experience-skill-btn:hover .tag-arrow,
+      .experience-skill-btn:focus-visible .tag-arrow {
         transform: none;
         transition: none;
         animation: none;
@@ -341,10 +558,42 @@ export class ExperienceComponent {
   readonly copy = inject(LocaleService).copy;
   profile = inject(ProfileService).profile;
 
+  private readonly autoExpandedNoteIds = new Set<string>();
+  private readonly projectsById = computed<Map<string, ProfileProject>>(() => {
+    const projects = this.profile()?.projects ?? [];
+    return new Map(projects.map((project) => [project.id, project]));
+  });
+
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
-  readonly expandedNotes = signal<ReadonlySet<string>>(new Set());
+  readonly expandedNotes = signal<ReadonlySet<string>>(this.getInitialExpandedNoteIds());
 
   constructor() {
+    effect(() => {
+      const experiences = this.profile()?.experience ?? [];
+      const toAutoExpand: string[] = [];
+
+      for (const exp of experiences) {
+        if (
+          exp.isCurrent &&
+          this.hasArchitecturalNotes(exp) &&
+          !this.autoExpandedNoteIds.has(exp.id)
+        ) {
+          this.autoExpandedNoteIds.add(exp.id);
+          toAutoExpand.push(exp.id);
+        }
+      }
+
+      if (toAutoExpand.length > 0) {
+        this.expandedNotes.update((current) => {
+          const next = new Set(current);
+          for (const id of toAutoExpand) {
+            next.add(id);
+          }
+          return next;
+        });
+      }
+    });
+
     effect(() => {
       const highlighted = this.highlightService.highlightedExperienceIds();
       const activeSkill = this.highlightService.activeSkillName();
@@ -423,6 +672,44 @@ export class ExperienceComponent {
 
   hasArchitecturalNotes(exp: ProfileExperience): boolean {
     return Boolean(exp.scope?.trim() || exp.impact?.trim());
+  }
+
+  getRelatedProjects(exp: ProfileExperience): ProfileProject[] {
+    const ids = exp.relatedProjectIds;
+    if (!ids || ids.length === 0) return [];
+    const lookup = this.projectsById();
+    const matched: ProfileProject[] = [];
+    for (const id of ids) {
+      const project = lookup.get(id);
+      if (project) {
+        matched.push(project);
+      }
+    }
+    return matched;
+  }
+
+  openRelatedProject(project: ProfileProject): void {
+    this.highlightService.highlightAndNavigate({
+      section: 'projects',
+      itemIds: [project.id],
+      focusItemId: project.id,
+      subPath: project.slug ?? undefined,
+    });
+  }
+
+  selectSkill(skillName: string): void {
+    this.highlightService.selectSkillAndNavigate(skillName);
+  }
+
+  private getInitialExpandedNoteIds(): ReadonlySet<string> {
+    const ids = new Set<string>();
+    for (const exp of this.profile()?.experience ?? []) {
+      if (exp.isCurrent && this.hasArchitecturalNotes(exp)) {
+        this.autoExpandedNoteIds.add(exp.id);
+        ids.add(exp.id);
+      }
+    }
+    return ids;
   }
 
   getSummary(exp: ProfileExperience): string {

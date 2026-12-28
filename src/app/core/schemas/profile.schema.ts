@@ -57,6 +57,7 @@ export const profileExperienceSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const profileEducationSchema = strictObject({
@@ -235,6 +236,7 @@ export const experienceEnrichmentSchema = strictObject({
   highlights: optional(array(nonEmptyString)),
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const educationMatchKeySchema = strictObject({

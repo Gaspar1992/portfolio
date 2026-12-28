@@ -600,6 +600,7 @@ describe('profile-merge and profile-sanitizer', () => {
       }
       expect(merged.experience[0].skills).toContain('AI');
       expect(merged.experience[0].skills).toContain('CSS');
+      expect(merged.experience[0].relatedProjectIds).toEqual(['proj-005', 'proj-006']);
 
       const mergedSkillNames = merged.skills.map((s) => s.name);
       expect(mergedSkillNames).not.toContain('Front-end Engineering');

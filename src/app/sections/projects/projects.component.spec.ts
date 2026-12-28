@@ -3,7 +3,9 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
+  LocaleService,
   ProfileService,
+  SectionHighlightService,
   ViewModeService,
 } from '@core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -453,5 +455,115 @@ describe('ProjectsComponent', () => {
     expect(img).toBeTruthy();
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
+  });
+
+  describe('interactive project technology cross-links to skills', () => {
+    const profileWithSkills: LinkedInProfile = {
+      ...mockProfile,
+      skills: [
+        { name: 'Angular', expert: true },
+        { name: 'TypeScript', expert: true },
+        { name: 'Nx monorepo', expert: true },
+        { name: 'AI', expert: true },
+      ],
+      projects: [
+        {
+          id: 'proj-nx',
+          slug: 'angular-nx-platform',
+          name: 'Angular & Nx Platform',
+          description: 'Monorepo platform',
+          url: null,
+          technologies: ['Angular', 'Nx Monorepo', 'CustomUnmappedTool'],
+          startDate: '2025-06-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-ai',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          description: 'Agentic workflows',
+          url: null,
+          technologies: ['AI Workflows', 'MCPs', 'Subagents', 'Custom Skills'],
+          relatedSkills: ['AI'],
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: true,
+        },
+      ],
+    };
+
+    it('should render buttons for direct and alias-matched technologies and static text for unmapped ones', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const selectSpy = vi
+        .spyOn(highlightService, 'selectSkillAndNavigate')
+        .mockImplementation(() => {});
+
+      profileService.profile.set(profileWithSkills);
+      fixture.detectChanges();
+
+      const skillButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="project-skill-tag"]')
+      ) as HTMLButtonElement[];
+      const staticTags = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="project-static-tag"]')
+      ) as HTMLLIElement[];
+
+      expect(skillButtons.length).toBe(2);
+      expect(staticTags.length).toBe(1);
+      expect(staticTags[0].textContent?.trim()).toBe('CustomUnmappedTool');
+
+      expect(skillButtons[0].querySelector('.tag-label')?.textContent?.trim()).toBe('Angular');
+      expect(skillButtons[0].getAttribute('aria-label')).toBe(
+        'View evidence for Angular in Technical Repertoire'
+      );
+      expect(skillButtons[1].querySelector('.tag-label')?.textContent?.trim()).toBe('Nx Monorepo');
+      expect(skillButtons[1].getAttribute('aria-label')).toBe(
+        'View evidence for Nx Monorepo in Technical Repertoire'
+      );
+
+      skillButtons[1].click();
+      expect(selectSpy).toHaveBeenCalledWith('Nx monorepo');
+    });
+
+    it('should resolve taxonomy aliases like AI Workflows and MCPs to AI and localize aria-label in Spanish', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const selectSpy = vi
+        .spyOn(highlightService, 'selectSkillAndNavigate')
+        .mockImplementation(() => {});
+      const localeService = TestBed.inject(LocaleService);
+
+      profileService.profile.set(profileWithSkills);
+      fixture.detectChanges();
+
+      // Switch to AI Systems & MCPs tab
+      const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+      tabs[1].click();
+      fixture.detectChanges();
+
+      const skillButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="project-skill-tag"]')
+      ) as HTMLButtonElement[];
+      expect(skillButtons.length).toBe(4);
+      expect(skillButtons[0].querySelector('.tag-label')?.textContent?.trim()).toBe('AI Workflows');
+      expect(skillButtons[0].getAttribute('aria-label')).toBe(
+        'View evidence for AI Workflows (AI) in Technical Repertoire'
+      );
+
+      skillButtons[0].click();
+      expect(selectSpy).toHaveBeenCalledWith('AI');
+
+      localeService.setLocale('es');
+      fixture.detectChanges();
+
+      const esButtons = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="project-skill-tag"]')
+      ) as HTMLButtonElement[];
+      expect(esButtons[0].getAttribute('aria-label')).toBe(
+        'Ver evidencia de AI Workflows (AI) en Habilidades Técnicas'
+      );
+
+      localeService.setLocale('en');
+    });
   });
 });

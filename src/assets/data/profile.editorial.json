@@ -64,6 +64,7 @@
       ],
       "scope": "Enterprise Angular platforms, Nx monorepos, design systems, and team mentoring.",
       "impact": "Accelerated cross-team delivery consistency and established reusable AI-assisted engineering standards.",
+      "relatedProjectIds": ["proj-005", "proj-006"],
       "skills": [
         "Design Patterns",
         "Front-End Development",

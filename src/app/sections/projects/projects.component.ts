@@ -185,7 +185,25 @@ type Project = LinkedInProfile['projects'][number];
                       @if (project.technologies.length > 0) {
                         <ul class="project-tags" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
-                            <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
+                            @if (resolveProjectSkillTarget(project, tech); as targetSkill) {
+                              <li class="project-tag-item">
+                                <button
+                                  type="button"
+                                  class="tag-deco project-skill-btn"
+                                  [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
+                                  [attr.aria-label]="getTechAriaLabel(tech, targetSkill)"
+                                  (click)="selectTechnologySkill(targetSkill)"
+                                  data-testid="project-skill-tag">
+                                  <span class="tag-label">{{ tech }}</span>
+                                  <span class="tag-arrow" aria-hidden="true">→</span>
+                                </button>
+                              </li>
+                            } @else {
+                              <li
+                                class="tag-deco"
+                                [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
+                                data-testid="project-static-tag">{{ tech }}</li>
+                            }
                           }
                         </ul>
                       }
@@ -575,7 +593,57 @@ type Project = LinkedInProfile['projects'][number];
       flex-wrap: wrap;
     }
 
-    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
+    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; align-items: center; }
+
+    .project-tag-item {
+      display: inline-flex;
+    }
+
+    .project-skill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      appearance: none;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--accent-gold-fill);
+        color: var(--ink-on-accent);
+        border-color: var(--accent-gold-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--accent-gold-strong);
+        outline-offset: 2px;
+      }
+
+      &:hover .tag-arrow,
+      &:focus-visible .tag-arrow {
+        transform: translateX(2px);
+        opacity: 1;
+      }
+    }
+
+    .project-skill-btn .tag-arrow {
+      font-size: 0.72rem;
+      line-height: 1;
+      opacity: 0.72;
+      transition:
+        transform var(--transition-fast),
+        opacity var(--transition-fast);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .project-skill-btn,
+      .project-skill-btn:hover,
+      .project-skill-btn .tag-arrow,
+      .project-skill-btn:hover .tag-arrow,
+      .project-skill-btn:focus-visible .tag-arrow {
+        transform: none;
+        transition: none;
+      }
+    }
     .project-links {
       margin-top: 0.25rem;
       display: flex;
@@ -745,6 +813,18 @@ export class ProjectsComponent {
     });
   }
 
+  private readonly skillNameByKey = computed<Map<string, string>>(() => {
+    const map = new Map<string, string>();
+    for (const skill of this.profile()?.skills ?? []) {
+      for (const key of resolveSkillEvidenceKeys(skill.name)) {
+        if (!map.has(key)) {
+          map.set(key, skill.name);
+        }
+      }
+    }
+    return map;
+  });
+
   isHighlighted(projectId: string): boolean {
     return this.highlightService.highlightedProjectIds().has(projectId);
   }
@@ -753,6 +833,46 @@ export class ProjectsComponent {
     const activeSkill = this.highlightService.activeSkillName();
     if (!activeSkill || !this.isHighlighted(projectId)) return false;
     return resolveSkillEvidenceKeys(tech).includes(normalizeSkillName(activeSkill));
+  }
+
+  resolveProjectSkillTarget(project: Project, tech: string): string | null {
+    const skillMap = this.skillNameByKey();
+    if (skillMap.size === 0) return null;
+
+    const techKeys = resolveSkillEvidenceKeys(tech);
+    for (const key of techKeys) {
+      const matched = skillMap.get(key);
+      if (matched) return matched;
+    }
+
+    const relatedSkills = project.relatedSkills ?? [];
+    if (relatedSkills.length > 0 && techKeys.length > 0) {
+      const techKeySet = new Set(techKeys);
+      for (const related of relatedSkills) {
+        const relatedKeys = resolveSkillEvidenceKeys(related);
+        if (relatedKeys.some((key) => techKeySet.has(key))) {
+          for (const key of relatedKeys) {
+            const matched = skillMap.get(key);
+            if (matched) return matched;
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  getTechAriaLabel(tech: string, targetSkill: string): string {
+    const t = this.copy().projects;
+    const label =
+      normalizeSkillName(tech) === normalizeSkillName(targetSkill)
+        ? tech
+        : `${tech} (${targetSkill})`;
+    return `${t.viewSkillEvidenceAriaPrefix}${label}${t.viewSkillEvidenceAriaSuffix}`;
+  }
+
+  selectTechnologySkill(skillName: string): void {
+    this.highlightService.selectSkillAndNavigate(skillName);
   }
 
   readonly sortedProjects = computed<Project[]>(() => {

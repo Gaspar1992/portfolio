@@ -86,6 +86,7 @@
       ],
       "scope": "Plataformas Angular empresariales, monorrepos Nx, sistemas de diseño y mentoría de equipos.",
       "impact": "Aceleró la consistencia de entregas entre equipos y estableció estándares reutilizables de ingeniería asistida por IA.",
+      "relatedProjectIds": ["proj-005", "proj-006"],
       "skills": [
         "Design Patterns",
         "Front-End Development",

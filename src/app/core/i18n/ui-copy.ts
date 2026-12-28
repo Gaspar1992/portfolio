@@ -70,11 +70,19 @@ export interface UiCopy {
     atConnector: string;
     takeLabel: string;
     sceneLabel: string;
+    currentRoleBadge: string;
     achievementsAriaLabel: string;
     directorsCutLabel: string;
     scopeLabel: string;
     impactLabel: string;
+    relatedProductionSingular: string;
+    relatedProductionsLabel: string;
+    relatedProductionsAriaLabel: string;
+    openRelatedProjectAriaPrefix: string;
+    openRelatedProjectAriaSuffix: string;
     technologiesAriaLabel: string;
+    viewSkillEvidenceAriaPrefix: string;
+    viewSkillEvidenceAriaSuffix: string;
     showLess: string;
     moreSuffix: string;
     showLessTechAriaPrefix: string;
@@ -92,6 +100,8 @@ export interface UiCopy {
     architectureLabel: string;
     impactLabel: string;
     technologiesAriaLabel: string;
+    viewSkillEvidenceAriaPrefix: string;
+    viewSkillEvidenceAriaSuffix: string;
     discussArchitecture: string;
     copyBrief: string;
     briefCopied: string;
@@ -323,11 +333,19 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       atConnector: ' at ',
       takeLabel: 'TAKE',
       sceneLabel: 'SCENE',
+      currentRoleBadge: 'HEADLINER · CURRENT ROLE',
       achievementsAriaLabel: 'Key achievements',
       directorsCutLabel: "Director's Cut · Architectural Notes",
       scopeLabel: 'Scope:',
       impactLabel: 'Impact:',
+      relatedProductionSingular: 'Related Production',
+      relatedProductionsLabel: 'Related Productions',
+      relatedProductionsAriaLabel: 'Related featured productions',
+      openRelatedProjectAriaPrefix: 'Open ',
+      openRelatedProjectAriaSuffix: ' in Featured Productions',
       technologiesAriaLabel: 'Technologies used',
+      viewSkillEvidenceAriaPrefix: 'View evidence for ',
+      viewSkillEvidenceAriaSuffix: ' in Technical Repertoire',
       showLess: 'SHOW LESS',
       moreSuffix: 'MORE',
       showLessTechAriaPrefix: 'Show less technologies for ',
@@ -345,6 +363,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       architectureLabel: 'Architecture:',
       impactLabel: 'Impact:',
       technologiesAriaLabel: 'Project technologies',
+      viewSkillEvidenceAriaPrefix: 'View evidence for ',
+      viewSkillEvidenceAriaSuffix: ' in Technical Repertoire',
       discussArchitecture: 'Discuss This Architecture',
       copyBrief: 'Copy Brief',
       briefCopied: 'Brief Copied',
@@ -576,11 +596,19 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       atConnector: ' en ',
       takeLabel: 'TOMA',
       sceneLabel: 'ESCENA',
+      currentRoleBadge: 'DESTACADO · ROL ACTUAL',
       achievementsAriaLabel: 'Logros clave',
       directorsCutLabel: 'Notas de Arquitectura',
       scopeLabel: 'Alcance:',
       impactLabel: 'Impacto:',
+      relatedProductionSingular: 'Proyecto Relacionado',
+      relatedProductionsLabel: 'Proyectos Relacionados',
+      relatedProductionsAriaLabel: 'Proyectos destacados relacionados',
+      openRelatedProjectAriaPrefix: 'Abrir ',
+      openRelatedProjectAriaSuffix: ' en Proyectos Destacados',
       technologiesAriaLabel: 'Tecnologías utilizadas',
+      viewSkillEvidenceAriaPrefix: 'Ver evidencia de ',
+      viewSkillEvidenceAriaSuffix: ' en Habilidades Técnicas',
       showLess: 'VER MENOS',
       moreSuffix: 'MÁS',
       showLessTechAriaPrefix: 'Mostrar menos tecnologías de ',
@@ -598,6 +626,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       architectureLabel: 'Arquitectura:',
       impactLabel: 'Impacto:',
       technologiesAriaLabel: 'Tecnologías del proyecto',
+      viewSkillEvidenceAriaPrefix: 'Ver evidencia de ',
+      viewSkillEvidenceAriaSuffix: ' en Habilidades Técnicas',
       discussArchitecture: 'Hablar sobre esta Arquitectura',
       copyBrief: 'Copiar resumen',
       briefCopied: 'Resumen copiado',

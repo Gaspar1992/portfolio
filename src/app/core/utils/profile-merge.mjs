@@ -236,6 +236,17 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
           : enrichment.impact;
     }
 
+    const baseRelatedProjectIds = Array.isArray(cloned.relatedProjectIds)
+      ? cloned.relatedProjectIds
+      : [];
+    const mergedRelatedProjectIds = mergeUniqueStrings(
+      baseRelatedProjectIds,
+      enrichment.relatedProjectIds
+    );
+    if (mergedRelatedProjectIds.length > 0) {
+      merged.relatedProjectIds = mergedRelatedProjectIds;
+    }
+
     return merged;
   });
 }
