@@ -92,7 +92,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
             class="bp-layer"
             [class.is-active]="activeLayerId() === layer.id"
             [attr.aria-pressed]="activeLayerId() === layer.id"
-            [attr.aria-label]="'Layer ' + layer.code + ': ' + layer.title + ' — ' + layer.subtitle"
+            [attr.aria-label]="getLayerAriaLabel(layer, i)"
             [attr.data-layer-id]="layer.id"
             data-testid="blueprint-layer"
             (click)="selectLayer(layer.id)"
@@ -129,8 +129,8 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
                 </text>
               }
               <!-- Numbered Pin 1 -->
-              <circle cx="424" cy="96" r="12" class="bp-pin-circle" />
-              <text x="424" y="100" text-anchor="middle" class="bp-pin-text">{{ layer.order }}</text>
+              <circle cx="424" cy="96" r="12" class="bp-pin-circle" aria-hidden="true" />
+              <text x="424" y="100" text-anchor="middle" class="bp-pin-text" aria-hidden="true">{{ layer.order }}</text>
             } @else if (i === 1) {
               <!-- Layer 2 Central Hero Band -->
               @if (variant() === 'agentic-mcp') {
@@ -157,8 +157,8 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
               </text>
 
               <!-- Numbered Pin 2 -->
-              <circle cx="424" cy="216" r="12" class="bp-pin-circle" />
-              <text x="424" y="220" text-anchor="middle" class="bp-pin-text">{{ layer.order }}</text>
+              <circle cx="424" cy="216" r="12" class="bp-pin-circle" aria-hidden="true" />
+              <text x="424" y="220" text-anchor="middle" class="bp-pin-text" aria-hidden="true">{{ layer.order }}</text>
             } @else {
               <!-- Layer 3 Foundation Container -->
               <rect x="36" y="340" width="388" height="88" class="bp-layer-box" />
@@ -199,8 +199,8 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
                 </text>
               }
               <!-- Numbered Pin 3 -->
-              <circle cx="424" cy="340" r="12" class="bp-pin-circle" />
-              <text x="424" y="344" text-anchor="middle" class="bp-pin-text">{{ layer.order }}</text>
+              <circle cx="424" cy="340" r="12" class="bp-pin-circle" aria-hidden="true" />
+              <text x="424" y="344" text-anchor="middle" class="bp-pin-text" aria-hidden="true">{{ layer.order }}</text>
             }
           </g>
         }
@@ -217,7 +217,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
             type="button"
             class="blueprint-expand-btn"
             aria-haspopup="dialog"
-            [attr.aria-label]="'Expand architecture blueprint and ADR inspector for ' + projectName()"
+            [attr.aria-label]="copy().projects.blueprintHint + ' — ' + projectName()"
             (click)="expandRequested.emit($event.currentTarget)"
             data-testid="inspect-diagram-btn">
             {{ copy().projects.blueprintHint }}
@@ -479,6 +479,20 @@ export class ProjectBlueprintComponent {
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
 
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
+
+  getLayerAriaLabel(layer: ProfileProjectLayer, index: number): string {
+    if (index !== 1 && layer.nodes && layer.nodes.length >= 2) {
+      const visibleParts = [
+        layer.nodes[0].title,
+        layer.nodes[0].subtitle,
+        layer.nodes[1].title,
+        layer.nodes[1].subtitle,
+      ].filter((part): part is string => Boolean(part?.trim()));
+      return `${visibleParts.join(' ')} ${layer.order} — Layer ${layer.code}: ${layer.title}`;
+    }
+
+    return `Layer ${layer.code} · ${layer.title} ${layer.subtitle} ${layer.order}`;
+  }
 
   selectLayer(layerId: string): void {
     this.layerSelected.emit(layerId);
