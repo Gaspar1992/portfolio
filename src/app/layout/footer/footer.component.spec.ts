@@ -1,49 +1,37 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, type LinkedInProfile, ProfileService } from '@core';
+import { KeyboardNavigationService, ProfileService, type ProfileShell } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FooterComponent } from './footer.component';
 
 describe('FooterComponent', () => {
   let component: FooterComponent;
   let fixture: ComponentFixture<FooterComponent>;
-  let profileService: ProfileService;
+  let shellSignal: WritableSignal<ProfileShell | null>;
 
-  const mockProfile: LinkedInProfile = {
-    _meta: {
-      source: 'linkedin',
-      syncedAt: '2024-01-15T10:00:00Z',
-      profileId: 'test-id',
-    },
+  const mockShell: ProfileShell = {
     firstName: 'John',
     lastName: 'Doe',
     fullName: 'John Doe',
     headline: 'Senior Developer',
-    email: 'john@example.com',
+    valueProposition: null,
+    locationDisplay: null,
     linkedInUrl: 'https://linkedin.com/in/johndoe',
-    vanityName: 'johndoe',
-    profilePictureUrl: null,
     location: {
       city: 'Madrid',
       country: 'Spain',
       countryCode: 'ES',
     },
-    summary: 'Developer',
-    industry: 'Technology',
-    experience: [],
-    education: [],
-    skills: [],
-    certifications: [],
-    projects: [],
-    languages: [],
+    featuredSkills: ['Angular', 'TypeScript'],
     contactInfo: {
-      email: 'john.doe@example.com',
+      email: null,
       website: 'https://johndoe.com',
       github: 'https://github.com/johndoe',
       twitter: 'https://twitter.com/johndoe',
     },
-    interests: [],
-    honors: [],
+    careerStartYear: null,
+    architectSince: null,
+    featuredProjectsCount: 0,
   };
 
   const mockKeyboardNav = {
@@ -52,13 +40,14 @@ describe('FooterComponent', () => {
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
+    shellSignal = signal<ProfileShell | null>(null);
     await TestBed.configureTestingModule({
       imports: [FooterComponent],
       providers: [
         {
           provide: ProfileService,
           useValue: {
-            profile: signal<LinkedInProfile | null>(null),
+            shell: shellSignal,
           },
         },
         {
@@ -70,7 +59,6 @@ describe('FooterComponent', () => {
 
     fixture = TestBed.createComponent(FooterComponent);
     component = fixture.componentInstance;
-    profileService = TestBed.inject(ProfileService);
   });
 
   afterEach(() => {
@@ -83,7 +71,7 @@ describe('FooterComponent', () => {
   });
 
   it('should display footer with full name in uppercase', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footerName = fixture.nativeElement.querySelector('.footer-name');
@@ -91,7 +79,7 @@ describe('FooterComponent', () => {
   });
 
   it('should display location in footer', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footerYear = fixture.nativeElement.querySelector('.footer-year');
@@ -100,7 +88,7 @@ describe('FooterComponent', () => {
   });
 
   it('should display THE END in footer', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footerFilm = fixture.nativeElement.querySelector('.footer-film');
@@ -108,7 +96,7 @@ describe('FooterComponent', () => {
   });
 
   it('should render semantic footer element without redundant role attribute', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('footer');
@@ -117,7 +105,7 @@ describe('FooterComponent', () => {
   });
 
   it('should not apply prohibited aria-label attributes to generic footer elements', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footerYear = fixture.nativeElement.querySelector('.footer-year');
@@ -127,7 +115,7 @@ describe('FooterComponent', () => {
   });
 
   it('should have proper data-testid attributes on footer elements', () => {
-    profileService.profile.set(mockProfile);
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const footer = fixture.nativeElement.querySelector('[data-testid="footer"]');
@@ -138,37 +126,10 @@ describe('FooterComponent', () => {
     expect(footerEnd.textContent).toContain('THE END');
   });
 
-  it('should compute earliest career start year from experience', () => {
-    profileService.profile.set({
-      ...mockProfile,
-      experience: [
-        {
-          id: 'exp1',
-          title: 'Senior Dev',
-          company: 'Co A',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: 'Full-time',
-          startDate: '2021-01-01',
-          endDate: null,
-          isCurrent: true,
-          description: null,
-          skills: [],
-        },
-        {
-          id: 'exp2',
-          title: 'Junior Dev',
-          company: 'Co B',
-          companyLogoUrl: null,
-          location: null,
-          employmentType: 'Full-time',
-          startDate: '2018-06-01',
-          endDate: '2020-12-31',
-          isCurrent: false,
-          description: null,
-          skills: [],
-        },
-      ],
+  it('should display precomputed earliest career start year from shell', () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2018,
     });
     fixture.detectChanges();
 
@@ -176,40 +137,40 @@ describe('FooterComponent', () => {
     expect(footerYear.textContent).toContain('Est. 2018');
   });
 
-  it('should expose Download CV, LinkedIn, Copy Recruiter Brief, and Rewind Reel actions', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
-
-    profileService.profile.set(mockProfile);
+  it('should render only Rewind Reel action and omit duplicate recruiter controls', () => {
+    shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('[data-testid="footer-cv-link"]')?.getAttribute('href')).toBe(
-      'cv-gaspar-rodriguez.pdf'
-    );
-    expect(host.querySelector('[data-testid="footer-linkedin-link"]')?.getAttribute('href')).toBe(
-      'https://linkedin.com/in/johndoe'
-    );
-
-    const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="footer-copy-brief"]');
-    const statusRegion = host.querySelector<HTMLElement>('[data-testid="footer-brief-status"]');
-    expect(copyBtn).toBeTruthy();
-    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
-
-    await component.copyRecruiterBrief();
-    fixture.detectChanges();
-
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
-    expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+    expect(host.querySelector('[data-testid="footer-cv-link"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-linkedin-link"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-copy-brief"]')).toBeNull();
+    expect(host.querySelector('[data-testid="footer-brief-status"]')).toBeNull();
 
     const backToTopBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="footer-back-to-top"]'
     );
+    expect(backToTopBtn).toBeTruthy();
+    expect(backToTopBtn?.textContent).toContain('Rewind Reel');
+    expect(backToTopBtn?.querySelector('.sr-only')?.textContent).toBe(' — Back to top');
+
     backToTopBtn?.click();
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(0);
+  });
+
+  it('should omit location divider when profile location is empty', () => {
+    shellSignal.set({
+      ...mockShell,
+      location: {
+        city: '',
+        country: '',
+        countryCode: '',
+      },
+    });
+    fixture.detectChanges();
+
+    const footerYear = fixture.nativeElement.querySelector('.footer-year') as HTMLElement;
+    expect(footerYear.textContent?.trim()).toBe('Est. 2017');
+    expect(footerYear.querySelector('.footer-divider')).toBeNull();
   });
 });

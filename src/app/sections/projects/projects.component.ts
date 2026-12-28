@@ -1,36 +1,52 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   type ElementRef,
   effect,
+  Injector,
   inject,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import {
-  ContactContextService,
-  DateRangePipe,
-  formatArchitectureBrief,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
-  normalizeSkillName,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
-  resolveProjectDecision,
-  resolveProjectLayer,
-  resolveSkillEvidenceKeys,
-  SectionHighlightService,
   ViewModeService,
 } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import {
+  formatArchitectureBrief,
+  resolveProjectDecision,
+  resolveProjectLayer,
+} from '@core/utils/architecture-brief';
+import { normalizeSkillName, resolveSkillEvidenceKeys } from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
+import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
-import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
+import { ProjectArtifactsDossierComponent } from './project-artifacts-dossier.component';
+import {
+  type BlueprintNodeSelection,
+  type BlueprintVariant,
+  ProjectBlueprintComponent,
+} from './project-blueprint.component';
 
 type Project = LinkedInProfile['projects'][number];
+type ArchiveEmblemType = 'chip' | 'octahedron' | 'arcade';
+interface ArchiveMediaLink {
+  url: string;
+  label: string;
+}
 
 @Component({
   selector: 'app-projects',
@@ -39,6 +55,7 @@ type Project = LinkedInProfile['projects'][number];
     DisclosurePanelComponent,
     ModalDialogComponent,
     ProjectAdrPanelComponent,
+    ProjectArtifactsDossierComponent,
     ProjectBlueprintComponent,
     SectionCopyLinkComponent,
   ],
@@ -115,8 +132,14 @@ type Project = LinkedInProfile['projects'][number];
                           [variant]="getBlueprintVariant(project)"
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
+                          [activeNode]="getActiveNode(project)"
                           (layerSelected)="selectLayer(project.id, $event)"
+                          (nodeSelected)="selectNode(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
+
+                        <app-project-artifacts-dossier
+                          [projectId]="project.id"
+                          [artifacts]="project.artifacts ?? []" />
                       </div>
                     } @else if (project.preview) {
                       <div class="spotlight-media" data-testid="project-preview">
@@ -188,7 +211,25 @@ type Project = LinkedInProfile['projects'][number];
                       @if (project.technologies.length > 0) {
                         <ul class="project-tags" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
-                            <li class="tag-deco" [class.is-skill-match]="isMatchingTechnology(project.id, tech)">{{ tech }}</li>
+                            @if (resolveProjectSkillTarget(project, tech); as targetSkill) {
+                              <li class="project-tag-item">
+                                <button
+                                  type="button"
+                                  class="tag-deco project-skill-btn"
+                                  [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
+                                  [attr.aria-label]="getTechAriaLabel(tech, targetSkill)"
+                                  (click)="selectTechnologySkill(targetSkill)"
+                                  data-testid="project-skill-tag">
+                                  <span class="tag-label">{{ tech }}</span>
+                                  <span class="tag-arrow" aria-hidden="true">→</span>
+                                </button>
+                              </li>
+                            } @else {
+                              <li
+                                class="tag-deco"
+                                [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
+                                data-testid="project-static-tag">{{ tech }}</li>
+                            }
                           }
                         </ul>
                       }
@@ -250,6 +291,7 @@ type Project = LinkedInProfile['projects'][number];
             <app-disclosure-panel
               class="projects-archive-disclosure"
               [label]="archiveToggleLabel()"
+              [subtitle]="copy().projects.archiveSubtitle"
               toggleId="projects-archive-toggle"
               panelId="projects-archive-panel"
               containerTestId="projects-archive"
@@ -258,6 +300,7 @@ type Project = LinkedInProfile['projects'][number];
               [(expanded)]="archiveExpanded">
               <ul class="archive-grid" role="list" [attr.aria-label]="copy().projects.archiveGridAriaLabel">
                 @for (project of archivedProjects(); track project.id) {
+                  @let mediaLinks = getArchiveMediaLinks(project);
                   <li class="archive-list-item">
                     <article
                       class="archive-item"
@@ -266,6 +309,46 @@ type Project = LinkedInProfile['projects'][number];
                       [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
                       [attr.aria-labelledby]="'project-' + project.id"
                       data-testid="archive-project-card">
+                      <div class="archive-item-top">
+                        <svg
+                          aria-hidden="true"
+                          class="archive-emblem"
+                          fill="none"
+                          height="40"
+                          viewBox="0 0 44 44"
+                          width="40"
+                          data-testid="archive-project-emblem">
+                          @switch (getArchiveEmblemType(project)) {
+                            @case ('chip') {
+                              <rect x="11" y="11" width="22" height="22" class="emblem-accent" stroke-width="1.2" />
+                              <rect x="15" y="15" width="14" height="14" class="emblem-ink" stroke-width="1" />
+                              <path d="M18 20H26L18 24H26" class="emblem-accent" stroke-width="1.1" />
+                              <path
+                                d="M15 5V11M22 5V11M29 5V11M15 33V39M22 33V39M29 33V39M5 15H11M5 22H11M5 29H11M33 15H39M33 22H39M33 29H39"
+                                class="emblem-ink"
+                                stroke-width="1" />
+                            }
+                            @case ('octahedron') {
+                              <polygon points="22,5 37,22 22,39 7,22" class="emblem-accent" stroke-width="1.2" />
+                              <polygon points="22,5 28,22 22,39 16,22" class="emblem-ink" stroke-width="1" />
+                              <line x1="7" y1="22" x2="37" y2="22" class="emblem-ink" stroke-width="1" />
+                              <circle cx="22" cy="22" r="2" class="emblem-accent-fill" />
+                            }
+                            @default {
+                              <polygon points="22,6 38,22 22,38 6,22" class="emblem-accent" stroke-width="1.2" />
+                              <rect x="17" y="17" width="10" height="10" class="emblem-ink" stroke-width="1" />
+                              <rect x="20" y="11" width="4" height="4" class="emblem-accent" stroke-width="1" />
+                              <rect x="20" y="29" width="4" height="4" class="emblem-accent" stroke-width="1" />
+                              <rect x="11" y="20" width="4" height="4" class="emblem-accent" stroke-width="1" />
+                              <rect x="29" y="20" width="4" height="4" class="emblem-accent" stroke-width="1" />
+                            }
+                          }
+                        </svg>
+                        @if (project.badge) {
+                          <span class="archive-era-badge" data-testid="archive-project-badge">{{ project.badge }}</span>
+                        }
+                      </div>
+
                       <header class="archive-item-header">
                         <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
                         @if (project.startDate) {
@@ -277,6 +360,12 @@ type Project = LinkedInProfile['projects'][number];
 
                       @if (project.description) {
                         <p class="archive-description" data-testid="archive-project-description">{{ project.description }}</p>
+                      }
+
+                      @if (project.narrative?.impact) {
+                        <blockquote class="archive-takeaway" data-testid="archive-project-takeaway">
+                          {{ project.narrative?.impact }}
+                        </blockquote>
                       }
 
                       @if (project.technologies.length > 0) {
@@ -292,15 +381,19 @@ type Project = LinkedInProfile['projects'][number];
                       }
 
                       <div class="archive-footer">
-                        @if (project.url) {
-                          <a
-                            [href]="project.url"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="archive-link"
-                            data-testid="project-link">
-                            {{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span>
-                          </a>
+                        @if (mediaLinks.length > 0) {
+                          <div class="archive-links">
+                            @for (link of mediaLinks; track link.url) {
+                              <a
+                                [href]="link.url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="archive-link"
+                                data-testid="project-link">
+                                {{ link.label }} <span aria-hidden="true">↗</span><span class="sr-only">{{ getProjectSrContext(project) }}</span>
+                              </a>
+                            }
+                          </div>
                         } @else {
                           <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
                         }
@@ -327,6 +420,7 @@ type Project = LinkedInProfile['projects'][number];
         [closeLabel]="copy().projects.lightboxCloseLabel"
         [open]="isLightboxOpen"
         [triggerElement]="lightboxTrigger()"
+        [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
         (closed)="closeLightbox()">
         @if (lightboxProject(); as modalProject) {
           @if (hasInteractiveBlueprint(modalProject)) {
@@ -337,9 +431,11 @@ type Project = LinkedInProfile['projects'][number];
                 [variant]="getBlueprintVariant(modalProject)"
                 [layers]="modalProject.layers ?? []"
                 [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
+                [activeNode]="getActiveNode(modalProject)"
                 [expandable]="false"
                 [expanded]="true"
-                (layerSelected)="selectLayer(modalProject.id, $event)" />
+                (layerSelected)="selectLayer(modalProject.id, $event)"
+                (nodeSelected)="selectNode(modalProject.id, $event)" />
 
               <div class="lightbox-adr-column">
                 <app-project-adr-panel
@@ -405,32 +501,19 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
-    .narrative-label, .archive-date, .archive-tag,
+    .narrative-label, .archive-date, .archive-era-badge, .archive-tag,
     .archive-link, .archive-badge {
       font-family: var(--font-display);
       text-transform: uppercase;
     }
 
     .reel-tab {
-      appearance: none;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      background: var(--color-cream-light);
-      color: var(--ink-primary);
-      padding: 0.85rem 0.75rem;
-      font-size: 0.68rem;
-      font-weight: 600;
-      line-height: 1.35;
-      letter-spacing: 0.14em;
-      text-align: center;
-      cursor: pointer;
+      appearance: none; border: 0; border-bottom: 2px solid transparent;
+      background: var(--color-cream-light); color: var(--ink-primary);
+      padding: 0.85rem 0.75rem; font-size: 0.68rem; font-weight: 600; line-height: 1.35; letter-spacing: 0.14em; text-align: center; cursor: pointer;
       transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
       &:hover { background: var(--surface-subtle); }
-      &.active {
-        background: var(--surface-inverse);
-        color: var(--color-on-dark);
-        border-bottom-color: var(--color-gold);
-      }
+      &.active { background: var(--surface-inverse); color: var(--color-on-dark); border-bottom-color: var(--color-gold); }
     }
 
     .reel-tab + .reel-tab { border-left: 1px solid var(--gold-border); }
@@ -465,7 +548,7 @@ type Project = LinkedInProfile['projects'][number];
     .spotlight-body { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
     .spotlight-body.has-preview { grid-template-columns: minmax(240px, 5fr) minmax(0, 7fr); }
 
-    .spotlight-media {
+    .spotlight-media:not(.spotlight-media--blueprint) {
       border: 1px solid var(--gold-border);
       padding: 0.5rem;
       background: var(--surface-subtle);
@@ -473,10 +556,12 @@ type Project = LinkedInProfile['projects'][number];
     }
 
     .spotlight-media--blueprint {
-      border: 0;
-      padding: 0;
-      background: transparent;
-      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      position: sticky;
+      top: calc(var(--nav-height) + 1rem);
+      align-self: start;
     }
 
     .project-title-row {
@@ -499,18 +584,6 @@ type Project = LinkedInProfile['projects'][number];
       grid-template-columns: minmax(280px, 5fr) minmax(0, 6fr);
       gap: 1.25rem;
       align-items: start;
-    }
-
-    .lightbox-adr-column {
-      display: flex;
-      flex-direction: column;
-      gap: 0.9rem;
-    }
-
-    .lightbox-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
     }
 
     .diagram-trigger {
@@ -567,7 +640,8 @@ type Project = LinkedInProfile['projects'][number];
       border: 1px solid transparent;
     }
 
-    .project-narrative { display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1.25rem; }
+    .project-narrative, .lightbox-adr-column { display: flex; flex-direction: column; gap: 0.9rem; }
+    .project-narrative { margin-bottom: 1.25rem; }
     .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; color: var(--ink-primary); }
     .narrative-label { font-size: 0.78rem; letter-spacing: 0.12em; }
 
@@ -578,14 +652,20 @@ type Project = LinkedInProfile['projects'][number];
       flex-wrap: wrap;
     }
 
-    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; }
-    .project-links {
-      margin-top: 0.25rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
+    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; align-items: center; }
+    .project-tag-item { display: inline-flex; }
+    .project-skill-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; appearance: none;
+      &:hover, &:focus-visible { background: var(--accent-gold-fill); color: var(--ink-on-accent); border-color: var(--accent-gold-strong); }
+      &:focus-visible { outline: 2px solid var(--accent-gold-strong); outline-offset: 2px; }
+      &:hover .tag-arrow, &:focus-visible .tag-arrow { transform: translateX(2px); opacity: 1; }
+      .tag-arrow { font-size: 0.72rem; line-height: 1; opacity: 0.72; transition: transform var(--transition-fast), opacity var(--transition-fast); }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .project-skill-btn, .project-skill-btn .tag-arrow { transform: none; transition: none; }
+    }
+    .project-links, .lightbox-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .project-links { margin-top: 0.25rem; align-items: center; }
 
     .projects-archive-disclosure { margin-top: 1.5rem; }
 
@@ -598,8 +678,23 @@ type Project = LinkedInProfile['projects'][number];
       gap: 1.15rem;
     }
 
-    .archive-item { display: flex; flex-direction: column; gap: 0.6rem; height: 100%; }
+    .archive-item { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; }
     .archive-list-item + .archive-list-item { border-left: 1px solid var(--gold-line); padding-left: 1.15rem; }
+
+    .archive-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .archive-emblem { flex-shrink: 0; display: block; }
+    .emblem-accent { stroke: var(--color-gold); }
+    .emblem-accent-fill { fill: var(--color-gold); }
+    .emblem-ink { stroke: var(--ink-primary); }
+
+    .archive-era-badge, .archive-tag { border: 1px solid var(--gold-border); background: var(--color-cream-light); font-size: 0.58rem; font-weight: 600; }
+    .archive-era-badge { color: var(--ink-secondary); padding: 0.2rem 0.55rem; line-height: 1.3; letter-spacing: 0.14em; }
 
     .archive-item-header {
       display: flex;
@@ -607,9 +702,11 @@ type Project = LinkedInProfile['projects'][number];
       align-items: baseline;
       justify-content: space-between;
       gap: 0.35rem 0.65rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid var(--gold-line);
     }
 
-    .archive-item-title { margin-bottom: 0; font-size: 0.8rem; letter-spacing: 0.12em; line-height: 1.35; }
+    .archive-item-title { margin-bottom: 0; font-size: 0.85rem; letter-spacing: 0.12em; line-height: 1.35; }
     .archive-date { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
 
     .archive-description {
@@ -619,25 +716,39 @@ type Project = LinkedInProfile['projects'][number];
       color: var(--ink-secondary);
     }
 
-    .archive-tags { margin: 0; gap: 0.35rem; }
-
-    .archive-tag {
-      border: 1px solid var(--gold-border);
-      background: var(--color-cream-light);
+    .archive-takeaway {
+      margin: 0;
+      padding-left: 0.7rem;
+      border-left: 2px solid var(--color-gold);
+      font-size: 0.82rem;
+      font-style: italic;
+      line-height: 1.5;
       color: var(--ink-primary);
-      padding: 0.15rem 0.45rem;
-      font-size: 0.58rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
     }
 
-    .archive-footer { margin-top: auto; padding-top: 0.2rem; }
+    .archive-tags { margin: 0; gap: 0.35rem; }
+
+    .archive-tag { color: var(--ink-primary); padding: 0.15rem 0.45rem; letter-spacing: 0.1em; }
+
+    .archive-footer {
+      margin-top: auto;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--gold-line);
+    }
+
+    .archive-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1.1rem;
+    }
 
     .archive-link {
       font-size: 0.64rem;
       font-weight: 600;
       letter-spacing: 0.14em;
-      border-bottom: 1px solid transparent;
+      padding-bottom: 0.1rem;
+      border-bottom: 1px solid var(--gold-border);
       white-space: nowrap;
       &:hover, &:focus-visible { border-bottom-color: var(--color-gold); }
     }
@@ -652,7 +763,7 @@ type Project = LinkedInProfile['projects'][number];
       background: var(--surface-subtle);
     }
 
-    .lightbox-diagram { display: block; width: auto; max-width: 100%; max-height: 68vh; height: auto; }
+    .lightbox-diagram { display: block; max-width: 100%; max-height: 68vh; height: auto; }
     .lightbox-caption { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--ink-secondary); text-align: center; }
 
     @media (max-width: 760px) {
@@ -664,6 +775,7 @@ type Project = LinkedInProfile['projects'][number];
       .reel-tab { text-align: left; }
       .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--gold-border); }
       .spotlight-media { max-width: 420px; margin-inline: auto; }
+      .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
       .archive-grid { gap: 0.9rem; }
       .archive-list-item + .archive-list-item {
         border-left: 0;
@@ -677,24 +789,36 @@ type Project = LinkedInProfile['projects'][number];
 })
 export class ProjectsComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
   private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
+  private contactFocusObserver: MutationObserver | null = null;
+  private contactFocusTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
-  readonly lightboxProject = signal<Project | null>(null);
+  readonly selectedNodeByProject = signal<Record<string, BlueprintNodeSelection | null>>({});
+  readonly lightboxProjectId = signal<string | null>(null);
+  readonly lightboxProject = computed<Project | null>(() => {
+    const id = this.lightboxProjectId();
+    if (!id) return null;
+    return this.featuredProjects().find((project) => project.id === id) ?? null;
+  });
   readonly lightboxTrigger = signal<HTMLElement | null>(null);
+  readonly lightboxRestoreFocusOnClose = signal(true);
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
   readonly isLightboxInteractive = computed(() => {
     const project = this.lightboxProject();
@@ -711,9 +835,11 @@ export class ProjectsComponent {
   readonly briefStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.clearContactFocusObserver();
     });
 
     effect(() => {
@@ -736,8 +862,9 @@ export class ProjectsComponent {
       const featuredIndex = this.featuredProjects().findIndex((project) =>
         highlighted.has(project.id)
       );
-      if (featuredIndex !== -1 && this.selectedTabIndex() !== featuredIndex) {
+      if (featuredIndex !== -1 && untracked(() => this.selectedTabIndex()) !== featuredIndex) {
         this.selectedTabIndex.set(featuredIndex);
+        this.resetBriefCopyState();
       }
 
       const hasArchivedMatch = this.archivedProjects().some((project) =>
@@ -749,6 +876,18 @@ export class ProjectsComponent {
     });
   }
 
+  private readonly skillNameByKey = computed<Map<string, string>>(() => {
+    const map = new Map<string, string>();
+    for (const skill of this.profile()?.skills ?? []) {
+      for (const key of resolveSkillEvidenceKeys(skill.name)) {
+        if (!map.has(key)) {
+          map.set(key, skill.name);
+        }
+      }
+    }
+    return map;
+  });
+
   isHighlighted(projectId: string): boolean {
     return this.highlightService.highlightedProjectIds().has(projectId);
   }
@@ -757,6 +896,46 @@ export class ProjectsComponent {
     const activeSkill = this.highlightService.activeSkillName();
     if (!activeSkill || !this.isHighlighted(projectId)) return false;
     return resolveSkillEvidenceKeys(tech).includes(normalizeSkillName(activeSkill));
+  }
+
+  resolveProjectSkillTarget(project: Project, tech: string): string | null {
+    const skillMap = this.skillNameByKey();
+    if (skillMap.size === 0) return null;
+
+    const techKeys = resolveSkillEvidenceKeys(tech);
+    for (const key of techKeys) {
+      const matched = skillMap.get(key);
+      if (matched) return matched;
+    }
+
+    const relatedSkills = project.relatedSkills ?? [];
+    if (relatedSkills.length > 0 && techKeys.length > 0) {
+      const techKeySet = new Set(techKeys);
+      for (const related of relatedSkills) {
+        const relatedKeys = resolveSkillEvidenceKeys(related);
+        if (relatedKeys.some((key) => techKeySet.has(key))) {
+          for (const key of relatedKeys) {
+            const matched = skillMap.get(key);
+            if (matched) return matched;
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  getTechAriaLabel(tech: string, targetSkill: string): string {
+    const t = this.copy().projects;
+    const label =
+      normalizeSkillName(tech) === normalizeSkillName(targetSkill)
+        ? tech
+        : `${tech} (${targetSkill})`;
+    return `${t.viewSkillEvidenceAriaPrefix}${label}${t.viewSkillEvidenceAriaSuffix}`;
+  }
+
+  selectTechnologySkill(skillName: string): void {
+    this.highlightService.selectSkillAndNavigate(skillName);
   }
 
   readonly sortedProjects = computed<Project[]>(() => {
@@ -809,6 +988,9 @@ export class ProjectsComponent {
     if (count === 0) return;
 
     const nextIndex = ((index % count) + count) % count;
+    if (this.selectedTabIndex() !== nextIndex) {
+      this.resetBriefCopyState();
+    }
     this.selectedTabIndex.set(nextIndex);
 
     const selectedProject = featured[nextIndex];
@@ -852,10 +1034,43 @@ export class ProjectsComponent {
     });
   }
 
+  getActiveNode(project: Project): BlueprintNodeSelection | null {
+    const selection = this.selectedNodeByProject()[project.id] ?? null;
+    if (!selection) return null;
+
+    const activeLayer = this.getActiveLayer(project);
+    if (!activeLayer || activeLayer.id !== selection.layerId) return null;
+    if (!activeLayer.nodes || !activeLayer.nodes[selection.nodeIndex]) return null;
+
+    return selection;
+  }
+
   selectLayer(projectId: string, layerId: string): void {
     this.selectedLayerByProject.update((current) => ({
       ...current,
       [projectId]: layerId,
+    }));
+
+    const activeSelection = this.selectedNodeByProject()[projectId];
+    if (activeSelection && activeSelection.layerId !== layerId) {
+      this.selectedNodeByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+  }
+
+  selectNode(projectId: string, selection: BlueprintNodeSelection | null): void {
+    if (selection) {
+      this.selectedLayerByProject.update((current) => ({
+        ...current,
+        [projectId]: selection.layerId,
+      }));
+    }
+
+    this.selectedNodeByProject.update((current) => ({
+      ...current,
+      [projectId]: selection,
     }));
   }
 
@@ -873,11 +1088,11 @@ export class ProjectsComponent {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(brief);
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.activeFeaturedProject()?.id !== project.id) return;
         this.briefCopied.set(true);
         this.announceBriefStatus(this.copy().projects.briefCopiedStatus);
       } catch {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.activeFeaturedProject()?.id !== project.id) return;
         this.briefCopied.set(false);
         this.announceBriefStatus(this.copy().projects.briefCopyErrorStatus);
       }
@@ -900,8 +1115,80 @@ export class ProjectsComponent {
   }
 
   discussArchitectureFromLightbox(project: Project): void {
-    this.closeLightbox();
+    this.closeLightbox(false);
     this.discussArchitecture(project);
+    this.scheduleContactFocus();
+  }
+
+  private scheduleContactFocus(): void {
+    this.clearContactFocusObserver();
+    afterNextRender(
+      () => {
+        if (this.isDestroyed) return;
+        if (this.focusContactTarget()) return;
+
+        if (typeof MutationObserver !== 'undefined' && this.document.body) {
+          this.contactFocusObserver = new MutationObserver(() => {
+            if (this.isDestroyed) {
+              this.clearContactFocusObserver();
+              return;
+            }
+            if (this.focusContactTarget()) {
+              this.clearContactFocusObserver();
+            }
+          });
+          this.contactFocusObserver.observe(this.document.body, {
+            childList: true,
+            subtree: true,
+          });
+          this.contactFocusTimeoutId = setTimeout(() => {
+            this.clearContactFocusObserver();
+            if (this.isDestroyed) return;
+            const fallback = this.document.getElementById('contact');
+            if (fallback) {
+              if (!fallback.hasAttribute('tabindex')) {
+                fallback.setAttribute('tabindex', '-1');
+              }
+              if (typeof fallback.focus === 'function') {
+                fallback.focus({ preventScroll: true });
+              }
+            }
+          }, 2500);
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  private focusContactTarget(): boolean {
+    const target =
+      this.document.querySelector<HTMLElement>(
+        '#contact [data-testid="contact-inquiry-context"]'
+      ) ?? this.document.getElementById('contact-title');
+    if (!target) return false;
+
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    if (typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  private clearContactFocusObserver(): void {
+    this.contactFocusObserver?.disconnect();
+    this.contactFocusObserver = null;
+    if (this.contactFocusTimeoutId !== null) {
+      clearTimeout(this.contactFocusTimeoutId);
+      this.contactFocusTimeoutId = null;
+    }
+  }
+
+  private resetBriefCopyState(): void {
+    this.clearBriefTimers();
+    this.briefCopied.set(false);
+    this.briefStatusMessage.set('');
   }
 
   private announceBriefStatus(message: string): void {
@@ -958,12 +1245,14 @@ export class ProjectsComponent {
 
   openLightbox(project: Project, trigger: EventTarget | null): void {
     if (!this.hasVisualDiagram(project)) return;
+    this.lightboxRestoreFocusOnClose.set(true);
     this.lightboxTrigger.set(trigger instanceof HTMLElement ? trigger : null);
-    this.lightboxProject.set(project);
+    this.lightboxProjectId.set(project.id);
   }
 
-  closeLightbox(): void {
-    this.lightboxProject.set(null);
+  closeLightbox(restoreFocus = true): void {
+    this.lightboxRestoreFocusOnClose.set(restoreFocus);
+    this.lightboxProjectId.set(null);
   }
 
   toggleArchive(): void {
@@ -1029,5 +1318,58 @@ export class ProjectsComponent {
   getProjectArchiveLabel(project: Project): string {
     const base = project.ctaLabel || this.copy().projects.academicArchive;
     return project.associatedWith ? `${base} · ${project.associatedWith}` : base;
+  }
+
+  getArchiveEmblemType(project: Project): ArchiveEmblemType {
+    const fingerprint = `${project.id} ${project.badge ?? ''} ${project.name}`.toLowerCase();
+    if (
+      project.id === 'proj-001' ||
+      fingerprint.includes('z80') ||
+      fingerprint.includes('amstrad') ||
+      fingerprint.includes('tradams')
+    ) {
+      return 'chip';
+    }
+    if (
+      project.id === 'proj-002' ||
+      fingerprint.includes('opengl') ||
+      fingerprint.includes('vesper')
+    ) {
+      return 'octahedron';
+    }
+    return 'arcade';
+  }
+
+  getArchiveMediaLinks(project: Project): ArchiveMediaLink[] {
+    const rawCandidates = [project.url, ...(project.images ?? [])];
+    const uniqueUrls: string[] = [];
+    const seen = new Set<string>();
+
+    for (const candidate of rawCandidates) {
+      if (typeof candidate !== 'string') continue;
+      const trimmed = candidate.trim();
+      if (!trimmed) continue;
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      } catch {
+        continue;
+      }
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        uniqueUrls.push(trimmed);
+      }
+    }
+
+    if (uniqueUrls.length === 0) return [];
+    if (uniqueUrls.length === 1) {
+      return [{ url: uniqueUrls[0], label: this.getProjectCtaLabel(project) }];
+    }
+
+    const prefix = this.copy().projects.watchDemoPrefix;
+    return uniqueUrls.map((url, index) => ({
+      url,
+      label: `${prefix} ${index + 1}`,
+    }));
   }
 }

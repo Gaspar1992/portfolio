@@ -126,15 +126,29 @@ test.describe('Bilingual EN/ES Support', () => {
     );
   });
 
-  test('respects ?lang=es query parameter on initial load', async ({ page }) => {
+  test('respects ?lang=es query parameter on initial load', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?lang=es');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+    await expect(page.locator('[data-testid="hero-headline"]')).toContainText(
+      'Arquitecto Front End'
+    );
+    await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText(
+      'Arquitecto desde'
+    );
     await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
       'href',
       'cv-gaspar-rodriguez-es.pdf'
     );
+    await expect(page.locator('[data-testid="footer"]')).toContainText('España');
+    await expect(page).toHaveTitle(/Arquitecto Front End/);
+
+    // Footer colophon keeps only Rewind Reel without duplicate recruiter brief controls
+    await expect(page.locator('[data-testid="footer-copy-brief"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="footer-back-to-top"]')).toBeVisible();
   });
 
   test('switches language from mobile navigation drawer', async ({ page }) => {
@@ -207,7 +221,7 @@ test.describe('Bilingual EN/ES Support', () => {
     const blueprintSvg = page.locator('[data-testid="blueprint-svg"]').first();
     await expect(blueprintSvg).toBeVisible();
     await expect(blueprintSvg.locator('.bp-hint')).toHaveText(
-      'SELECCIONA CUALQUIER CAPA CON CLIC O FLECHAS'
+      'SELECCIONA UNA CAPA O SUBNODO CON CLIC O TECLADO'
     );
     await expect(blueprintSvg).toHaveAttribute('aria-label', /plano de arquitectura interactivo/);
     await expect(blueprintSvg).not.toHaveAttribute(
