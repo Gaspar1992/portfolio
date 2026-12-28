@@ -1,8 +1,10 @@
 /* Component-level styles for App shell */
 
-:where(.section-placeholder) {
-  display: block;
-  min-height: 95vh;
+@media screen {
+  :where(.section-placeholder, app-contact.cinema-slide) {
+    display: block;
+    min-height: max(95vh, 72rem);
+  }
 }
 
 :where(.section-placeholder-anchor) {
