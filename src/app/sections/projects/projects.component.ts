@@ -11,6 +11,7 @@ import {
 import {
   ContactContextService,
   DateRangePipe,
+  formatArchitectureBrief,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
@@ -18,6 +19,8 @@ import {
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
+  resolveProjectDecision,
+  resolveProjectLayer,
   resolveSkillEvidenceKeys,
   SectionHighlightService,
   ViewModeService,
@@ -108,7 +111,7 @@ type Project = LinkedInProfile['projects'][number];
                       <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
                         <app-project-blueprint
                           [projectName]="project.name"
-                          [subtitle]="project.blueprintSubtitle ?? 'Architecture Blueprint'"
+                          [subtitle]="project.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
                           [variant]="getBlueprintVariant(project)"
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
@@ -330,7 +333,7 @@ type Project = LinkedInProfile['projects'][number];
             <div class="lightbox-blueprint-layout" data-testid="diagram-lightbox-blueprint">
               <app-project-blueprint
                 [projectName]="modalProject.name"
-                [subtitle]="modalProject.blueprintSubtitle ?? 'Architecture Blueprint'"
+                [subtitle]="modalProject.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
                 [variant]="getBlueprintVariant(modalProject)"
                 [layers]="modalProject.layers ?? []"
                 [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
@@ -352,13 +355,13 @@ type Project = LinkedInProfile['projects'][number];
                     class="btn-deco btn-gold"
                     (click)="discussArchitectureFromLightbox(modalProject)"
                     data-testid="lightbox-discuss-btn">
-                    <span>Discuss This Architecture</span>
+                    <span>{{ copy().projects.discussArchitecture }}</span>
                   </button>
                 </div>
               </div>
             </div>
             <p id="diagram-lightbox-caption" class="lightbox-caption">
-              Select any architectural layer with click or arrow keys to inspect its ADR decision, tradeoffs, and verifiable evidence.
+              {{ copy().projects.lightboxCaption }}
             </p>
           } @else if (modalProject.preview) {
             <div class="lightbox-media">
@@ -678,7 +681,8 @@ export class ProjectsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly contactContextService = inject(ContactContextService);
-  readonly copy = inject(LocaleService).copy;
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
   profile = inject(ProfileService).profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
@@ -839,36 +843,13 @@ export class ProjectsComponent {
   }
 
   getActiveLayer(project: Project): ProfileProjectLayer | null {
-    const layers = project.layers;
-    if (!layers || layers.length === 0) return null;
-
-    const selectedId = this.selectedLayerByProject()[project.id];
-    if (selectedId) {
-      const matched = layers.find((layer) => layer.id === selectedId);
-      if (matched) return matched;
-    }
-
-    if (project.defaultLayerId) {
-      const defaultLayer = layers.find((layer) => layer.id === project.defaultLayerId);
-      if (defaultLayer) return defaultLayer;
-    }
-
-    return layers[0] ?? null;
+    return resolveProjectLayer(project, this.selectedLayerByProject()[project.id]);
   }
 
   getActiveDecision(project: Project): ProfileProjectDecision | null {
-    const decisions = project.decisions;
-    if (!decisions || decisions.length === 0) return null;
-
-    const activeLayer = this.getActiveLayer(project);
-    if (activeLayer) {
-      const matched = decisions.find(
-        (decision) => decision.id === activeLayer.decisionId || decision.layerId === activeLayer.id
-      );
-      if (matched) return matched;
-    }
-
-    return decisions[0] ?? null;
+    return resolveProjectDecision(project, {
+      layerId: this.selectedLayerByProject()[project.id],
+    });
   }
 
   selectLayer(projectId: string, layerId: string): void {
@@ -879,20 +860,12 @@ export class ProjectsComponent {
   }
 
   buildArchitectureBrief(project: Project): string {
-    const layer = this.getActiveLayer(project);
-    const adr = this.getActiveDecision(project);
-    const summary = project.narrative?.architecture || project.description || '';
-    const parts = [project.name];
-    if (adr) {
-      parts.push(`${adr.code} (${adr.title})`);
-    } else if (layer) {
-      parts.push(`Layer ${layer.code} (${layer.title})`);
-    }
-    const header = parts.join(' — ');
-    if (adr) {
-      return `${header}: ${adr.decision} Tradeoff: ${adr.tradeoff}`;
-    }
-    return summary ? `${header}: ${summary}` : header;
+    return formatArchitectureBrief(
+      project,
+      this.getActiveLayer(project),
+      this.getActiveDecision(project),
+      this.localeService.locale()
+    );
   }
 
   async copyProjectBrief(project: Project): Promise<void> {
@@ -902,17 +875,17 @@ export class ProjectsComponent {
         await navigator.clipboard.writeText(brief);
         if (this.isDestroyed) return;
         this.briefCopied.set(true);
-        this.announceBriefStatus(`Architecture brief for ${project.name} copied to clipboard`);
+        this.announceBriefStatus(this.copy().projects.briefCopiedStatus);
       } catch {
         if (this.isDestroyed) return;
         this.briefCopied.set(false);
-        this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+        this.announceBriefStatus(this.copy().projects.briefCopyErrorStatus);
       }
       return;
     }
 
     this.briefCopied.set(false);
-    this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
+    this.announceBriefStatus(this.copy().projects.briefCopyErrorStatus);
   }
 
   discussArchitecture(project: Project): void {
@@ -920,14 +893,8 @@ export class ProjectsComponent {
     const adr = this.getActiveDecision(project);
     this.contactContextService.setContext({
       projectId: project.id,
-      projectSlug: project.slug ?? null,
-      projectName: project.name,
-      projectCategory: project.category ?? null,
-      layerCode: layer?.code ?? null,
-      layerTitle: layer?.title ?? null,
-      adrCode: adr?.code ?? null,
-      adrTitle: adr?.title ?? null,
-      briefText: this.buildArchitectureBrief(project),
+      layerId: layer?.id ?? null,
+      adrId: adr?.id ?? null,
     });
     this.navigateToContact();
   }

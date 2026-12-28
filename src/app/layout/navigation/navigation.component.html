@@ -3,7 +3,7 @@
   type="button"
   class="mobile-nav-scrim"
   tabindex="-1"
-  aria-label="Close navigation menu"
+  [attr.aria-label]="copy().nav.closeMenuAriaLabel"
   data-testid="mobile-nav-scrim"
   (click)="closeMobileMenu()"
 ></button>
@@ -240,8 +240,8 @@
       class="effects-toggle"
       type="button"
       (click)="toggleEffects()"
-      [attr.aria-label]="effectsPaused() ? 'Resume ambient effects' : 'Pause ambient effects'"
-      [attr.title]="effectsPaused() ? 'Resume ambient effects' : 'Pause ambient effects'"
+      [attr.aria-label]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
+      [attr.title]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
     >
       <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
     </button>
@@ -251,25 +251,29 @@
       type="button"
       (click)="toggleTheme()"
       [attr.aria-pressed]="isNoir()"
-      [attr.aria-label]="isNoir() ? 'Theme: Film Noir. Switch to Sepia' : 'Theme: Sepia. Switch to Film Noir'"
+      [attr.aria-label]="isNoir() ? copy().nav.themeNoirAriaLabel : copy().nav.themeSepiaAriaLabel"
       [attr.title]="isNoir() ? copy().nav.switchToSepia : copy().nav.switchToNoir"
       [class.noir-active]="isNoir()"
       data-testid="noir-toggle"
     >
       <span class="view-mode-icon" aria-hidden="true">◐</span>
-      <span class="view-mode-label">{{ isNoir() ? 'Noir' : 'Sepia' }}</span>
+      <span class="view-mode-label">{{
+        isNoir() ? copy().nav.noirLabel : copy().nav.sepiaLabel
+      }}</span>
     </button>
     <button
       class="view-mode-toggle"
       type="button"
       (click)="toggleViewMode()"
       [attr.aria-pressed]="isCinemaMode()"
-      [attr.aria-label]="isCinemaMode() ? 'View mode: Cinema. Switch to Classic' : 'View mode: Classic. Switch to Cinema'"
+      [attr.aria-label]="isCinemaMode() ? copy().nav.viewModeCinemaAriaLabel : copy().nav.viewModeClassicAriaLabel"
       [attr.title]="isCinemaMode() ? copy().nav.switchToClassic : copy().nav.switchToCinema"
       [class.cinema-active]="isCinemaMode()"
     >
       <span class="view-mode-icon" aria-hidden="true">{{ isCinemaMode() ? '◈' : '≡' }}</span>
-      <span class="view-mode-label">{{ isCinemaMode() ? 'Cinema' : 'Classic' }}</span>
+      <span class="view-mode-label">{{
+        isCinemaMode() ? copy().nav.cinemaShortLabel : copy().nav.classicShortLabel
+      }}</span>
     </button>
   </div>
 </nav>
