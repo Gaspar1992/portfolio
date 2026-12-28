@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   ALERT_ISSUE_MARKER,
   formatAlertIssueBody,
@@ -13,6 +18,17 @@ import {
   normalizeSkills,
   processApifySync,
 } from './sync-linkedin-apify.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const SYNC_SCRIPT_PATH = join(__dirname, 'sync-linkedin-apify.mjs');
+const tempDirs = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 function createBaseProfile() {
   return {
@@ -346,6 +362,189 @@ describe('sync-linkedin-apify', () => {
     const changedStartDateSummary = formatSyncSummary(changedStartDateResult);
     expect(changedStartDateSummary).toContain('Orphaned editorial keys (warning):');
     expect(changedStartDateSummary).toContain('experienceEnrichments: knowmad mood::2022-07');
+  });
+
+  it('reports bilingual EN and ES orphans across education, certification, and language enrichments in report, summary, and alert issue body', () => {
+    const existing = createBaseProfile();
+    const editorialEn = {
+      certificationEnrichments: [
+        {
+          match: { name: 'Removed EN Cert' },
+          featured: true,
+        },
+      ],
+    };
+    const editorialEs = {
+      educationEnrichments: [
+        {
+          match: { school: 'Renamed University', startDate: '2018-09-01' },
+          degree: 'Máster Universitario',
+        },
+      ],
+      languageEnrichments: [
+        {
+          match: { language: 'Portuguese' },
+          language: 'Portugués',
+          proficiency: 'Competencia básica profesional',
+        },
+      ],
+    };
+
+    const payload = [
+      {
+        publicIdentifier: 'grodriguez1992',
+        linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+        firstName: 'Gaspar',
+        lastName: 'Rodríguez Valero',
+        fullName: 'Gaspar Rodríguez Valero',
+        headline: 'Principal Frontend Architect',
+        experiences: [
+          {
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            startDate: '2022-07-01',
+            isCurrent: true,
+          },
+        ],
+      },
+    ];
+
+    const result = processApifySync(payload, existing, {
+      now: new Date('2026-12-23T12:00:00.000Z'),
+      editorial: editorialEn,
+      editorialEs,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.orphanedEditorialKeys.hasOrphans).toBe(true);
+    expect(result.orphanedEditorialKeys.totalCount).toBe(3);
+    expect(result.orphanedEditorialKeys.certificationEnrichments).toEqual(['Removed EN Cert']);
+    expect(result.orphanedEditorialKeys.educationEnrichments).toEqual([
+      'renamed university::2018-09',
+    ]);
+    expect(result.orphanedEditorialKeys.languageEnrichments).toEqual(['Portuguese']);
+    expect(result.orphanedEditorialKeys.byLocale.en.certificationEnrichments).toEqual([
+      'Removed EN Cert',
+    ]);
+    expect(result.orphanedEditorialKeys.byLocale.es.educationEnrichments).toEqual([
+      'renamed university::2018-09',
+    ]);
+    expect(result.orphanedEditorialKeys.byLocale.es.languageEnrichments).toEqual(['Portuguese']);
+
+    const summary = formatSyncSummary(result);
+    expect(summary).toContain('[en] certificationEnrichments: Removed EN Cert');
+    expect(summary).toContain('[es] educationEnrichments: renamed university::2018-09');
+    expect(summary).toContain('[es] languageEnrichments: Portuguese');
+
+    const alertBody = formatAlertIssueBody(result);
+    expect(alertBody).toContain(
+      '- Orphaned editorial keys ([en] certificationEnrichments: Removed EN Cert)'
+    );
+    expect(alertBody).toContain(
+      '- Orphaned editorial keys ([es] educationEnrichments: renamed university::2018-09)'
+    );
+    expect(alertBody).toContain('- Orphaned editorial keys ([es] languageEnrichments: Portuguese)');
+  });
+
+  it('loads both EN and ES editorial files via CLI and writes bilingual orphans to the sync report', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-apify-bilingual-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const editorialPath = join(dir, 'profile.editorial.json');
+    const editorialEsPath = join(dir, 'profile.editorial.es.json');
+    const payloadPath = join(dir, 'payload.json');
+    const reportPath = join(dir, 'report.json');
+
+    const baseProfile = createBaseProfile();
+    baseProfile.email = null;
+    baseProfile.contactInfo.email = null;
+
+    writeFileSync(profilePath, JSON.stringify(baseProfile, null, 2), 'utf8');
+    writeFileSync(
+      editorialPath,
+      JSON.stringify(
+        {
+          certificationEnrichments: [{ match: { name: 'Orphaned EN Cert' }, featured: true }],
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    writeFileSync(
+      editorialEsPath,
+      JSON.stringify(
+        {
+          educationEnrichments: [
+            {
+              match: { school: 'Orphaned ES School', startDate: '2018-09-01' },
+              degree: 'Máster',
+            },
+          ],
+          languageEnrichments: [
+            {
+              match: { language: 'German' },
+              language: 'Alemán',
+              proficiency: 'Básico',
+            },
+          ],
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    writeFileSync(
+      payloadPath,
+      JSON.stringify([
+        {
+          publicIdentifier: 'grodriguez1992',
+          linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+          firstName: 'Gaspar',
+          lastName: 'Rodríguez Valero',
+          fullName: 'Gaspar Rodríguez Valero',
+          headline: 'Frontend Engineer',
+          experiences: [
+            {
+              title: 'Front End Architect',
+              company: 'knowmad mood',
+              startDate: '2022-07-01',
+              isCurrent: true,
+            },
+          ],
+        },
+      ]),
+      'utf8'
+    );
+
+    const run = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...process.env,
+        PROFILE_PATH: profilePath,
+        EDITORIAL_PATH: editorialPath,
+        EDITORIAL_ES_PATH: editorialEsPath,
+        APIFY_PAYLOAD_FILE: payloadPath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('[en] certificationEnrichments: Orphaned EN Cert');
+    expect(run.stdout).toContain('[es] educationEnrichments: orphaned es school::2018-09');
+    expect(run.stdout).toContain('[es] languageEnrichments: German');
+
+    const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(report.orphanedEditorialKeys.hasOrphans).toBe(true);
+    expect(report.orphanedEditorialKeys.totalCount).toBe(3);
+    expect(report.orphanedEditorialKeys.byLocale.en.certificationEnrichments).toEqual([
+      'Orphaned EN Cert',
+    ]);
+    expect(report.orphanedEditorialKeys.byLocale.es.educationEnrichments).toEqual([
+      'orphaned es school::2018-09',
+    ]);
+    expect(report.orphanedEditorialKeys.byLocale.es.languageEnrichments).toEqual(['German']);
   });
 
   it('sanitizes control characters, newlines, backticks, long strings, and complex error objects', () => {

@@ -672,9 +672,10 @@ describe('ExperienceComponent', () => {
       expect(selectSpy).toHaveBeenCalledWith('Nx monorepo');
     });
 
-    it('should localize current role badge, related productions, and skill aria labels in Spanish', () => {
+    it('should localize current role badge, related productions, and skill aria labels in Spanish', async () => {
       const localeService = TestBed.inject(LocaleService);
       localeService.setLocale('es');
+      await localeService.loadCopy();
 
       profileService.profile.set(linkedProfile);
       fixture.detectChanges();

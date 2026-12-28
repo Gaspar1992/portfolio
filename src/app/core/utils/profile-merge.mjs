@@ -29,6 +29,13 @@ export function buildExperienceKey(exp) {
   return `${primary}::${datePart}`;
 }
 
+export function buildEducationKey(edu) {
+  const schoolKey = normalizeKeyPart(edu?.school);
+  const dateKey = normalizeStartDateKey(edu?.startDate);
+  if (!schoolKey || !dateKey) return '';
+  return `${schoolKey}::${dateKey}`;
+}
+
 export function buildProjectKey(project) {
   return normalizeKeyPart(project?.name);
 }
@@ -37,9 +44,14 @@ export function buildCertificationKey(cert) {
   return normalizeKeyPart(cert?.name);
 }
 
+export function buildLanguageKey(lang) {
+  return normalizeKeyPart(lang?.language);
+}
+
 /**
- * Compares editorial override keys (`experienceEnrichments`, `projectEnrichments`,
- * and `skills`) against synced LinkedIn data and returns any unmatched keys.
+ * Compares editorial override keys (`experienceEnrichments`, `educationEnrichments`,
+ * `certificationEnrichments`, `projectEnrichments`, `languageEnrichments`, and `skills`)
+ * against synced LinkedIn data and returns any unmatched keys.
  */
 export function findOrphanedEditorialKeys(synced, editorial = {}) {
   const syncedExperienceKeys = new Set(
@@ -47,8 +59,23 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
       .map((exp) => buildExperienceKey(exp))
       .filter((key) => key && key !== '::')
   );
+  const syncedEducationIds = new Set(
+    (synced?.education ?? []).map((edu) => normalizeKeyPart(edu?.id)).filter(Boolean)
+  );
+  const syncedEducationKeys = new Set(
+    (synced?.education ?? []).map((edu) => buildEducationKey(edu)).filter(Boolean)
+  );
+  const syncedCertificationIds = new Set(
+    (synced?.certifications ?? []).map((cert) => normalizeKeyPart(cert?.id)).filter(Boolean)
+  );
+  const syncedCertificationKeys = new Set(
+    (synced?.certifications ?? []).map((cert) => buildCertificationKey(cert)).filter(Boolean)
+  );
   const syncedProjectKeys = new Set(
     (synced?.projects ?? []).map((proj) => buildProjectKey(proj)).filter(Boolean)
+  );
+  const syncedLanguageKeys = new Set(
+    (synced?.languages ?? []).map((lang) => buildLanguageKey(lang)).filter(Boolean)
   );
   const syncedSkillKeys = new Set(
     (synced?.skills ?? []).map((skill) => normalizeSkillName(skill?.name)).filter(Boolean)
@@ -59,6 +86,41 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
     const key = buildExperienceKey(entry?.match ?? entry);
     if (!key || key === '::' || !syncedExperienceKeys.has(key)) {
       experienceEnrichments.push(key && key !== '::' ? key : '<empty>');
+    }
+  }
+
+  const educationEnrichments = [];
+  for (const entry of editorial?.educationEnrichments ?? []) {
+    const match = entry?.match ?? entry;
+    const idKey = normalizeKeyPart(match?.id);
+    const schoolDateKey = buildEducationKey(match);
+    const matched =
+      (Boolean(idKey) && syncedEducationIds.has(idKey)) ||
+      (Boolean(schoolDateKey) && syncedEducationKeys.has(schoolDateKey));
+    if (!matched) {
+      const label =
+        schoolDateKey ||
+        idKey ||
+        (typeof match?.school === 'string' && match.school.trim() ? match.school.trim() : '') ||
+        '<empty>';
+      educationEnrichments.push(label);
+    }
+  }
+
+  const certificationEnrichments = [];
+  for (const entry of editorial?.certificationEnrichments ?? []) {
+    const match = entry?.match ?? entry;
+    const idKey = normalizeKeyPart(match?.id);
+    const nameKey = buildCertificationKey(match);
+    const matched =
+      (Boolean(idKey) && syncedCertificationIds.has(idKey)) ||
+      (Boolean(nameKey) && syncedCertificationKeys.has(nameKey));
+    if (!matched) {
+      const label =
+        (typeof match?.name === 'string' && match.name.trim() ? match.name.trim() : '') ||
+        (typeof match?.id === 'string' && match.id.trim() ? match.id.trim() : '') ||
+        '<empty>';
+      certificationEnrichments.push(label);
     }
   }
 
@@ -73,6 +135,19 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
             ? entry.name.trim()
             : '<empty>';
       projectEnrichments.push(label);
+    }
+  }
+
+  const languageEnrichments = [];
+  for (const entry of editorial?.languageEnrichments ?? []) {
+    const match = entry?.match ?? entry;
+    const key = buildLanguageKey(match);
+    if (!key || !syncedLanguageKeys.has(key)) {
+      const label =
+        typeof match?.language === 'string' && match.language.trim()
+          ? match.language.trim()
+          : '<empty>';
+      languageEnrichments.push(label);
     }
   }
 
@@ -95,11 +170,20 @@ export function findOrphanedEditorialKeys(synced, editorial = {}) {
     }
   }
 
-  const totalCount = experienceEnrichments.length + projectEnrichments.length + skills.length;
+  const totalCount =
+    experienceEnrichments.length +
+    educationEnrichments.length +
+    certificationEnrichments.length +
+    projectEnrichments.length +
+    languageEnrichments.length +
+    skills.length;
 
   return {
     experienceEnrichments,
+    educationEnrichments,
+    certificationEnrichments,
     projectEnrichments,
+    languageEnrichments,
     skills,
     totalCount,
     hasOrphans: totalCount > 0,
@@ -114,8 +198,17 @@ export function formatOrphanedEditorialKeys(orphans) {
   for (const key of orphans?.experienceEnrichments ?? []) {
     lines.push(`  - experienceEnrichments: unmatched key "${key}"`);
   }
+  for (const key of orphans?.educationEnrichments ?? []) {
+    lines.push(`  - educationEnrichments: unmatched key "${key}"`);
+  }
+  for (const key of orphans?.certificationEnrichments ?? []) {
+    lines.push(`  - certificationEnrichments: unmatched key "${key}"`);
+  }
   for (const key of orphans?.projectEnrichments ?? []) {
     lines.push(`  - projectEnrichments: unmatched key "${key}"`);
+  }
+  for (const key of orphans?.languageEnrichments ?? []) {
+    lines.push(`  - languageEnrichments: unmatched key "${key}"`);
   }
   for (const key of orphans?.skills ?? []) {
     lines.push(`  - skills: unmatched key "${key}"`);
@@ -401,18 +494,19 @@ function mergeEducation(syncedEducation, educationEnrichments) {
     const match = entry?.match ?? entry;
     const idKey = normalizeKeyPart(match?.id);
     if (idKey) byId.set(idKey, entry);
-    const schoolKey = normalizeKeyPart(match?.school);
-    const dateKey = normalizeStartDateKey(match?.startDate);
-    if (schoolKey && dateKey) {
-      bySchoolDate.set(`${schoolKey}::${dateKey}`, entry);
+    const schoolDateKey = buildEducationKey(match);
+    if (schoolDateKey) {
+      bySchoolDate.set(schoolDateKey, entry);
     }
   }
 
   return (syncedEducation ?? []).map((edu) => {
     const cloned = structuredClone(edu);
     const idKey = normalizeKeyPart(cloned.id);
-    const schoolDateKey = `${normalizeKeyPart(cloned.school)}::${normalizeStartDateKey(cloned.startDate)}`;
-    const enrichment = (idKey ? byId.get(idKey) : undefined) ?? bySchoolDate.get(schoolDateKey);
+    const schoolDateKey = buildEducationKey(cloned);
+    const enrichment =
+      (idKey ? byId.get(idKey) : undefined) ??
+      (schoolDateKey ? bySchoolDate.get(schoolDateKey) : undefined);
 
     if (!enrichment) return cloned;
 
@@ -500,6 +594,40 @@ function mergeCertifications(syncedCertifications, certificationEnrichments) {
   return mergedWithIndex.map((entry) => entry.cert);
 }
 
+function mergeLanguages(syncedLanguages, languageEnrichments, editorialLanguages) {
+  if (Array.isArray(languageEnrichments)) {
+    const enrichmentMap = new Map();
+    for (const entry of languageEnrichments) {
+      const key = buildLanguageKey(entry?.match ?? entry);
+      if (key) {
+        enrichmentMap.set(key, entry);
+      }
+    }
+
+    return (syncedLanguages ?? []).map((lang) => {
+      const cloned = structuredClone(lang);
+      const key = buildLanguageKey(cloned);
+      const enrichment = key ? enrichmentMap.get(key) : undefined;
+      if (!enrichment) return cloned;
+
+      const merged = { ...cloned };
+      if (typeof enrichment.language === 'string' && enrichment.language.trim().length > 0) {
+        merged.language = enrichment.language.trim();
+      }
+      if (typeof enrichment.proficiency === 'string' && enrichment.proficiency.trim().length > 0) {
+        merged.proficiency = enrichment.proficiency.trim();
+      }
+      return merged;
+    });
+  }
+
+  if (Array.isArray(editorialLanguages)) {
+    return structuredClone(editorialLanguages);
+  }
+
+  return (syncedLanguages ?? []).map((lang) => structuredClone(lang));
+}
+
 /**
  * Deterministically merges synced LinkedIn data and curated editorial overrides
  * into the LinkedInProfile structure consumed by Angular and CV generation.
@@ -581,9 +709,7 @@ export function mergeProfileData(synced, editorial = {}) {
     skills: mergedSkills,
     certifications: mergeCertifications(base.certifications, overrides.certificationEnrichments),
     projects: mergeProjects(base.projects, overrides.projectEnrichments, overrides.projects),
-    languages: Array.isArray(overrides.languages)
-      ? structuredClone(overrides.languages)
-      : (base.languages ?? []),
+    languages: mergeLanguages(base.languages, overrides.languageEnrichments, overrides.languages),
     contactInfo: {
       email: resolvedEmail,
       website: editorialContact.website ?? baseContact.website ?? null,

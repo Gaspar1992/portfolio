@@ -65,6 +65,16 @@ export interface CertificationEnrichment {
   order?: number;
 }
 
+export interface LanguageMatchKey {
+  language: string;
+}
+
+export interface LanguageEnrichment {
+  match: LanguageMatchKey;
+  language?: string | null;
+  proficiency?: string | null;
+}
+
 export interface ProfileEditorialOverrides {
   email?: string | null;
   profilePictureUrl?: string | null;
@@ -81,6 +91,7 @@ export interface ProfileEditorialOverrides {
     twitter?: string | null;
   };
   languages?: LinkedInProfile['languages'];
+  languageEnrichments?: LanguageEnrichment[];
   skills?: Record<string, boolean> | Array<{ name: string; expert: boolean }>;
   experienceEnrichments?: ExperienceEnrichment[];
   educationEnrichments?: EducationEnrichment[];
@@ -93,7 +104,10 @@ export interface ProfileEditorialOverrides {
 
 export interface OrphanedEditorialKeys {
   experienceEnrichments: string[];
+  educationEnrichments: string[];
+  certificationEnrichments: string[];
   projectEnrichments: string[];
+  languageEnrichments: string[];
   skills: string[];
   totalCount: number;
   hasOrphans: boolean;
@@ -101,8 +115,10 @@ export interface OrphanedEditorialKeys {
 
 export function normalizeKeyPart(value: string | null | undefined): string;
 export function buildExperienceKey(exp: ExperienceMatchKey | null | undefined): string;
+export function buildEducationKey(edu: EducationMatchKey | null | undefined): string;
 export function buildProjectKey(project: { name?: string | null } | null | undefined): string;
 export function buildCertificationKey(cert: { name?: string | null } | null | undefined): string;
+export function buildLanguageKey(lang: { language?: string | null } | null | undefined): string;
 export function findOrphanedEditorialKeys(
   synced: LinkedInProfile | null | undefined,
   editorial?: ProfileEditorialOverrides | null
