@@ -48,7 +48,9 @@ describe('SectionHighlightService', () => {
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
       'experience',
       expect.any(String),
-      ['experience-item-exp-1']
+      ['experience-item-exp-1'],
+      'push',
+      { focusTarget: false }
     );
     expect(targetEl.scrollIntoView).not.toHaveBeenCalled();
     expect(targetEl.getAttribute('tabindex')).toBe('-1');
@@ -79,7 +81,9 @@ describe('SectionHighlightService', () => {
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
       'projects',
       expect.any(String),
-      ['project-panel-proj-004', 'project-item-proj-004']
+      ['project-panel-proj-004', 'project-item-proj-004'],
+      'push',
+      { focusTarget: false }
     );
   });
 
@@ -107,10 +111,13 @@ describe('SectionHighlightService', () => {
 
     // Initial coordinated navigation passes candidate IDs
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledTimes(1);
-    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('projects', 'smooth', [
-      'project-panel-proj-005',
-      'project-item-proj-005',
-    ]);
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
+      'projects',
+      'smooth',
+      ['project-panel-proj-005', 'project-item-proj-005'],
+      'push',
+      { focusTarget: false }
+    );
     expect(observerCallbacks.length).toBe(1);
 
     // Advance 1000ms before target mounts -> highlight must still be active
@@ -131,7 +138,9 @@ describe('SectionHighlightService', () => {
     expect(mockKeyboardNav.navigateToSectionById).toHaveBeenLastCalledWith(
       'projects',
       'smooth',
-      targetEl
+      targetEl,
+      'push',
+      { focusTarget: false }
     );
     expect(targetEl.scrollIntoView).not.toHaveBeenCalled();
     expect(targetEl.getAttribute('tabindex')).toBe('-1');

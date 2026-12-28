@@ -183,4 +183,168 @@ test.describe('Desktop Cinema Mode Scroll Sync, Inert Guards & Fallbacks', () =>
         toggleVisible: true,
       });
   });
+
+  test('should transfer focus with visible outline and keep Tab inside target section across Cinema Mode CTAs and shortcuts 1-9', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    const getFocusedState = () =>
+      page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const section = el?.closest<HTMLElement>('section[id]');
+        const style = el ? window.getComputedStyle(el) : null;
+        return {
+          tagName: el?.tagName.toLowerCase() ?? null,
+          sectionId: section?.id ?? null,
+          tabIndex: el?.getAttribute('tabindex') ?? null,
+          matchesFocusVisible: el ? el.matches(':focus-visible') : false,
+          outlineStyle: style?.outlineStyle ?? 'none',
+          outlineWidth: Number.parseFloat(style?.outlineWidth ?? '0'),
+        };
+      });
+
+    // 1. Explore Projects CTA via keyboard Enter -> focuses #projects h2 and keeps next Tab inside #projects
+    const exploreProjectsBtn = page.locator('[data-testid="hero-projects-link"]');
+    await exploreProjectsBtn.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('app-projects')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const state = await getFocusedState();
+        return `${state.sectionId}:${state.tagName}`;
+      })
+      .toBe('projects:h2');
+
+    const projectsFocus = await getFocusedState();
+    expect(projectsFocus.tabIndex).toBe('-1');
+    expect(projectsFocus.matchesFocusVisible).toBe(true);
+    expect(projectsFocus.outlineStyle).not.toBe('none');
+    expect(projectsFocus.outlineWidth).toBeGreaterThan(0);
+
+    await expect(page.locator('app-hero.cinema-slide')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Tab');
+    const afterProjectsTab = await getFocusedState();
+    expect(afterProjectsTab.sectionId).toBe('projects');
+
+    // 2. Discuss This Architecture CTA via keyboard Enter -> focuses #contact h2 and keeps next Tab inside #contact
+    const discussBtn = page.locator('[data-testid="project-discuss-btn"]').first();
+    await expect(discussBtn).toBeVisible();
+    await discussBtn.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('app-contact')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const state = await getFocusedState();
+        return `${state.sectionId}:${state.tagName}`;
+      })
+      .toBe('contact:h2');
+
+    await expect(page.locator('app-projects.cinema-slide')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Tab');
+    const afterContactTab = await getFocusedState();
+    expect(afterContactTab.sectionId).toBe('contact');
+
+    // 3. Numeric shortcuts 1-9 -> each focuses destination section heading (h1/h2)
+    const expectedSections: Array<{ key: string; id: string; headingTag: 'h1' | 'h2' }> = [
+      { key: '1', id: 'hero', headingTag: 'h1' },
+      { key: '2', id: 'about', headingTag: 'h2' },
+      { key: '3', id: 'experience', headingTag: 'h2' },
+      { key: '4', id: 'projects', headingTag: 'h2' },
+      { key: '5', id: 'skills', headingTag: 'h2' },
+      { key: '6', id: 'education', headingTag: 'h2' },
+      { key: '7', id: 'certifications', headingTag: 'h2' },
+      { key: '8', id: 'contact', headingTag: 'h2' },
+      { key: '9', id: 'the-end', headingTag: 'h2' },
+    ];
+
+    for (const { key, id, headingTag } of expectedSections) {
+      await page.keyboard.press(key);
+      await expect
+        .poll(async () => {
+          const state = await getFocusedState();
+          return `${state.sectionId}:${state.tagName}`;
+        })
+        .toBe(`${id}:${headingTag}`);
+    }
+
+    // 4. Rewind Reel in #the-end -> focuses #hero h1 and keeps next Tab inside #hero
+    const rewindBtn = page.locator('#the-end .btn-rewind');
+    await rewindBtn.focus();
+    await page.keyboard.press('Enter');
+
+    await expect
+      .poll(async () => {
+        const state = await getFocusedState();
+        return `${state.sectionId}:${state.tagName}`;
+      })
+      .toBe('hero:h1');
+
+    await expect(page.locator('#the-end')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Tab');
+    const afterRewindTab = await getFocusedState();
+    expect(afterRewindTab.sectionId).toBe('hero');
+  });
+
+  test('should transfer focus to destination section heading on Classic Mode jumps', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Switch to Classic Mode
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    const getFocusedState = () =>
+      page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const section = el?.closest<HTMLElement>('section[id]');
+        const style = el ? window.getComputedStyle(el) : null;
+        return {
+          tagName: el?.tagName.toLowerCase() ?? null,
+          sectionId: section?.id ?? null,
+          matchesFocusVisible: el ? el.matches(':focus-visible') : false,
+          outlineStyle: style?.outlineStyle ?? 'none',
+          outlineWidth: Number.parseFloat(style?.outlineWidth ?? '0'),
+        };
+      });
+
+    // Keyboard activation of Explore Projects in Classic Mode focuses #projects h2
+    const exploreProjectsBtn = page.locator('[data-testid="hero-projects-link"]');
+    await exploreProjectsBtn.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('app-projects')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const state = await getFocusedState();
+        return `${state.sectionId}:${state.tagName}`;
+      })
+      .toBe('projects:h2');
+
+    const projectsFocus = await getFocusedState();
+    expect(projectsFocus.matchesFocusVisible).toBe(true);
+    expect(projectsFocus.outlineStyle).not.toBe('none');
+    expect(projectsFocus.outlineWidth).toBeGreaterThan(0);
+
+    await page.keyboard.press('Tab');
+    const afterProjectsTab = await getFocusedState();
+    expect(afterProjectsTab.sectionId).toBe('projects');
+
+    // Numeric shortcut 8 in Classic Mode focuses #contact h2
+    await page.keyboard.press('8');
+    await expect(page.locator('app-contact')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const state = await getFocusedState();
+        return `${state.sectionId}:${state.tagName}`;
+      })
+      .toBe('contact:h2');
+  });
 });
