@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { LOCALE_STORAGE_KEY, LocaleService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SectionCopyLinkComponent } from './section-copy-link.component';
 
@@ -19,6 +20,10 @@ describe('SectionCopyLinkComponent', () => {
   });
 
   afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -141,5 +146,29 @@ describe('SectionCopyLinkComponent', () => {
 
     fixture.destroy();
     expect(clearTimeoutSpy).toHaveBeenCalled();
+  });
+
+  it('should include ?lang=es#<sectionId> in copied URL when Spanish is active and preserve existing query params', async () => {
+    window.history.replaceState({}, '', `${window.location.pathname}?ref=recruiter`);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const localeService = TestBed.inject(LocaleService);
+    localeService.locale.set('es');
+    fixture.componentRef.setInput('sectionId', 'about');
+    fixture.componentRef.setInput('sectionLabel', 'Sobre Mí');
+    fixture.detectChanges();
+
+    await component.copySectionLink();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedUrl.searchParams.get('ref')).toBe('recruiter');
+    expect(copiedUrl.hash).toBe('#about');
   });
 });

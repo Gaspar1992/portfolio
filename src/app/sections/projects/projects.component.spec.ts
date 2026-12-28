@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  ContactContextService,
   KeyboardNavigationService,
   type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
   LocaleService,
   ProfileService,
   ViewModeService,
@@ -124,6 +126,10 @@ describe('ProjectsComponent', () => {
 
   afterEach(() => {
     localeService.setLocale('en');
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
   });
 
   it('should create', () => {
@@ -463,7 +469,7 @@ describe('ProjectsComponent', () => {
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
   });
 
-  it('should align blueprint layer, SVG group, and expand button accessible names with visible labels in English and Spanish', () => {
+  it('should align blueprint layer, SVG group, and expand button accessible names with visible labels in English and Spanish', async () => {
     const blueprintProfile: LinkedInProfile = {
       ...mockProfile,
       projects: [
@@ -551,10 +557,11 @@ describe('ProjectsComponent', () => {
 
     // Switch to Spanish and verify reactive localized accessible names
     localeService.setLocale('es');
+    await localeService.loadCopy();
     fixture.detectChanges();
 
     expect(svg.getAttribute('aria-label')).toBe(
-      'Angular-helpers: plano interactivo de arquitectura'
+      'Angular-helpers — plano de arquitectura interactivo'
     );
     expect(layers[0].getAttribute('aria-label')).toBe(
       'REGEX FACADE · Typed Envelope · BROWSER ADAPTERS · SSR-Safe Guards · 1 — Capa 01: MAIN THREAD FACADE'
@@ -571,7 +578,7 @@ describe('ProjectsComponent', () => {
     );
   });
 
-  it('should align legacy diagram-trigger aria-label with visible chip text in English and Spanish', () => {
+  it('should align legacy diagram-trigger aria-label with visible chip text in English and Spanish', async () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
@@ -584,11 +591,73 @@ describe('ProjectsComponent', () => {
     expect(trigger.getAttribute('aria-label')?.startsWith(visibleChip ?? '')).toBe(true);
 
     localeService.setLocale('es');
+    await localeService.loadCopy();
     fixture.detectChanges();
 
     const visibleChipEs = trigger.querySelector('.inspect-diagram-chip')?.textContent?.trim();
     expect(visibleChipEs).toBe('Ver Diagrama');
     expect(trigger.getAttribute('aria-label')).toBe('Ver Diagrama: E-commerce Platform');
     expect(trigger.getAttribute('aria-label')?.startsWith(visibleChipEs ?? '')).toBe(true);
+  });
+
+  it('should store structured IDs in ContactContextService and format briefs identically for EN and ES', async () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+
+    const projectWithBlueprint: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[1],
+      id: 'proj-bp',
+      name: 'Blueprint System',
+      layers: [
+        {
+          id: 'bp-layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Core Layer',
+          subtitle: 'Core',
+          decisionId: 'bp-adr-1',
+        },
+      ],
+      decisions: [
+        {
+          id: 'bp-adr-1',
+          layerId: 'bp-layer-1',
+          code: 'ADR-01',
+          title: 'Isolated Core',
+          context: 'Context',
+          decision: 'Keep core pure.',
+          tradeoff: 'More boilerplate.',
+          alternatives: ['Coupled'],
+          evidence: 'Tests',
+        },
+      ],
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [projectWithBlueprint],
+    });
+    fixture.detectChanges();
+
+    component.discussArchitecture(projectWithBlueprint);
+
+    expect(contactContextService.selection()).toEqual({
+      projectId: 'proj-bp',
+      layerId: 'bp-layer-1',
+      adrId: 'bp-adr-1',
+    });
+    expect(contactContextService.context()?.briefText).toBe(
+      component.buildArchitectureBrief(projectWithBlueprint)
+    );
+
+    localeService.locale.set('es');
+    await localeService.loadCopy();
+    expect(component.buildArchitectureBrief(projectWithBlueprint)).toContain(
+      'Compromiso: More boilerplate.'
+    );
+    expect(contactContextService.context()?.briefText).toBe(
+      component.buildArchitectureBrief(projectWithBlueprint)
+    );
   });
 });

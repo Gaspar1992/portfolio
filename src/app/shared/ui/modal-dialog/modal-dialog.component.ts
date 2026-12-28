@@ -56,11 +56,11 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
             #closeBtn
             type="button"
             class="modal-close close-btn"
-            [attr.aria-label]="closeLabel()"
+            [attr.aria-label]="resolvedCloseLabel()"
             [attr.data-testid]="closeButtonTestId()"
             (click)="requestClose()"
           >
-            <span aria-hidden="true">{{ isSpanish() ? 'Cerrar' : 'Close' }} ×</span>
+            <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
           </button>
         </header>
 
@@ -217,9 +217,11 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 export class ModalDialogComponent {
   private readonly scrollLock = inject(ModalScrollLockService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly isSpanish = inject(LocaleService).isSpanish;
+  private readonly localeService = inject(LocaleService);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
   private readonly lockOwner = {};
+
+  protected readonly copy = this.localeService.copy;
 
   readonly open = input.required<boolean | (() => boolean)>();
   readonly variant = input<ModalDialogVariant>('centered');
@@ -231,12 +233,16 @@ export class ModalDialogComponent {
   readonly dialogTestId = input<string | null>(null);
   readonly closeButtonTestId = input<string | null>(null);
   readonly describedBy = input<string | null>(null);
-  readonly closeLabel = input<string>('Close dialog');
+  readonly closeLabel = input<string | null>(null);
   readonly triggerElement = input<HTMLElement | null>(null);
   readonly restoreFocusOnClose = input<boolean>(true);
   readonly passthroughKeys = input<readonly string[]>([]);
 
   readonly closed = output<void>();
+
+  readonly resolvedCloseLabel = computed(
+    () => this.closeLabel()?.trim() || this.copy().modalDialog.defaultCloseLabel
+  );
 
   readonly isOpen = computed(() => {
     const value = this.open();

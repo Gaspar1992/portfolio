@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Synchronizes or verifies static SEO metadata (src/index.html) and PWA manifest
- * (public/manifest.json) from profile.synced.json + profile.editorial.json
- * merged via mergeProfileData and public/profile-photo-manifest.json.
+ * Synchronizes or verifies static SEO metadata (src/index.html), PWA manifest
+ * (public/manifest.json), and image sitemap (public/sitemap.xml) from
+ * profile.synced.json + profile.editorial.json merged via mergeProfileData
+ * and public/profile-photo-manifest.json.
  *
  * Usage:
  *   pnpm run sync:metadata
@@ -34,6 +35,7 @@ export const DEFAULT_PATHS = {
   ogCardManifest: join(ROOT_DIR, 'public/og-card-manifest.json'),
   indexHtml: join(ROOT_DIR, 'src/index.html'),
   manifestJson: join(ROOT_DIR, 'public/manifest.json'),
+  sitemapXml: join(ROOT_DIR, 'public/sitemap.xml'),
 };
 
 function uniqueStrings(values) {
@@ -65,10 +67,41 @@ export function parseImageDimensions(sizeText) {
 export function buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest) {
   const profile = mergeProfileData(syncedProfile, editorialProfile);
   const fullName = profile.fullName?.trim() || 'Gaspar Rodríguez Valero';
+  const firstName = profile.firstName?.trim() || '';
+  const lastName = profile.lastName?.trim() || '';
+  const primaryLastName = lastName.split(/\s+/).filter(Boolean)[0] || '';
+  const siteOwner = firstName && primaryLastName ? `${firstName} ${primaryLastName}` : fullName;
+  const siteName = `${siteOwner} · Portfolio`;
+  const profileUsername = profile.vanityName?.trim() || profile._meta?.profileId?.trim() || '';
   const headline = profile.headline?.trim() || 'Front End Architect';
   const description =
     profile.valueProposition?.trim() || profile.summary?.trim() || `${fullName} — ${headline}`;
   const title = `${fullName} | ${headline}`;
+  const addressLocality = profile.location?.city?.trim() || '';
+  const addressCountry =
+    profile.location?.countryCode?.trim() || profile.location?.country?.trim() || '';
+  const address = {
+    '@type': 'PostalAddress',
+    ...(addressLocality ? { addressLocality } : {}),
+    ...(addressCountry ? { addressCountry } : {}),
+  };
+
+  const nameTokens = fullName.split(/\s+/).filter(Boolean);
+  const firstInitial = firstName
+    ? Array.from(firstName)[0].toUpperCase()
+    : nameTokens[0]
+      ? Array.from(nameTokens[0])[0].toUpperCase()
+      : '';
+  const lastInitial = lastName
+    ? Array.from(lastName)[0].toUpperCase()
+    : nameTokens[1]
+      ? Array.from(nameTokens[1])[0].toUpperCase()
+      : '';
+  const initials = `${firstInitial}${lastInitial}`;
+  const manifestName = `${fullName} — Portfolio`;
+  const manifestShortName = initials ? `${initials} Portfolio` : 'Portfolio';
+  const sitemapImageTitle = `${fullName} - ${headline}`;
+
   // Validate photo manifest dimensions remain well-formed for Person portrait metadata
   if (photoManifest?.versions?.large?.size) {
     parseImageDimensions(photoManifest.versions.large.size);
@@ -106,8 +139,12 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
 
   return {
     fullName,
-    firstName: profile.firstName?.trim() || '',
-    lastName: profile.lastName?.trim() || '',
+    firstName,
+    lastName,
+    author: fullName,
+    siteName,
+    profileUsername,
+    address,
     headline,
     description,
     title,
@@ -127,7 +164,10 @@ export function buildExpectedMetadata(syncedProfile, editorialProfile, photoMani
     sameAs,
     knowsAbout,
     websiteDescription,
+    manifestName,
+    manifestShortName,
     manifestDescription: websiteDescription,
+    sitemapImageTitle,
   };
 }
 
@@ -140,6 +180,10 @@ function escapeHtmlAttr(value) {
 }
 
 function escapeHtmlText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function escapeXmlText(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -214,8 +258,26 @@ function updateJsonLdBlock(html, expected) {
   person.jobTitle = expected.headline;
   person.description = expected.description;
   person.sameAs = expected.sameAs;
+
+  const existingAddress =
+    person.address && typeof person.address === 'object' ? person.address : {};
+  const localityUnchanged =
+    Boolean(expected.address.addressLocality) &&
+    existingAddress.addressLocality === expected.address.addressLocality;
+  person.address = {
+    '@type': 'PostalAddress',
+    ...(expected.address.addressLocality
+      ? { addressLocality: expected.address.addressLocality }
+      : {}),
+    ...(localityUnchanged && existingAddress.addressRegion
+      ? { addressRegion: existingAddress.addressRegion }
+      : {}),
+    ...(expected.address.addressCountry ? { addressCountry: expected.address.addressCountry } : {}),
+  };
+
   person.knowsAbout = expected.knowsAbout;
 
+  website.name = expected.siteName;
   website.description = expected.websiteDescription;
 
   const formattedJson = escapeJsonForHtml(JSON.stringify(parsed, null, 2))
@@ -242,7 +304,9 @@ export function syncIndexHtml(html, expected) {
   );
 
   updated = replaceMetaContent(updated, 'name', 'description', expected.description);
+  updated = replaceMetaContent(updated, 'name', 'author', expected.author);
   updated = replaceMetaContent(updated, 'name', 'keywords', expected.keywords);
+  updated = replaceMetaContent(updated, 'property', 'og:site_name', expected.siteName);
   updated = replaceMetaContent(updated, 'property', 'og:title', expected.ogTitle);
   updated = replaceMetaContent(updated, 'property', 'og:description', expected.ogDescription);
   updated = replaceMetaContent(updated, 'property', 'og:image', expected.ogImage);
@@ -256,6 +320,9 @@ export function syncIndexHtml(html, expected) {
   updated = replaceMetaContent(updated, 'property', 'og:image:width', expected.ogImageWidth);
   updated = replaceMetaContent(updated, 'property', 'og:image:height', expected.ogImageHeight);
   updated = replaceMetaContent(updated, 'property', 'og:image:alt', expected.ogImageAlt);
+  updated = replaceMetaContent(updated, 'property', 'profile:first_name', expected.firstName);
+  updated = replaceMetaContent(updated, 'property', 'profile:last_name', expected.lastName);
+  updated = replaceMetaContent(updated, 'property', 'profile:username', expected.profileUsername);
   updated = replaceMetaContent(updated, 'name', 'twitter:title', expected.twitterTitle);
   updated = replaceMetaContent(updated, 'name', 'twitter:description', expected.twitterDescription);
   updated = replaceMetaContent(updated, 'name', 'twitter:image', expected.twitterImage);
@@ -267,13 +334,39 @@ export function syncIndexHtml(html, expected) {
 
 export function syncManifestJson(manifestRaw, expected) {
   const manifest = JSON.parse(manifestRaw);
+  manifest.name = expected.manifestName;
+  manifest.short_name = expected.manifestShortName;
   manifest.description = expected.manifestDescription;
   return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+export function syncSitemapXml(sitemapRaw, expected) {
+  let updated = sitemapRaw;
+
+  const imageTitlePattern = /(<image:title>)([\s\S]*?)(<\/image:title>)/i;
+  if (!imageTitlePattern.test(updated)) {
+    throw new Error('Could not find <image:title> in sitemap.xml');
+  }
+  updated = updated.replace(
+    imageTitlePattern,
+    (_match, open, _old, close) => `${open}${escapeXmlText(expected.sitemapImageTitle)}${close}`
+  );
+
+  const imageCaptionPattern = /(<image:caption>)([\s\S]*?)(<\/image:caption>)/i;
+  if (imageCaptionPattern.test(updated)) {
+    updated = updated.replace(
+      imageCaptionPattern,
+      (_match, open, _old, close) => `${open}${escapeXmlText(expected.description)}${close}`
+    );
+  }
+
+  return updated;
 }
 
 export function verifyStaticMetadata({
   indexHtml,
   manifestRaw,
+  sitemapRaw,
   syncedProfile,
   editorialProfile,
   photoManifest,
@@ -289,7 +382,9 @@ export function verifyStaticMetadata({
 
   const metaChecks = [
     { attr: 'name', key: 'description', expectedValue: expected.description },
+    { attr: 'name', key: 'author', expectedValue: expected.author },
     { attr: 'name', key: 'keywords', expectedValue: expected.keywords },
+    { attr: 'property', key: 'og:site_name', expectedValue: expected.siteName },
     { attr: 'property', key: 'og:title', expectedValue: expected.ogTitle },
     { attr: 'property', key: 'og:description', expectedValue: expected.ogDescription },
     { attr: 'property', key: 'og:image', expectedValue: expected.ogImage },
@@ -298,6 +393,9 @@ export function verifyStaticMetadata({
     { attr: 'property', key: 'og:image:width', expectedValue: expected.ogImageWidth },
     { attr: 'property', key: 'og:image:height', expectedValue: expected.ogImageHeight },
     { attr: 'property', key: 'og:image:alt', expectedValue: expected.ogImageAlt },
+    { attr: 'property', key: 'profile:first_name', expectedValue: expected.firstName },
+    { attr: 'property', key: 'profile:last_name', expectedValue: expected.lastName },
+    { attr: 'property', key: 'profile:username', expectedValue: expected.profileUsername },
     { attr: 'name', key: 'twitter:title', expectedValue: expected.twitterTitle },
     { attr: 'name', key: 'twitter:description', expectedValue: expected.twitterDescription },
     { attr: 'name', key: 'twitter:image', expectedValue: expected.twitterImage },
@@ -327,6 +425,21 @@ export function verifyStaticMetadata({
     if (!person) {
       errors.push('index.html JSON-LD missing Person node');
     } else {
+      if (person.name !== expected.fullName) {
+        errors.push(
+          `index.html JSON-LD Person.name mismatch: expected "${expected.fullName}", got "${person.name}"`
+        );
+      }
+      if (person.givenName !== expected.firstName) {
+        errors.push(
+          `index.html JSON-LD Person.givenName mismatch: expected "${expected.firstName}", got "${person.givenName}"`
+        );
+      }
+      if (person.familyName !== expected.lastName) {
+        errors.push(
+          `index.html JSON-LD Person.familyName mismatch: expected "${expected.lastName}", got "${person.familyName}"`
+        );
+      }
       if (person.jobTitle !== expected.headline) {
         errors.push(
           `index.html JSON-LD Person.jobTitle mismatch: expected "${expected.headline}", got "${person.jobTitle}"`
@@ -342,6 +455,22 @@ export function verifyStaticMetadata({
           `index.html JSON-LD Person.sameAs mismatch: expected ${JSON.stringify(expected.sameAs)}, got ${JSON.stringify(person.sameAs)}`
         );
       }
+      const actualAddress =
+        person.address && typeof person.address === 'object' ? person.address : null;
+      if (actualAddress?.['@type'] !== 'PostalAddress') {
+        errors.push('index.html JSON-LD Person.address missing PostalAddress node');
+      } else {
+        if ((actualAddress.addressLocality ?? '') !== (expected.address.addressLocality ?? '')) {
+          errors.push(
+            `index.html JSON-LD Person.address.addressLocality mismatch: expected "${expected.address.addressLocality ?? ''}", got "${actualAddress.addressLocality ?? ''}"`
+          );
+        }
+        if ((actualAddress.addressCountry ?? '') !== (expected.address.addressCountry ?? '')) {
+          errors.push(
+            `index.html JSON-LD Person.address.addressCountry mismatch: expected "${expected.address.addressCountry ?? ''}", got "${actualAddress.addressCountry ?? ''}"`
+          );
+        }
+      }
       if (JSON.stringify(person.knowsAbout) !== JSON.stringify(expected.knowsAbout)) {
         errors.push(
           `index.html JSON-LD Person.knowsAbout mismatch: expected ${JSON.stringify(expected.knowsAbout)}, got ${JSON.stringify(person.knowsAbout)}`
@@ -351,18 +480,57 @@ export function verifyStaticMetadata({
 
     if (!website) {
       errors.push('index.html JSON-LD missing WebSite node');
-    } else if (website.description !== expected.websiteDescription) {
-      errors.push(
-        `index.html JSON-LD WebSite.description mismatch: expected "${expected.websiteDescription}", got "${website.description}"`
-      );
+    } else {
+      if (website.name !== expected.siteName) {
+        errors.push(
+          `index.html JSON-LD WebSite.name mismatch: expected "${expected.siteName}", got "${website.name}"`
+        );
+      }
+      if (website.description !== expected.websiteDescription) {
+        errors.push(
+          `index.html JSON-LD WebSite.description mismatch: expected "${expected.websiteDescription}", got "${website.description}"`
+        );
+      }
     }
   }
 
   const manifest = JSON.parse(manifestRaw);
+  if (manifest.name !== expected.manifestName) {
+    errors.push(
+      `public/manifest.json name mismatch: expected "${expected.manifestName}", got "${manifest.name}"`
+    );
+  }
+  if (manifest.short_name !== expected.manifestShortName) {
+    errors.push(
+      `public/manifest.json short_name mismatch: expected "${expected.manifestShortName}", got "${manifest.short_name}"`
+    );
+  }
   if (manifest.description !== expected.manifestDescription) {
     errors.push(
       `public/manifest.json description mismatch: expected "${expected.manifestDescription}", got "${manifest.description}"`
     );
+  }
+
+  if (typeof sitemapRaw !== 'string') {
+    errors.push('public/sitemap.xml content is missing');
+  } else {
+    const sitemapTitleMatch = sitemapRaw.match(/<image:title>([\s\S]*?)<\/image:title>/i);
+    const actualSitemapTitle = sitemapTitleMatch ? sitemapTitleMatch[1].trim() : null;
+    if (actualSitemapTitle !== escapeXmlText(expected.sitemapImageTitle)) {
+      errors.push(
+        `public/sitemap.xml <image:title> mismatch: expected "${expected.sitemapImageTitle}", got "${actualSitemapTitle}"`
+      );
+    }
+
+    const sitemapCaptionMatch = sitemapRaw.match(/<image:caption>([\s\S]*?)<\/image:caption>/i);
+    if (sitemapCaptionMatch) {
+      const actualSitemapCaption = sitemapCaptionMatch[1].trim();
+      if (actualSitemapCaption !== escapeXmlText(expected.description)) {
+        errors.push(
+          `public/sitemap.xml <image:caption> mismatch: expected "${expected.description}", got "${actualSitemapCaption}"`
+        );
+      }
+    }
   }
 
   return {
@@ -378,6 +546,7 @@ export async function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS
   const photoManifest = JSON.parse(readFileSync(paths.photoManifest, 'utf8'));
   const indexHtml = readFileSync(paths.indexHtml, 'utf8');
   const manifestRaw = readFileSync(paths.manifestJson, 'utf8');
+  const sitemapRaw = readFileSync(paths.sitemapXml, 'utf8');
 
   const ogPaths = {
     syncedProfile: paths.syncedProfile,
@@ -392,6 +561,7 @@ export async function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS
     const metadataResult = verifyStaticMetadata({
       indexHtml,
       manifestRaw,
+      sitemapRaw,
       syncedProfile,
       editorialProfile,
       photoManifest,
@@ -410,9 +580,11 @@ export async function runSyncMetadata({ checkOnly = false, paths = DEFAULT_PATHS
   const expected = buildExpectedMetadata(syncedProfile, editorialProfile, photoManifest);
   const nextIndexHtml = syncIndexHtml(indexHtml, expected);
   const nextManifestJson = syncManifestJson(manifestRaw, expected);
+  const nextSitemapXml = syncSitemapXml(sitemapRaw, expected);
 
   writeFileSync(paths.indexHtml, nextIndexHtml, 'utf8');
   writeFileSync(paths.manifestJson, nextManifestJson, 'utf8');
+  writeFileSync(paths.sitemapXml, nextSitemapXml, 'utf8');
 
   return {
     ok: true,
@@ -433,14 +605,14 @@ if (isMainModule) {
       console.error(`  - ${err}`);
     }
     console.error(
-      'Run `pnpm run sync:metadata` to synchronize src/index.html, public/manifest.json, and public/og-card.png.'
+      'Run `pnpm run sync:metadata` to synchronize src/index.html, public/manifest.json, public/sitemap.xml, and public/og-card.png.'
     );
     process.exit(1);
   }
 
   console.log(
     checkOnly
-      ? 'Static metadata check passed: src/index.html, public/manifest.json, and public/og-card.png are in sync.'
-      : 'Synchronized src/index.html, public/manifest.json, and public/og-card.png from merged profile metadata.'
+      ? 'Static metadata check passed: src/index.html, public/manifest.json, public/sitemap.xml, and public/og-card.png are in sync.'
+      : 'Synchronized src/index.html, public/manifest.json, public/sitemap.xml, and public/og-card.png from merged profile metadata.'
   );
 }

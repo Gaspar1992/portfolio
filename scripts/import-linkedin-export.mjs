@@ -328,7 +328,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
               : [];
 
           return {
-            id: `exp-${index}`,
+            id: `exp-${String(index + 1).padStart(3, '0')}`,
             title: title.trim(),
             company: company?.trim() || null,
             companyLogoUrl: null,
@@ -368,7 +368,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
           const endDate = parseLinkedInDate(edu['End Date'] || edu.endDate || edu.fechaFin);
 
           return {
-            id: `edu-${index}`,
+            id: `edu-${String(index + 1).padStart(3, '0')}`,
             school: school.trim(),
             degree: degree?.trim() || null,
             fieldOfStudy: fieldOfStudy?.trim() || null,
@@ -399,7 +399,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
       ? (existingProfile?.certifications ?? [])
       : certifications
           .map((cert, index) => ({
-            id: `cert-${index}`,
+            id: `cert-${String(index + 1).padStart(3, '0')}`,
             name: cert.Name || cert.name || cert.Nombre || '',
             issuingOrganization:
               cert.Authority ||
