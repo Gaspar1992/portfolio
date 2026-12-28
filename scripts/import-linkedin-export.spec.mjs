@@ -324,6 +324,7 @@ describe('import-linkedin-export', () => {
 
     expect(result.experience).toHaveLength(2);
     expect(result.experience[0]).toMatchObject({
+      id: 'exp-001',
       title: 'Front End Architect',
       company: 'knowmad mood',
       startDate: '2022-07-01',
@@ -333,6 +334,7 @@ describe('import-linkedin-export', () => {
       skills: ['Angular', 'TypeScript'],
     });
     expect(result.experience[1]).toMatchObject({
+      id: 'exp-002',
       title: 'Frontend Developer',
       company: 'Acme Corp',
       startDate: '2020-01-01',
@@ -343,6 +345,7 @@ describe('import-linkedin-export', () => {
 
     expect(result.education).toHaveLength(1);
     expect(result.education[0]).toMatchObject({
+      id: 'edu-001',
       school: "Universitat d'Alacant",
       degree: 'Computer Engineering',
       startDate: '2011-01-01',
@@ -358,6 +361,7 @@ describe('import-linkedin-export', () => {
 
     expect(result.certifications).toHaveLength(1);
     expect(result.certifications[0]).toMatchObject({
+      id: 'cert-001',
       name: 'Angular Architect',
       issuingOrganization: 'Angular Training',
       issueDate: '2023-03-01',

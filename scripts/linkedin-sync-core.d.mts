@@ -39,6 +39,10 @@ export interface MapProfileResult {
   telemetry: SyncTelemetry;
 }
 
+export interface SyncOrphanedEditorialKeys extends OrphanedEditorialKeys {
+  byLocale?: Record<string, OrphanedEditorialKeys>;
+}
+
 export interface SyncReport {
   ok: boolean;
   status: string;
@@ -49,7 +53,7 @@ export interface SyncReport {
   telemetry: SyncTelemetry;
   freshness: FreshnessResult;
   verifiedAt: string | null;
-  orphanedEditorialKeys?: OrphanedEditorialKeys | null;
+  orphanedEditorialKeys?: SyncOrphanedEditorialKeys | null;
   errors: string[];
   pullRequestOpened?: boolean;
   pullRequestNumber?: number | string | null;
@@ -89,6 +93,8 @@ export function processApifySync(
     maxAgeDays?: number;
     expectedProfileUrl?: string | null;
     editorial?: ProfileEditorialOverrides | null;
+    editorialEs?: ProfileEditorialOverrides | null;
+    editorials?: Record<string, ProfileEditorialOverrides | null> | null;
   }
 ): SyncReport;
 

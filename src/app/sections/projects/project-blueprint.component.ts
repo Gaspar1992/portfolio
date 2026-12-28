@@ -23,9 +23,9 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
         class="blueprint-svg"
         viewBox="0 0 460 476"
         role="group"
-        [attr.aria-label]="projectName() + ' interactive architecture blueprint'"
+        [attr.aria-label]="projectName() + copy().projects.blueprintSvgAriaSuffix"
         data-testid="blueprint-svg">
-        <title>{{ projectName() }} — {{ subtitle() }}</title>
+        <title>{{ projectName() }} — {{ resolvedSubtitle() }}</title>
 
         <!-- Art Deco double frame -->
         <rect x="2" y="2" width="456" height="472" class="bp-frame-outer" />
@@ -42,7 +42,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
           {{ projectName() }}
         </text>
         <text x="230" y="61" text-anchor="middle" class="bp-subtitle">
-          {{ subtitle() }}
+          {{ resolvedSubtitle() }}
         </text>
         <line x1="32" y1="76" x2="428" y2="76" class="bp-divider" />
 
@@ -207,7 +207,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
         <line x1="32" y1="446" x2="428" y2="446" class="bp-divider" />
         <text x="230" y="463" text-anchor="middle" class="bp-hint">
-          SELECT ANY LAYER WITH CLICK OR ARROW KEYS
+          {{ copy().projects.blueprintSvgHint }}
         </text>
       </svg>
 
@@ -466,7 +466,7 @@ export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 export class ProjectBlueprintComponent {
   readonly copy = inject(LocaleService).copy;
   readonly projectName = input.required<string>();
-  readonly subtitle = input<string>('Architecture Blueprint');
+  readonly subtitle = input<string | null>(null);
   readonly variant = input<BlueprintVariant>('nx-monorepo');
   readonly layers = input.required<ReadonlyArray<ProfileProjectLayer>>();
   readonly activeLayerId = input<string | null>(null);
@@ -478,9 +478,14 @@ export class ProjectBlueprintComponent {
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
 
+  readonly resolvedSubtitle = computed(
+    () => this.subtitle()?.trim() || this.copy().projects.blueprintFallbackSubtitle
+  );
+
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
 
   getLayerAriaLabel(layer: ProfileProjectLayer, index: number): string {
+    const layerPrefix = this.copy().projects.layerLabelPrefix;
     if (index !== 1 && layer.nodes && layer.nodes.length >= 2) {
       const visibleParts = [
         layer.nodes[0].title,
@@ -488,10 +493,10 @@ export class ProjectBlueprintComponent {
         layer.nodes[1].title,
         layer.nodes[1].subtitle,
       ].filter((part): part is string => Boolean(part?.trim()));
-      return `${visibleParts.join(' ')} ${layer.order} — Layer ${layer.code}: ${layer.title}`;
+      return `${visibleParts.join(' ')} ${layer.order} — ${layerPrefix}${layer.code}: ${layer.title}`;
     }
 
-    return `Layer ${layer.code} · ${layer.title} ${layer.subtitle} ${layer.order}`;
+    return `${layerPrefix}${layer.code} · ${layer.title} ${layer.subtitle} ${layer.order}`;
   }
 
   selectLayer(layerId: string): void {

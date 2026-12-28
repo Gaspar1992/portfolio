@@ -69,6 +69,14 @@ const DEFAULT_EDITORIAL_PATH = join(
   'data',
   'profile.editorial.json'
 );
+const DEFAULT_EDITORIAL_ES_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.editorial.es.json'
+);
 const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
 function parseMaxAgeDays(rawValue) {
@@ -117,8 +125,12 @@ function buildErrorReport({ status, existing, maxAgeDays, errors }) {
     verifiedAt: null,
     orphanedEditorialKeys: {
       experienceEnrichments: [],
+      educationEnrichments: [],
+      certificationEnrichments: [],
       projectEnrichments: [],
+      languageEnrichments: [],
       skills: [],
+      byLocale: {},
       totalCount: 0,
       hasOrphans: false,
     },
@@ -161,11 +173,15 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
   const editorialPath = process.env.EDITORIAL_PATH?.trim() || DEFAULT_EDITORIAL_PATH;
+  const editorialEsPath = process.env.EDITORIAL_ES_PATH?.trim() || DEFAULT_EDITORIAL_ES_PATH;
   const reportPath = process.env.SYNC_REPORT_PATH?.trim() || null;
   const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
   const existing = JSON.parse(readFileSync(profilePath, 'utf8'));
   const editorial = existsSync(editorialPath)
     ? JSON.parse(readFileSync(editorialPath, 'utf8'))
+    : null;
+  const editorialEs = existsSync(editorialEsPath)
+    ? JSON.parse(readFileSync(editorialEsPath, 'utf8'))
     : null;
 
   if (args.has('--report-missing-credentials')) {
@@ -235,6 +251,7 @@ async function main() {
     maxAgeDays,
     expectedProfileUrl: profileUrl,
     editorial,
+    editorialEs,
   });
 
   if (Array.isArray(result.errors) && result.errors.length > 0) {

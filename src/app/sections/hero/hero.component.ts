@@ -40,10 +40,10 @@ import {
 
           <h1 class="hero-title" data-testid="hero-title">
             <span class="title-line">{{
-              profile()?.firstName | uppercase
+              shell()?.firstName | uppercase
             }}</span>
             <span class="title-line title-accent">{{
-              profile()?.lastName | uppercase
+              shell()?.lastName | uppercase
             }}</span>
           </h1>
 
@@ -58,10 +58,10 @@ import {
             role="doc-subtitle"
             data-testid="hero-headline"
           >
-            {{ profile()?.headline }}
+            {{ shell()?.headline }}
           </p>
 
-          @if (profile()?.valueProposition; as valueProp) {
+          @if (shell()?.valueProposition; as valueProp) {
             <p
               class="hero-value-proposition"
               data-testid="hero-value-proposition"
@@ -436,10 +436,10 @@ export class HeroComponent implements AfterViewInit {
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;
-  profile = inject(ProfileService).profile;
-  readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
+  shell = inject(ProfileService).shell;
+  readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
-    computeHeroProofMetrics(this.profile(), new Date(), this.localeService.locale())
+    computeHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
   );
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');

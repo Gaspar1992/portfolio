@@ -1,6 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import {
-  getCareerStartYear,
   KeyboardNavigationService,
   LocaleService,
   ProfileService,
@@ -17,17 +16,17 @@ import {
         <div class="footer-content">
           <div class="footer-brand">
             <span class="footer-name">{{
-              profile()?.fullName | uppercase
+              shell()?.fullName | uppercase
             }}</span>
-            <span class="footer-tagline">{{ profile()?.headline }}</span>
+            <span class="footer-tagline">{{ shell()?.headline }}</span>
           </div>
 
           <div class="footer-year">
             <span>{{ copy().footer.estLabel }} {{ careerStartYear() }}</span>
             <span class="footer-divider" aria-hidden="true">|</span>
             <span
-              >{{ profile()?.location?.city }},
-              {{ profile()?.location?.country }}</span
+              >{{ shell()?.location?.city }},
+              {{ shell()?.location?.country }}</span
             >
           </div>
         </div>
@@ -41,7 +40,7 @@ import {
           >
             <span>{{ copy().footer.downloadCv }}<span class="sr-only">{{ copy().footer.downloadCvSr }}</span></span>
           </a>
-          @if (profile()?.linkedInUrl; as linkedInUrl) {
+          @if (shell()?.linkedInUrl; as linkedInUrl) {
             <a
               [href]="linkedInUrl"
               target="_blank"
@@ -200,7 +199,7 @@ export class FooterComponent {
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
-  profile = inject(ProfileService).profile;
+  shell = inject(ProfileService).shell;
   readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
   readonly briefCopied = signal(false);
@@ -213,10 +212,13 @@ export class FooterComponent {
     });
   }
 
-  careerStartYear = computed(() => getCareerStartYear(this.profile()?.experience));
+  careerStartYear = computed(() => {
+    const startYear = this.shell()?.careerStartYear;
+    return startYear !== null && startYear !== undefined ? String(startYear) : '2017';
+  });
 
   async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    const copied = await this.recruiterBriefService.copyBrief(this.shell());
     if (this.isDestroyed) return;
 
     this.briefCopied.set(copied);
