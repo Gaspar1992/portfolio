@@ -9,24 +9,26 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
-  ContactContextService,
-  DateRangePipe,
-  formatArchitectureBrief,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
-  normalizeSkillName,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
-  resolveProjectDecision,
-  resolveProjectLayer,
-  resolveSkillEvidenceKeys,
-  SectionHighlightService,
   ViewModeService,
 } from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent, ModalDialogComponent } from '@shared/ui';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import {
+  formatArchitectureBrief,
+  resolveProjectDecision,
+  resolveProjectLayer,
+} from '@core/utils/architecture-brief';
+import { normalizeSkillName, resolveSkillEvidenceKeys } from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
+import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
 import { type BlueprintVariant, ProjectBlueprintComponent } from './project-blueprint.component';
 
@@ -749,9 +751,10 @@ export class ProjectsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
   private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -779,6 +782,7 @@ export class ProjectsComponent {
   readonly briefStatusMessage = signal('');
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();

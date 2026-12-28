@@ -1,18 +1,15 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { LocaleService, type ProfileExperience, type ProfileProject, ProfileService } from '@core';
+import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import {
-  DateRangePipe,
   getAchievements,
   getFirstParagraph,
-  LocaleService,
   normalizeSkillName,
-  type ProfileExperience,
-  type ProfileProject,
-  ProfileService,
-  SectionHighlightService,
   sortSkillsByPriority,
-} from '@core';
-import { SectionCopyLinkComponent } from '@layout';
-import { DisclosurePanelComponent } from '@shared/ui';
+} from '@core/utils/profile-curation.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
@@ -555,8 +552,9 @@ const INITIAL_VISIBLE_SKILLS = 5;
 })
 export class ExperienceComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly profileService = inject(ProfileService);
   readonly copy = inject(LocaleService).copy;
-  profile = inject(ProfileService).profile;
+  profile = this.profileService.profile;
 
   private readonly autoExpandedNoteIds = new Set<string>();
   private readonly projectsById = computed<Map<string, ProfileProject>>(() => {
@@ -568,6 +566,7 @@ export class ExperienceComponent {
   readonly expandedNotes = signal<ReadonlySet<string>>(this.getInitialExpandedNoteIds());
 
   constructor() {
+    void this.profileService.ensureFullProfileLoaded?.();
     effect(() => {
       const experiences = this.profile()?.experience ?? [];
       const toAutoExpand: string[] = [];
