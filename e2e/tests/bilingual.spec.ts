@@ -216,15 +216,16 @@ test.describe('Bilingual EN/ES Support', () => {
     );
 
     const firstLayer = blueprintSvg.locator('[data-testid="blueprint-layer"]').first();
-    await expect(firstLayer).toHaveAttribute('aria-label', /^Capa /);
-    await expect(firstLayer).not.toHaveAttribute('aria-label', /^Layer /);
+    await expect(firstLayer).toHaveAttribute('aria-label', / — Capa /);
+    await expect(firstLayer).not.toHaveAttribute('aria-label', /Layer /);
 
     const expandBtn = page.locator('[data-testid="inspect-diagram-btn"]').first();
-    await expect(expandBtn).toHaveAttribute(
-      'aria-label',
-      /^Ampliar plano de arquitectura e inspector ADR de /
+    await expect(expandBtn).not.toHaveAttribute('aria-label');
+    await expect(expandBtn).toHaveAccessibleName(
+      /^Haz clic en cualquier capa para inspeccionar · Ampliar plano\s*:\s*/
     );
-    await expect(expandBtn).not.toHaveAttribute('aria-label', /^Expand architecture blueprint/);
+    await expect(expandBtn).not.toContainText('Click any layer to inspect');
+    await expect(expandBtn).not.toContainText('Expand Blueprint');
 
     // Blueprint lightbox modal close button, CTA, and caption
     await expandBtn.click();
