@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { computed, signal } from '@angular/core';
 import {
   type ComponentFixture,
@@ -9,12 +10,14 @@ import { Meta, Title } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
+  LocaleService,
   ProfileService,
   type ThemeMode,
   type ViewMode,
   ViewModeService,
 } from '@core';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { App } from './app';
 
 describe('App', () => {
@@ -120,6 +123,14 @@ describe('App', () => {
     metaService = TestBed.inject(Meta);
     fixture = TestBed.createComponent(App);
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
+    document.querySelector('script[type="application/ld+json"]')?.remove();
   });
 
   it('should create the app', () => {
@@ -496,5 +507,68 @@ describe('App', () => {
     chapterButtons[7].dispatchEvent(new FocusEvent('focus'));
     expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNavService.requestSectionPrefetch).toHaveBeenCalledWith('contact');
+  });
+
+  it('should update meta[name=language], og:url, and JSON-LD Person and WebSite fields when toggling to Spanish', () => {
+    const doc = TestBed.inject(DOCUMENT);
+    const jsonLdScript = doc.createElement('script');
+    jsonLdScript.type = 'application/ld+json';
+    jsonLdScript.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Person',
+          name: 'Gaspar Rodríguez Valero',
+          jobTitle: 'Front End Architect',
+          description: 'English person description',
+        },
+        {
+          '@type': 'WebSite',
+          name: 'Gaspar Rodríguez · Portfolio',
+          description: 'English website description',
+          inLanguage: 'en',
+        },
+      ],
+    });
+    doc.head.appendChild(jsonLdScript);
+
+    const updateTagSpy = vi.spyOn(metaService, 'updateTag');
+    const localeService = TestBed.inject(LocaleService);
+
+    localeService.setLocale('es');
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseño plataformas Angular escalables y flujos asistidos por IA.',
+    });
+    fixture.detectChanges();
+
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      name: 'language',
+      content: 'Spanish',
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:url',
+      content: 'https://gaspar1992.github.io/portfolio/?lang=es',
+    });
+    expect(updateTagSpy).toHaveBeenCalledWith({
+      property: 'og:locale',
+      content: 'es_ES',
+    });
+
+    const parsed = JSON.parse(jsonLdScript.textContent ?? '{}') as {
+      '@graph': Array<Record<string, unknown>>;
+    };
+    const person = parsed['@graph'].find((n) => n['@type'] === 'Person');
+    const website = parsed['@graph'].find((n) => n['@type'] === 'WebSite');
+
+    expect(person?.['jobTitle']).toBe('Arquitecto Front End · Angular y Sistemas de IA');
+    expect(person?.['description']).toBe(
+      'Diseño plataformas Angular escalables y flujos asistidos por IA.'
+    );
+    expect(website?.['inLanguage']).toBe('es');
+    expect(website?.['description']).toBe(
+      'Arquitecto Front End · Angular y Sistemas de IA — Diseño plataformas Angular escalables y flujos asistidos por IA.'
+    );
   });
 });

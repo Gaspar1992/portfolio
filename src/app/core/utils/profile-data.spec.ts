@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import editorialEsProfileData from '../../../assets/data/profile.editorial.es.json';
 import editorialProfileData from '../../../assets/data/profile.editorial.json';
 import syncedProfileData from '../../../assets/data/profile.synced.json';
 import type { LinkedInProfile } from '../services/profile.service';
 import {
   buildCertificationKey,
+  buildEducationKey,
   buildExperienceKey,
+  buildLanguageKey,
   buildProjectKey,
+  findOrphanedEditorialKeys,
+  formatOrphanedEditorialKeys,
   mergeProfileData,
   type ProfileEditorialOverrides,
 } from './profile-merge.mjs';
@@ -38,6 +43,21 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(buildCertificationKey({ name: '  Node:  De Cero a Experto ' })).toBe(
         'node: de cero a experto'
       );
+    });
+
+    it('builds normalized education keys from school and YYYY-MM startDate', () => {
+      expect(
+        buildEducationKey({ school: "  Universitat  d'Alacant ", startDate: '2018-09-01' })
+      ).toBe("universitat d'alacant::2018-09");
+      expect(buildEducationKey({ school: "Universitat d'Alacant", startDate: '2018-09' })).toBe(
+        "universitat d'alacant::2018-09"
+      );
+      expect(buildEducationKey({ school: "Universitat d'Alacant", startDate: null })).toBe('');
+    });
+
+    it('builds normalized language keys from language name', () => {
+      expect(buildLanguageKey({ language: '  Spanish ' })).toBe('spanish');
+      expect(buildLanguageKey({ language: null })).toBe('');
     });
   });
 
@@ -445,6 +465,124 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(aiProj?.relatedSkills).toEqual(['AI', 'Architectural Design']);
     });
 
+    it('matches educationEnrichments by school and startDate when new items are prepended or IDs change, while preserving id fallback', () => {
+      const syncedWithPrependedEducation: LinkedInProfile = {
+        ...baseSynced,
+        education: [
+          {
+            id: 'edu-001',
+            school: 'MIT Professional Education',
+            degree: 'Executive Certificate',
+            fieldOfStudy: 'AI Systems',
+            startDate: '2026-01-01',
+            endDate: null,
+            grade: null,
+            activities: null,
+          },
+          {
+            id: 'edu-002',
+            school: "Universitat d'Alacant",
+            degree: "Master's degree",
+            fieldOfStudy: 'Application Development and Web Services',
+            startDate: '2018-09-01',
+            endDate: '2020-09-01',
+            grade: null,
+            activities: 'Product Management',
+          },
+          {
+            id: 'edu-legacy-id',
+            school: 'Legacy School',
+            degree: 'Diploma',
+            fieldOfStudy: 'Software',
+            startDate: null,
+            endDate: null,
+            grade: null,
+            activities: null,
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithPrependedEducation, {
+        educationEnrichments: [
+          {
+            match: { school: "Universitat d'Alacant", startDate: '2018-09-01' },
+            degree: 'Máster Universitario',
+            fieldOfStudy: 'Desarrollo de Aplicaciones y Servicios Web',
+          },
+          {
+            match: { id: 'edu-legacy-id' },
+            degree: 'Diploma Localizado',
+          },
+        ],
+      });
+
+      expect(merged.education[0].degree).toBe('Executive Certificate');
+      expect(merged.education[1].degree).toBe('Máster Universitario');
+      expect(merged.education[1].fieldOfStudy).toBe('Desarrollo de Aplicaciones y Servicios Web');
+      expect(merged.education[2].degree).toBe('Diploma Localizado');
+    });
+
+    it('merges languageEnrichments non-destructively so new synced languages pass through while preserving legacy overrides.languages fallback', () => {
+      const syncedWithFourLanguages: LinkedInProfile = {
+        ...baseSynced,
+        languages: [
+          { language: 'Spanish', proficiency: 'Native or bilingual proficiency' },
+          { language: 'Catalan', proficiency: 'Limited working proficiency' },
+          { language: 'English', proficiency: 'Limited working proficiency' },
+          { language: 'French', proficiency: 'Elementary proficiency' },
+        ],
+      };
+
+      const mergedEn = mergeProfileData(
+        syncedWithFourLanguages,
+        editorialProfileData as ProfileEditorialOverrides
+      );
+      expect(mergedEn.languages).toHaveLength(4);
+      expect(mergedEn.languages[3]).toEqual({
+        language: 'French',
+        proficiency: 'Elementary proficiency',
+      });
+
+      const mergedEs = mergeProfileData(
+        syncedWithFourLanguages,
+        editorialEsProfileData as ProfileEditorialOverrides
+      );
+      expect(mergedEs.languages).toEqual([
+        { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+        { language: 'Catalán', proficiency: 'Competencia básica profesional' },
+        { language: 'Inglés', proficiency: 'Competencia básica profesional' },
+        { language: 'French', proficiency: 'Elementary proficiency' },
+      ]);
+
+      const mergedLegacy = mergeProfileData(syncedWithFourLanguages, {
+        languages: [{ language: 'Legacy Only', proficiency: 'Native' }],
+      });
+      expect(mergedLegacy.languages).toEqual([{ language: 'Legacy Only', proficiency: 'Native' }]);
+    });
+
+    it('detects and formats orphaned educationEnrichments, certificationEnrichments, and languageEnrichments', () => {
+      const orphans = findOrphanedEditorialKeys(syncedProfileData as LinkedInProfile, {
+        educationEnrichments: [
+          { match: { school: 'Unknown University', startDate: '2018-09-01' }, degree: 'Test' },
+        ],
+        certificationEnrichments: [{ match: { name: 'Unknown Cert' }, featured: true }],
+        languageEnrichments: [{ match: { language: 'Japanese' }, language: 'Japonés' }],
+      });
+
+      expect(orphans.hasOrphans).toBe(true);
+      expect(orphans.totalCount).toBe(3);
+      expect(orphans.educationEnrichments).toEqual(['unknown university::2018-09']);
+      expect(orphans.certificationEnrichments).toEqual(['Unknown Cert']);
+      expect(orphans.languageEnrichments).toEqual(['Japanese']);
+
+      const formatted = formatOrphanedEditorialKeys(orphans);
+      expect(formatted).toContain(
+        'educationEnrichments: unmatched key "unknown university::2018-09"'
+      );
+      expect(formatted).toContain('certificationEnrichments: unmatched key "Unknown Cert"');
+      expect(formatted).toContain('languageEnrichments: unmatched key "Japanese"');
+    });
+
     it('does not mutate input objects', () => {
       const syncedSnapshot = structuredClone(baseSynced);
       const editorialSnapshot = structuredClone(editorial);
@@ -558,14 +696,40 @@ describe('profile-merge and profile-sanitizer', () => {
   });
 
   describe('committed profile data files privacy & completeness', () => {
-    it('contains zero personal email addresses in profile.synced.json and profile.editorial.json', () => {
+    it('contains zero personal email addresses in profile.synced.json, profile.editorial.json, and profile.editorial.es.json', () => {
       const syncedJson = JSON.stringify(syncedProfileData);
       const editorialJson = JSON.stringify(editorialProfileData);
+      const editorialEsJson = JSON.stringify(editorialEsProfileData);
 
       expect(syncedProfileData.email).toBeNull();
       expect(syncedProfileData.contactInfo.email).toBeNull();
       expect(EMAIL_REGEX.test(syncedJson)).toBe(false);
       expect(EMAIL_REGEX.test(editorialJson)).toBe(false);
+      expect(EMAIL_REGEX.test(editorialEsJson)).toBe(false);
+    });
+
+    it('merges committed synced and Spanish editorial files with natural-key education, languages, and zero orphans', () => {
+      const orphans = findOrphanedEditorialKeys(
+        syncedProfileData as LinkedInProfile,
+        editorialEsProfileData as ProfileEditorialOverrides
+      );
+      expect(orphans.hasOrphans).toBe(false);
+      expect(orphans.totalCount).toBe(0);
+
+      const mergedEs = mergeProfileData(
+        syncedProfileData as LinkedInProfile,
+        editorialEsProfileData as ProfileEditorialOverrides
+      );
+
+      expect(mergedEs.email).toBeNull();
+      expect(mergedEs.contactInfo.email).toBeNull();
+      expect(mergedEs.education[0].degree).toBe('Máster Universitario');
+      expect(mergedEs.education[1].degree).toBe('Grado Universitario');
+      expect(mergedEs.languages).toEqual([
+        { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+        { language: 'Catalán', proficiency: 'Competencia básica profesional' },
+        { language: 'Inglés', proficiency: 'Competencia básica profesional' },
+      ]);
     });
 
     it('merges committed synced and editorial files with all curated data intact', () => {
