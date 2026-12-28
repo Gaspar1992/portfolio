@@ -2,8 +2,8 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ContactContextService,
-  type ContactInquiryContext,
   type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
   LocaleService,
   ProfileService,
 } from '@core';
@@ -151,6 +151,10 @@ describe('ContactComponent', () => {
   });
 
   afterEach(() => {
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+    window.history.replaceState({}, '', window.location.pathname);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -453,25 +457,53 @@ describe('ContactComponent', () => {
     });
 
     const contactContextService = TestBed.inject(ContactContextService);
-    const sampleInquiry: ContactInquiryContext = {
-      projectId: 'proj-004',
-      projectSlug: 'angular-helpers',
-      projectName: 'Angular-helpers',
-      projectCategory: 'Open Source',
-      layerCode: 'L2',
-      layerTitle: 'Web Worker Sandbox',
-      adrCode: 'ADR-02',
-      adrTitle: 'Web Worker ReDoS Sandbox',
-      briefText:
-        'Dispatch untrusted regex evaluations to a dedicated Web Worker with a strict timeout watchdog.',
-    };
-
-    const profileNoEmail = {
+    const profileNoEmail: LinkedInProfile = {
       ...mockProfile,
       contactInfo: { ...mockProfile.contactInfo, email: null },
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          category: 'Open Source',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          layers: [
+            {
+              id: 'ah-layer-2',
+              order: 2,
+              code: 'L2',
+              title: 'Web Worker Sandbox',
+              subtitle: 'Isolated regex evaluation',
+              decisionId: 'ah-adr-02',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-02',
+              layerId: 'ah-layer-2',
+              code: 'ADR-02',
+              title: 'Web Worker ReDoS Sandbox',
+              context: 'Untrusted regexes can block the main thread.',
+              decision:
+                'Dispatch untrusted regex evaluations to a dedicated Web Worker with a strict timeout watchdog.',
+              tradeoff: 'Requires structured-cloneable payloads.',
+              alternatives: ['Main thread execution'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
     };
     profileService.profile.set(profileNoEmail);
-    contactContextService.setContext(sampleInquiry);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-2',
+      adrId: 'ah-adr-02',
+    });
     fixture.detectChanges();
 
     const directAction = fixture.nativeElement.querySelector(
@@ -520,22 +552,45 @@ describe('ContactComponent', () => {
     expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
   });
 
-  it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', () => {
+  it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {
     const contactContextService = TestBed.inject(ContactContextService);
     const localeService = TestBed.inject(LocaleService);
     localeService.setLocale('es');
+    await localeService.loadCopy();
 
-    profileService.profile.set(mockProfile);
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Utilidades tipadas',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          decisions: [
+            {
+              id: 'ah-adr-02',
+              layerId: 'ah-layer-2',
+              code: 'ADR-02',
+              title: 'Web Worker ReDoS Sandbox',
+              context: 'Contexto',
+              decision: 'Worker sandbox protects the main thread.',
+              tradeoff: 'Payloads clonables.',
+              alternatives: ['Hilo principal'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
     contactContextService.setContext({
       projectId: 'proj-004',
-      projectSlug: 'angular-helpers',
-      projectName: 'Angular-helpers',
-      projectCategory: null,
-      layerCode: null,
-      layerTitle: null,
-      adrCode: 'ADR-02',
-      adrTitle: 'Web Worker ReDoS Sandbox',
-      briefText: 'Worker sandbox protects the main thread.',
+      adrId: 'ah-adr-02',
     });
     fixture.detectChanges();
 
@@ -555,5 +610,103 @@ describe('ContactComponent', () => {
     expect(statusRegion.textContent?.trim()).toBe('Contexto de consulta de arquitectura limpiado');
 
     localeService.setLocale('en');
+  });
+
+  it('should update contact inquiry topic and brief reactively when switching from English to Spanish', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const localeService = TestBed.inject(LocaleService);
+
+    const enProfileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          layers: [
+            {
+              id: 'ah-layer-1',
+              order: 1,
+              code: 'L1',
+              title: 'Worker Sandbox',
+              subtitle: 'Isolated',
+              decisionId: 'ah-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-01',
+              layerId: 'ah-layer-1',
+              code: 'ADR-01',
+              title: 'Worker isolation',
+              context: 'Context',
+              decision: 'Use dedicated workers.',
+              tradeoff: 'Cloneable payloads only.',
+              alternatives: ['Main thread'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    const esProfileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...enProfileWithProject.projects[0],
+          layers: [
+            {
+              id: 'ah-layer-1',
+              order: 1,
+              code: 'L1',
+              title: 'Sandbox de Workers',
+              subtitle: 'Aislado',
+              decisionId: 'ah-adr-01',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ah-adr-01',
+              layerId: 'ah-layer-1',
+              code: 'ADR-01',
+              title: 'Aislamiento en workers',
+              context: 'Contexto',
+              decision: 'Usar workers dedicados.',
+              tradeoff: 'Solo payloads clonables.',
+              alternatives: ['Hilo principal'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(enProfileWithProject);
+    contactContextService.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+    fixture.detectChanges();
+
+    const topicEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-topic"]') as HTMLElement;
+    const briefEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-brief"]') as HTMLElement;
+
+    expect(topicEl().textContent).toContain('ADR-01: Worker isolation');
+    expect(briefEl().textContent).toContain('Tradeoff: Cloneable payloads only.');
+
+    localeService.locale.set('es');
+    profileService.profile.set(esProfileWithProject);
+    fixture.detectChanges();
+
+    expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
+    expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
   });
 });

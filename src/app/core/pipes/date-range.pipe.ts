@@ -1,7 +1,12 @@
 import { inject, Pipe, type PipeTransform } from '@angular/core';
-import { type Locale, UI_COPY } from '../i18n/ui-copy';
+import type { Locale } from '../i18n/ui-copy';
 import { LocaleService } from '../services/locale.service';
 import { parseValidUtcYear } from '../utils/profile-formatting.mjs';
+
+const PRESENT_FALLBACK: Record<Locale, string> = {
+  en: 'Present',
+  es: 'Actualidad',
+};
 
 @Pipe({
   name: 'dateRange',
@@ -28,8 +33,10 @@ export class DateRangePipe implements PipeTransform {
     }
 
     if (isCurrent || !endDate?.trim()) {
-      const activeLocale = localeOverride ?? this.localeService?.locale() ?? 'en';
-      return `${startYear} — ${UI_COPY[activeLocale].dateRange.present}`;
+      const presentLabel = localeOverride
+        ? PRESENT_FALLBACK[localeOverride]
+        : (this.localeService?.copy().dateRange.present ?? PRESENT_FALLBACK.en);
+      return `${startYear} — ${presentLabel}`;
     }
 
     const endYear = parseValidUtcYear(endDate);

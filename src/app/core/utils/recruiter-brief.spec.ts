@@ -215,6 +215,7 @@ describe('recruiter-brief utilities', () => {
       const brief = buildRecruiterBrief(esProfile, 'es');
       expect(brief).toContain('Ubicación: Alicante, Spain · CET · Remote');
       expect(brief).toContain('Habilidades clave:');
+      expect(brief).toContain('Portfolio: https://gaspar1992.github.io/portfolio/?lang=es');
       expect(brief).toContain(
         'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf'
       );
@@ -226,8 +227,10 @@ describe('recruiter-brief utilities', () => {
         projectSlug: 'angular-helpers',
         projectName: 'Angular-helpers',
         projectCategory: 'Open Source',
+        layerId: 'ah-layer-2',
         layerCode: 'L2',
         layerTitle: 'Web Worker Sandbox',
+        adrId: 'ah-adr-02',
         adrCode: 'ADR-02',
         adrTitle: 'Web Worker ReDoS Sandbox',
         briefText:
