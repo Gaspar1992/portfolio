@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, ProfileService } from '@core';
+import { ContactContextService, type LinkedInProfile, ProfileService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
 
@@ -437,5 +437,60 @@ describe('ContactComponent', () => {
     expect(writeText.mock.calls[0][0]).toContain('John Doe');
     expect(copyBriefBtn.textContent?.trim()).toBe('Brief Copied');
     expect(briefStatus.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+  });
+
+  it('should reset inquiryBriefCopied, status message, and timers when inquiryContext changes to a different project or brief', async () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const contactContext = TestBed.inject(ContactContextService);
+    profileService.profile.set(mockProfile);
+    contactContext.setContext({
+      projectId: 'proj1',
+      projectSlug: 'proj-one',
+      projectName: 'Project One',
+      projectCategory: 'Architecture',
+      layerCode: 'L1',
+      layerTitle: 'Gateway',
+      adrCode: 'ADR-01',
+      adrTitle: 'Edge Routing',
+      briefText: 'Project One brief text',
+    });
+    fixture.detectChanges();
+
+    await component.copyInquiryBrief('Project One brief text');
+    fixture.detectChanges();
+
+    expect(component.inquiryBriefCopied()).toBe(true);
+    expect(component.inquiryBriefStatusMessage()).toBe('Architecture brief copied to clipboard');
+
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-brief"]'
+    ) as HTMLButtonElement;
+    expect(copyBtn.textContent?.trim()).toBe('Architecture Brief Copied');
+
+    // Switch inquiry context to a different project within 2 seconds
+    contactContext.setContext({
+      projectId: 'proj2',
+      projectSlug: 'proj-two',
+      projectName: 'Project Two',
+      projectCategory: 'Architecture',
+      layerCode: 'L2',
+      layerTitle: 'Sandbox',
+      adrCode: 'ADR-02',
+      adrTitle: 'Worker Isolation',
+      briefText: 'Project Two brief text',
+    });
+    fixture.detectChanges();
+
+    expect(component.inquiryBriefCopied()).toBe(false);
+    expect(component.inquiryBriefStatusMessage()).toBe('');
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    expect(copyBtn.textContent?.trim()).toBe('Copy Architecture Brief');
   });
 });

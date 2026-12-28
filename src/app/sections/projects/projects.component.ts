@@ -1,11 +1,15 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   type ElementRef,
   effect,
+  Injector,
   inject,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import {
@@ -324,6 +328,7 @@ type Project = LinkedInProfile['projects'][number];
         [closeLabel]="copy().projects.lightboxCloseLabel"
         [open]="isLightboxOpen"
         [triggerElement]="lightboxTrigger()"
+        [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
         (closed)="closeLightbox()">
         @if (lightboxProject(); as modalProject) {
           @if (hasInteractiveBlueprint(modalProject)) {
@@ -674,6 +679,8 @@ type Project = LinkedInProfile['projects'][number];
 })
 export class ProjectsComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewModeService = inject(ViewModeService);
@@ -684,12 +691,20 @@ export class ProjectsComponent {
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
   private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
+  private contactFocusObserver: MutationObserver | null = null;
+  private contactFocusTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
-  readonly lightboxProject = signal<Project | null>(null);
+  readonly lightboxProjectId = signal<string | null>(null);
+  readonly lightboxRestoreFocusOnClose = signal(true);
+  readonly lightboxProject = computed<Project | null>(() => {
+    const projectId = this.lightboxProjectId();
+    if (!projectId) return null;
+    return this.sortedProjects().find((project) => project.id === projectId) ?? null;
+  });
   readonly lightboxTrigger = signal<HTMLElement | null>(null);
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
   readonly isLightboxInteractive = computed(() => {
@@ -710,6 +725,7 @@ export class ProjectsComponent {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.clearContactFocusObserver();
     });
 
     effect(() => {
@@ -720,8 +736,9 @@ export class ProjectsComponent {
       const matchedIndex = this.featuredProjects().findIndex(
         (project) => project.slug?.toLowerCase() === normalized
       );
-      if (matchedIndex !== -1 && this.selectedTabIndex() !== matchedIndex) {
+      if (matchedIndex !== -1 && untracked(() => this.selectedTabIndex()) !== matchedIndex) {
         this.selectedTabIndex.set(matchedIndex);
+        this.resetBriefCopyState();
       }
     });
 
@@ -732,8 +749,9 @@ export class ProjectsComponent {
       const featuredIndex = this.featuredProjects().findIndex((project) =>
         highlighted.has(project.id)
       );
-      if (featuredIndex !== -1 && this.selectedTabIndex() !== featuredIndex) {
+      if (featuredIndex !== -1 && untracked(() => this.selectedTabIndex()) !== featuredIndex) {
         this.selectedTabIndex.set(featuredIndex);
+        this.resetBriefCopyState();
       }
 
       const hasArchivedMatch = this.archivedProjects().some((project) =>
@@ -805,6 +823,9 @@ export class ProjectsComponent {
     if (count === 0) return;
 
     const nextIndex = ((index % count) + count) % count;
+    if (this.selectedTabIndex() !== nextIndex) {
+      this.resetBriefCopyState();
+    }
     this.selectedTabIndex.set(nextIndex);
 
     const selectedProject = featured[nextIndex];
@@ -900,11 +921,11 @@ export class ProjectsComponent {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(brief);
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.activeFeaturedProject()?.id !== project.id) return;
         this.briefCopied.set(true);
         this.announceBriefStatus(`Architecture brief for ${project.name} copied to clipboard`);
       } catch {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.activeFeaturedProject()?.id !== project.id) return;
         this.briefCopied.set(false);
         this.announceBriefStatus(`Unable to copy architecture brief for ${project.name}`);
       }
@@ -933,8 +954,80 @@ export class ProjectsComponent {
   }
 
   discussArchitectureFromLightbox(project: Project): void {
-    this.closeLightbox();
+    this.closeLightbox(false);
     this.discussArchitecture(project);
+    this.scheduleContactFocus();
+  }
+
+  private scheduleContactFocus(): void {
+    this.clearContactFocusObserver();
+    afterNextRender(
+      () => {
+        if (this.isDestroyed) return;
+        if (this.focusContactTarget()) return;
+
+        if (typeof MutationObserver !== 'undefined' && this.document.body) {
+          this.contactFocusObserver = new MutationObserver(() => {
+            if (this.isDestroyed) {
+              this.clearContactFocusObserver();
+              return;
+            }
+            if (this.focusContactTarget()) {
+              this.clearContactFocusObserver();
+            }
+          });
+          this.contactFocusObserver.observe(this.document.body, {
+            childList: true,
+            subtree: true,
+          });
+          this.contactFocusTimeoutId = setTimeout(() => {
+            this.clearContactFocusObserver();
+            if (this.isDestroyed) return;
+            const fallback = this.document.getElementById('contact');
+            if (fallback) {
+              if (!fallback.hasAttribute('tabindex')) {
+                fallback.setAttribute('tabindex', '-1');
+              }
+              if (typeof fallback.focus === 'function') {
+                fallback.focus({ preventScroll: true });
+              }
+            }
+          }, 2500);
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  private focusContactTarget(): boolean {
+    const target =
+      this.document.querySelector<HTMLElement>(
+        '#contact [data-testid="contact-inquiry-context"]'
+      ) ?? this.document.getElementById('contact-title');
+    if (!target) return false;
+
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    if (typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  private clearContactFocusObserver(): void {
+    this.contactFocusObserver?.disconnect();
+    this.contactFocusObserver = null;
+    if (this.contactFocusTimeoutId !== null) {
+      clearTimeout(this.contactFocusTimeoutId);
+      this.contactFocusTimeoutId = null;
+    }
+  }
+
+  private resetBriefCopyState(): void {
+    this.clearBriefTimers();
+    this.briefCopied.set(false);
+    this.briefStatusMessage.set('');
   }
 
   private announceBriefStatus(message: string): void {
@@ -991,12 +1084,14 @@ export class ProjectsComponent {
 
   openLightbox(project: Project, trigger: EventTarget | null): void {
     if (!this.hasVisualDiagram(project)) return;
+    this.lightboxRestoreFocusOnClose.set(true);
     this.lightboxTrigger.set(trigger instanceof HTMLElement ? trigger : null);
-    this.lightboxProject.set(project);
+    this.lightboxProjectId.set(project.id);
   }
 
-  closeLightbox(): void {
-    this.lightboxProject.set(null);
+  closeLightbox(restoreFocus = true): void {
+    this.lightboxRestoreFocusOnClose.set(restoreFocus);
+    this.lightboxProjectId.set(null);
   }
 
   toggleArchive(): void {

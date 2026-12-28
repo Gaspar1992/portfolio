@@ -1,12 +1,14 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  ContactContextService,
   KeyboardNavigationService,
   type LinkedInProfile,
   ProfileService,
+  SectionHighlightService,
   ViewModeService,
 } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
@@ -116,6 +118,11 @@ describe('ProjectsComponent', () => {
     profileService = TestBed.inject(ProfileService);
     viewModeService = TestBed.inject(ViewModeService);
     viewModeService.theme.set('sepia');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('should create', () => {
@@ -453,5 +460,267 @@ describe('ProjectsComponent', () => {
     expect(img).toBeTruthy();
     expect(img.getAttribute('src')).toBe('images/projects/fallback-diagram.svg');
     expect(img.classList.contains('diagram-auto-noir')).toBe(true);
+  });
+
+  it('should hand off focus to #contact instead of trigger when discussing architecture from lightbox, and restore focus on subsequent standard closes', () => {
+    const blueprintProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          id: 'bp-1',
+          slug: 'bp-one',
+          name: 'Blueprint Alpha',
+          blueprintVariant: 'nx-monorepo',
+          defaultLayerId: 'layer-1',
+          layers: [
+            {
+              id: 'layer-1',
+              order: 1,
+              code: 'L1',
+              title: 'Gateway',
+              subtitle: 'Ingress',
+              decisionId: 'adr-1',
+            },
+          ],
+          decisions: [
+            {
+              id: 'adr-1',
+              layerId: 'layer-1',
+              code: 'ADR-01',
+              title: 'Edge Routing',
+              context: 'Need low-latency typed routing across modules.',
+              decision: 'Use typed edge routing.',
+              tradeoff: 'Requires contract tests.',
+              alternatives: ['Untyped proxy'],
+              evidence: 'Verified in contract test suite.',
+            },
+          ],
+        },
+      ],
+    };
+
+    const contactSection = document.createElement('section');
+    contactSection.id = 'contact';
+    const inquiryBanner = document.createElement('div');
+    inquiryBanner.setAttribute('data-testid', 'contact-inquiry-context');
+    inquiryBanner.setAttribute('tabindex', '-1');
+    contactSection.appendChild(inquiryBanner);
+    document.body.appendChild(contactSection);
+
+    try {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const navSpy = vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+      const contactContext = TestBed.inject(ContactContextService);
+
+      profileService.profile.set(blueprintProfile);
+      fixture.detectChanges();
+
+      const dialog = fixture.nativeElement.querySelector(
+        '[data-testid="diagram-lightbox"]'
+      ) as HTMLDialogElement;
+      dialog.showModal = vi.fn(() => {
+        dialog.setAttribute('open', '');
+      });
+      dialog.close = vi.fn(() => {
+        dialog.removeAttribute('open');
+      });
+
+      const trigger = fixture.nativeElement.querySelector(
+        '[data-testid="inspect-diagram-btn"]'
+      ) as HTMLButtonElement;
+      const triggerFocusSpy = vi.spyOn(trigger, 'focus');
+
+      // Open lightbox and navigate to contact via Discuss This Architecture
+      trigger.click();
+      fixture.detectChanges();
+      expect(component.isLightboxOpen()).toBe(true);
+
+      const lightboxDiscussBtn = fixture.nativeElement.querySelector(
+        '[data-testid="lightbox-discuss-btn"]'
+      ) as HTMLButtonElement;
+      lightboxDiscussBtn.click();
+      fixture.detectChanges();
+
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(navSpy).toHaveBeenCalledWith('contact');
+      expect(contactContext.context()?.projectId).toBe('bp-1');
+      expect(triggerFocusSpy).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(inquiryBanner);
+
+      // Reopen lightbox and close via Escape -> focus must return to inspect-diagram-btn
+      trigger.click();
+      fixture.detectChanges();
+      expect(component.isLightboxOpen()).toBe(true);
+      expect(component.lightboxRestoreFocusOnClose()).toBe(true);
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fixture.detectChanges();
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(triggerFocusSpy).toHaveBeenCalledTimes(1);
+
+      // Reopen lightbox and close via backdrop click -> focus must return to inspect-diagram-btn
+      trigger.click();
+      fixture.detectChanges();
+      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(triggerFocusSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      contactSection.remove();
+    }
+  });
+
+  it('should derive lightboxProject reactively from lightboxProjectId when profile updates', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector(
+      '[data-testid="diagram-lightbox"]'
+    ) as HTMLDialogElement;
+    dialog.showModal = vi.fn(() => {
+      dialog.setAttribute('open', '');
+    });
+    dialog.close = vi.fn(() => {
+      dialog.removeAttribute('open');
+    });
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="inspect-diagram-btn"]'
+    ) as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(component.lightboxProjectId()).toBe('proj1');
+    expect(component.lightboxProject()?.name).toBe('E-commerce Platform');
+
+    const updatedProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: mockProfile.projects.map((p) =>
+        p.id === 'proj1' ? { ...p, name: 'Plataforma E-commerce' } : p
+      ),
+    };
+    profileService.profile.set(updatedProfile);
+    fixture.detectChanges();
+
+    expect(component.lightboxProject()?.name).toBe('Plataforma E-commerce');
+    const modalTitle = fixture.nativeElement.querySelector(
+      '#diagram-lightbox-title'
+    ) as HTMLElement;
+    expect(modalTitle.textContent?.trim()).toBe('Plataforma E-commerce');
+  });
+
+  it('should reset briefCopied, briefStatusMessage, and timers when switching featured project tabs', async () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const blueprintProjectsProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...mockProfile.projects[0],
+          id: 'bp-1',
+          slug: 'bp-one',
+          name: 'Blueprint One',
+          startDate: '2024-01-01',
+          layers: [
+            { id: 'l1', order: 1, code: 'L1', title: 'Core', subtitle: 'Sub', decisionId: 'd1' },
+          ],
+        },
+        {
+          ...mockProfile.projects[1],
+          id: 'bp-2',
+          slug: 'bp-two',
+          name: 'Blueprint Two',
+          startDate: '2023-01-01',
+          layers: [
+            {
+              id: 'l2',
+              order: 1,
+              code: 'L1',
+              title: 'Core 2',
+              subtitle: 'Sub 2',
+              decisionId: 'd2',
+            },
+          ],
+        },
+        {
+          ...mockProfile.projects[2],
+          id: 'bp-3',
+          slug: 'bp-three',
+          name: 'Blueprint Three',
+          startDate: '2022-01-01',
+          layers: [
+            {
+              id: 'l3',
+              order: 1,
+              code: 'L1',
+              title: 'Core 3',
+              subtitle: 'Sub 3',
+              decisionId: 'd3',
+            },
+          ],
+        },
+      ],
+    };
+
+    profileService.profile.set(blueprintProjectsProfile);
+    fixture.detectChanges();
+
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-brief"]'
+    ) as HTMLButtonElement;
+    expect(copyBtn.textContent?.trim()).toBe('Copy Brief');
+
+    await component.copyProjectBrief(blueprintProjectsProfile.projects[0]);
+    fixture.detectChanges();
+
+    expect(component.briefCopied()).toBe(true);
+    expect(component.briefStatusMessage()).toContain('Blueprint One');
+    expect(copyBtn.textContent?.trim()).toBe('Brief Copied');
+
+    // Switch tab via click within 2 seconds -> immediately resets copy state and cancels timer
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
+    tabs[1].click();
+    fixture.detectChanges();
+
+    expect(component.briefCopied()).toBe(false);
+    expect(component.briefStatusMessage()).toBe('');
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    const updatedCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-brief"]'
+    ) as HTMLButtonElement;
+    expect(updatedCopyBtn.textContent?.trim()).toBe('Copy Brief');
+
+    // Copy on tab 1, then switch via hash subpath effect -> resets immediately
+    await component.copyProjectBrief(blueprintProjectsProfile.projects[1]);
+    fixture.detectChanges();
+    expect(component.briefCopied()).toBe(true);
+
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    keyboardNav.activeHashSubPath.set('bp-three');
+    fixture.detectChanges();
+
+    expect(component.activeTabIndex()).toBe(2);
+    expect(component.briefCopied()).toBe(false);
+    expect(component.briefStatusMessage()).toBe('');
+
+    // Copy on tab 2, then switch via highlight effect -> resets immediately
+    await component.copyProjectBrief(blueprintProjectsProfile.projects[2]);
+    fixture.detectChanges();
+    expect(component.briefCopied()).toBe(true);
+
+    const highlightService = TestBed.inject(SectionHighlightService);
+    highlightService.highlightedProjectIds.set(new Set(['bp-1']));
+    fixture.detectChanges();
+
+    expect(component.activeTabIndex()).toBe(0);
+    expect(component.briefCopied()).toBe(false);
+    expect(component.briefStatusMessage()).toBe('');
   });
 });

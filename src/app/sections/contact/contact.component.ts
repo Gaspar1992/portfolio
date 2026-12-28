@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import {
   ContactContextService,
   formatLocationDisplay,
@@ -23,7 +23,7 @@ import { SectionCopyLinkComponent } from '@layout';
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title">{{ copy().contact.title }}</h2>
+              <h2 class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
                 [sectionLabel]="copy().contact.title" />
@@ -36,7 +36,11 @@ import { SectionCopyLinkComponent } from '@layout';
             </div>
 
             @if (inquiryContext(); as ctx) {
-              <div class="contact-inquiry-banner" data-testid="contact-inquiry-context">
+              <div
+                class="contact-inquiry-banner"
+                tabindex="-1"
+                data-testid="contact-inquiry-context"
+              >
                 <div class="inquiry-banner-header">
                   <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
                   <button
@@ -543,13 +547,27 @@ export class ContactComponent {
       this.clearBriefTimers();
       this.clearInquiryBriefTimers();
     });
+
+    let previousInquiryKey: string | null = null;
+    effect(() => {
+      const ctx = this.inquiryContext();
+      const nextKey = ctx ? `${ctx.projectId}\0${ctx.briefText}` : null;
+      if (previousInquiryKey !== null && previousInquiryKey !== nextKey) {
+        this.resetInquiryBriefCopyState();
+      }
+      previousInquiryKey = nextKey;
+    });
   }
 
   clearInquiryContext(): void {
+    this.resetInquiryBriefCopyState();
+    this.contactContextService.clearContext();
+  }
+
+  private resetInquiryBriefCopyState(): void {
     this.clearInquiryBriefTimers();
     this.inquiryBriefCopied.set(false);
     this.inquiryBriefStatusMessage.set('');
-    this.contactContextService.clearContext();
   }
 
   async copyInquiryBrief(briefText: string): Promise<void> {
@@ -558,11 +576,11 @@ export class ContactComponent {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(briefText);
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.inquiryContext()?.briefText !== briefText) return;
         this.inquiryBriefCopied.set(true);
         this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopiedStatus);
       } catch {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || this.inquiryContext()?.briefText !== briefText) return;
         this.inquiryBriefCopied.set(false);
         this.announceInquiryBriefStatus(this.copy().contact.architectureBriefCopyErrorStatus);
       }
