@@ -145,6 +145,12 @@ export interface UiCopy {
     emptyPrefix: string;
     emptySuffix: string;
     featuredProductionFallback: string;
+    statusShowingPrefix: string;
+    statusClosedPrefix: string;
+    statusClosedSuffix: string;
+    statusProjectSingular: string;
+    statusProjectPlural: string;
+    statusAndSeparator: string;
   };
   education: {
     title: string;
@@ -398,6 +404,12 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       emptyPrefix: 'No linked roles or projects recorded for ',
       emptySuffix: ' yet.',
       featuredProductionFallback: 'Featured Production',
+      statusShowingPrefix: 'Showing evidence for ',
+      statusClosedPrefix: 'Closed evidence panel for ',
+      statusClosedSuffix: '.',
+      statusProjectSingular: 'project',
+      statusProjectPlural: 'projects',
+      statusAndSeparator: ' and ',
     },
     education: {
       title: 'Academy Training',
@@ -651,6 +663,12 @@ export const UI_COPY: Record<Locale, UiCopy> = {
       emptyPrefix: 'Aún no hay puestos ni proyectos vinculados para ',
       emptySuffix: '.',
       featuredProductionFallback: 'Proyecto Destacado',
+      statusShowingPrefix: 'Mostrando evidencia de ',
+      statusClosedPrefix: 'Panel de evidencia cerrado para ',
+      statusClosedSuffix: '.',
+      statusProjectSingular: 'proyecto',
+      statusProjectPlural: 'proyectos',
+      statusAndSeparator: ' y ',
     },
     education: {
       title: 'Formación Académica',

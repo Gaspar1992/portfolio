@@ -1,4 +1,16 @@
-import { Component, computed, DOCUMENT, effect, inject, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  Injector,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
@@ -161,8 +173,15 @@ function scoreSkill(
       id="skills"
       aria-labelledby="skills-title"
       role="region"
+      (keydown.escape)="onSectionEscape($event)"
       data-testid="skills-section">
       <div class="container">
+        <p
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="skills-evidence-status">{{ evidenceStatusMessage() }}</p>
         <div class="section-heading-row">
           <h2 class="text-center" id="skills-title">{{ copy().skills.title }}</h2>
           <app-section-copy-link
@@ -552,8 +571,13 @@ function scoreSkill(
 })
 export class SkillsComponent {
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
+  private readonly evidencePanel = viewChild(SkillEvidencePanelComponent);
+
+  private statusAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   profile = inject(ProfileService).profile;
   readonly copy = this.localeService.copy;
@@ -562,8 +586,13 @@ export class SkillsComponent {
 
   readonly selectedSkillName = signal<string | null>(null);
   readonly selectedSkillGroup = signal<SkillGroup | null>(null);
+  readonly evidenceStatusMessage = signal('');
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.clearStatusAnnounceTimer();
+    });
+
     effect(() => {
       const request = this.highlightService.pendingSkillSelection();
       const headliners = this.headlinerSkills();
@@ -595,18 +624,8 @@ export class SkillsComponent {
 
         this.selectedSkillName.set(matched.name);
         this.selectedSkillGroup.set(matched.group);
-
-        queueMicrotask(() => {
-          const panel = this.document.getElementById('skill-evidence-panel');
-          if (!panel) return;
-          const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
-          if (typeof panel.scrollIntoView === 'function') {
-            panel.scrollIntoView({ behavior, block: 'nearest' });
-          }
-          if (typeof panel.focus === 'function') {
-            panel.focus({ preventScroll: true });
-          }
-        });
+        this.announceEvidenceOpened(matched.name);
+        this.schedulePanelFocus({ scrollIntoView: true });
       });
     });
   }
@@ -663,14 +682,31 @@ export class SkillsComponent {
     }
     this.selectedSkillName.set(skillName);
     this.selectedSkillGroup.set(group);
+    this.announceEvidenceOpened(skillName);
+    this.schedulePanelFocus();
+  }
+
+  onSectionEscape(event: Event): void {
+    if (!this.selectedSkillName()) {
+      return;
+    }
+    event.stopPropagation();
+    this.closeEvidencePanel(true);
   }
 
   closeEvidencePanel(restoreFocus: boolean): void {
     const previouslySelected = this.selectedSkillName();
+    if (!previouslySelected) {
+      return;
+    }
+
     this.selectedSkillName.set(null);
     this.selectedSkillGroup.set(null);
 
-    if (restoreFocus && previouslySelected) {
+    const { statusClosedPrefix, statusClosedSuffix } = this.copy().skillEvidence;
+    this.announceStatus(`${statusClosedPrefix}${previouslySelected}${statusClosedSuffix}`);
+
+    if (restoreFocus) {
       const trigger = this.document.getElementById(this.getSkillButtonId(previouslySelected));
       trigger?.focus();
     }
@@ -732,6 +768,88 @@ export class SkillsComponent {
       focusItemId: projects[0].id,
       skillName: this.selectedSkillName() ?? undefined,
     });
+  }
+
+  private announceEvidenceOpened(skillName: string): void {
+    const evidence = this.getEvidenceForSkill(skillName);
+    const { skills, skillEvidence } = this.copy();
+    const roleCount = evidence.experiences.length;
+    const projectCount = evidence.projects.length;
+
+    if (roleCount === 0 && projectCount === 0) {
+      this.announceStatus(`${skillEvidence.emptyPrefix}${skillName}${skillEvidence.emptySuffix}`);
+      return;
+    }
+
+    const parts: string[] = [];
+    if (roleCount > 0) {
+      parts.push(`${roleCount} ${roleCount === 1 ? skills.roleSingular : skills.rolePlural}`);
+    }
+    if (projectCount > 0) {
+      parts.push(
+        `${projectCount} ${
+          projectCount === 1
+            ? skillEvidence.statusProjectSingular
+            : skillEvidence.statusProjectPlural
+        }`
+      );
+    }
+
+    this.announceStatus(
+      `${skillEvidence.statusShowingPrefix}${skillName}: ${parts.join(
+        skillEvidence.statusAndSeparator
+      )}.`
+    );
+  }
+
+  private announceStatus(message: string): void {
+    this.clearStatusAnnounceTimer();
+
+    if (this.evidenceStatusMessage() === message) {
+      this.evidenceStatusMessage.set('');
+      this.statusAnnounceTimeoutId = setTimeout(() => {
+        this.statusAnnounceTimeoutId = null;
+        this.evidenceStatusMessage.set(message);
+      }, 0);
+      return;
+    }
+
+    this.evidenceStatusMessage.set(message);
+  }
+
+  private clearStatusAnnounceTimer(): void {
+    if (this.statusAnnounceTimeoutId !== null) {
+      clearTimeout(this.statusAnnounceTimeoutId);
+      this.statusAnnounceTimeoutId = null;
+    }
+  }
+
+  private schedulePanelFocus(options?: { scrollIntoView?: boolean }): void {
+    const requestedSkill = this.selectedSkillName();
+    if (!requestedSkill) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        if (this.selectedSkillName() !== requestedSkill) {
+          return;
+        }
+        const panelEl = this.document.getElementById('skill-evidence-panel');
+        if (options?.scrollIntoView && panelEl && typeof panelEl.scrollIntoView === 'function') {
+          const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+          panelEl.scrollIntoView({ behavior, block: 'nearest' });
+        }
+
+        const panelComponent = this.evidencePanel();
+        if (panelComponent) {
+          panelComponent.focusPanel({ preventScroll: options?.scrollIntoView ?? false });
+        } else if (panelEl && typeof panelEl.focus === 'function') {
+          panelEl.focus({ preventScroll: options?.scrollIntoView ?? false });
+        }
+      },
+      { injector: this.injector }
+    );
   }
 
   private prefersReducedMotion(): boolean {

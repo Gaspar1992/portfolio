@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { DateRangePipe, LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 
 export interface SkillEvidence {
@@ -11,12 +11,13 @@ export interface SkillEvidence {
   imports: [DateRangePipe],
   template: `
     <div
+      #evidencePanel
       id="skill-evidence-panel"
       class="evidence-panel"
       role="region"
       tabindex="-1"
       aria-labelledby="skill-evidence-title"
-      (keydown.escape)="panelClose.emit()"
+      (keydown.escape)="onEscape($event)"
       data-testid="skill-evidence-panel">
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
@@ -327,6 +328,7 @@ export interface SkillEvidence {
 })
 export class SkillEvidencePanelComponent {
   private readonly localeService = inject(LocaleService);
+  private readonly panelRef = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   readonly copy = this.localeService.copy;
 
   readonly skillName = input.required<string>();
@@ -337,6 +339,18 @@ export class SkillEvidencePanelComponent {
   readonly viewAllExperiences = output<void>();
   readonly projectSelect = output<string>();
   readonly viewAllProjects = output<void>();
+
+  focusPanel(options?: FocusOptions): void {
+    const panel = this.panelRef()?.nativeElement;
+    if (panel && typeof panel.focus === 'function') {
+      panel.focus(options);
+    }
+  }
+
+  onEscape(event: Event): void {
+    event.stopPropagation();
+    this.panelClose.emit();
+  }
 
   private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
   private static readonly YOUTUBE_HOSTS = new Set([
