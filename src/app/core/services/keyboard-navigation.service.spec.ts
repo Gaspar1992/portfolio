@@ -1435,7 +1435,34 @@ describe('KeyboardNavigationService', () => {
       vi.fn(() => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration)
     );
 
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      })
+    );
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => {
+        rafCallbacks.delete(id);
+      })
+    );
+    const flushRaf = () => {
+      while (rafCallbacks.size > 0) {
+        const pending = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        for (const [, cb] of pending) {
+          cb(performance.now());
+        }
+      }
+    };
+
     flushRenderAndEffects();
+    flushRaf();
     service.currentSectionIndex.set(7); // 'contact'
 
     // At top of tall Contact slide -> bottom cue visible, top cue hidden
@@ -1443,15 +1470,17 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeSlideOverflowTop()).toBe(false);
     expect(service.activeSlideOverflowBottom()).toBe(true);
 
-    // Mid-slide -> both top and bottom cues visible
+    // Mid-slide -> both top and bottom cues visible after rAF flush
     viewport.scrollTop = 1120;
     viewport.dispatchEvent(new Event('scroll'));
+    flushRaf();
     expect(service.activeSlideOverflowTop()).toBe(true);
     expect(service.activeSlideOverflowBottom()).toBe(true);
 
-    // At bottom of Contact slide (1250 + 600 === 1850) -> bottom cue cleared, top cue visible
+    // At bottom of Contact slide (1250 + 600 === 1850) -> bottom cue cleared, top cue visible after rAF flush
     viewport.scrollTop = 1250;
     viewport.dispatchEvent(new Event('scroll'));
+    flushRaf();
     expect(service.activeSlideOverflowTop()).toBe(true);
     expect(service.activeSlideOverflowBottom()).toBe(false);
   });
@@ -2115,5 +2144,365 @@ describe('KeyboardNavigationService', () => {
     expect(experienceSlide.hasAttribute('inert')).toBe(false);
 
     vi.useRealTimers();
+  });
+
+  it('should prefetch 0 sections on initial Hero load and only record valid deferred section IDs', () => {
+    flushRenderAndEffects();
+
+    expect(service.prefetchedSections().size).toBe(0);
+
+    service.requestSectionPrefetch('hero');
+    service.requestSectionPrefetch('the-end');
+    service.requestSectionPrefetch('unknown');
+    expect(service.prefetchedSections().size).toBe(0);
+
+    service.requestSectionPrefetch('projects');
+    expect(service.shouldPrefetchSection('projects')).toBe(true);
+    expect(service.prefetchedSections().size).toBe(1);
+    expect(service.shouldPrefetchSection('about')).toBe(false);
+    expect(service.shouldPrefetchSection('contact')).toBe(false);
+  });
+
+  it('should prefetch only the immediate next section in Desktop Cinema Mode after leaving Hero', () => {
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(true);
+    flushRenderAndEffects();
+
+    // Staying on Hero (index 0) must not prefetch About
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(service.prefetchedSections().size).toBe(0);
+
+    // Navigating to About (index 1) prefetches About and only the immediate next slide (Experience)
+    service.navigateToSection(1);
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience']);
+    expect(service.shouldPrefetchSection('projects')).toBe(false);
+
+    // Stepping to Experience (index 2) prefetches only the next slide (Projects)
+    service.navigateToSection(2);
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience', 'projects']);
+    expect(service.shouldPrefetchSection('skills')).toBe(false);
+  });
+
+  it('should not prefetch the next section in Classic Mode when navigating away from Hero', () => {
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    service.navigateToSection(1); // about
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about']);
+    expect(service.shouldPrefetchSection('experience')).toBe(false);
+  });
+
+  it('should immediately mark a valid initial URL hash target section for prefetching', () => {
+    TestBed.resetTestingModule();
+    vi.stubGlobal('window', {
+      ...window,
+      location: { ...window.location, hash: '#projects/angular-nx-platform' },
+      history: { state: null, pushState: vi.fn(), replaceState: vi.fn() },
+    });
+
+    TestBed.configureTestingModule({});
+    const hashService = TestBed.inject(KeyboardNavigationService);
+
+    expect(hashService.shouldPrefetchSection('projects')).toBe(true);
+    expect(hashService.prefetchedSections().size).toBe(1);
+  });
+
+  it('should keep pending scroll realignment active past 1000 ms while target is still a .section-placeholder', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+      Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+      Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+      viewport.scrollTop = 0;
+
+      const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+        if (typeof options?.top === 'number') {
+          viewport.scrollTop = options.top;
+        }
+      });
+      viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+      // Contact placeholder uses a wrapper div.section-placeholder around section#contact.section-placeholder-anchor
+      const contactWrapper = document.createElement('div');
+      contactWrapper.className = 'cinema-slide section-placeholder';
+      Object.defineProperty(contactWrapper, 'offsetTop', { value: 2400, configurable: true });
+      Object.defineProperty(contactWrapper, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      const contactAnchor = document.createElement('section');
+      contactAnchor.className = 'section-placeholder-anchor';
+      contactAnchor.id = 'contact';
+      contactWrapper.appendChild(contactAnchor);
+      viewport.appendChild(contactWrapper);
+      document.body.appendChild(viewport);
+
+      vi.stubGlobal(
+        'getComputedStyle',
+        vi.fn(
+          () =>
+            ({
+              display: 'block',
+              overflowY: 'scroll',
+              scrollPaddingTop: '24px',
+            }) as CSSStyleDeclaration
+        )
+      );
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('contact', 'smooth');
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 2400, behavior: 'smooth' });
+      scrollToSpy.mockClear();
+
+      // Advance well beyond the standard 1000 ms timeout while chunk is still loading
+      vi.advanceTimersByTime(3500);
+
+      // Chunk finishes loading: placeholder wrapper is replaced by hydrated section at shifted offsetTop
+      const hydratedContact = document.createElement('section');
+      hydratedContact.className = 'cinema-slide';
+      hydratedContact.id = 'contact';
+      Object.defineProperty(hydratedContact, 'offsetTop', { value: 2780, configurable: true });
+      Object.defineProperty(hydratedContact, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(hydratedContact, contactWrapper);
+      mutationCallbacks[0]([], {} as MutationObserver);
+
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 2780, behavior: 'instant' });
+      expect(viewport.scrollTop).toBe(2780);
+      scrollToSpy.mockClear();
+
+      // After hydration + 1000 ms grace period, pending navigation clears and stops realigning
+      vi.advanceTimersByTime(1100);
+      Object.defineProperty(hydratedContact, 'offsetTop', { value: 2950, configurable: true });
+      mutationCallbacks[0]([], {} as MutationObserver);
+      expect(scrollToSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should skip no-op inert attribute mutations when slide state is unchanged and clear inert on leaving Desktop Cinema', () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const aboutSlide = document.createElement('section');
+    aboutSlide.className = 'cinema-slide';
+    aboutSlide.id = 'about';
+
+    viewport.append(heroSlide, aboutSlide);
+    document.body.appendChild(viewport);
+
+    const heroSetAttr = vi.spyOn(heroSlide, 'setAttribute');
+    const heroRemoveAttr = vi.spyOn(heroSlide, 'removeAttribute');
+    const aboutSetAttr = vi.spyOn(aboutSlide, 'setAttribute');
+    const aboutRemoveAttr = vi.spyOn(aboutSlide, 'removeAttribute');
+
+    // Initial render in Desktop Cinema Mode: only off-screen aboutSlide becomes inert
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(true);
+    expect(heroSetAttr).not.toHaveBeenCalled();
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutSetAttr).toHaveBeenCalledTimes(1);
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+
+    // Repeated sync with unchanged state produces zero DOM attribute mutations
+    heroSetAttr.mockClear();
+    heroRemoveAttr.mockClear();
+    aboutSetAttr.mockClear();
+    aboutRemoveAttr.mockClear();
+
+    service.syncCinemaSlideInertState();
+    service.syncCinemaSlideInertState();
+
+    expect(heroSetAttr).not.toHaveBeenCalled();
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutSetAttr).not.toHaveBeenCalled();
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+
+    // Switching to Standard Mode clears inert only from slides that had it set
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(false);
+    expect(heroRemoveAttr).not.toHaveBeenCalled();
+    expect(aboutRemoveAttr).toHaveBeenCalledTimes(1);
+
+    // Subsequent syncs in Standard Mode produce zero mutations
+    aboutRemoveAttr.mockClear();
+    service.syncCinemaSlideInertState();
+    expect(aboutRemoveAttr).not.toHaveBeenCalled();
+  });
+
+  it('should coalesce rapid scroll overflow reads into a single rAF frame and cancel pending rAF on mode change', () => {
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    const requestAnimationFrameSpy = vi.fn((cb: FrameRequestCallback) => {
+      const id = nextRafId++;
+      rafCallbacks.set(id, cb);
+      return id;
+    });
+    const cancelAnimationFrameSpy = vi.fn((id: number) => {
+      rafCallbacks.delete(id);
+    });
+    vi.stubGlobal('requestAnimationFrame', requestAnimationFrameSpy);
+    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+
+    const flushRaf = () => {
+      while (rafCallbacks.size > 0) {
+        const pending = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        for (const [, cb] of pending) {
+          cb(performance.now());
+        }
+      }
+    };
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    Object.defineProperty(viewport, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 1000;
+
+    const contactSlide = document.createElement('section');
+    contactSlide.className = 'cinema-slide';
+    contactSlide.id = 'contact';
+    Object.defineProperty(contactSlide, 'offsetTop', { value: 1000, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetParent', { value: viewport, configurable: true });
+    Object.defineProperty(contactSlide, 'offsetHeight', { value: 900, configurable: true });
+    Object.defineProperty(contactSlide, 'scrollHeight', { value: 900, configurable: true });
+
+    viewport.appendChild(contactSlide);
+    document.body.appendChild(viewport);
+
+    const getComputedStyleSpy = vi.fn(
+      () => ({ display: 'block', overflowY: 'scroll' }) as CSSStyleDeclaration
+    );
+    vi.stubGlobal('getComputedStyle', getComputedStyleSpy);
+
+    flushRenderAndEffects();
+    flushRaf();
+    service.currentSectionIndex.set(7); // 'contact'
+    getComputedStyleSpy.mockClear();
+    requestAnimationFrameSpy.mockClear();
+
+    // Dispatch multiple scroll events within a single frame
+    viewport.scrollTop = 1050;
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.scrollTop = 1100;
+    viewport.dispatchEvent(new Event('scroll'));
+    viewport.scrollTop = 1150;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    expect(getComputedStyleSpy).not.toHaveBeenCalled();
+
+    flushRaf();
+    expect(getComputedStyleSpy).toHaveBeenCalledTimes(1);
+    expect(service.activeSlideOverflowTop()).toBe(true);
+    expect(service.activeSlideOverflowBottom()).toBe(true);
+
+    // Pending rAF is cancelled when switching out of Desktop Cinema Mode
+    requestAnimationFrameSpy.mockClear();
+    cancelAnimationFrameSpy.mockClear();
+    viewport.scrollTop = 1200;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+    expect(cancelAnimationFrameSpy).toHaveBeenCalled();
+    expect(rafCallbacks.size).toBe(0);
+    expect(service.activeSlideOverflowTop()).toBe(false);
+    expect(service.activeSlideOverflowBottom()).toBe(false);
+  });
+
+  it('should skip ResizeObserver creation and inert syncs in Standard Mode and mobile viewports', () => {
+    const resizeObserverSpy = vi.fn();
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        resizeObserverSpy();
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    viewport.appendChild(heroSlide);
+    document.body.appendChild(viewport);
+
+    const removeAttrSpy = vi.spyOn(heroSlide, 'removeAttribute');
+    const setAttrSpy = vi.spyOn(heroSlide, 'setAttribute');
+
+    // Standard Mode on desktop: no ResizeObserver created
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    expect(resizeObserverSpy).not.toHaveBeenCalled();
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // MutationObserver callback in Standard Mode produces zero inert mutations
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // Mobile viewport in Cinema Mode: still no ResizeObserver created
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(false);
+    TestBed.flushEffects();
+    expect(resizeObserverSpy).not.toHaveBeenCalled();
+    expect(setAttrSpy).not.toHaveBeenCalled();
+    expect(removeAttrSpy).not.toHaveBeenCalled();
+
+    // Switching to Desktop Cinema Mode creates ResizeObserver
+    triggerMediaQueryChange(true);
+    TestBed.flushEffects();
+    expect(resizeObserverSpy).toHaveBeenCalledTimes(1);
   });
 });

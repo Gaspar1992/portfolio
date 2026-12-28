@@ -1,20 +1,28 @@
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  inject,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
+  getPortfolioUrl,
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
   ProfileService,
+  type ProfileShell,
   RecruiterBriefService,
   UpperCasePipe,
   ViewModeService,
 } from '@core';
-import {
-  FooterComponent,
-  KeyboardShortcutsComponent,
-  NavigationComponent,
-  SectionIndicatorComponent,
-} from '@layout';
+import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
@@ -23,6 +31,8 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
+
+const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
 @Component({
   selector: 'app-root',
@@ -46,6 +56,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 })
 export class App {
   protected profileService = inject(ProfileService);
+  protected shell = this.profileService.shell;
   protected profile = this.profileService.profile;
   protected readonly localeService = inject(LocaleService);
   protected readonly copy = this.localeService.copy;
@@ -57,6 +68,9 @@ export class App {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly sections = computed(() => this.keyboardNav.getAllSections());
   protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  protected readonly prefetchedSections = computed<ReadonlySet<string>>(
+    () => this.keyboardNav.prefetchedSections?.() ?? EMPTY_PREFETCH_SET
+  );
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
@@ -82,12 +96,16 @@ export class App {
   protected readonly currentSectionLabel = computed(
     () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
   );
+  private readonly document = inject(DOCUMENT);
   private titleService = inject(Title);
   private metaService = inject(Meta);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private idlePrefetchId: number | null = null;
+  private idlePrefetchUsesIdleCallback = false;
   private isDestroyed = false;
 
   protected readonly briefCopied = signal(false);
@@ -95,16 +113,21 @@ export class App {
 
   constructor() {
     effect(() => {
-      const data = this.profile();
+      const data = this.shell();
       const locale = this.localeService.locale();
       if (data) {
         this.updatePageMetadata(data, locale);
       }
     });
 
+    if (isPlatformBrowser(this.platformId)) {
+      this.scheduleFullProfileIdlePrefetch();
+    }
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.cancelFullProfileIdlePrefetch();
     });
   }
 
@@ -121,6 +144,14 @@ export class App {
     return String(reel).padStart(2, '0');
   }
 
+  protected shouldPrefetchSection(sectionId: string): boolean {
+    return this.prefetchedSections().has(sectionId);
+  }
+
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
+  }
+
   navigateToSection(index: number): void {
     this.keyboardNav.navigateToSection(index);
   }
@@ -130,7 +161,7 @@ export class App {
   }
 
   async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(this.profile());
+    const copied = await this.recruiterBriefService.copyBrief(this.shell());
     if (this.isDestroyed) return;
 
     this.briefCopied.set(copied);
@@ -178,23 +209,113 @@ export class App {
     }
   }
 
-  private updatePageMetadata(profile: LinkedInProfile, locale: 'en' | 'es'): void {
+  private scheduleFullProfileIdlePrefetch(): void {
+    const win = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
+    };
+
+    const runPrefetch = () => {
+      this.idlePrefetchId = null;
+      if (this.isDestroyed) return;
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+        // Deferred sections or explicit loadProfile() can retry later
+      });
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      this.idlePrefetchUsesIdleCallback = true;
+      this.idlePrefetchId = win.requestIdleCallback(runPrefetch, { timeout: 2000 });
+    } else {
+      this.idlePrefetchUsesIdleCallback = false;
+      this.idlePrefetchId = window.setTimeout(runPrefetch, 1500);
+    }
+  }
+
+  private cancelFullProfileIdlePrefetch(): void {
+    if (this.idlePrefetchId === null) {
+      return;
+    }
+    const win = globalThis as typeof globalThis & {
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (this.idlePrefetchUsesIdleCallback && typeof win.cancelIdleCallback === 'function') {
+      win.cancelIdleCallback(this.idlePrefetchId);
+    } else {
+      clearTimeout(this.idlePrefetchId);
+    }
+    this.idlePrefetchId = null;
+  }
+
+  private updatePageMetadata(profile: ProfileShell | LinkedInProfile, locale: 'en' | 'es'): void {
     const name = profile.fullName;
     const headline = profile.headline?.trim() || 'Developer';
     const title = `${name} | ${headline}`;
-    const description =
-      profile.valueProposition?.trim() || profile.summary?.trim() || `${name} — ${headline}`;
+    const summary = 'summary' in profile ? profile.summary?.trim() : undefined;
+    const description = profile.valueProposition?.trim() || summary || `${name} — ${headline}`;
+    const portfolioUrl = getPortfolioUrl(locale);
 
     this.titleService.setTitle(title);
 
     this.metaService.updateTag({ name: 'description', content: description });
+    this.metaService.updateTag({
+      name: 'language',
+      content: locale === 'es' ? 'Spanish' : 'English',
+    });
     this.metaService.updateTag({ property: 'og:title', content: title });
     this.metaService.updateTag({ property: 'og:description', content: description });
+    this.metaService.updateTag({ property: 'og:url', content: portfolioUrl });
     this.metaService.updateTag({
       property: 'og:locale',
       content: locale === 'es' ? 'es_ES' : 'en_US',
     });
     this.metaService.updateTag({ name: 'twitter:title', content: title });
     this.metaService.updateTag({ name: 'twitter:description', content: description });
+
+    this.updateJsonLdMetadata(headline, description, locale);
+  }
+
+  private updateJsonLdMetadata(headline: string, description: string, locale: 'en' | 'es'): void {
+    const script = this.document?.querySelector<HTMLScriptElement>(
+      'script[type="application/ld+json"]'
+    );
+    if (!script?.textContent) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(script.textContent) as {
+        '@graph'?: Array<Record<string, unknown>>;
+      };
+      const graph = Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [];
+      let changed = false;
+
+      for (const node of graph) {
+        if (node?.['@type'] === 'Person') {
+          node['jobTitle'] = headline;
+          node['description'] = description;
+          changed = true;
+        } else if (node?.['@type'] === 'WebSite') {
+          node['inLanguage'] = locale;
+          node['description'] = `${headline} — ${description}`;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        script.textContent = JSON.stringify(parsed, null, 2).replace(
+          /[<>&\u2028\u2029]/g,
+          (ch) =>
+            ({
+              '<': '\\u003c',
+              '>': '\\u003e',
+              '&': '\\u0026',
+              '\u2028': '\\u2028',
+              '\u2029': '\\u2029',
+            })[ch] ?? ch
+        );
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
   }
 }

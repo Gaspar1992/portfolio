@@ -215,9 +215,46 @@ describe('recruiter-brief utilities', () => {
       const brief = buildRecruiterBrief(esProfile, 'es');
       expect(brief).toContain('Ubicación: Alicante, Spain · CET · Remote');
       expect(brief).toContain('Habilidades clave:');
+      expect(brief).toContain('Portfolio: https://gaspar1992.github.io/portfolio/?lang=es');
       expect(brief).toContain(
         'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf'
       );
+    });
+
+    it('produces identical proof metrics and recruiter brief from ProfileShell without scanning experience or projects', () => {
+      const shell = {
+        firstName: baseProfile.firstName,
+        lastName: baseProfile.lastName,
+        fullName: baseProfile.fullName,
+        headline: baseProfile.headline,
+        valueProposition: baseProfile.valueProposition ?? null,
+        locationDisplay: baseProfile.locationDisplay ?? null,
+        location: baseProfile.location,
+        linkedInUrl: baseProfile.linkedInUrl,
+        featuredSkills: baseProfile.featuredSkills ?? [],
+        contactInfo: baseProfile.contactInfo,
+        careerStartYear: 2016,
+        architectSince: 2022,
+        featuredProjectsCount: 3,
+      };
+
+      const refDate = new Date('2026-06-15T00:00:00Z');
+      expect(computeHeroProofMetrics(shell, refDate, 'en')).toEqual(
+        computeHeroProofMetrics(baseProfile, refDate, 'en')
+      );
+      expect(computeHeroProofMetrics(shell, refDate, 'es')).toEqual(
+        computeHeroProofMetrics(baseProfile, refDate, 'es')
+      );
+      expect(buildRecruiterBrief(shell, 'en')).toBe(buildRecruiterBrief(baseProfile, 'en'));
+      expect(buildRecruiterBrief(shell, 'es')).toBe(buildRecruiterBrief(baseProfile, 'es'));
+
+      const emptyShell = {
+        ...shell,
+        careerStartYear: null,
+        architectSince: null,
+        featuredProjectsCount: 0,
+      };
+      expect(computeHeroProofMetrics(emptyShell, refDate, 'en')).toEqual([]);
     });
   });
 });

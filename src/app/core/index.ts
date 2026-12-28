@@ -1,15 +1,11 @@
 export * from './directives/overlay-focus.directive';
-export * from './i18n/ui-copy';
-export * from './pipes/date-range.pipe';
+export type * from './i18n/ui-copy';
 export * from './pipes/uppercase.pipe';
 export type * from './schemas/profile.schema';
-export * from './services/contact-context.service';
 export * from './services/keyboard-navigation.service';
 export * from './services/locale.service';
 export * from './services/profile.service';
 export * from './services/recruiter-brief.service';
-export * from './services/section-highlight.service';
 export * from './services/view-mode.service';
-export * from './utils/profile-curation.mjs';
 export * from './utils/profile-formatting.mjs';
 export * from './utils/recruiter-brief';

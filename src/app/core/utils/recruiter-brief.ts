@@ -1,6 +1,8 @@
 import type { Locale } from '../i18n/ui-copy';
-import type { LinkedInProfile } from '../schemas/profile.schema';
+import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import { isSafeHttpUrl } from './url-validation.mjs';
+
+export type ProfileSummarySource = ProfileShell | LinkedInProfile;
 
 export interface HeroProofMetric {
   id: 'experience-years' | 'architect-since' | 'featured-productions';
@@ -8,9 +10,14 @@ export interface HeroProofMetric {
   label: string;
 }
 
-const PORTFOLIO_URL = 'https://gaspar1992.github.io/portfolio/';
+const PORTFOLIO_URL_EN = 'https://gaspar1992.github.io/portfolio/';
+const PORTFOLIO_URL_ES = 'https://gaspar1992.github.io/portfolio/?lang=es';
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
+
+export function getPortfolioUrl(locale: Locale = 'en'): string {
+  return locale === 'es' ? PORTFOLIO_URL_ES : PORTFOLIO_URL_EN;
+}
 
 const BRIEF_LABELS: Record<
   Locale,
@@ -22,6 +29,7 @@ const BRIEF_LABELS: Record<
     focus: string;
     keySkills: string;
     website: string;
+    portfolioUrl: string;
     cvUrl: string;
   }
 > = {
@@ -33,6 +41,7 @@ const BRIEF_LABELS: Record<
     focus: 'Focus',
     keySkills: 'Key Skills',
     website: 'Website',
+    portfolioUrl: PORTFOLIO_URL_EN,
     cvUrl: CV_URL_EN,
   },
   es: {
@@ -43,6 +52,7 @@ const BRIEF_LABELS: Record<
     focus: 'Enfoque',
     keySkills: 'Habilidades clave',
     website: 'Web',
+    portfolioUrl: PORTFOLIO_URL_ES,
     cvUrl: CV_URL_ES,
   },
 };
@@ -55,12 +65,16 @@ function parseStartYear(dateStr: string | null | undefined): number | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
 }
 
+function isProfileShell(profile: ProfileSummarySource): profile is ProfileShell {
+  return 'careerStartYear' in profile && 'featuredProjectsCount' in profile;
+}
+
 /**
- * Computes hero proof metrics strictly from merged profile data without
- * inventing values when underlying experience or project data is absent.
+ * Computes hero proof metrics strictly from precomputed shell scalars or merged
+ * profile data without inventing values when underlying data is absent.
  */
 export function computeHeroProofMetrics(
-  profile: LinkedInProfile | null | undefined,
+  profile: ProfileSummarySource | null | undefined,
   referenceDate: Date = new Date(),
   locale: Locale = 'en'
 ): HeroProofMetric[] {
@@ -70,6 +84,36 @@ export function computeHeroProofMetrics(
 
   const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
   const metrics: HeroProofMetric[] = [];
+
+  if (isProfileShell(profile)) {
+    if (profile.careerStartYear !== null) {
+      const totalYears = Math.max(1, referenceDate.getUTCFullYear() - profile.careerStartYear);
+      metrics.push({
+        id: 'experience-years',
+        value: `${totalYears}+`,
+        label: labels.yearsExperience,
+      });
+    }
+
+    if (profile.architectSince !== null) {
+      metrics.push({
+        id: 'architect-since',
+        value: String(profile.architectSince),
+        label: labels.architectSince,
+      });
+    }
+
+    if (profile.featuredProjectsCount > 0) {
+      metrics.push({
+        id: 'featured-productions',
+        value: String(profile.featuredProjectsCount),
+        label: labels.featuredProductions,
+      });
+    }
+
+    return metrics;
+  }
+
   const experience = Array.isArray(profile.experience) ? profile.experience : [];
 
   const experienceYears = experience
@@ -120,7 +164,7 @@ export function computeHeroProofMetrics(
  * ATS notes, hiring threads, or internal emails.
  */
 export function buildRecruiterBrief(
-  profile: LinkedInProfile | null | undefined,
+  profile: ProfileSummarySource | null | undefined,
   locale: Locale = 'en'
 ): string {
   if (!profile) {
@@ -148,7 +192,8 @@ export function buildRecruiterBrief(
     lines.push(`${labels.location}: ${location}`);
   }
 
-  const summary = profile.valueProposition?.trim() || profile.summary?.trim();
+  const fallbackSummary = 'summary' in profile ? profile.summary?.trim() : undefined;
+  const summary = profile.valueProposition?.trim() || fallbackSummary;
   if (summary) {
     lines.push(`${labels.focus}: ${summary}`);
   }
@@ -156,10 +201,12 @@ export function buildRecruiterBrief(
   const keySkills =
     profile.featuredSkills && profile.featuredSkills.length > 0
       ? profile.featuredSkills
-      : (profile.skills ?? [])
-          .filter((skill) => skill.expert)
-          .slice(0, 6)
-          .map((skill) => skill.name);
+      : 'skills' in profile
+        ? (profile.skills ?? [])
+            .filter((skill) => skill.expert)
+            .slice(0, 6)
+            .map((skill) => skill.name)
+        : [];
 
   const normalizedSkills = keySkills
     .map((skill) => skill.trim())
@@ -179,7 +226,7 @@ export function buildRecruiterBrief(
   if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
     verifiedLinks.push(`${labels.website}: ${profile.contactInfo.website}`);
   }
-  verifiedLinks.push(`Portfolio: ${PORTFOLIO_URL}`);
+  verifiedLinks.push(`Portfolio: ${labels.portfolioUrl}`);
   verifiedLinks.push(`CV (PDF): ${labels.cvUrl}`);
 
   if (verifiedLinks.length > 0) {
