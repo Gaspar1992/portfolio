@@ -580,6 +580,7 @@
                 download
                 class="btn-deco btn-gold the-end-cta"
                 data-testid="the-end-cv-link"
+                (click)="openPlaybillFromLink($event, 'cv')"
               >
                 <span
                   >{{ copy().nav.downloadCv
@@ -679,5 +680,10 @@
   <!-- Keyboard shortcuts panel loaded on demand -->
   @defer (when isKeyboardPanelOpen()) {
   <app-keyboard-shortcuts [triggerElement]="keyboardToggle"></app-keyboard-shortcuts>
+  }
+
+  <!-- Recruiter Playbill Dossier (deferred until opened) -->
+  @defer (when playbillService.hasOpened()) {
+  <app-playbill-dossier></app-playbill-dossier>
   }
 </div>

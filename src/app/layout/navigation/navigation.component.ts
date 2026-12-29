@@ -18,6 +18,7 @@ import {
   type Locale,
   LocaleService,
   OverlayFocusDirective,
+  PlaybillDossierService,
   ViewModeService,
 } from '@core';
 
@@ -34,6 +35,7 @@ export class NavigationComponent implements AfterViewInit {
   private readonly platformId = inject(PLATFORM_ID);
   protected readonly viewModeService = inject(ViewModeService);
   protected readonly localeService = inject(LocaleService);
+  private readonly playbillService = inject(PlaybillDossierService);
 
   private readonly mainNav = viewChild<ElementRef<HTMLElement>>('mainNav');
   private navResizeObserver: ResizeObserver | null = null;
@@ -216,6 +218,32 @@ export class NavigationComponent implements AfterViewInit {
 
   closeMobileMenu(): void {
     this.mobileMenuOpen.set(false);
+  }
+
+  openPlaybill(event: MouseEvent): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.playbillService.open({
+      tab: 'brief',
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
+  }
+
+  openPlaybillFromDrawer(event: MouseEvent, fallbackTrigger?: HTMLElement | null): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      this.closeMobileMenu();
+      return;
+    }
+    event.preventDefault();
+    this.closeMobileMenu();
+    this.playbillService.open({
+      tab: 'brief',
+      trigger:
+        fallbackTrigger ??
+        (event.currentTarget instanceof HTMLElement ? event.currentTarget : null),
+    });
   }
 
   prefetchSection(sectionId: string): void {

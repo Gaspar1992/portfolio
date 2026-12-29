@@ -292,9 +292,9 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       /linkedin\.com/
     );
     await expect(page.locator('[data-testid="contact-copy-brief"]')).toBeVisible();
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();
 
-    // Clear Context returns to general contact mode and restores Copy Recruiter Brief
+    // Clear Context returns to general contact mode and keeps Copy Recruiter Brief visible
     await page.locator('[data-testid="contact-clear-context"]').click();
     await expect(inquiryBanner).toHaveCount(0);
     await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();

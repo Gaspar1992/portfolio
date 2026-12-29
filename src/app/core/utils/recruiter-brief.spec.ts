@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { LinkedInProfile } from '../schemas/profile.schema';
-import { buildRecruiterBrief, computeHeroProofMetrics } from './recruiter-brief';
+import {
+  buildRecruiterBrief,
+  buildRecruiterBriefPreview,
+  CV_MANIFEST_FEATURED_PROJECTS,
+  computeHeroProofMetrics,
+  getRoleFocusOptions,
+} from './recruiter-brief';
 
 const baseProfile: LinkedInProfile = {
   _meta: {
@@ -289,6 +295,110 @@ describe('recruiter-brief utilities', () => {
       expect(esBrief).toContain('Capa: L2 — Web Worker Sandbox');
       expect(esBrief).toContain('Decisión: ADR-02: Web Worker ReDoS Sandbox');
       expect(esBrief).toContain('Contexto: Dispatch untrusted regex evaluations');
+    });
+
+    it('tailors recruiter brief text by role focus in English and Spanish', () => {
+      const feBrief = buildRecruiterBrief(baseProfile, 'en', null, 'frontend-architecture');
+      const staffBrief = buildRecruiterBrief(baseProfile, 'en', null, 'staff-engineering');
+      const aiBrief = buildRecruiterBrief(baseProfile, 'en', null, 'ai-mcp-systems');
+
+      expect(feBrief).toContain('Focus:');
+      expect(staffBrief).toContain('Focus:');
+      expect(aiBrief).toContain('Focus:');
+      expect(feBrief).not.toBe(staffBrief);
+      expect(staffBrief).not.toBe(aiBrief);
+      expect(aiBrief).toContain('Key Skills: AI,');
+
+      const esFeBrief = buildRecruiterBrief(baseProfile, 'es', null, 'frontend-architecture');
+      const esAiBrief = buildRecruiterBrief(baseProfile, 'es', null, 'ai-mcp-systems');
+      expect(esAiBrief).not.toBe(esFeBrief);
+      expect(esAiBrief).toContain('Habilidades clave: IA,');
+    });
+  });
+
+  describe('getRoleFocusOptions & CV_MANIFEST_FEATURED_PROJECTS', () => {
+    it('returns 3 localized role focus options in EN and ES', () => {
+      const enOptions = getRoleFocusOptions('en');
+      const esOptions = getRoleFocusOptions('es');
+
+      expect(enOptions.map((option) => option.id)).toEqual([
+        'frontend-architecture',
+        'staff-engineering',
+        'ai-mcp-systems',
+      ]);
+      expect(enOptions.map((option) => option.label)).toEqual([
+        'Frontend Architecture',
+        'Staff Engineering',
+        'AI & MCP Systems',
+      ]);
+      expect(esOptions.map((option) => option.label)).toEqual([
+        'Arquitectura Frontend',
+        'Ingeniería Staff',
+        'Sistemas IA y MCP',
+      ]);
+    });
+
+    it('exposes verified featured projects from public/cv-manifest.json', () => {
+      expect(CV_MANIFEST_FEATURED_PROJECTS.length).toBeGreaterThanOrEqual(2);
+      for (const project of CV_MANIFEST_FEATURED_PROJECTS) {
+        expect(typeof project).toBe('string');
+        expect(project.trim().length).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe('buildRecruiterBriefPreview', () => {
+    it('returns an empty preview structure for null profile', () => {
+      const preview = buildRecruiterBriefPreview(null);
+      expect(preview.headline).toBe('');
+      expect(preview.plainText).toBe('');
+      expect(preview.skills).toEqual([]);
+      expect(preview.links).toEqual([]);
+      expect(preview.inquiry).toBeNull();
+    });
+
+    it('builds a structured preview model aligned with plainText and role focus', () => {
+      const preview = buildRecruiterBriefPreview(baseProfile, 'en', null, 'ai-mcp-systems');
+      expect(preview.headline).toContain('Gaspar Rodríguez Valero');
+      expect(preview.roleFocus).toBe('ai-mcp-systems');
+      expect(preview.roleFocusLabel).toBe('AI & MCP Systems');
+      expect(preview.skills).toContain('AI');
+      expect(preview.links.some((l) => l.url === baseProfile.linkedInUrl)).toBe(true);
+      expect(
+        preview.links.some(
+          (l) => l.url === 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf'
+        )
+      ).toBe(true);
+      expect(preview.plainText).toBe(
+        buildRecruiterBrief(baseProfile, 'en', null, 'ai-mcp-systems')
+      );
+    });
+
+    it('includes active inquiryContext in both structured preview and plainText', () => {
+      const inquiryContext = {
+        projectId: 'proj-006',
+        projectSlug: 'ai-systems-mcps',
+        projectName: 'AI Systems & MCPs',
+        projectCategory: 'AI Tooling',
+        layerId: 'ai-layer-2',
+        layerCode: 'L2',
+        layerTitle: 'MCP Governance',
+        adrId: 'ai-adr-02',
+        adrCode: 'ADR-02',
+        adrTitle: 'Scoped Tool Contracts',
+        briefText: 'Enforce strict schema validation for MCP tool invocations.',
+      };
+
+      const preview = buildRecruiterBriefPreview(
+        baseProfile,
+        'en',
+        inquiryContext,
+        'staff-engineering'
+      );
+      expect(preview.inquiry?.heading).toBe('Architecture Inquiry: AI Systems & MCPs (AI Tooling)');
+      expect(preview.inquiry?.layer).toBe('Layer: L2 — MCP Governance');
+      expect(preview.inquiry?.decision).toBe('Decision: ADR-02: Scoped Tool Contracts');
+      expect(preview.plainText).toContain('Architecture Inquiry: AI Systems & MCPs');
     });
   });
 });

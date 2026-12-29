@@ -17,6 +17,7 @@ import {
   type HeroProofMetric,
   KeyboardNavigationService,
   LocaleService,
+  PlaybillDossierService,
   ProfileService,
   UpperCasePipe,
 } from '@core';
@@ -116,6 +117,7 @@ import {
               download
               class="btn-deco btn-gold"
               data-testid="hero-cv-link"
+              (click)="openPlaybill($event)"
             >
               <span>{{ copy().hero.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
             </a>
@@ -588,6 +590,7 @@ export class HeroComponent implements AfterViewInit {
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);
+  private readonly playbillService = inject(PlaybillDossierService);
   private platformId = inject(PLATFORM_ID);
   private destroyRef = inject(DestroyRef);
 
@@ -613,6 +616,17 @@ export class HeroComponent implements AfterViewInit {
 
     observer.observe(sectionEl);
     this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  openPlaybill(event: MouseEvent): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.playbillService.open({
+      tab: 'brief',
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
   }
 
   navigateToSection(sectionId: string): void {

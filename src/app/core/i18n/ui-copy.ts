@@ -251,6 +251,7 @@ export interface UiCopy {
     draftLinkedInCopiedStatus: string;
     draftLinkedInCopyErrorStatus: string;
     draftResetStatus: string;
+    openPlaybill: string;
   };
   footer: {
     estLabel: string;
@@ -258,6 +259,39 @@ export interface UiCopy {
     theEnd: string;
     rewindReel: string;
     rewindReelSr: string;
+    openPlaybill: string;
+  };
+  playbill: {
+    kicker: string;
+    titleSuffix: string;
+    closeAriaLabel: string;
+    tabsAriaLabel: string;
+    briefTabLabel: string;
+    cvTabLabel: string;
+    roleFocusHeading: string;
+    roleFocusGroupAriaLabel: string;
+    previewAriaLabel: string;
+    copyBriefButton: string;
+    briefCopiedButton: string;
+    copyHelperText: string;
+    copyFallbackNotice: string;
+    activeInquiryHeading: string;
+    copyInquiryOnlyButton: string;
+    inquiryCopiedButton: string;
+    cvCardHeading: string;
+    featuredProjectsHeading: string;
+    editionLabel: string;
+    editionGroupAriaLabel: string;
+    downloadCvEn: string;
+    downloadCvEs: string;
+    cvFolioKicker: string;
+    keySkillsHeading: string;
+    experienceHighlightsHeading: string;
+    verifiedSourceNote: string;
+    locationLabel: string;
+    focusLabel: string;
+    keySkillsLabel: string;
+    linksAriaLabel: string;
   };
   keyboardShortcuts: {
     showAriaLabel: string;
