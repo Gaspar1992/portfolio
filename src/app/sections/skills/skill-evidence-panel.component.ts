@@ -1,6 +1,16 @@
-import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { resolveSkillSlug } from '@core/utils/skill-slug';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 export interface SkillEvidence {
   experiences: ProfileExperience[];
@@ -9,7 +19,7 @@ export interface SkillEvidence {
 
 @Component({
   selector: 'app-skill-evidence-panel',
-  imports: [DateRangePipe],
+  imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <div
       #evidencePanel
@@ -23,14 +33,20 @@ export interface SkillEvidence {
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
           <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ skillName() }}</h4>
-          <button
-            type="button"
-            class="evidence-close-btn"
-            [attr.aria-label]="copy().skillEvidence.closeAriaLabel"
-            (click)="panelClose.emit()"
-            data-testid="evidence-close-btn">
-            <span aria-hidden="true">×</span>
-          </button>
+          <div class="evidence-panel-actions">
+            <app-section-copy-link
+              [sectionId]="copySectionId()"
+              [sectionLabel]="copy().skillEvidence.titlePrefix + skillName()"
+              buttonTestId="skill-evidence-copy-link" />
+            <button
+              type="button"
+              class="evidence-close-btn"
+              [attr.aria-label]="copy().skillEvidence.closeAriaLabel"
+              (click)="panelClose.emit()"
+              data-testid="evidence-close-btn">
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
         </div>
 
         @if (evidence().experiences.length > 0) {
@@ -146,6 +162,13 @@ export interface SkillEvidence {
         letter-spacing: 0.1em;
         color: var(--ink-primary);
         text-transform: none;
+      }
+
+      .evidence-panel-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-shrink: 0;
       }
 
       .evidence-close-btn {
@@ -334,6 +357,11 @@ export class SkillEvidencePanelComponent {
 
   readonly skillName = input.required<string>();
   readonly evidence = input.required<SkillEvidence>();
+
+  readonly copySectionId = computed(() => {
+    const slug = resolveSkillSlug(this.skillName());
+    return slug ? `skills/${slug}` : 'skills';
+  });
 
   readonly panelClose = output<void>();
   readonly experienceSelect = output<string>();

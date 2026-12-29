@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LinkedInProfile } from '../schemas/profile.schema';
 import { formatArchitectureBrief } from '../utils/architecture-brief';
 import { ContactContextService } from './contact-context.service';
+import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LOCALE_STORAGE_KEY, LocaleService } from './locale.service';
 import { ProfileService } from './profile.service';
 
@@ -211,5 +212,59 @@ describe('ContactContextService', () => {
       'es'
     );
     expect(briefEs).toContain('Capa L1 (Sandbox de Workers)');
+  });
+
+  it('hydrates inquiry context from #contact hash params after deferred profile load and clears hash on clearContext', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    profileSignal.set(null);
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'angular-helpers', layer: 'ah-layer-1', adr: 'ADR-01' },
+      'replace'
+    );
+    TestBed.flushEffects();
+
+    // Still null while profile is not yet loaded
+    expect(service.context()).toBeNull();
+
+    // Once profile loads, inquiry context hydrates deterministically
+    profileSignal.set(englishProfile);
+    TestBed.flushEffects();
+
+    expect(service.selection()).toEqual({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+    expect(service.context()?.adrCode).toBe('ADR-01');
+
+    // Clearing context resets the hash back to #contact
+    service.clearContext();
+    expect(service.selection()).toBeNull();
+    expect(keyboardNav.activeHashSection()).toBe('contact');
+    expect(keyboardNav.activeHashParams()).toEqual({});
+    expect(window.location.hash).toBe('#contact');
+  });
+
+  it('falls back safely when #contact hash contains invalid layer/adr or unknown project', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'angular-helpers', layer: 'does-not-exist', adr: 'ADR-99' },
+      'replace'
+    );
+    TestBed.flushEffects();
+
+    // Valid project with invalid layer/adr falls back to default layer/ADR
+    expect(service.context()?.projectId).toBe('proj-004');
+    expect(service.context()?.layerId).toBe('ah-layer-1');
+    expect(service.context()?.adrCode).toBe('ADR-01');
+
+    // Unknown project clears hydrated context without throwing
+    keyboardNav.setSectionHashState('contact', null, { project: 'unknown-slug' }, 'replace');
+    TestBed.flushEffects();
+    expect(service.context()).toBeNull();
   });
 });

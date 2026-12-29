@@ -1,5 +1,12 @@
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
-import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
+import {
+  formatLocationDisplay,
+  type HashParamInput,
+  LocaleService,
+  ProfileService,
+  RecruiterBriefService,
+  resolveProjectSlug,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
@@ -38,14 +45,21 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               >
                 <div class="inquiry-banner-header">
                   <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
-                  <button
-                    type="button"
-                    class="inquiry-clear-btn"
-                    (click)="clearInquiryContext()"
-                    data-testid="contact-clear-context"
-                  >
-                    {{ copy().contact.clearContext }}
-                  </button>
+                  <div class="inquiry-banner-actions">
+                    <app-section-copy-link
+                      sectionId="contact"
+                      [hashParams]="inquiryCopyHashParams()"
+                      [sectionLabel]="inquiryCopyLabel()"
+                      buttonTestId="contact-inquiry-copy-link" />
+                    <button
+                      type="button"
+                      class="inquiry-clear-btn"
+                      (click)="clearInquiryContext()"
+                      data-testid="contact-clear-context"
+                    >
+                      {{ copy().contact.clearContext }}
+                    </button>
+                  </div>
                 </div>
                 <h3 class="inquiry-topic" data-testid="contact-inquiry-topic">
                   {{ ctx.projectName }}
@@ -344,6 +358,13 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         letter-spacing: 0.16em;
         text-transform: uppercase;
         color: var(--ink-accent);
+      }
+
+      .inquiry-banner-actions {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
       }
 
       .inquiry-clear-btn {
@@ -671,6 +692,26 @@ export class ContactComponent {
 
   profile = this.profileService.profile;
   readonly inquiryContext = this.contactContextService.context;
+  readonly inquiryCopyHashParams = computed<HashParamInput | null>(() => {
+    const ctx = this.inquiryContext();
+    if (!ctx) return null;
+    const project = resolveProjectSlug({
+      id: ctx.projectId,
+      name: ctx.projectName,
+      slug: ctx.projectSlug ?? undefined,
+    });
+    return {
+      project,
+      layer: ctx.layerId,
+      adr: ctx.adrCode,
+    };
+  });
+  readonly inquiryCopyLabel = computed<string>(() => {
+    const ctx = this.inquiryContext();
+    if (!ctx) return this.copy().contact.title;
+    const adrPart = ctx.adrCode ? ` · ${ctx.adrCode}` : '';
+    return `${this.copy().contact.inquiryKicker}: ${ctx.projectName}${adrPart}`;
+  });
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;

@@ -7,7 +7,13 @@ import {
   output,
   viewChildren,
 } from '@angular/core';
-import { LocaleService, type ProfileProjectBlueprintNode, type ProfileProjectLayer } from '@core';
+import {
+  type HashParamInput,
+  LocaleService,
+  type ProfileProjectBlueprintNode,
+  type ProfileProjectLayer,
+} from '@core';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
@@ -18,6 +24,7 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
+  imports: [SectionCopyLinkComponent],
   template: `
     <div
       class="blueprint-shell"
@@ -479,14 +486,23 @@ export interface BlueprintNodeSelection {
                 <span class="blueprint-node-role" data-testid="blueprint-node-role">{{ selected.node.role }}</span>
               }
             </p>
-            <button
-              type="button"
-              class="blueprint-node-close"
-              [attr.aria-label]="copy().projects.closeSubnodeLabel"
-              (click)="clearSelectedNode()"
-              data-testid="blueprint-node-close">
-              <span aria-hidden="true">×</span>
-            </button>
+            <div class="blueprint-node-actions">
+              @if (copySectionId(); as sectionId) {
+                <app-section-copy-link
+                  [sectionId]="sectionId"
+                  [hashParams]="nodeCopyHashParams()"
+                  [sectionLabel]="nodeCopyLabel()"
+                  [buttonTestId]="copyButtonTestId()" />
+              }
+              <button
+                type="button"
+                class="blueprint-node-close"
+                [attr.aria-label]="copy().projects.closeSubnodeLabel"
+                (click)="clearSelectedNode()"
+                data-testid="blueprint-node-close">
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
           </div>
           @if (selected.node.detail || selected.node.subtitle) {
             <p class="blueprint-node-detail" data-testid="blueprint-node-detail">
@@ -656,6 +672,13 @@ export interface BlueprintNodeSelection {
         color: var(--ink-secondary);
       }
 
+      .blueprint-node-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+
       .blueprint-node-close {
         flex-shrink: 0;
         width: 1.35rem;
@@ -751,6 +774,10 @@ export class ProjectBlueprintComponent {
   readonly activeNode = input<BlueprintNodeSelection | null>(null);
   readonly expandable = input<boolean>(true);
   readonly expanded = input<boolean>(false);
+  readonly copySectionId = input<string | null>(null);
+  readonly copyHashParams = input<HashParamInput | null>(null);
+  readonly copyLabel = input<string | null>(null);
+  readonly copyButtonTestId = input<string>('blueprint-node-copy-link');
 
   readonly layerSelected = output<string>();
   readonly nodeSelected = output<BlueprintNodeSelection | null>();
@@ -810,6 +837,22 @@ export class ProjectBlueprintComponent {
     if (!layer || !node) return null;
 
     return { layer, node, nodeIndex: selection.nodeIndex };
+  });
+
+  readonly nodeCopyHashParams = computed<HashParamInput | null>(() => {
+    const selected = this.selectedSubnodeDetail();
+    if (!selected) return this.copyHashParams();
+    return {
+      ...(this.copyHashParams() ?? {}),
+      layer: selected.layer.id,
+      node: String(selected.nodeIndex),
+    };
+  });
+
+  readonly nodeCopyLabel = computed<string>(() => {
+    const selected = this.selectedSubnodeDetail();
+    const base = this.copyLabel()?.trim() || this.projectName();
+    return selected ? `${base} — ${selected.node.title}` : base;
   });
 
   isSubnodeActive(layerId: string, nodeIndex: number): boolean {

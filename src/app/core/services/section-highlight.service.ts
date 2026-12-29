@@ -1,4 +1,5 @@
 import { DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import { resolveSkillSlug } from '../utils/skill-slug';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 
 export type HighlightSection = 'experience' | 'projects';
@@ -92,7 +93,8 @@ export class SectionHighlightService {
     });
 
     const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
-    this.keyboardNav.navigateToSectionById('skills', behavior);
+    const skillSlug = resolveSkillSlug(trimmed) || undefined;
+    this.keyboardNav.navigateToSectionById('skills', behavior, undefined, 'push', skillSlug);
   }
 
   clearPendingSkillSelection(): void {

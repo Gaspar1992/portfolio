@@ -191,14 +191,20 @@ describe('SectionHighlightService', () => {
     expect(service.activeSkillName()).toBeNull();
   });
 
-  it('should record pendingSkillSelection and navigate to skills section', () => {
+  it('should record pendingSkillSelection and navigate to skills section with normalized slug', () => {
     service.selectSkillAndNavigate('  AI  ');
 
     expect(service.pendingSkillSelection()).toEqual({
       skillName: 'AI',
       requestId: 1,
     });
-    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'smooth');
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
+      'skills',
+      'smooth',
+      undefined,
+      'push',
+      'ai'
+    );
 
     service.clearPendingSkillSelection();
     expect(service.pendingSkillSelection()).toBeNull();
@@ -215,7 +221,13 @@ describe('SectionHighlightService', () => {
 
     service.selectSkillAndNavigate('Architectural Design');
     expect(service.pendingSkillSelection()?.skillName).toBe('Architectural Design');
-    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'instant');
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
+      'skills',
+      'instant',
+      undefined,
+      'push',
+      'architectural-design'
+    );
   });
 
   it('should forward optional subPath to KeyboardNavigationService when highlighting a project', () => {

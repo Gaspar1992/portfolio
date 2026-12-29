@@ -9,6 +9,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import {
+  areHashParamsEqual,
+  formatSectionHash,
+  type HashParamInput,
+  normalizeHashParams,
+  type ParsedSectionHash,
+  parseSectionHash as parseUnifiedSectionHash,
+} from '../utils/hash-navigation';
 import { LocaleService } from './locale.service';
 import { ViewModeService } from './view-mode.service';
 
@@ -21,6 +29,7 @@ export type HistoryMode = 'push' | 'replace' | 'none';
 
 export interface NavigateToSectionOptions {
   focusTarget?: boolean;
+  params?: HashParamInput | null;
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
@@ -121,7 +130,12 @@ export class KeyboardNavigationService {
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
   readonly activeSlideOverflowTop = signal(false);
   readonly activeSlideOverflowBottom = signal(false);
-  readonly activeHashSubPath = signal<string | null>(null);
+  private readonly _activeHashSection = signal<string | null>(null);
+  private readonly _activeHashSubPath = signal<string | null>(null);
+  private readonly _activeHashParams = signal<Readonly<Record<string, string>>>({});
+  readonly activeHashSection = this._activeHashSection.asReadonly();
+  readonly activeHashSubPath = this._activeHashSubPath.asReadonly();
+  readonly activeHashParams = this._activeHashParams.asReadonly();
   private readonly requestedPrefetchSections = signal<ReadonlySet<string>>(new Set());
   readonly prefetchedSections = this.requestedPrefetchSections.asReadonly();
 
@@ -1250,22 +1264,24 @@ export class KeyboardNavigationService {
     }
   }
 
-  private parseSectionHash(rawHash: string | undefined): {
-    sectionId: string;
-    subPath: string | null;
-  } | null {
-    const cleaned = rawHash?.replace(/^#/, '').trim();
-    if (!cleaned) return null;
-
-    const slashIndex = cleaned.indexOf('/');
-    if (slashIndex === -1) {
-      return { sectionId: cleaned, subPath: null };
+  private setHashSignals(
+    sectionId: string | null,
+    subPath: string | null,
+    params: Readonly<Record<string, string>>
+  ): void {
+    if (this._activeHashSection() !== sectionId) {
+      this._activeHashSection.set(sectionId);
     }
+    if (this._activeHashSubPath() !== subPath) {
+      this._activeHashSubPath.set(subPath);
+    }
+    if (!areHashParamsEqual(this._activeHashParams(), params)) {
+      this._activeHashParams.set(params);
+    }
+  }
 
-    const sectionId = cleaned.slice(0, slashIndex).trim();
-    const subPath = cleaned.slice(slashIndex + 1).trim();
-    if (!sectionId) return null;
-    return { sectionId, subPath: subPath.length > 0 ? subPath : null };
+  private parseSectionHash(rawHash: string | undefined): ParsedSectionHash | null {
+    return parseUnifiedSectionHash(rawHash);
   }
 
   private setupHashNavigation(): void {
@@ -1276,22 +1292,28 @@ export class KeyboardNavigationService {
       const isEmptyHash = rawHash.replace(/^#/, '').trim().length === 0;
 
       let targetIndex = -1;
+      let targetSectionId: string | null = null;
       let targetSubPath: string | null = null;
+      let targetParams: Record<string, string> = {};
 
       if (isEmptyHash) {
         targetIndex = 0;
+        targetSectionId = null;
         targetSubPath = null;
+        targetParams = {};
       } else {
         const parsed = this.parseSectionHash(rawHash);
         if (!parsed) return;
 
         targetIndex = this.sections().findIndex((section) => section.id === parsed.sectionId);
         if (targetIndex === -1) return;
+        targetSectionId = parsed.sectionId;
         targetSubPath = parsed.subPath;
+        targetParams = parsed.params;
         this.requestSectionPrefetch(parsed.sectionId);
       }
 
-      this.activeHashSubPath.set(targetSubPath);
+      this.setHashSignals(targetSectionId, targetSubPath, targetParams);
 
       if (skipIfCurrent && this.currentSectionIndex() === targetIndex) {
         return;
@@ -1299,6 +1321,7 @@ export class KeyboardNavigationService {
 
       this.navigateToSection(targetIndex, 'instant', targetSubPath, undefined, 'none', {
         focusTarget,
+        params: targetParams,
       });
     };
 
@@ -1309,7 +1332,7 @@ export class KeyboardNavigationService {
     const initialParsed = this.parseSectionHash(window.location?.hash);
     if (initialParsed && this.sectionIndexById().has(initialParsed.sectionId)) {
       this.requestSectionPrefetch(initialParsed.sectionId);
-      this.activeHashSubPath.set(initialParsed.subPath);
+      this.setHashSignals(initialParsed.sectionId, initialParsed.subPath, initialParsed.params);
       this.setPendingNavigation(initialParsed.sectionId);
       this.initialHashRafId = requestAnimationFrame(() => {
         this.initialHashRafId = null;
@@ -1478,7 +1501,7 @@ export class KeyboardNavigationService {
 
     this.clearPendingFocus();
     this.currentSectionIndex.set(index);
-    this.syncLocationHash(section.id, historyMode, subPath);
+    this.syncLocationHash(section.id, historyMode, subPath, options?.params);
     this.setPendingNavigation(section.id, target);
     this.scrollToSectionElement(section.id, behavior);
     this.syncCinemaSlideInertState();
@@ -1488,16 +1511,29 @@ export class KeyboardNavigationService {
     this.scheduleActiveSlideOverflowUpdate();
   }
 
-  setSectionSubHash(sectionId: string, subPath: string | null): void {
+  setSectionHashState(
+    sectionId: string,
+    subPath: string | null = null,
+    params?: HashParamInput | null,
+    historyMode: HistoryMode = 'replace'
+  ): void {
+    const cleanSectionId = sectionId.replace(/^#/, '').trim();
+    if (!cleanSectionId) return;
     const normalizedSubPath = subPath?.replace(/^\/+/, '').trim() || null;
-    this.activeHashSubPath.set(normalizedSubPath);
-    this.syncLocationHash(sectionId, 'replace', normalizedSubPath);
+    const normalizedParams = normalizeHashParams(params);
+    this.setHashSignals(cleanSectionId, normalizedSubPath, normalizedParams);
+    this.syncLocationHash(cleanSectionId, historyMode, normalizedSubPath, normalizedParams);
+  }
+
+  setSectionSubHash(sectionId: string, subPath: string | null): void {
+    this.setSectionHashState(sectionId, subPath, null, 'replace');
   }
 
   private syncLocationHash(
     sectionId: string,
     historyMode: HistoryMode = 'replace',
-    explicitSubPath?: string | null
+    explicitSubPath?: string | null,
+    explicitParams?: HashParamInput | null
   ): void {
     if (historyMode === 'none') {
       return;
@@ -1517,21 +1553,26 @@ export class KeyboardNavigationService {
     }
 
     const currentParsed = this.parseSectionHash(window.location.hash);
-    let resolvedSubPath: string | null = null;
+    const sameSection = currentParsed?.sectionId === sectionId;
 
+    let resolvedSubPath: string | null = null;
     if (explicitSubPath !== undefined) {
       resolvedSubPath = explicitSubPath?.replace(/^\/+/, '').trim() || null;
-      if (this.activeHashSubPath() !== resolvedSubPath) {
-        this.activeHashSubPath.set(resolvedSubPath);
-      }
-    } else if (currentParsed?.sectionId === sectionId && currentParsed.subPath) {
+    } else if (sameSection && currentParsed?.subPath) {
       resolvedSubPath = currentParsed.subPath;
-    } else if (currentParsed?.sectionId !== sectionId && this.activeHashSubPath() !== null) {
-      this.activeHashSubPath.set(null);
     }
 
-    const nextHash = resolvedSubPath ? `#${sectionId}/${resolvedSubPath}` : `#${sectionId}`;
-    if (window.location.hash === nextHash) {
+    let resolvedParams: Record<string, string> = {};
+    if (explicitParams !== undefined) {
+      resolvedParams = normalizeHashParams(explicitParams);
+    } else if (sameSection && currentParsed) {
+      resolvedParams = currentParsed.params;
+    }
+
+    this.setHashSignals(sectionId, resolvedSubPath, resolvedParams);
+
+    const nextHash = formatSectionHash(sectionId, resolvedSubPath, resolvedParams);
+    if (!nextHash || window.location.hash === nextHash) {
       return;
     }
 

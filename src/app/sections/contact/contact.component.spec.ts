@@ -704,4 +704,78 @@ describe('ContactComponent', () => {
     expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
     expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
   });
+
+  it('should render shareable copy-link button in inquiry banner with lang and params preserved', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-006',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          category: 'AI',
+          description: 'Agentic workflows',
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: '2026-01-01',
+          endDate: null,
+          defaultLayerId: 'ai-layer-2',
+          layers: [
+            {
+              id: 'ai-layer-2',
+              order: 2,
+              code: '02',
+              title: 'Orchestration',
+              subtitle: 'Routing',
+              decisionId: 'ai-adr-02',
+            },
+          ],
+          decisions: [
+            {
+              id: 'ai-adr-02',
+              layerId: 'ai-layer-2',
+              code: 'ADR-02',
+              title: 'MCP Routing',
+              context: 'Context',
+              decision: 'Route via MCP.',
+              tradeoff: 'Schema overhead.',
+              alternatives: [],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    };
+
+    const localeService = TestBed.inject(LocaleService);
+    const contactContextService = TestBed.inject(ContactContextService);
+    localeService.locale.set('es');
+    profileService.profile.set(profileWithProject);
+    contactContextService.setContext({
+      projectId: 'proj-006',
+      layerId: 'ai-layer-2',
+      adrId: 'ai-adr-02',
+    });
+    fixture.detectChanges();
+
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-inquiry-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).toBeTruthy();
+
+    copyBtn?.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedUrl.hash).toBe('#contact?project=ai-systems-mcps&layer=ai-layer-2&adr=ADR-02');
+  });
 });

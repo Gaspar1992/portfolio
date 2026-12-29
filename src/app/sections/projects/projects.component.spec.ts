@@ -291,7 +291,13 @@ describe('ProjectsComponent', () => {
     expect(fixture.nativeElement.querySelector('.project-archive-meta')).toBeNull();
 
     discussBtn?.click();
-    expect(navSpy).toHaveBeenCalledWith('contact');
+    expect(navSpy).toHaveBeenCalledWith('contact', 'smooth', undefined, 'push', null, {
+      params: {
+        project: 'task-management-app',
+        layer: null,
+        adr: null,
+      },
+    });
   });
 
   it('should display project tags with technologies', () => {
@@ -804,5 +810,123 @@ describe('ProjectsComponent', () => {
     expect(contactContextService.context()?.briefText).toBe(
       component.buildArchitectureBrief(projectWithBlueprint)
     );
+  });
+
+  it('should hydrate layer, ADR, and subnode from unified hash params and tolerate invalid params safely', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const projectWithLayers: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-ai',
+      slug: 'ai-systems-mcps',
+      name: 'AI Systems & MCPs',
+      defaultLayerId: 'ai-layer-1',
+      layers: [
+        {
+          id: 'ai-layer-1',
+          order: 1,
+          code: '01',
+          title: 'Rules',
+          subtitle: 'Sub',
+          decisionId: 'ai-adr-01',
+          nodes: [
+            { title: 'ANGULAR SKILLS', subtitle: 'Rules' },
+            { title: 'A11Y RULES', subtitle: 'WCAG' },
+          ],
+        },
+        {
+          id: 'ai-layer-2',
+          order: 2,
+          code: '02',
+          title: 'Orchestration',
+          subtitle: 'Sub',
+          decisionId: 'ai-adr-02',
+        },
+      ],
+      decisions: [
+        {
+          id: 'ai-adr-01',
+          layerId: 'ai-layer-1',
+          code: 'ADR-01',
+          title: 'Rules Decision',
+          context: 'Ctx',
+          decision: 'Dec 1',
+          tradeoff: 'Trade 1',
+          alternatives: [],
+          evidence: 'Ev 1',
+        },
+        {
+          id: 'ai-adr-02',
+          layerId: 'ai-layer-2',
+          code: 'ADR-02',
+          title: 'Orchestration Decision',
+          context: 'Ctx',
+          decision: 'Dec 2',
+          tradeoff: 'Trade 2',
+          alternatives: [],
+          evidence: 'Ev 2',
+        },
+      ],
+    };
+
+    // Set hash before profile loads (simulates @defer / async profile hydration)
+    keyboardNav.setSectionHashState(
+      'projects',
+      'ai-systems-mcps',
+      { layer: 'ai-layer-1', adr: 'ADR-01', node: '1' },
+      'replace'
+    );
+    profileService.profile.set({ ...mockProfile, projects: [projectWithLayers] });
+    fixture.detectChanges();
+
+    expect(component.getActiveLayer(projectWithLayers)?.id).toBe('ai-layer-1');
+    expect(component.getActiveDecision(projectWithLayers)?.code).toBe('ADR-01');
+    expect(component.getActiveNode(projectWithLayers)).toEqual({
+      layerId: 'ai-layer-1',
+      nodeIndex: 1,
+    });
+    expect(fixture.nativeElement.querySelector('[data-testid="adr-copy-link"]')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="blueprint-node-copy-link"]')
+    ).toBeTruthy();
+
+    // Selecting layer 2 updates hash state cleanly
+    component.selectLayer('proj-ai', 'ai-layer-2');
+    fixture.detectChanges();
+    expect(keyboardNav.activeHashParams()).toEqual({ layer: 'ai-layer-2', adr: 'ADR-02' });
+
+    // Invalid params fall back to default layer without errors
+    keyboardNav.setSectionHashState(
+      'projects',
+      'ai-systems-mcps',
+      { layer: 'non-existent', adr: 'ADR-99', node: '99' },
+      'replace'
+    );
+    fixture.detectChanges();
+    expect(component.getActiveLayer(projectWithLayers)?.id).toBe('ai-layer-1');
+    expect(component.getActiveDecision(projectWithLayers)?.code).toBe('ADR-01');
+    expect(component.getActiveNode(projectWithLayers)).toBeNull();
+  });
+
+  it('should expand and highlight archived project when deep-linked via #projects/<archived-slug>', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const archivedProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-001',
+      name: 'Tradams - RetroGame',
+      featured: false,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [mockProfile.projects[0], archivedProject],
+    });
+    keyboardNav.setSectionHashState('projects', 'tradams-retrogame', null, 'replace');
+    fixture.detectChanges();
+
+    expect(component.archiveExpanded()).toBe(true);
+    expect(component.isHighlighted('proj-001')).toBe(true);
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="archive-project-copy-link"]')
+    ).toBeTruthy();
   });
 });

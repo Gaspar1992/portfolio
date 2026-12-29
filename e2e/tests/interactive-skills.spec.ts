@@ -55,7 +55,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(aiTagButton).toBeVisible();
     await aiTagButton.click();
 
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills/ai');
 
     const panel = page.locator('[data-testid="skill-evidence-panel"]');
     await expect(panel).toBeVisible();
@@ -420,7 +420,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(nxTechBtn).toBeVisible();
     await nxTechBtn.click();
 
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills/nx-monorepo');
     const evidencePanel = page.locator('[data-testid="skill-evidence-panel"]');
     await expect(evidencePanel).toBeVisible();
     await expect(evidencePanel).toContainText('Evidence for Nx monorepo');
@@ -435,7 +435,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(tsSkillBtn).toBeVisible();
     await tsSkillBtn.click();
 
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#skills/typescript');
     await expect(evidencePanel).toBeVisible();
     await expect(evidencePanel).toContainText('Evidence for TypeScript');
   });
