@@ -1,0 +1,43 @@
+# Gaspar Rodríguez Valero
+
+> Front End Architect · Angular & AI Systems — Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.
+
+Front End Architect leading scalable Angular platforms, Nx monorepo architectures, and clean design patterns since 2022. Specialized in enterprise frontend architecture, team mentoring, and AI-assisted engineering workflows including custom skills, MCPs, and subagents.
+
+Location: Alicante, Spain · CET · Remote
+
+## Contact & Channels
+- Portfolio: https://gaspar1992.github.io/portfolio/
+- LinkedIn: https://linkedin.com/in/grodriguez1992
+- GitHub: https://github.com/Gaspar1992
+- Email: Not published directly for privacy. Reach out via LinkedIn or use the interactive correspondence desk at https://gaspar1992.github.io/portfolio/#contact
+
+## Resume / CV
+- [CV (English, PDF)](https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf)
+- [CV (Spanish, PDF)](https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf)
+
+## Core Skills
+- Featured: Architectural Design, Angular, TypeScript, Nx monorepo, Design Patterns, AI
+- Expert: JavaScript, TypeScript, Front-End Development, Angular, HTML, CSS, Git, Angular Material, Node.js, Team Management, Jenkins, PHP, Java, Nx monorepo, Architectural Design, Design Patterns, AI, Esbuild, Web Workers, Formly, PrimeNG, Tailwind CSS, Mentoring, Webpack
+- Additional: Ionic Framework, RxJS, MySQL, jQuery, JavaServer Pages (JSP), Playwright, Browser APIs, Application Security
+
+## Experience
+- **Front End Architect at knowmad mood** (Jul 2022 – Present): Leading enterprise Angular platform architecture, Nx monorepo governance, and AI-assisted frontend engineering workflows across multi-team delivery.
+- **Senior Software Developer at Tasafy** (Nov 2021 – Jul 2022): Acted as Front-End Architect driving web and mobile application architecture within a unified Nx monorepo and predictable NgRx state management.
+- **Business & Integration Arch Analyst at Accenture España** (Dec 2020 – Nov 2021): Delivered enterprise Angular applications within Nx monorepo workspaces as part of large-scale business and integration architecture initiatives.
+- **Middle Senior Developer at Teralco (CONVOTIS Iberia)** (Jul 2019 – Dec 2020): Engineered production web applications with Angular and hybrid mobile applications with Ionic and Cordova for client engagements.
+- **Analyst - Programmer at Recursos en la Red** (Aug 2017 – Jun 2019): Full-stack analyst-programmer maintaining and extending enterprise web platforms across PHP, JavaEE, and relational/NoSQL databases.
+- **Web Developer at Grupo Enfoca** (Aug 2016 – Jun 2017): Contributed to commercial web and e-commerce projects during an engineering internship spanning PHP frameworks, CMS platforms, and core web standards.
+
+## Featured Projects
+- **Angular-helpers**: [GitHub · Open Source] Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling. Tech: Angular, TypeScript, Web Workers, Playwright. Repo/Link: https://github.com/Gaspar1992/angular-helpers · Details: https://gaspar1992.github.io/portfolio/#projects?project=angular-helpers
+- **Angular & Nx Platform**: [Nx Monorepo · Platform Scale] Multi-application Angular platform built on an Nx monorepo with enforced domain boundaries, shared UI libraries, and affected-only CI/CD pipelines. Tech: Angular, Nx Monorepo, TypeScript, Design Patterns. Details: https://gaspar1992.github.io/portfolio/#projects?project=angular-nx-platform
+- **AI Systems & MCPs**: [AI Workflows · Agentic Systems] AI-assisted frontend engineering workflows combining reusable domain skills, Model Context Protocol (MCP) tool servers, and specialized subagents. Tech: AI Workflows, MCPs, Subagents, Custom Skills. Details: https://gaspar1992.github.io/portfolio/#projects?project=ai-systems-mcps
+
+## Browser Agents (WebMCP)
+When opened in a browser that supports WebMCP (`document.modelContext` or `navigator.modelContext`), this portfolio registers the following structured tools:
+- `get_profile_summary` (read-only): Returns name, headline, value proposition, location, locale, CV URLs, and public contact channels.
+- `get_experience` (read-only): Returns professional experience entries with optional `limit`.
+- `get_skills` (read-only): Returns featured and full skill lists with optional `category` and `expertOnly` filters.
+- `get_contact_channels` (read-only): Returns direct email availability, LinkedIn, GitHub, CV URLs, and supported inquiry topics.
+- `prepare_contact_inquiry`: Selects a topic (`advisory`, `role`, `ai`) or project slug/id in the interactive correspondence desk, optionally navigates to `#contact`, and returns the prepared subject, body, clipboard text, and `mailto:` link (when available).

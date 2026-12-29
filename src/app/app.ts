@@ -26,6 +26,7 @@ import {
   UpperCasePipe,
   ViewModeService,
 } from '@core';
+import { WebMcpService } from '@core/services/web-mcp.service';
 import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { ReelIndexComponent } from '@layout/reel-index/reel-index.component';
@@ -115,6 +116,7 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
+  private readonly webMcpService = inject(WebMcpService);
   protected readonly playbillService = inject(PlaybillDossierService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -140,6 +142,8 @@ export class App {
     });
 
     if (isPlatformBrowser(this.platformId)) {
+      this.webMcpService.registerTools();
+
       effect(() => {
         if (this.prefetchedSections().size > 0) {
           untracked(() => {

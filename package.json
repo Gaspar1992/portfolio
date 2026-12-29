@@ -33,6 +33,8 @@
     "check:profile": "node scripts/validate-profile.mjs --check",
     "validate:profile": "node scripts/validate-profile.mjs",
     "generate:og": "node scripts/generate-og-card.mjs",
+    "generate:llms": "node scripts/generate-llms-txt.mjs",
+    "check:llms": "node scripts/generate-llms-txt.mjs --check",
     "sync:metadata": "node scripts/sync-static-metadata.mjs",
     "check:metadata": "node scripts/sync-static-metadata.mjs --check",
     "cv": "node scripts/generate-cv-pdf.mjs",
