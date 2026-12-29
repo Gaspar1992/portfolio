@@ -29,6 +29,11 @@ test.describe('Accessibility E2E Tests', () => {
   });
 
   test('should have proper heading hierarchy', async ({ page }) => {
+    // Hydrate the deferred projects section so featured project card headings are verified too
+    await page.goto('/#projects');
+    const projectCard = page.locator('app-projects article.project-card');
+    await expect(projectCard).toBeVisible();
+
     // Check that h1 exists (only one per page)
     const h1Count = await page.locator('h1').count();
     expect(h1Count).toBeGreaterThanOrEqual(1);
@@ -50,6 +55,30 @@ test.describe('Accessibility E2E Tests', () => {
       expect(currentLevel).toBeLessThanOrEqual(previousLevel + 1);
       previousLevel = currentLevel;
     }
+
+    // Verify featured project card places h3 project title before h4 artifacts dossier and h4 ADR
+    const cardHeadings = await projectCard.evaluate((card) =>
+      Array.from(card.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((el) => ({
+        tag: el.tagName,
+        testId: el.getAttribute('data-testid'),
+        className: el.className,
+      }))
+    );
+
+    const projectNameIndex = cardHeadings.findIndex((h) => h.testId === 'project-name');
+    const artifactsTitleIndex = cardHeadings.findIndex((h) =>
+      h.className.split(/\s+/).includes('artifacts-dossier-title')
+    );
+    const adrTitleIndex = cardHeadings.findIndex((h) =>
+      h.className.split(/\s+/).includes('adr-title')
+    );
+
+    expect(projectNameIndex).toBe(0);
+    expect(cardHeadings[projectNameIndex]?.tag).toBe('H3');
+    expect(artifactsTitleIndex).toBeGreaterThan(projectNameIndex);
+    expect(cardHeadings[artifactsTitleIndex]?.tag).toBe('H4');
+    expect(adrTitleIndex).toBeGreaterThan(artifactsTitleIndex);
+    expect(cardHeadings[adrTitleIndex]?.tag).toBe('H4');
   });
 
   test('should have ARIA landmarks', async ({ page }) => {
