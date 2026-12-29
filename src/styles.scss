@@ -123,6 +123,7 @@
   }
 
   .section-heading-row {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -131,10 +132,25 @@
     margin-block-end: 1.25rem;
     max-width: 100%;
 
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-end: -10px;
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      width: 60px;
+      height: 2px;
+      background: var(--color-gold);
+    }
+
     h2 {
       margin-block-end: 0;
       min-width: 0;
       max-width: 100%;
+
+      &::after {
+        content: none;
+      }
     }
   }
 
@@ -424,11 +440,14 @@
 
   .corner-deco {
     position: relative;
+    isolation: isolate;
 
     &::before,
     &::after {
       content: "";
       position: absolute;
+      z-index: 1;
+      pointer-events: none;
       width: 30px;
       height: 30px;
       border-color: var(--color-gold);

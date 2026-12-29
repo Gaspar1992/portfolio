@@ -1,4 +1,4 @@
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 
@@ -12,6 +12,7 @@ export class KeyboardShortcutsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly viewMode = inject(ViewModeService);
   readonly copy = inject(LocaleService).copy;
+  readonly triggerElement = input<HTMLElement | null>(null);
 
   // Reactive state linked with service state
   isPanelOpen = linkedSignal({

@@ -1,6 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   type AfterViewInit,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -9,6 +10,7 @@ import {
   inject,
   PLATFORM_ID,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -34,6 +36,10 @@ export class NavigationComponent implements AfterViewInit {
   protected readonly localeService = inject(LocaleService);
 
   private readonly mainNav = viewChild<ElementRef<HTMLElement>>('mainNav');
+  private navResizeObserver: ResizeObserver | null = null;
+  private navHeightSyncFrameId: number | null = null;
+  private lastSyncedNavHeight: number | null = null;
+  private wasMobileMenuOpen = false;
 
   readonly locale = this.localeService.locale;
   readonly copy = this.localeService.copy;
@@ -43,9 +49,42 @@ export class NavigationComponent implements AfterViewInit {
 
   constructor() {
     effect(() => {
+      if (!this.viewModeService.isDesktop()) {
+        return;
+      }
+      untracked(() => {
+        if (this.mobileMenuOpen()) {
+          this.closeMobileMenu();
+        }
+        this.activeMenuTrigger.set(null);
+      });
+    });
+
+    effect(() => {
       const isOpen = this.mobileMenuOpen();
       this.keyboardNav.isMobileMenuOpen?.set(isOpen);
-      if (!isOpen) {
+
+      const wasOpen = this.wasMobileMenuOpen;
+      this.wasMobileMenuOpen = isOpen;
+
+      if (wasOpen && !isOpen && isPlatformBrowser(this.platformId)) {
+        const navEl = this.mainNav()?.nativeElement;
+        if (!navEl) {
+          return;
+        }
+        if (this.navResizeObserver) {
+          this.navResizeObserver.unobserve(navEl);
+          this.navResizeObserver.observe(navEl);
+        } else if (typeof ResizeObserver === 'undefined') {
+          this.scheduleNavHeightSync(navEl);
+        }
+      }
+    });
+
+    afterRenderEffect(() => {
+      const isOpen = this.mobileMenuOpen();
+      this.viewModeService.isDesktop();
+      if (!isOpen && typeof ResizeObserver === 'undefined') {
         const navEl = this.mainNav()?.nativeElement;
         if (navEl) {
           this.syncNavHeight(navEl.getBoundingClientRect().height);
@@ -68,9 +107,16 @@ export class NavigationComponent implements AfterViewInit {
       return;
     }
 
-    this.syncNavHeight(navEl.getBoundingClientRect().height);
+    this.destroyRef.onDestroy(() => {
+      this.navResizeObserver?.disconnect();
+      this.navResizeObserver = null;
+      this.cancelScheduledNavHeightSync();
+      this.lastSyncedNavHeight = null;
+      this.document.documentElement.style.removeProperty('--nav-height');
+    });
 
     if (typeof ResizeObserver === 'undefined') {
+      this.scheduleNavHeightSync(navEl);
       return;
     }
 
@@ -80,22 +126,47 @@ export class NavigationComponent implements AfterViewInit {
       }
       const entry = entries[0];
       const measuredHeight =
-        entry?.borderBoxSize?.[0]?.blockSize ?? navEl.getBoundingClientRect().height;
+        entry?.borderBoxSize?.[0]?.blockSize ??
+        entry?.contentRect?.height ??
+        navEl.getBoundingClientRect().height;
       this.syncNavHeight(measuredHeight);
     });
 
+    this.navResizeObserver = observer;
     observer.observe(navEl);
-    this.destroyRef.onDestroy(() => {
-      observer.disconnect();
-      this.document.documentElement.style.removeProperty('--nav-height');
+  }
+
+  private scheduleNavHeightSync(navEl: HTMLElement): void {
+    if (typeof requestAnimationFrame !== 'function') {
+      return;
+    }
+    this.cancelScheduledNavHeightSync();
+    this.navHeightSyncFrameId = requestAnimationFrame(() => {
+      this.navHeightSyncFrameId = null;
+      if (this.mobileMenuOpen()) {
+        return;
+      }
+      this.syncNavHeight(navEl.getBoundingClientRect().height);
     });
+  }
+
+  private cancelScheduledNavHeightSync(): void {
+    if (this.navHeightSyncFrameId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.navHeightSyncFrameId);
+    }
+    this.navHeightSyncFrameId = null;
   }
 
   private syncNavHeight(height: number): void {
     if (!Number.isFinite(height) || height <= 0) {
       return;
     }
-    this.document.documentElement.style.setProperty('--nav-height', `${Math.ceil(height)}px`);
+    const roundedHeight = Math.ceil(height);
+    if (roundedHeight === this.lastSyncedNavHeight) {
+      return;
+    }
+    this.lastSyncedNavHeight = roundedHeight;
+    this.document.documentElement.style.setProperty('--nav-height', `${roundedHeight}px`);
   }
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());

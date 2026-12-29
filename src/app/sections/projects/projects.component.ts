@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 import {
   KeyboardNavigationService,
-  type LinkedInProfile,
   LocaleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
@@ -36,31 +35,34 @@ import {
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
-import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
+import { ProjectArchiveGridComponent } from './project-archive-grid.component';
 import { ProjectArtifactsDossierComponent } from './project-artifacts-dossier.component';
 import {
   type BlueprintNodeSelection,
   type BlueprintVariant,
   ProjectBlueprintComponent,
 } from './project-blueprint.component';
+import { ProjectLightboxModalComponent } from './project-lightbox-modal.component';
+import {
+  getProjectPlatformHost,
+  type PortfolioProject,
+  getProjectCtaLabel as resolveProjectCtaLabel,
+  getProjectSrContext as resolveProjectSrContext,
+} from './project-link-helpers';
 
-type Project = LinkedInProfile['projects'][number];
-type ArchiveEmblemType = 'chip' | 'octahedron' | 'arcade';
-interface ArchiveMediaLink {
-  url: string;
-  label: string;
-}
+type Project = PortfolioProject;
 
 @Component({
   selector: 'app-projects',
   imports: [
     DateRangePipe,
     DisclosurePanelComponent,
-    ModalDialogComponent,
     ProjectAdrPanelComponent,
+    ProjectArchiveGridComponent,
     ProjectArtifactsDossierComponent,
     ProjectBlueprintComponent,
+    ProjectLightboxModalComponent,
     SectionCopyLinkComponent,
   ],
   template: `
@@ -302,184 +304,31 @@ interface ArchiveMediaLink {
               toggleTestId="projects-archive-toggle"
               panelTestId="projects-archive-panel"
               [(expanded)]="archiveExpanded">
-              <ul class="archive-grid" role="list" [attr.aria-label]="copy().projects.archiveGridAriaLabel">
-                @for (project of archivedProjects(); track project.id) {
-                  @let mediaLinks = getArchiveMediaLinks(project);
-                  <li class="archive-list-item">
-                    <article
-                      class="archive-item"
-                      [id]="'project-item-' + project.id"
-                      [class.is-highlighted]="isHighlighted(project.id)"
-                      [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
-                      [attr.aria-labelledby]="'project-' + project.id"
-                      data-testid="archive-project-card">
-                      <div class="archive-item-top">
-                        <svg
-                          aria-hidden="true"
-                          class="archive-emblem"
-                          fill="none"
-                          height="40"
-                          viewBox="0 0 44 44"
-                          width="40"
-                          data-testid="archive-project-emblem">
-                          @switch (getArchiveEmblemType(project)) {
-                            @case ('chip') {
-                              <rect x="11" y="11" width="22" height="22" class="emblem-accent" stroke-width="1.2" />
-                              <rect x="15" y="15" width="14" height="14" class="emblem-ink" stroke-width="1" />
-                              <path d="M18 20H26L18 24H26" class="emblem-accent" stroke-width="1.1" />
-                              <path
-                                d="M15 5V11M22 5V11M29 5V11M15 33V39M22 33V39M29 33V39M5 15H11M5 22H11M5 29H11M33 15H39M33 22H39M33 29H39"
-                                class="emblem-ink"
-                                stroke-width="1" />
-                            }
-                            @case ('octahedron') {
-                              <polygon points="22,5 37,22 22,39 7,22" class="emblem-accent" stroke-width="1.2" />
-                              <polygon points="22,5 28,22 22,39 16,22" class="emblem-ink" stroke-width="1" />
-                              <line x1="7" y1="22" x2="37" y2="22" class="emblem-ink" stroke-width="1" />
-                              <circle cx="22" cy="22" r="2" class="emblem-accent-fill" />
-                            }
-                            @default {
-                              <polygon points="22,6 38,22 22,38 6,22" class="emblem-accent" stroke-width="1.2" />
-                              <rect x="17" y="17" width="10" height="10" class="emblem-ink" stroke-width="1" />
-                              <rect x="20" y="11" width="4" height="4" class="emblem-accent" stroke-width="1" />
-                              <rect x="20" y="29" width="4" height="4" class="emblem-accent" stroke-width="1" />
-                              <rect x="11" y="20" width="4" height="4" class="emblem-accent" stroke-width="1" />
-                              <rect x="29" y="20" width="4" height="4" class="emblem-accent" stroke-width="1" />
-                            }
-                          }
-                        </svg>
-                        @if (project.badge) {
-                          <span class="archive-era-badge" data-testid="archive-project-badge">{{ project.badge }}</span>
-                        }
-                      </div>
-
-                      <header class="archive-item-header">
-                        <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
-                        @if (project.startDate) {
-                          <span class="archive-date" data-testid="archive-project-date">
-                            {{ project.startDate | dateRange: project.endDate : false }}
-                          </span>
-                        }
-                      </header>
-
-                      @if (project.description) {
-                        <p class="archive-description" data-testid="archive-project-description">{{ project.description }}</p>
-                      }
-
-                      @if (project.narrative?.impact) {
-                        <blockquote class="archive-takeaway" data-testid="archive-project-takeaway">
-                          {{ project.narrative?.impact }}
-                        </blockquote>
-                      }
-
-                      @if (project.technologies.length > 0) {
-                        <ul
-                          class="archive-tags"
-                          role="list"
-                          [attr.aria-label]="copy().projects.archivedTechAriaLabel"
-                          data-testid="archive-project-tags">
-                          @for (tech of project.technologies.slice(0, 3); track tech) {
-                            <li class="archive-tag">{{ formatSkillLabel(tech) }}</li>
-                          }
-                        </ul>
-                      }
-
-                      <div class="archive-footer">
-                        @if (mediaLinks.length > 0) {
-                          <div class="archive-links">
-                            @for (link of mediaLinks; track link.url) {
-                              <a
-                                [href]="link.url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="archive-link"
-                                data-testid="project-link">
-                                {{ link.label }} <span aria-hidden="true">↗</span><span class="sr-only">{{ getProjectSrContext(project) }}</span>
-                              </a>
-                            }
-                          </div>
-                        } @else {
-                          <span class="archive-badge" data-testid="project-archive-badge">{{ getProjectArchiveLabel(project) }}</span>
-                        }
-                      </div>
-                    </article>
-                  </li>
-                }
-              </ul>
+              @defer (when archiveExpanded()) {
+                <app-project-archive-grid [projects]="archivedProjects()" />
+              }
             </app-disclosure-panel>
           }
         }
       </div>
 
-      <app-modal-dialog
-        class="projects-diagram-modal"
-        [class.projects-diagram-modal--wide]="isLightboxInteractive()"
-        variant="centered"
-        dialogTestId="diagram-lightbox"
-        closeButtonTestId="diagram-lightbox-close"
-        titleId="diagram-lightbox-title"
-        [describedBy]="lightboxDescribedBy()"
-        [kicker]="copy().projects.lightboxKicker"
-        [title]="lightboxProject()?.name ?? copy().projects.lightboxFallbackTitle"
-        [closeLabel]="copy().projects.lightboxCloseLabel"
-        [open]="isLightboxOpen"
-        [triggerElement]="lightboxTrigger()"
-        [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
-        (closed)="closeLightbox()">
-        @if (lightboxProject(); as modalProject) {
-          @if (hasInteractiveBlueprint(modalProject)) {
-            <div class="lightbox-blueprint-layout" data-testid="diagram-lightbox-blueprint">
-              <app-project-blueprint
-                [projectName]="modalProject.name"
-                [subtitle]="modalProject.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
-                [variant]="getBlueprintVariant(modalProject)"
-                [layers]="modalProject.layers ?? []"
-                [activeLayerId]="getActiveLayer(modalProject)?.id ?? null"
-                [activeNode]="getActiveNode(modalProject)"
-                [expandable]="false"
-                [expanded]="true"
-                (layerSelected)="selectLayer(modalProject.id, $event)"
-                (nodeSelected)="selectNode(modalProject.id, $event)" />
-
-              <div class="lightbox-adr-column">
-                <app-project-adr-panel
-                  [decision]="getActiveDecision(modalProject)"
-                  [layer]="getActiveLayer(modalProject)"
-                  [artifacts]="modalProject.artifacts ?? []"
-                  [expanded]="true"
-                  panelTestId="diagram-lightbox-adr" />
-
-                <div class="lightbox-actions">
-                  <button
-                    type="button"
-                    class="btn-deco btn-gold"
-                    (click)="discussArchitectureFromLightbox(modalProject)"
-                    data-testid="lightbox-discuss-btn">
-                    <span>{{ copy().projects.discussArchitecture }}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p id="diagram-lightbox-caption" class="lightbox-caption">
-              {{ copy().projects.lightboxCaption }}
-            </p>
-          } @else if (modalProject.preview) {
-            <div class="lightbox-media">
-              <img
-                [src]="getPreviewSrc(modalProject.preview)"
-                [alt]="modalProject.preview.alt"
-                [attr.width]="modalProject.preview.width"
-                [attr.height]="modalProject.preview.height"
-                class="lightbox-diagram"
-                [class.diagram-auto-noir]="!modalProject.preview.srcNoir"
-                data-testid="diagram-lightbox-image" />
-            </div>
-            <p id="diagram-lightbox-caption" class="lightbox-caption">
-              {{ modalProject.preview.alt }}
-            </p>
-          }
-        }
-      </app-modal-dialog>
+      @defer (when isLightboxOpen()) {
+        <app-project-lightbox-modal
+          [project]="lightboxProject()"
+          [open]="isLightboxOpen()"
+          [triggerElement]="lightboxTrigger()"
+          [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+          [activeLayer]="lightboxActiveLayer()"
+          [activeDecision]="lightboxActiveDecision()"
+          [activeNode]="lightboxActiveNode()"
+          [blueprintVariant]="lightboxBlueprintVariant()"
+          [isInteractive]="isLightboxInteractive()"
+          [previewSrc]="lightboxPreviewSrc()"
+          (closed)="closeLightbox()"
+          (layerSelected)="onLightboxLayerSelected($event)"
+          (nodeSelected)="onLightboxNodeSelected($event)"
+          (discussRequested)="discussArchitectureFromLightbox($event)" />
+      }
     </section>
   `,
   styles: [
@@ -495,13 +344,12 @@ interface ArchiveMediaLink {
       flex-direction: column;
     }
 
-    .project-playbill, .project-title-row, .project-tags, .archive-tags, .project-links, .lightbox-actions, .archive-item-header, .archive-links {
+    .project-playbill, .project-title-row, .project-tags, .project-links {
       display: flex;
       flex-wrap: wrap;
     }
 
     .projects-marquee { gap: 1.1rem; }
-    .archive-list-item { min-width: 0; }
 
     .reel-tablist {
       display: grid;
@@ -511,8 +359,7 @@ interface ArchiveMediaLink {
     }
 
     .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
-    .narrative-label, .archive-date, .archive-era-badge, .archive-tag,
-    .archive-link, .archive-badge {
+    .narrative-label {
       font-family: var(--font-display);
       text-transform: uppercase;
     }
@@ -541,8 +388,7 @@ interface ArchiveMediaLink {
       letter-spacing: 0.2em;
     }
 
-    .playbill-number, .playbill-platform, .narrative-label,
-    .archive-date, .archive-link { color: var(--color-gold-text); }
+    .playbill-number, .playbill-platform, .narrative-label { color: var(--color-gold-text); }
 
     .playbill-platform {
       border: 1px solid var(--gb);
@@ -577,15 +423,6 @@ interface ArchiveMediaLink {
     .project-title-row { align-items: center; gap: 0.65rem; }
 
     .spotlight-adr { margin-bottom: 1.1rem; }
-
-    .projects-diagram-modal--wide { --modal-max-width: 920px; }
-
-    .lightbox-blueprint-layout {
-      display: grid;
-      grid-template-columns: minmax(280px, 5fr) minmax(0, 6fr);
-      gap: 1.25rem;
-      align-items: start;
-    }
 
     .diagram-trigger {
       display: flex;
@@ -643,12 +480,12 @@ interface ArchiveMediaLink {
       border: 1px solid transparent;
     }
 
-    .project-narrative, .lightbox-adr-column { display: flex; flex-direction: column; gap: 0.9rem; }
+    .project-narrative { display: flex; flex-direction: column; gap: 0.9rem; }
     .project-narrative { margin-bottom: 1.25rem; }
     .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; color: var(--ink-primary); }
     .narrative-label { font-size: 0.78rem; letter-spacing: 0.12em; }
 
-    .project-tags, .archive-tags { list-style: none; padding: 0; }
+    .project-tags { list-style: none; padding: 0; }
     .project-tags { align-items: center; margin: 0 0 1.25rem; gap: 0.45rem; }
     .project-tag-item { display: inline-flex; }
     .project-skill-btn {
@@ -661,95 +498,18 @@ interface ArchiveMediaLink {
     @media (prefers-reduced-motion: reduce) {
       .project-skill-btn, .project-skill-btn .tag-arrow { transform: none; transition: none; }
     }
-    .project-links, .lightbox-actions { gap: 0.75rem; }
+    .project-links { gap: 0.75rem; }
     .project-links { align-items: center; margin-top: 0.25rem; }
 
     .projects-archive-disclosure { margin-top: 1.5rem; }
 
-    .archive-grid {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.15rem;
-    }
-
-    .archive-item { display: flex; flex-direction: column; min-width: 0; gap: 0.75rem; height: 100%; }
-    .archive-list-item + .archive-list-item { border-left: 1px solid var(--gl); padding-left: 1.15rem; }
-
-    .archive-item-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    .archive-emblem { flex-shrink: 0; display: block; }
-    .emblem-accent { stroke: var(--color-gold); }
-    .emblem-accent-fill { fill: var(--color-gold); }
-    .emblem-ink { stroke: var(--ink-primary); }
-
-    .archive-era-badge, .archive-tag { border: 1px solid var(--gb); background: var(--color-cream-light); font-size: 0.58rem; font-weight: 600; }
-    .archive-era-badge { color: var(--ink-secondary); padding: 0.2rem 0.55rem; line-height: 1.3; letter-spacing: 0.14em; }
-
-    .archive-item-header {
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.35rem 0.65rem;
-      padding-bottom: 0.55rem;
-      border-bottom: 1px solid var(--gl);
-    }
-
-    .archive-item-title { margin-bottom: 0; font-size: 0.85rem; letter-spacing: 0.12em; line-height: 1.35; }
-    .archive-date { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
-
-    .archive-description, .archive-takeaway { margin: 0; font-size: 0.82rem; line-height: 1.5; }
-    .archive-description { color: var(--ink-secondary); }
-    .archive-takeaway { padding-left: 0.7rem; border-left: 2px solid var(--color-gold); font-style: italic; color: var(--ink-primary); }
-
-    .archive-tags { margin: 0; gap: 0.35rem; }
-    .archive-tag { color: var(--ink-primary); padding: 0.15rem 0.45rem; letter-spacing: 0.1em; }
-
-    .archive-footer { margin-top: auto; padding-top: 0.65rem; border-top: 1px solid var(--gl); }
-    .archive-links { align-items: center; gap: 0.5rem 1.1rem; }
-
-    .archive-link {
-      font-size: 0.64rem;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      padding-bottom: 0.1rem;
-      border-bottom: 1px solid var(--gb);
-      white-space: nowrap;
-      &:is(:hover, :focus-visible) { border-bottom-color: var(--color-gold); }
-    }
-
-    .archive-badge { font-size: 0.62rem; letter-spacing: 0.11em; color: var(--color-text-muted); }
-
-    .lightbox-media {
-      display: flex;
-      justify-content: center;
-      padding: 0.75rem;
-      border: 1px solid var(--gb);
-      background: var(--surface-subtle);
-    }
-
-    .lightbox-diagram { display: block; max-width: 100%; max-height: 68vh; height: auto; }
-    .lightbox-caption { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--ink-secondary); text-align: center; }
-
-    @media (max-width: 760px) {
-      .lightbox-blueprint-layout { grid-template-columns: 1fr; }
-    }
-
     @container section-container (max-width: 640px) {
-      .reel-tablist, .archive-grid { grid-template-columns: 1fr; }
+      .reel-tablist { grid-template-columns: 1fr; }
       .spotlight-body.has-preview { grid-template: 'header' 'media' 'details' / 1fr; }
       .reel-tab { text-align: left; }
       .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--cb); }
       .spotlight-media { max-width: 420px; margin: 0 auto 1.5rem; }
       .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
-      .archive-grid { gap: 0.9rem; }
-      .archive-list-item + .archive-list-item { border: 0; border-top: 1px solid var(--gl); padding: 0.9rem 0 0; }
     }
   `,
   ],
@@ -791,12 +551,25 @@ export class ProjectsComponent {
     const project = this.lightboxProject();
     return project ? this.hasInteractiveBlueprint(project) : false;
   });
-  readonly lightboxDescribedBy = computed(() => {
+  readonly lightboxActiveLayer = computed<ProfileProjectLayer | null>(() => {
     const project = this.lightboxProject();
-    if (!project) return null;
-    return project.preview || this.hasInteractiveBlueprint(project)
-      ? 'diagram-lightbox-caption'
-      : null;
+    return project ? this.getActiveLayer(project) : null;
+  });
+  readonly lightboxActiveDecision = computed<ProfileProjectDecision | null>(() => {
+    const project = this.lightboxProject();
+    return project ? this.getActiveDecision(project) : null;
+  });
+  readonly lightboxActiveNode = computed<BlueprintNodeSelection | null>(() => {
+    const project = this.lightboxProject();
+    return project ? this.getActiveNode(project) : null;
+  });
+  readonly lightboxBlueprintVariant = computed<BlueprintVariant>(() => {
+    const project = this.lightboxProject();
+    return project ? this.getBlueprintVariant(project) : 'nx-monorepo';
+  });
+  readonly lightboxPreviewSrc = computed<string>(() => {
+    const preview = this.lightboxProject()?.preview;
+    return preview ? this.getPreviewSrc(preview) : '';
   });
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
@@ -1228,6 +1001,20 @@ export class ProjectsComponent {
     this.lightboxProjectId.set(null);
   }
 
+  onLightboxLayerSelected(layerId: string): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectLayer(project.id, layerId);
+    }
+  }
+
+  onLightboxNodeSelected(selection: BlueprintNodeSelection | null): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectNode(project.id, selection);
+    }
+  }
+
   toggleArchive(): void {
     this.archiveExpanded.update((expanded) => !expanded);
   }
@@ -1244,105 +1031,18 @@ export class ProjectsComponent {
     return this.viewModeService.isNoir() ? (preview.srcNoir ?? preview.src) : preview.src;
   }
 
-  private static readonly GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
-  private static readonly YOUTUBE_HOSTS = new Set([
-    'youtube.com',
-    'www.youtube.com',
-    'm.youtube.com',
-    'youtu.be',
-  ]);
-
-  private getPlatformHost(url: string | null | undefined): 'github' | 'youtube' | null {
-    if (!url) return null;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        return null;
-      }
-      const hostname = parsed.hostname.toLowerCase();
-      if (ProjectsComponent.GITHUB_HOSTS.has(hostname)) return 'github';
-      if (ProjectsComponent.YOUTUBE_HOSTS.has(hostname)) return 'youtube';
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
   getProjectPlatform(project: Project): string {
-    const host = this.getPlatformHost(project.url);
+    const host = getProjectPlatformHost(project.url);
     if (host === 'github') return 'GITHUB';
     if (host === 'youtube') return 'YOUTUBE';
     return this.copy().projects.archivePlatform;
   }
 
   getProjectCtaLabel(project: Project): string {
-    if (project.ctaLabel) return project.ctaLabel;
-    const host = this.getPlatformHost(project.url);
-    const t = this.copy().projects;
-    if (host === 'github') return t.exploreGithub;
-    if (host === 'youtube') return t.watchYoutube;
-    return t.viewProject;
+    return resolveProjectCtaLabel(project, this.copy().projects);
   }
 
   getProjectSrContext(project: Project): string {
-    return `: ${project.name}`;
-  }
-
-  getProjectArchiveLabel(project: Project): string {
-    const base = project.ctaLabel || this.copy().projects.academicArchive;
-    return project.associatedWith ? `${base} · ${project.associatedWith}` : base;
-  }
-
-  getArchiveEmblemType(project: Project): ArchiveEmblemType {
-    const fingerprint = `${project.id} ${project.badge ?? ''} ${project.name}`.toLowerCase();
-    if (
-      project.id === 'proj-001' ||
-      fingerprint.includes('z80') ||
-      fingerprint.includes('amstrad') ||
-      fingerprint.includes('tradams')
-    ) {
-      return 'chip';
-    }
-    if (
-      project.id === 'proj-002' ||
-      fingerprint.includes('opengl') ||
-      fingerprint.includes('vesper')
-    ) {
-      return 'octahedron';
-    }
-    return 'arcade';
-  }
-
-  getArchiveMediaLinks(project: Project): ArchiveMediaLink[] {
-    const rawCandidates = [project.url, ...(project.images ?? [])];
-    const uniqueUrls: string[] = [];
-    const seen = new Set<string>();
-
-    for (const candidate of rawCandidates) {
-      if (typeof candidate !== 'string') continue;
-      const trimmed = candidate.trim();
-      if (!trimmed) continue;
-      try {
-        const parsed = new URL(trimmed);
-        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
-      } catch {
-        continue;
-      }
-      if (!seen.has(trimmed)) {
-        seen.add(trimmed);
-        uniqueUrls.push(trimmed);
-      }
-    }
-
-    if (uniqueUrls.length === 0) return [];
-    if (uniqueUrls.length === 1) {
-      return [{ url: uniqueUrls[0], label: this.getProjectCtaLabel(project) }];
-    }
-
-    const prefix = this.copy().projects.watchDemoPrefix;
-    return uniqueUrls.map((url, index) => ({
-      url,
-      label: `${prefix} ${index + 1}`,
-    }));
+    return resolveProjectSrContext(project);
   }
 }

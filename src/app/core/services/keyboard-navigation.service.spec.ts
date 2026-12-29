@@ -1,7 +1,11 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KeyboardNavigationService } from './keyboard-navigation.service';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CINEMA_CONTROLLER_LOADER,
+  KEYBOARD_CONTROLLER_LOADER,
+  KeyboardNavigationService,
+} from './keyboard-navigation.service';
 import { ViewModeService } from './view-mode.service';
 
 interface MockIntersectionObserverInstance {
@@ -85,6 +89,15 @@ describe('KeyboardNavigationService', () => {
     appRef.tick();
     TestBed.flushEffects();
   };
+
+  beforeAll(async () => {
+    TestBed.configureTestingModule({});
+    await Promise.all([
+      TestBed.inject(CINEMA_CONTROLLER_LOADER)(),
+      TestBed.inject(KEYBOARD_CONTROLLER_LOADER)(),
+    ]);
+    TestBed.resetTestingModule();
+  });
 
   beforeEach(() => {
     observerInstances = [];
@@ -2504,5 +2517,314 @@ describe('KeyboardNavigationService', () => {
     triggerMediaQueryChange(true);
     TestBed.flushEffects();
     expect(resizeObserverSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('KeyboardNavigationService lazy controller loading', () => {
+  let listeners: Record<string, ((e: Event | unknown) => void)[]>;
+  let mediaQueryMatches: boolean;
+  let mediaQueryListeners: ((e: MediaQueryListEvent) => void)[];
+
+  const triggerEvent = (name: string, event: Event | unknown) => {
+    listeners[name]?.forEach((fn) => {
+      fn(event);
+    });
+  };
+
+  const triggerMediaQueryChange = (matches: boolean) => {
+    mediaQueryMatches = matches;
+    mediaQueryListeners.forEach((fn) => {
+      fn({ matches } as MediaQueryListEvent);
+    });
+  };
+
+  const createDeferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const flushMicrotasks = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+
+  beforeEach(() => {
+    listeners = {};
+    mediaQueryMatches = false;
+    mediaQueryListeners = [];
+
+    class MockIntersectionObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+
+    vi.stubGlobal('window', {
+      ...window,
+      addEventListener: vi.fn((event: string, handler: (e: Event | unknown) => void) => {
+        listeners[event] = listeners[event] || [];
+        listeners[event].push(handler);
+      }),
+      removeEventListener: vi.fn(),
+      matchMedia: vi.fn((query: string) => ({
+        matches: query === '(min-width: 1024px)' ? mediaQueryMatches : false,
+        media: query,
+        addEventListener: vi.fn((_event: string, handler: (e: MediaQueryListEvent) => void) => {
+          if (query === '(min-width: 1024px)') {
+            mediaQueryListeners.push(handler);
+          }
+        }),
+        removeEventListener: vi.fn(),
+      })),
+      innerHeight: 844,
+    });
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('never loads Cinema or keyboard controllers on mobile viewports without keyboard input', () => {
+    mediaQueryMatches = false;
+    const cinemaLoader = vi.fn();
+    const keyboardLoader = vi.fn();
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: cinemaLoader },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const service = TestBed.inject(KeyboardNavigationService);
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    TestBed.flushEffects();
+
+    const aboutSection = document.createElement('section');
+    aboutSection.id = 'about';
+    aboutSection.scrollIntoView = vi.fn();
+    document.body.appendChild(aboutSection);
+
+    service.navigateToSectionById('about');
+    expect(service.currentSectionIndex()).toBe(1);
+    expect(aboutSection.scrollIntoView).toHaveBeenCalled();
+    expect(cinemaLoader).not.toHaveBeenCalled();
+    expect(keyboardLoader).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates Cinema controller loading on desktop transition and replays pending inert sync', async () => {
+    mediaQueryMatches = false;
+    const { createCinemaNavigationController } = await import('./cinema-navigation.controller');
+    const deferredCinema = createDeferred<typeof createCinemaNavigationController>();
+    const cinemaLoader = vi.fn(() => deferredCinema.promise);
+    const keyboardLoader = vi.fn();
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    const aboutSlide = document.createElement('section');
+    aboutSlide.className = 'cinema-slide';
+    aboutSlide.id = 'about';
+    viewport.append(heroSlide, aboutSlide);
+    document.body.appendChild(viewport);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: cinemaLoader },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const viewModeService = TestBed.inject(ViewModeService);
+    const service = TestBed.inject(KeyboardNavigationService);
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    TestBed.flushEffects();
+
+    expect(cinemaLoader).not.toHaveBeenCalled();
+
+    // Transition to desktop Cinema mode and trigger multiple syncs while chunk is in-flight
+    viewModeService.cinemaStylesLoaded.set(true);
+    triggerMediaQueryChange(true);
+    TestBed.flushEffects();
+    service.syncCinemaSlideInertState();
+    service.updateActiveSlideOverflow();
+
+    expect(cinemaLoader).toHaveBeenCalledTimes(1);
+    expect(aboutSlide.hasAttribute('inert')).toBe(false);
+
+    // Resolve lazy chunk -> pending inert sync is applied automatically
+    deferredCinema.resolve(createCinemaNavigationController);
+    await flushMicrotasks();
+
+    expect(heroSlide.hasAttribute('inert')).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(true);
+    expect(keyboardLoader).not.toHaveBeenCalled();
+  });
+
+  it('loads keyboard controller on first relevant keypress, deduplicates in-flight loads, and replays queued events', async () => {
+    mediaQueryMatches = true;
+    const { createKeyboardShortcutController } = await import('./keyboard-shortcut.controller');
+    const deferredKeyboard = createDeferred<typeof createKeyboardShortcutController>();
+    const keyboardLoader = vi.fn(() => deferredKeyboard.promise);
+    const cinemaLoader = vi.fn(() => new Promise<never>(() => undefined));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: cinemaLoader },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const service = TestBed.inject(KeyboardNavigationService);
+
+    // Modifier chords, pure modifiers, and editable targets do NOT trigger loading
+    const ctrlPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'c',
+      ctrlKey: true,
+      target: document.body,
+      preventDefault: ctrlPrevent,
+    });
+    triggerEvent('keydown', { key: 'Shift', target: document.body, preventDefault: vi.fn() });
+    const input = document.createElement('input');
+    triggerEvent('keydown', { key: '?', target: input, preventDefault: vi.fn() });
+    service.isMobileMenuOpen.set(true);
+    triggerEvent('keydown', { key: '2', target: document.body, preventDefault: vi.fn() });
+    service.isMobileMenuOpen.set(false);
+
+    expect(keyboardLoader).not.toHaveBeenCalled();
+
+    // First relevant keypress (?) triggers lazy load; rapid second keypress before resolve is deduplicated
+    const openPrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: openPrevent });
+    expect(keyboardLoader).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    // Resolve lazy chunk -> triggering ? keypress is replayed once
+    deferredKeyboard.resolve(createKeyboardShortcutController);
+    await flushMicrotasks();
+
+    expect(openPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(true);
+  });
+
+  it('loads keyboard controller when shortcuts are toggled from the shortcuts panel', async () => {
+    mediaQueryMatches = false;
+    const { createKeyboardShortcutController } = await import('./keyboard-shortcut.controller');
+    const keyboardLoader = vi.fn(async () => createKeyboardShortcutController);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: vi.fn() },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const service = TestBed.inject(KeyboardNavigationService);
+    expect(keyboardLoader).not.toHaveBeenCalled();
+
+    service.toggleSingleKeyShortcuts();
+    await flushMicrotasks();
+
+    expect(keyboardLoader).toHaveBeenCalledTimes(1);
+    expect(service.singleKeyShortcutsEnabled()).toBe(false);
+  });
+
+  it('guards against service teardown while lazy controllers are in-flight', async () => {
+    mediaQueryMatches = true;
+    const { createCinemaNavigationController } = await import('./cinema-navigation.controller');
+    const { createKeyboardShortcutController } = await import('./keyboard-shortcut.controller');
+    const deferredCinema = createDeferred<typeof createCinemaNavigationController>();
+    const deferredKeyboard = createDeferred<typeof createKeyboardShortcutController>();
+    const cinemaFactorySpy = vi.fn(createCinemaNavigationController);
+    const keyboardFactorySpy = vi.fn(createKeyboardShortcutController);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+    const aboutSlide = document.createElement('section');
+    aboutSlide.className = 'cinema-slide';
+    aboutSlide.id = 'about';
+    viewport.append(heroSlide, aboutSlide);
+    document.body.appendChild(viewport);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: () => deferredCinema.promise },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: () => deferredKeyboard.promise },
+      ],
+    });
+
+    const viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.cinemaStylesLoaded.set(true);
+    const service = TestBed.inject(KeyboardNavigationService);
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    TestBed.flushEffects();
+
+    const preventDefault = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault });
+
+    // Destroy service before either lazy chunk resolves
+    TestBed.resetTestingModule();
+
+    deferredCinema.resolve(cinemaFactorySpy);
+    deferredKeyboard.resolve(keyboardFactorySpy);
+    await flushMicrotasks();
+
+    expect(cinemaFactorySpy).not.toHaveBeenCalled();
+    expect(keyboardFactorySpy).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+    expect(aboutSlide.hasAttribute('inert')).toBe(false);
+  });
+
+  it('recovers from a rejected keyboard controller import on subsequent keypress', async () => {
+    mediaQueryMatches = false;
+    const { createKeyboardShortcutController } = await import('./keyboard-shortcut.controller');
+    let attempt = 0;
+    const keyboardLoader = vi.fn(() => {
+      attempt++;
+      if (attempt === 1) {
+        return Promise.reject(new Error('ChunkLoadError'));
+      }
+      return Promise.resolve(createKeyboardShortcutController);
+    });
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: vi.fn() },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const service = TestBed.inject(KeyboardNavigationService);
+
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: vi.fn() });
+    await flushMicrotasks();
+    expect(keyboardLoader).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    const retryPrevent = vi.fn();
+    triggerEvent('keydown', { key: '?', target: document.body, preventDefault: retryPrevent });
+    await flushMicrotasks();
+    expect(keyboardLoader).toHaveBeenCalledTimes(2);
+    expect(retryPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isKeyboardPanelOpen()).toBe(true);
   });
 });

@@ -123,6 +123,7 @@ describe('App', () => {
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
     mockEffectsPaused.set(false);
+    mockKeyboardNavService.isKeyboardPanelOpen.set(false);
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
     mockKeyboardNavService.currentSectionIndex.set(0);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
@@ -597,5 +598,163 @@ describe('App', () => {
     expect(website?.['description']).toBe(
       'Arquitecto Front End · Angular y Sistemas de IA — Diseño plataformas Angular escalables y flujos asistidos por IA.'
     );
+  });
+
+  it('should not prefetch full profile during idle timeout while prefetchedSections is empty', () => {
+    fixture.destroy();
+    vi.useFakeTimers();
+    try {
+      const idleFixture = TestBed.createComponent(App);
+      mockProfileService.shell.set(sampleShell);
+      idleFixture.detectChanges();
+
+      vi.advanceTimersByTime(5000);
+      TestBed.flushEffects();
+
+      expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+      idleFixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should load full profile when prefetchedSections receives a deferred section ID', () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+    expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['projects']));
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render .keyboard-toggle eagerly in App with accessible state bindings', () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
+    expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggleBtn?.getAttribute('aria-label')).toBe('Show keyboard shortcuts');
+    expect(toggleBtn?.classList.contains('hidden')).toBe(false);
+    expect(host.querySelector('app-keyboard-shortcuts')).toBeNull();
+
+    toggleBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(true);
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggleBtn?.getAttribute('aria-label')).toBe('Hide keyboard shortcuts');
+    expect(toggleBtn?.classList.contains('hidden')).toBe(true);
+  });
+});
+
+describe('App deferred keyboard shortcuts trigger', () => {
+  let fixture: ComponentFixture<App>;
+
+  const mockProfileService = {
+    shell: signal<ProfileShell | LinkedInProfile | null>(null),
+    profile: signal<LinkedInProfile | null>(null),
+    ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
+  };
+
+  const mockMode = signal<ViewMode>('cinema');
+  const mockIsDesktop = signal<boolean>(true);
+  const mockTheme = signal<ThemeMode>('sepia');
+  const mockEffectsPaused = signal<boolean>(false);
+
+  const mockViewModeService = {
+    mode: mockMode,
+    theme: mockTheme,
+    effectsPaused: mockEffectsPaused,
+    isDesktop: mockIsDesktop,
+    isDesktopCinema: computed(() => mockMode() === 'cinema' && mockIsDesktop()),
+    isCinema: () => mockMode() === 'cinema',
+    isNoir: () => mockTheme() === 'noir',
+    toggleMode: vi.fn(),
+    toggleTheme: vi.fn(),
+    toggleEffects: vi.fn(),
+  };
+
+  const mockKeyboardNavService = {
+    currentSectionIndex: signal(0),
+    isNavigatingWithKeyboard: signal(false),
+    isKeyboardPanelOpen: signal(false),
+    singleKeyShortcutsEnabled: signal(true),
+    activeSlideOverflowTop: signal(false),
+    activeSlideOverflowBottom: signal(false),
+    prefetchedSections: signal<ReadonlySet<string>>(new Set()),
+    getTotalSections: vi.fn().mockReturnValue(8),
+    getAllSections: vi.fn().mockReturnValue([{ id: 'hero', label: 'Home' }]),
+    getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
+    navigateToSection: vi.fn(),
+    requestSectionPrefetch: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    mockKeyboardNavService.isKeyboardPanelOpen.set(false);
+    mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
+
+    await TestBed.configureTestingModule({
+      imports: [App],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [
+        { provide: ProfileService, useValue: mockProfileService },
+        { provide: KeyboardNavigationService, useValue: mockKeyboardNavService },
+        { provide: ViewModeService, useValue: mockViewModeService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('should keep <app-keyboard-shortcuts> unmounted while isKeyboardPanelOpen() is false and mount on toggle click with focus restoration', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
+    expect(toggleBtn).toBeTruthy();
+    expect(host.querySelector('app-keyboard-shortcuts')).toBeNull();
+    expect(host.querySelector('#keyboard-panel')).toBeNull();
+
+    // Clicking .keyboard-toggle flips isKeyboardPanelOpen() to true and triggers @defer
+    toggleBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
+    const dialogEl = host.querySelector<HTMLDialogElement>('#keyboard-panel');
+    const closeBtn = host.querySelector<HTMLButtonElement>('#keyboard-panel .close-btn');
+    expect(dialogEl).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Closing the modal restores focus to the App .keyboard-toggle button
+    closeBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
+    expect(toggleBtn?.classList.contains('hidden')).toBe(false);
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggleBtn);
+  });
+
+  it('should mount <app-keyboard-shortcuts> when isKeyboardPanelOpen() becomes true via keyboard shortcut', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-keyboard-shortcuts')).toBeNull();
+
+    mockKeyboardNavService.isKeyboardPanelOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
+    expect(host.querySelector('#keyboard-panel')).toBeTruthy();
   });
 });

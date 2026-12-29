@@ -494,6 +494,204 @@ describe('NavigationComponent', () => {
     }
   });
 
+  it('should avoid synchronous getBoundingClientRect on startup and deduplicate --nav-height writes', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let observedCallback: ResizeObserverCallback | null = null;
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observedCallback = callback;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const setPropertySpy = vi.spyOn(document.documentElement.style, 'setProperty');
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      localFixture.detectChanges();
+
+      expect(rectSpy).not.toHaveBeenCalled();
+      expect(setPropertySpy).not.toHaveBeenCalledWith('--nav-height', expect.anything());
+
+      const navEl = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      const callback = observedCallback as unknown as ResizeObserverCallback;
+
+      // Initial ResizeObserver notification writes --nav-height once
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 64.1, inlineSize: 1280 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('65px');
+      expect(setPropertySpy).toHaveBeenCalledTimes(1);
+
+      // Equal rounded pixel height (Math.ceil(64.9) === 65) skips redundant write
+      callback(
+        [
+          {
+            target: navEl,
+            borderBoxSize: [{ blockSize: 64.9, inlineSize: 1280 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(setPropertySpy).toHaveBeenCalledTimes(1);
+
+      // Falls back to contentRect.height before getBoundingClientRect() when borderBoxSize is absent
+      callback(
+        [
+          {
+            target: navEl,
+            contentRect: { height: 79.4 },
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('80px');
+      expect(setPropertySpy).toHaveBeenCalledTimes(2);
+      expect(rectSpy).not.toHaveBeenCalled();
+
+      localFixture.destroy();
+    } finally {
+      rectSpy.mockRestore();
+      setPropertySpy.mockRestore();
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
+  });
+
+  it('should re-observe .main-nav asynchronously when mobile drawer closes from open to closed', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const observeSpy = vi.fn();
+    const unobserveSpy = vi.fn();
+    const disconnectSpy = vi.fn();
+
+    class MockResizeObserver {
+      observe = observeSpy;
+      unobserve = unobserveSpy;
+      disconnect = disconnectSpy;
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      localFixture.detectChanges();
+
+      const navEl = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      expect(observeSpy).toHaveBeenCalledTimes(1);
+      expect(unobserveSpy).not.toHaveBeenCalled();
+
+      // Opening the drawer should not trigger re-observe or synchronous measurement
+      localFixture.componentInstance.mobileMenuOpen.set(true);
+      localFixture.detectChanges();
+      expect(observeSpy).toHaveBeenCalledTimes(1);
+      expect(unobserveSpy).not.toHaveBeenCalled();
+      expect(rectSpy).not.toHaveBeenCalled();
+
+      // Closing the drawer (true -> false) re-observes navEl asynchronously
+      localFixture.componentInstance.mobileMenuOpen.set(false);
+      localFixture.detectChanges();
+      expect(unobserveSpy).toHaveBeenCalledTimes(1);
+      expect(unobserveSpy).toHaveBeenCalledWith(navEl);
+      expect(observeSpy).toHaveBeenCalledTimes(2);
+      expect(observeSpy).toHaveBeenLastCalledWith(navEl);
+      expect(rectSpy).not.toHaveBeenCalled();
+
+      localFixture.destroy();
+    } finally {
+      rectSpy.mockRestore();
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
+  });
+
+  it('should fall back to requestAnimationFrame when ResizeObserver is undefined and cancel on destroy', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const pendingCallbacks = new Map<number, FrameRequestCallback>();
+    let nextFrameId = 1;
+
+    const rafSpy = vi
+      .spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        const id = nextFrameId++;
+        pendingCallbacks.set(id, cb);
+        return id;
+      });
+    const cafSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((id: number) => {
+      pendingCallbacks.delete(id);
+    });
+
+    globalThis.ResizeObserver = undefined as unknown as typeof ResizeObserver;
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      localFixture.detectChanges();
+
+      const navEl = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      const rectSpy = vi
+        .spyOn(navEl, 'getBoundingClientRect')
+        .mockReturnValue({ height: 72.3 } as DOMRect);
+
+      // Should not have measured synchronously before rAF runs
+      expect(rectSpy).not.toHaveBeenCalled();
+      expect(pendingCallbacks.size).toBeGreaterThanOrEqual(1);
+
+      // Flush scheduled rAF callbacks
+      const initialCallbacks = Array.from(pendingCallbacks.entries());
+      pendingCallbacks.clear();
+      for (const [, cb] of initialCallbacks) {
+        cb(16);
+      }
+
+      expect(rectSpy).toHaveBeenCalledTimes(1);
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('73px');
+
+      // Open and close mobile drawer -> schedules another rAF measurement
+      rectSpy.mockReturnValue({ height: 84.1 } as DOMRect);
+      localFixture.componentInstance.mobileMenuOpen.set(true);
+      localFixture.detectChanges();
+      localFixture.componentInstance.mobileMenuOpen.set(false);
+      localFixture.detectChanges();
+
+      const closeCallbacks = Array.from(pendingCallbacks.entries());
+      pendingCallbacks.clear();
+      for (const [, cb] of closeCallbacks) {
+        cb(32);
+      }
+
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('85px');
+
+      // Trigger another close without flushing rAF, then destroy -> pending frame must be cancelled
+      localFixture.componentInstance.mobileMenuOpen.set(true);
+      localFixture.detectChanges();
+      localFixture.componentInstance.mobileMenuOpen.set(false);
+      localFixture.detectChanges();
+
+      const pendingFrameIds = Array.from(pendingCallbacks.keys());
+      expect(pendingFrameIds.length).toBeGreaterThanOrEqual(1);
+
+      localFixture.destroy();
+      expect(cafSpy).toHaveBeenCalled();
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('');
+    } finally {
+      rafSpy.mockRestore();
+      cafSpy.mockRestore();
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
+  });
+
   it('should request prefetch for only the hovered or focused deferred navigation link', () => {
     const projectsLink = fixture.nativeElement.querySelector(
       'a[href="#projects"]'
@@ -514,5 +712,85 @@ describe('NavigationComponent', () => {
     contactLink.dispatchEvent(new FocusEvent('focus'));
     expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('contact');
+  });
+
+  it('should auto-close mobile menu on desktop resize without restoring focus to hidden toggle and resync --nav-height', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let observedCallback: ResizeObserverCallback | null = null;
+    const observeSpy = vi.fn();
+    const unobserveSpy = vi.fn();
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observedCallback = callback;
+      }
+      observe = observeSpy;
+      unobserve = unobserveSpy;
+      disconnect = vi.fn();
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const localFixture = TestBed.createComponent(NavigationComponent);
+      const localComponent = localFixture.componentInstance;
+      localFixture.detectChanges();
+
+      const nav = localFixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+      const toggleBtn = localFixture.nativeElement.querySelector(
+        '.mobile-menu-toggle'
+      ) as HTMLButtonElement;
+      const firstLink = localFixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+      const callback = observedCallback as unknown as ResizeObserverCallback;
+
+      viewModeService.isDesktop.set(false);
+      localFixture.detectChanges();
+      callback(
+        [
+          {
+            target: nav,
+            borderBoxSize: [{ blockSize: 62, inlineSize: 768 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+
+      toggleBtn.click();
+      localFixture.detectChanges();
+      firstLink.focus();
+
+      expect(localComponent.mobileMenuOpen()).toBe(true);
+      expect(localComponent.activeMenuTrigger()).toBe(toggleBtn);
+      expect(mockKeyboardNav.isMobileMenuOpen()).toBe(true);
+      expect(nav.classList.contains('mobile-open')).toBe(true);
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('62px');
+
+      viewModeService.isDesktop.set(true);
+      localFixture.detectChanges();
+
+      expect(localComponent.mobileMenuOpen()).toBe(false);
+      expect(localComponent.activeMenuTrigger()).toBeNull();
+      expect(mockKeyboardNav.isMobileMenuOpen()).toBe(false);
+      expect(nav.classList.contains('mobile-open')).toBe(false);
+      expect(document.activeElement).not.toBe(toggleBtn);
+      expect(unobserveSpy).toHaveBeenCalledWith(nav);
+      expect(observeSpy).toHaveBeenCalledTimes(2);
+
+      callback(
+        [
+          {
+            target: nav,
+            borderBoxSize: [{ blockSize: 64, inlineSize: 1280 }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        {} as ResizeObserver
+      );
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('64px');
+
+      localFixture.destroy();
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+      document.documentElement.style.removeProperty('--nav-height');
+    }
   });
 });

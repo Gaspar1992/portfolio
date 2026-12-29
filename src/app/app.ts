@@ -8,6 +8,7 @@ import {
   inject,
   PLATFORM_ID,
   signal,
+  untracked,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
@@ -74,6 +75,9 @@ export class App {
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
+  protected readonly isKeyboardPanelOpen = computed(
+    () => this.keyboardNav.isKeyboardPanelOpen?.() ?? false
+  );
   protected readonly viewportOverflowTop = computed(
     () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowTop?.() ?? false)
   );
@@ -104,8 +108,6 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private idlePrefetchId: number | null = null;
-  private idlePrefetchUsesIdleCallback = false;
   private isDestroyed = false;
 
   protected readonly briefCopied = signal(false);
@@ -121,13 +123,20 @@ export class App {
     });
 
     if (isPlatformBrowser(this.platformId)) {
-      this.scheduleFullProfileIdlePrefetch();
+      effect(() => {
+        if (this.prefetchedSections().size > 0) {
+          untracked(() => {
+            void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+              // Deferred sections or explicit loadProfile() can retry later
+            });
+          });
+        }
+      });
     }
 
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
-      this.cancelFullProfileIdlePrefetch();
     });
   }
 
@@ -158,6 +167,10 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  protected toggleKeyboardPanel(): void {
+    this.keyboardNav.isKeyboardPanelOpen?.update((open) => !open);
   }
 
   async copyRecruiterBrief(): Promise<void> {
@@ -207,43 +220,6 @@ export class App {
     if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
       window.location.reload();
     }
-  }
-
-  private scheduleFullProfileIdlePrefetch(): void {
-    const win = globalThis as typeof globalThis & {
-      requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
-    };
-
-    const runPrefetch = () => {
-      this.idlePrefetchId = null;
-      if (this.isDestroyed) return;
-      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-        // Deferred sections or explicit loadProfile() can retry later
-      });
-    };
-
-    if (typeof win.requestIdleCallback === 'function') {
-      this.idlePrefetchUsesIdleCallback = true;
-      this.idlePrefetchId = win.requestIdleCallback(runPrefetch, { timeout: 2000 });
-    } else {
-      this.idlePrefetchUsesIdleCallback = false;
-      this.idlePrefetchId = window.setTimeout(runPrefetch, 1500);
-    }
-  }
-
-  private cancelFullProfileIdlePrefetch(): void {
-    if (this.idlePrefetchId === null) {
-      return;
-    }
-    const win = globalThis as typeof globalThis & {
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (this.idlePrefetchUsesIdleCallback && typeof win.cancelIdleCallback === 'function') {
-      win.cancelIdleCallback(this.idlePrefetchId);
-    } else {
-      clearTimeout(this.idlePrefetchId);
-    }
-    this.idlePrefetchId = null;
   }
 
   private updatePageMetadata(profile: ProfileShell | LinkedInProfile, locale: 'en' | 'es'): void {

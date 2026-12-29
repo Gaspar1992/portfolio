@@ -9,6 +9,7 @@ import {
   ViewModeService,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsComponent } from './projects.component';
 
@@ -337,50 +338,58 @@ describe('ProjectsComponent', () => {
     expect(card.querySelector('.playbill-platform').textContent).toContain('ARCHIVE');
   });
 
-  it('should open and close native dialog lightbox with showModal and restore focus', () => {
-    profileService.profile.set(mockProfile);
-    fixture.detectChanges();
-
-    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector(
-      '[data-testid="diagram-lightbox"]'
-    );
-    const showModalSpy = vi.fn(() => {
-      dialog.setAttribute('open', '');
+  it('should open and close native dialog lightbox with showModal and restore focus', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    const showModalSpy = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
     });
-    const closeSpy = vi.fn(() => {
-      dialog.removeAttribute('open');
+    const closeSpy = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
     });
-    dialog.showModal = showModalSpy;
-    dialog.close = closeSpy;
+    HTMLDialogElement.prototype.showModal = showModalSpy;
+    HTMLDialogElement.prototype.close = closeSpy;
 
-    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
-      '[data-testid="inspect-diagram-btn"]'
-    );
-    const focusSpy = vi.spyOn(trigger, 'focus');
+    try {
+      profileService.profile.set(mockProfile);
+      fixture.detectChanges();
 
-    trigger.click();
-    fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="diagram-lightbox"]')).toBeNull();
 
-    expect(component.isLightboxOpen()).toBe(true);
-    expect(showModalSpy).toHaveBeenCalledTimes(1);
-    const modalImg: HTMLImageElement | null = fixture.nativeElement.querySelector(
-      '[data-testid="diagram-lightbox-image"]'
-    );
-    expect(modalImg).toBeTruthy();
-    expect(modalImg?.getAttribute('alt')).toBe('E-commerce Architecture Diagram');
+      const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[data-testid="inspect-diagram-btn"]'
+      );
+      const focusSpy = vi.spyOn(trigger, 'focus');
 
-    const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
-      '[data-testid="diagram-lightbox-close"]'
-    );
-    closeBtn.click();
-    fixture.detectChanges();
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
-    expect(component.isLightboxOpen()).toBe(false);
-    expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(focusSpy).toHaveBeenCalled();
+      expect(component.isLightboxOpen()).toBe(true);
+      expect(showModalSpy).toHaveBeenCalledTimes(1);
+      const modalImg: HTMLImageElement | null = fixture.nativeElement.querySelector(
+        '[data-testid="diagram-lightbox-image"]'
+      );
+      expect(modalImg).toBeTruthy();
+      expect(modalImg?.getAttribute('alt')).toBe('E-commerce Architecture Diagram');
+
+      const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[data-testid="diagram-lightbox-close"]'
+      );
+      closeBtn.click();
+      fixture.detectChanges();
+
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(focusSpy).toHaveBeenCalled();
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
   });
 
-  it('should keep archive collapsed by default and display date, description, and up to 3 technologies when expanded', () => {
+  it('should keep archive collapsed by default and display date, description, and up to 3 technologies when expanded', async () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
@@ -393,6 +402,8 @@ describe('ProjectsComponent', () => {
     ).toBeNull();
 
     archiveToggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(archiveToggle.getAttribute('aria-expanded')).toBe('true');
@@ -605,7 +616,7 @@ describe('ProjectsComponent', () => {
     expect(trigger.getAttribute('aria-label')?.startsWith(visibleChipEs ?? '')).toBe(true);
   });
 
-  it('should render Systems Foundations Vault header, badges, takeaways, inline emblems, and multiple deduplicated media links', () => {
+  it('should render Systems Foundations Vault header, badges, takeaways, inline emblems, and multiple deduplicated media links', async () => {
     const vaultProfile: LinkedInProfile = {
       ...mockProfile,
       projects: [
@@ -687,6 +698,8 @@ describe('ProjectsComponent', () => {
     ).toContain('Low-level systems & graphics foundations');
 
     archiveToggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const archiveCards: HTMLElement[] = Array.from(
@@ -875,5 +888,153 @@ describe('ProjectsComponent', () => {
     expect(headingsWithoutArtifacts.map((el) => el.tagName)).toEqual(['H3', 'H4']);
     expect(headingsWithoutArtifacts[0].getAttribute('data-testid')).toBe('project-name');
     expect(headingsWithoutArtifacts[1].classList.contains('adr-title')).toBe(true);
+  });
+
+  it('should not instantiate archive grid or lightbox dialog on initial render until triggered', async () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="archive-project-card"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-project-lightbox-modal')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="diagram-lightbox"]')).toBeNull();
+  });
+
+  it('should close deferred lightbox on Escape key and restore focus to the trigger button', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+
+    try {
+      profileService.profile.set(mockProfile);
+      fixture.detectChanges();
+
+      const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[data-testid="inspect-diagram-btn"]'
+      );
+      const focusSpy = vi.spyOn(trigger, 'focus');
+
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.isLightboxOpen()).toBe(true);
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fixture.detectChanges();
+
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(focusSpy).toHaveBeenCalled();
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
+
+  it('should close deferred lightbox without restoring trigger focus and navigate to contact on Discuss Architecture click', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+
+    try {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const contactContextService = TestBed.inject(ContactContextService);
+      const navSpy = vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+
+      const blueprintProject: LinkedInProfile['projects'][number] = {
+        ...mockProfile.projects[1],
+        id: 'proj-bp-modal',
+        name: 'Modal Blueprint System',
+        layers: [
+          {
+            id: 'layer-1',
+            order: 1,
+            code: '01',
+            title: 'Core Layer',
+            subtitle: 'Core',
+            decisionId: 'adr-1',
+          },
+        ],
+        decisions: [
+          {
+            id: 'adr-1',
+            layerId: 'layer-1',
+            code: 'ADR-01',
+            title: 'Core Decision',
+            context: 'Context',
+            decision: 'Keep pure.',
+            tradeoff: 'Boilerplate.',
+            alternatives: ['Coupled'],
+            evidence: 'Tests',
+          },
+        ],
+      };
+
+      profileService.profile.set({ ...mockProfile, projects: [blueprintProject] });
+      fixture.detectChanges();
+
+      const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[data-testid="inspect-diagram-btn"]'
+      );
+      const focusSpy = vi.spyOn(trigger, 'focus');
+
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const discussBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '[data-testid="lightbox-discuss-btn"]'
+      );
+      expect(discussBtn).toBeTruthy();
+
+      discussBtn.click();
+      fixture.detectChanges();
+
+      expect(component.isLightboxOpen()).toBe(false);
+      expect(focusSpy).not.toHaveBeenCalled();
+      expect(navSpy).toHaveBeenCalledWith('contact');
+      expect(contactContextService.selection()).toEqual({
+        projectId: 'proj-bp-modal',
+        layerId: 'layer-1',
+        adrId: 'adr-1',
+      });
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
+
+  it('should auto-expand archive panel and load deferred archive grid when an archived project is highlighted', async () => {
+    const highlightService = TestBed.inject(SectionHighlightService);
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    expect(component.archiveExpanded()).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+
+    highlightService.highlightedProjectIds.set(new Set(['arch1']));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.archiveExpanded()).toBe(true);
+    const highlightedCard = fixture.nativeElement.querySelector(
+      '#project-item-arch1.is-highlighted'
+    );
+    expect(highlightedCard).toBeTruthy();
   });
 });

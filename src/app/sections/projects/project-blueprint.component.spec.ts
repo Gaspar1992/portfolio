@@ -147,7 +147,10 @@ describe('ProjectBlueprintComponent', () => {
     }
   });
 
-  it('should emit layerSelected and nodeSelected on subnode click and render compact detail card', () => {
+  it('should emit layerSelected and nodeSelected on subnode click and render compact detail card', async () => {
+    expect(fixture.nativeElement.querySelector('app-blueprint-node-card')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="blueprint-node-card"]')).toBeNull();
+
     const layerSpy = vi.fn();
     const nodeSpy = vi.fn();
     component.layerSelected.subscribe(layerSpy);
@@ -164,6 +167,8 @@ describe('ProjectBlueprintComponent', () => {
       layerId: 'layer-1',
       nodeIndex: 0,
     } satisfies BlueprintNodeSelection);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(subnodes[0].getAttribute('aria-pressed')).toBe('true');
@@ -184,6 +189,10 @@ describe('ProjectBlueprintComponent', () => {
     const closeBtn: HTMLButtonElement = card.querySelector('[data-testid="blueprint-node-close"]');
     closeBtn.click();
     expect(nodeSpy).toHaveBeenLastCalledWith(null);
+
+    fixture.componentRef.setInput('activeNode', null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="blueprint-node-card"]')).toBeNull();
   });
 
   it('should support Enter, Space, Arrow, Home, and End keyboard navigation across subnodes', () => {
@@ -223,7 +232,7 @@ describe('ProjectBlueprintComponent', () => {
     expect(nodeSpy).toHaveBeenLastCalledWith({ layerId: 'layer-1', nodeIndex: 0 });
   });
 
-  it('should fall back to subtitle when a subnode omits optional role and detail fields', () => {
+  it('should fall back to subtitle when a subnode omits optional role and detail fields', async () => {
     const legacyLayers: ProfileProjectLayer[] = mockLayers.map((layer) => ({
       ...layer,
       nodes: layer.nodes?.map(({ title, subtitle }) => ({ title, subtitle })),
@@ -232,6 +241,8 @@ describe('ProjectBlueprintComponent', () => {
     fixture.componentRef.setInput('layers', legacyLayers);
     fixture.componentRef.setInput('activeLayerId', 'layer-1');
     fixture.componentRef.setInput('activeNode', { layerId: 'layer-1', nodeIndex: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const card = fixture.nativeElement.querySelector('[data-testid="blueprint-node-card"]');
@@ -242,7 +253,7 @@ describe('ProjectBlueprintComponent', () => {
     );
   });
 
-  it('should keep the live status region mounted before selection and update it on subnode changes', () => {
+  it('should keep the live status region mounted before selection and update it on subnode changes', async () => {
     const statusRegion: HTMLElement | null = fixture.nativeElement.querySelector(
       '[data-testid="blueprint-node-status"]'
     );
@@ -254,6 +265,8 @@ describe('ProjectBlueprintComponent', () => {
 
     fixture.componentRef.setInput('activeLayerId', 'layer-1');
     fixture.componentRef.setInput('activeNode', { layerId: 'layer-1', nodeIndex: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const card: HTMLElement | null = fixture.nativeElement.querySelector(
@@ -285,6 +298,8 @@ describe('ProjectBlueprintComponent', () => {
   it('should restore focus to the originating subnode when closing the detail card', async () => {
     fixture.componentRef.setInput('activeLayerId', 'layer-1');
     fixture.componentRef.setInput('activeNode', { layerId: 'layer-1', nodeIndex: 1 });
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const subnodes: SVGGElement[] = Array.from(

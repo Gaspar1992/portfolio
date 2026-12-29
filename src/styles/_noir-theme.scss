@@ -173,7 +173,7 @@
   }
 
   .spotlight-media:not(.spotlight-media--blueprint),
-  .lightbox-media {
+  &.film-container .lightbox-media {
     background: var(--surface-inverse);
     border-color: rgba(201, 169, 98, 0.55);
   }

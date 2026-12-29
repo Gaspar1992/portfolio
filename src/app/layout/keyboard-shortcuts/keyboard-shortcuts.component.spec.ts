@@ -1,13 +1,14 @@
 import { computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { KeyboardNavigationService, ViewModeService } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyboardShortcutsComponent } from './keyboard-shortcuts.component';
 
 describe('KeyboardShortcutsComponent', () => {
   let component: KeyboardShortcutsComponent;
   let fixture: ComponentFixture<KeyboardShortcutsComponent>;
   let dialogEl: HTMLDialogElement;
+  let triggerBtn: HTMLButtonElement;
   let showModalSpy: ReturnType<typeof vi.fn>;
   let closeSpy: ReturnType<typeof vi.fn>;
 
@@ -59,6 +60,11 @@ describe('KeyboardShortcutsComponent', () => {
 
     fixture = TestBed.createComponent(KeyboardShortcutsComponent);
     component = fixture.componentInstance;
+    triggerBtn = document.createElement('button');
+    triggerBtn.type = 'button';
+    triggerBtn.className = 'keyboard-toggle';
+    document.body.appendChild(triggerBtn);
+    fixture.componentRef.setInput('triggerElement', triggerBtn);
     fixture.detectChanges();
 
     dialogEl = fixture.nativeElement.querySelector('#keyboard-panel') as HTMLDialogElement;
@@ -71,6 +77,10 @@ describe('KeyboardShortcutsComponent', () => {
     });
     dialogEl.showModal = showModalSpy as unknown as HTMLDialogElement['showModal'];
     dialogEl.close = closeSpy as unknown as HTMLDialogElement['close'];
+  });
+
+  afterEach(() => {
+    triggerBtn?.remove();
   });
 
   it('should create', () => {
@@ -131,16 +141,14 @@ describe('KeyboardShortcutsComponent', () => {
     expect(titleEl.classList.contains('shortcuts-title')).toBe(true);
   });
 
-  it('should open with showModal(), focus .close-btn, and restore focus to .keyboard-toggle on close', () => {
-    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
+  it('should open with showModal(), focus .close-btn, and restore focus to triggerElement on close', () => {
     const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
 
-    toggleBtn.click();
+    component.togglePanel();
     fixture.detectChanges();
 
     expect(showModalSpy).toHaveBeenCalledTimes(1);
     expect(dialogEl.open).toBe(true);
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(closeBtn);
 
     closeBtn.click();
@@ -148,15 +156,11 @@ describe('KeyboardShortcutsComponent', () => {
 
     expect(closeSpy).toHaveBeenCalledTimes(1);
     expect(dialogEl.open).toBe(false);
-    expect(toggleBtn.classList.contains('hidden')).toBe(false);
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(toggleBtn);
+    expect(document.activeElement).toBe(triggerBtn);
   });
 
-  it('should restore focus to .keyboard-toggle when dismissed with Escape', () => {
-    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
-
-    toggleBtn.click();
+  it('should restore focus to triggerElement when dismissed with Escape', () => {
+    component.togglePanel();
     fixture.detectChanges();
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
@@ -165,8 +169,7 @@ describe('KeyboardShortcutsComponent', () => {
     expect(component.isPanelOpen()).toBe(false);
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
     expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(toggleBtn);
+    expect(document.activeElement).toBe(triggerBtn);
   });
 
   it('should synchronize native cancel and close events back to component and service signals', () => {
@@ -250,13 +253,12 @@ describe('KeyboardShortcutsComponent', () => {
   });
 
   it('should keep focus trapping between close button and switch inside #keyboard-panel', () => {
-    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
     const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
     const switchBtn = fixture.nativeElement.querySelector(
       '#keyboard-panel button.shortcuts-switch'
     ) as HTMLButtonElement;
 
-    toggleBtn.click();
+    component.togglePanel();
     fixture.detectChanges();
     expect(document.activeElement).toBe(closeBtn);
 
@@ -272,12 +274,11 @@ describe('KeyboardShortcutsComponent', () => {
   });
 
   it('should dismiss #keyboard-panel on backdrop click and block stray shortcut keydowns', () => {
-    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
     const switchBtn = fixture.nativeElement.querySelector(
       '#keyboard-panel button.shortcuts-switch'
     ) as HTMLButtonElement;
 
-    toggleBtn.click();
+    component.togglePanel();
     fixture.detectChanges();
     expect(component.isPanelOpen()).toBe(true);
 
@@ -297,14 +298,13 @@ describe('KeyboardShortcutsComponent', () => {
 
     expect(component.isPanelOpen()).toBe(false);
     expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
-    expect(document.activeElement).toBe(toggleBtn);
+    expect(document.activeElement).toBe(triggerBtn);
   });
 
   it('should allow ? keydown inside #keyboard-panel to bubble to window while blocking other shortcuts', () => {
-    const toggleBtn = fixture.nativeElement.querySelector('.keyboard-toggle') as HTMLButtonElement;
     const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
 
-    toggleBtn.click();
+    component.togglePanel();
     fixture.detectChanges();
     expect(document.activeElement).toBe(closeBtn);
 
@@ -322,11 +322,11 @@ describe('KeyboardShortcutsComponent', () => {
       expect(windowListener).toHaveBeenCalledTimes(1);
       expect(component.isPanelOpen()).toBe(false);
       expect(mockKeyboardNav.isKeyboardPanelOpen()).toBe(false);
-      expect(document.activeElement).toBe(toggleBtn);
+      expect(document.activeElement).toBe(triggerBtn);
 
       // Reopen with single-key shortcuts disabled: ? propagates but leaves panel open, Escape closes it
       mockKeyboardNav.singleKeyShortcutsEnabled.set(false);
-      toggleBtn.click();
+      component.togglePanel();
       fixture.detectChanges();
       expect(component.isPanelOpen()).toBe(true);
 
@@ -337,7 +337,7 @@ describe('KeyboardShortcutsComponent', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       fixture.detectChanges();
       expect(component.isPanelOpen()).toBe(false);
-      expect(document.activeElement).toBe(toggleBtn);
+      expect(document.activeElement).toBe(triggerBtn);
     } finally {
       window.removeEventListener('keydown', windowListener);
     }

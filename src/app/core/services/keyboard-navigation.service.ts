@@ -5,10 +5,21 @@ import {
   DOCUMENT,
   effect,
   Injectable,
+  InjectionToken,
   inject,
   signal,
   untracked,
 } from '@angular/core';
+import type {
+  CinemaControllerFactory,
+  CinemaNavigationController,
+  CinemaNavigationHost,
+} from './cinema-navigation.controller';
+import type {
+  KeyboardControllerFactory,
+  KeyboardShortcutController,
+  KeyboardShortcutHost,
+} from './keyboard-shortcut.controller';
 import { LocaleService } from './locale.service';
 import { ViewModeService } from './view-mode.service';
 
@@ -26,12 +37,7 @@ export interface NavigateToSectionOptions {
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'portfolio_single_key_shortcuts_enabled';
-const SCROLL_BOUNDARY_EPSILON = 2;
-const SCROLL_SHIFT_TOLERANCE = 8;
-const CINEMA_TARGET_SCROLL_PADDING_PX = 24;
-const CINEMA_INTERACTIVE_INTERSECTION_RATIO = 0.25;
 const PENDING_FOCUS_TIMEOUT_MS = 5000;
-const FOCUSED_SECTION_RESIZE_GUARD_MS = 350;
 const PENDING_NAV_TIMEOUT_MS = 1000;
 const PENDING_NAV_MAX_PLACEHOLDER_WAIT_MS = 10000;
 const INTERSECTION_THRESHOLDS = Array.from({ length: 21 }, (_, index) => index / 20);
@@ -57,6 +63,55 @@ const DEFERRED_SECTION_IDS: ReadonlySet<string> = new Set([
   'contact',
 ]);
 
+function createCachedLoader<T>(importer: () => Promise<T>): {
+  load: () => Promise<T>;
+  getCached: () => T | null;
+} {
+  let cached: T | null = null;
+  let pending: Promise<T> | null = null;
+  return {
+    getCached: () => cached,
+    load: () => {
+      if (cached) return Promise.resolve(cached);
+      if (!pending) {
+        pending = importer()
+          .then((value) => {
+            cached = value;
+            return value;
+          })
+          .catch((error) => {
+            pending = null;
+            throw error;
+          });
+      }
+      return pending;
+    },
+  };
+}
+
+const defaultCinemaLoader = createCachedLoader(() =>
+  import('./cinema-navigation.controller').then((m) => m.createCinemaNavigationController)
+);
+
+const defaultKeyboardLoader = createCachedLoader(() =>
+  import('./keyboard-shortcut.controller').then((m) => m.createKeyboardShortcutController)
+);
+
+export const CINEMA_CONTROLLER_LOADER = new InjectionToken<() => Promise<CinemaControllerFactory>>(
+  'CINEMA_CONTROLLER_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => defaultCinemaLoader.load,
+  }
+);
+
+export const KEYBOARD_CONTROLLER_LOADER = new InjectionToken<
+  () => Promise<KeyboardControllerFactory>
+>('KEYBOARD_CONTROLLER_LOADER', {
+  providedIn: 'root',
+  factory: () => defaultKeyboardLoader.load,
+});
+
 @Injectable({
   providedIn: 'root',
 })
@@ -65,33 +120,34 @@ export class KeyboardNavigationService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly localeService = inject(LocaleService);
   private readonly viewModeService = inject(ViewModeService);
+  private readonly cinemaControllerLoader = inject(CINEMA_CONTROLLER_LOADER);
+  private readonly keyboardControllerLoader = inject(KEYBOARD_CONTROLLER_LOADER);
+
   private readonly sectionElements = new Map<string, HTMLElement>();
   private readonly observedSections = new Map<string, Element>();
-  private readonly observedResizeTargets = new Map<string, Element>();
   private readonly intersectionEntries = new Map<string, IntersectionObserverEntry>();
-  private arrowTimerId: ReturnType<typeof setTimeout> | null = null;
-  private tabFocusTimerId: ReturnType<typeof setTimeout> | null = null;
-  private tabResetTimerId: ReturnType<typeof setTimeout> | null = null;
+  private readonly pendingKeyEvents: KeyboardEvent[] = [];
+
+  private destroyed = false;
+  private cinemaController: CinemaNavigationController | null = null;
+  private inFlightCinemaController: Promise<CinemaNavigationController | null> | null = null;
+  private activeCinemaObserverRoot: HTMLElement | null = null;
+  private pendingCinemaSync = false;
+  private pendingCinemaOverflowUpdate = false;
+
+  private keyboardController: KeyboardShortcutController | null = null;
+  private inFlightKeyboardController: Promise<KeyboardShortcutController | null> | null = null;
+
   private pendingNavSectionId: string | null = null;
   private pendingNavTimerId: ReturnType<typeof setTimeout> | null = null;
   private pendingNavStartedAt = 0;
   private pendingNavAwaitingPlaceholder = false;
-  private pendingNavElement: HTMLElement | null = null;
   private pendingNavTargetElement: HTMLElement | null = null;
   private pendingNavTargetIds: readonly string[] | null = null;
-  private pendingNavTargetScrollTop: number | null = null;
-  private pendingNavLastScrollTop: number | null = null;
-  private pendingNavDirection: 1 | -1 | 0 = 0;
-  private pendingNavBehavior: ScrollBehavior | null = null;
-  private pendingNavRealignRafId: number | null = null;
   private pendingFocusSectionId: string | null = null;
   private pendingFocusPlaceholderElement: HTMLElement | null = null;
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
-  private overflowUpdateRafId: number | null = null;
   private initialHashRafId: number | null = null;
-  private focusedSectionResizeUntil = 0;
-  private focusedSectionResizeId: string | null = null;
-  private focusedSectionResizeScrollTop: number | null = null;
 
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
@@ -130,6 +186,10 @@ export class KeyboardNavigationService {
     this.setupViewportMediaQuery();
     this.setupHashNavigation();
 
+    if (this.isDesktopCinema()) {
+      void this.ensureCinemaControllerLoaded();
+    }
+
     const unregisterAfterModeRender = this.viewModeService.registerAfterModeRender?.(() => {
       this.restoreActiveSectionPosition();
     });
@@ -137,17 +197,23 @@ export class KeyboardNavigationService {
       this.destroyRef.onDestroy(unregisterAfterModeRender);
     }
 
-    this.destroyRef.onDestroy(() => {
-      this.cancelScheduledActiveSlideOverflowUpdate();
-    });
-
     afterNextRender(() => {
       this.cacheSectionElements();
       this.hasRendered.set(true);
     });
 
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.pendingKeyEvents.length = 0;
+      this.pendingCinemaSync = false;
+      this.pendingCinemaOverflowUpdate = false;
+      this.activeCinemaObserverRoot = null;
+      this.cinemaController?.destroy();
+      this.cinemaController = null;
+      this.keyboardController?.destroy();
+      this.keyboardController = null;
       this.clearPendingNavigation();
+      this.clearPendingFocus();
     });
 
     effect(() => {
@@ -185,18 +251,16 @@ export class KeyboardNavigationService {
       const isDesktop = this.isDesktopViewport();
       const activeSections = this.sections();
 
-      const { observer, mutationObserver, resizeObserver, viewportScrollCleanup } = untracked(
-        () => {
-          const maxIndex = Math.max(0, activeSections.length - 1);
-          if (this.currentSectionIndex() > maxIndex) {
-            this.currentSectionIndex.set(maxIndex);
-          }
-
-          const observers = this.createScrollObserver(mode, isDesktop);
-          this.scheduleActiveSlideOverflowUpdate();
-          return observers;
+      const { observer, mutationObserver } = untracked(() => {
+        const maxIndex = Math.max(0, activeSections.length - 1);
+        if (this.currentSectionIndex() > maxIndex) {
+          this.currentSectionIndex.set(maxIndex);
         }
-      );
+
+        const observers = this.createScrollObserver(mode, isDesktop);
+        this.scheduleActiveSlideOverflowUpdate();
+        return observers;
+      });
 
       let breakpointRestoreRafId: number | null = null;
       if (previousIsDesktop !== null && previousIsDesktop !== isDesktop) {
@@ -219,13 +283,13 @@ export class KeyboardNavigationService {
         if (breakpointRestoreRafId !== null && typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
-        this.cancelScheduledActiveSlideOverflowUpdate();
+        this.activeCinemaObserverRoot = null;
+        this.pendingCinemaSync = false;
+        this.pendingCinemaOverflowUpdate = false;
+        this.cinemaController?.detachObservers();
         observer?.disconnect();
         mutationObserver?.disconnect();
-        resizeObserver?.disconnect();
-        viewportScrollCleanup?.();
         this.observedSections.clear();
-        this.observedResizeTargets.clear();
         this.intersectionEntries.clear();
         this.clearPendingNavigation();
         this.clearPendingFocus();
@@ -233,6 +297,160 @@ export class KeyboardNavigationService {
         this.activeSlideOverflowBottom.set(false);
       });
     });
+  }
+
+  private createCinemaHost(): CinemaNavigationHost {
+    return {
+      document: this.document,
+      viewMode: this.viewModeService,
+      nav: this,
+      isDesktopCinema: this.isDesktopCinema,
+      isDesktopViewport: this.isDesktopViewport,
+      sectionIndexById: this.sectionIndexById,
+      intersectionEntries: this.intersectionEntries,
+      getSectionElement: (id: string) => this.getSectionElement(id),
+      getPendingNavSectionId: () => this.pendingNavSectionId,
+      resolvePendingTargetElement: (el: HTMLElement) => this.resolvePendingTargetElement(el),
+      clearPendingNavigation: () => this.clearPendingNavigation(),
+      realignPendingNavigation: () => this.realignPendingNavigation(),
+    };
+  }
+
+  private createKeyboardHost(): KeyboardShortcutHost {
+    return {
+      document: this.document,
+      viewMode: this.viewModeService,
+      nav: this,
+      isDesktopViewport: this.isDesktopViewport,
+      getSectionElement: (id: string) => this.getSectionElement(id),
+      clearPendingFocus: () => this.clearPendingFocus(),
+      scheduleActiveSlideOverflowUpdate: () => this.scheduleActiveSlideOverflowUpdate(),
+    };
+  }
+
+  private getOrCreateCachedCinemaController(): CinemaNavigationController | null {
+    if (this.destroyed) {
+      return null;
+    }
+    if (this.cinemaController) {
+      return this.cinemaController;
+    }
+    const cachedFactory =
+      this.cinemaControllerLoader === defaultCinemaLoader.load
+        ? defaultCinemaLoader.getCached()
+        : null;
+    if (cachedFactory) {
+      this.cinemaController = cachedFactory(this.createCinemaHost());
+      return this.cinemaController;
+    }
+    return null;
+  }
+
+  private ensureCinemaControllerLoaded(): Promise<CinemaNavigationController | null> {
+    if (this.destroyed) {
+      return Promise.resolve(null);
+    }
+    const existing = this.getOrCreateCachedCinemaController();
+    if (existing) {
+      return Promise.resolve(existing);
+    }
+    if (!this.inFlightCinemaController) {
+      this.inFlightCinemaController = this.cinemaControllerLoader()
+        .then((factory) => {
+          if (this.destroyed) {
+            return null;
+          }
+          if (!this.cinemaController) {
+            this.cinemaController = factory(this.createCinemaHost());
+          }
+          this.applyPendingCinemaState(this.cinemaController);
+          return this.cinemaController;
+        })
+        .catch(() => null)
+        .finally(() => {
+          this.inFlightCinemaController = null;
+        });
+    }
+    return this.inFlightCinemaController;
+  }
+
+  private applyPendingCinemaState(controller: CinemaNavigationController): void {
+    if (this.destroyed) {
+      return;
+    }
+    if (!this.isDesktopCinema()) {
+      this.pendingCinemaSync = false;
+      this.pendingCinemaOverflowUpdate = false;
+      controller.detachObservers();
+      return;
+    }
+    if (this.hasRendered() && this.activeCinemaObserverRoot !== null) {
+      controller.attachObservers(this.activeCinemaObserverRoot);
+    }
+    if (this.pendingCinemaSync) {
+      this.pendingCinemaSync = false;
+      controller.syncCinemaSlideInertState();
+    }
+    if (this.pendingCinemaOverflowUpdate) {
+      this.pendingCinemaOverflowUpdate = false;
+      controller.scheduleActiveSlideOverflowUpdate();
+    }
+    if (this.pendingNavSectionId !== null) {
+      this.realignPendingNavigation();
+    }
+  }
+
+  private getOrCreateCachedKeyboardController(): KeyboardShortcutController | null {
+    if (this.destroyed) {
+      return null;
+    }
+    if (this.keyboardController) {
+      return this.keyboardController;
+    }
+    const cachedFactory =
+      this.keyboardControllerLoader === defaultKeyboardLoader.load
+        ? defaultKeyboardLoader.getCached()
+        : null;
+    if (cachedFactory) {
+      this.keyboardController = cachedFactory(this.createKeyboardHost());
+      return this.keyboardController;
+    }
+    return null;
+  }
+
+  private ensureKeyboardControllerLoaded(): Promise<KeyboardShortcutController | null> {
+    if (this.destroyed) {
+      return Promise.resolve(null);
+    }
+    const existing = this.getOrCreateCachedKeyboardController();
+    if (existing) {
+      return Promise.resolve(existing);
+    }
+    if (!this.inFlightKeyboardController) {
+      this.inFlightKeyboardController = this.keyboardControllerLoader()
+        .then((factory) => {
+          if (this.destroyed) {
+            this.pendingKeyEvents.length = 0;
+            return null;
+          }
+          if (!this.keyboardController) {
+            this.keyboardController = factory(this.createKeyboardHost());
+          }
+          const queuedEvents = this.pendingKeyEvents.splice(0, this.pendingKeyEvents.length);
+          for (const queuedEvent of queuedEvents) {
+            this.keyboardController.handleKeyDown(queuedEvent);
+          }
+          return this.keyboardController;
+        })
+        .catch(() => {
+          this.pendingKeyEvents.length = 0;
+          return null;
+        })
+        .finally(() => {
+          this.inFlightKeyboardController = null;
+        });
+    }
+    return this.inFlightKeyboardController;
   }
 
   requestSectionPrefetch(sectionId: string): void {
@@ -259,6 +477,7 @@ export class KeyboardNavigationService {
 
   toggleSingleKeyShortcuts(): void {
     this.setSingleKeyShortcutsEnabled(!this.singleKeyShortcutsEnabled());
+    void this.ensureKeyboardControllerLoaded();
   }
 
   private getInitialSingleKeyShortcutsEnabled(): boolean {
@@ -376,20 +595,12 @@ export class KeyboardNavigationService {
       clearTimeout(this.pendingNavTimerId);
       this.pendingNavTimerId = null;
     }
-    if (this.pendingNavRealignRafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.pendingNavRealignRafId);
-      this.pendingNavRealignRafId = null;
-    }
     this.pendingNavSectionId = null;
     this.pendingNavStartedAt = 0;
     this.pendingNavAwaitingPlaceholder = false;
-    this.pendingNavElement = null;
     this.pendingNavTargetElement = null;
     this.pendingNavTargetIds = null;
-    this.pendingNavTargetScrollTop = null;
-    this.pendingNavLastScrollTop = null;
-    this.pendingNavDirection = 0;
-    this.pendingNavBehavior = null;
+    this.cinemaController?.clearPendingNavigation();
   }
 
   private restoreActiveSectionPosition(): void {
@@ -437,126 +648,49 @@ export class KeyboardNavigationService {
     }
   }
 
+  private shouldLoadKeyboardControllerForEvent(event: KeyboardEvent): boolean {
+    const key = event.key;
+    if (!key) {
+      return false;
+    }
+    if (key === 'Tab') {
+      return true;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return false;
+    }
+    if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta') {
+      return false;
+    }
+    if (this.isMobileMenuOpen()) {
+      return false;
+    }
+    const element = event.target as Partial<HTMLElement> | null;
+    if (element) {
+      const tag = element.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private setupKeyboardNavigation(): void {
     if (typeof window === 'undefined') return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Handle Tab for intra-section navigation
-      if (event.key === 'Tab') {
-        this.clearPendingFocus();
-        this.isNavigatingWithKeyboard.set(true);
-        // Let default Tab behavior work, but show indicator
-        if (this.tabFocusTimerId !== null) {
-          clearTimeout(this.tabFocusTimerId);
-        }
-        this.tabFocusTimerId = setTimeout(() => {
-          this.updateCurrentSectionFromFocus();
-          this.tabFocusTimerId = null;
-        }, 0);
-
-        if (this.tabResetTimerId !== null) {
-          clearTimeout(this.tabResetTimerId);
-        }
-        this.tabResetTimerId = setTimeout(() => {
-          this.isNavigatingWithKeyboard.set(false);
-          this.tabResetTimerId = null;
-        }, 500);
+      const controller = this.getOrCreateCachedKeyboardController();
+      if (controller) {
+        controller.handleKeyDown(event);
         return;
       }
 
-      if (event.ctrlKey || event.metaKey || event.altKey) {
+      if (!this.shouldLoadKeyboardControllerForEvent(event)) {
         return;
       }
 
-      if (this.isEditableTarget(event.target)) {
-        return;
-      }
-
-      if (this.isMobileMenuOpen()) {
-        return;
-      }
-
-      const singleKeyEnabled = this.singleKeyShortcutsEnabled();
-
-      // Handle global shortcuts panel toggle (single-character shortcut)
-      if (event.key === '?') {
-        if (!singleKeyEnabled) {
-          return;
-        }
-        event.preventDefault();
-        this.isKeyboardPanelOpen.update((open) => !open);
-        return;
-      }
-
-      if (this.isKeyboardPanelOpen()) {
-        return;
-      }
-
-      // Handle arrow keys for section navigation when container/slide cannot scroll natively
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const direction = event.key === 'ArrowDown' ? 1 : -1;
-        if (this.canScrollVertically(event.target, direction)) {
-          return;
-        }
-
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => {
-          if (direction === 1) {
-            this.navigateToNext();
-          } else {
-            this.navigateToPrevious();
-          }
-        });
-        return;
-      }
-
-      // Handle Home / End for first and last section
-      if (event.key === 'Home') {
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(0));
-        return;
-      }
-
-      if (event.key === 'End') {
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(this.sections().length - 1));
-        return;
-      }
-
-      if (!singleKeyEnabled) {
-        return;
-      }
-
-      // Handle direct section jump keys 1-N (1-9 in Desktop Cinema Mode, 1-8 otherwise)
-      const activeSectionCount = this.sections().length;
-      if (event.key >= '1' && event.key <= String(Math.min(activeSectionCount, 9))) {
-        const targetIndex = Number(event.key) - 1;
-        event.preventDefault();
-        this.triggerKeyboardNavigation(() => this.navigateToSection(targetIndex));
-        return;
-      }
-
-      // Handle global projection controls
-      const lowerKey = event.key.toLowerCase();
-      if (lowerKey === 'c') {
-        if (!this.isDesktopViewport()) {
-          return;
-        }
-        event.preventDefault();
-        this.viewModeService.toggleMode();
-        return;
-      }
-
-      if (lowerKey === 't') {
-        event.preventDefault();
-        this.viewModeService.toggleTheme();
-        return;
-      }
-
-      if (lowerKey === 'p') {
-        event.preventDefault();
-        this.viewModeService.toggleEffects();
-      }
+      this.pendingKeyEvents.push(event);
+      void this.ensureKeyboardControllerLoaded();
     };
 
     const handleFocusIn = (event: FocusEvent) => {
@@ -578,132 +712,7 @@ export class KeyboardNavigationService {
       if (hasDocFocusIn && typeof this.document?.removeEventListener === 'function') {
         this.document.removeEventListener('focusin', handleFocusIn);
       }
-      if (this.arrowTimerId !== null) clearTimeout(this.arrowTimerId);
-      if (this.tabFocusTimerId !== null) clearTimeout(this.tabFocusTimerId);
-      if (this.tabResetTimerId !== null) clearTimeout(this.tabResetTimerId);
-      this.clearPendingFocus();
     });
-  }
-
-  private triggerKeyboardNavigation(action: () => void): void {
-    this.isNavigatingWithKeyboard.set(true);
-    action();
-
-    if (this.arrowTimerId !== null) {
-      clearTimeout(this.arrowTimerId);
-    }
-    this.arrowTimerId = setTimeout(() => {
-      this.isNavigatingWithKeyboard.set(false);
-      this.arrowTimerId = null;
-    }, 1000);
-  }
-
-  private isEditableTarget(target: EventTarget | null): boolean {
-    const element = target as Partial<HTMLElement> | null;
-    if (!element) return false;
-    const tag = element.tagName?.toUpperCase();
-    return (
-      tag === 'INPUT' ||
-      tag === 'TEXTAREA' ||
-      tag === 'SELECT' ||
-      Boolean(element.isContentEditable)
-    );
-  }
-
-  private isActiveCinemaViewport(
-    cinemaViewport: HTMLElement | null
-  ): cinemaViewport is HTMLElement {
-    return Boolean(
-      cinemaViewport &&
-        typeof getComputedStyle === 'function' &&
-        getComputedStyle(cinemaViewport).display !== 'contents' &&
-        cinemaViewport.scrollHeight > cinemaViewport.clientHeight
-    );
-  }
-
-  private canElementScrollInDirection(element: HTMLElement, direction: 1 | -1): boolean {
-    if (element.scrollHeight <= element.clientHeight + SCROLL_BOUNDARY_EPSILON) {
-      return false;
-    }
-
-    if (typeof getComputedStyle === 'function') {
-      const overflowY = getComputedStyle(element).overflowY;
-      if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') {
-        return false;
-      }
-    }
-
-    return direction === 1
-      ? element.scrollTop + element.clientHeight < element.scrollHeight - SCROLL_BOUNDARY_EPSILON
-      : element.scrollTop > SCROLL_BOUNDARY_EPSILON;
-  }
-
-  private canScrollVertically(target: EventTarget | null, direction: 1 | -1): boolean {
-    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-
-    // 1. Check any nested scrollable ancestor of the event target (excluding the cinema viewport itself)
-    let current =
-      target && typeof (target as HTMLElement).nodeType === 'number'
-        ? (target as HTMLElement)
-        : null;
-    while (current && current !== this.document.body && current !== this.document.documentElement) {
-      if (current !== cinemaViewport && this.canElementScrollInDirection(current, direction)) {
-        return true;
-      }
-      current = current.parentElement;
-    }
-
-    const activeSection = this.getCurrentSection();
-    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
-    if (!activeElement) {
-      return false;
-    }
-
-    // 2. Desktop Cinema Mode: check if the active slide extends beyond the visible cinema viewport
-    if (this.isActiveCinemaViewport(cinemaViewport) && cinemaViewport.contains(activeElement)) {
-      const targetElement =
-        target && typeof (target as HTMLElement).nodeType === 'number'
-          ? (target as HTMLElement)
-          : null;
-      const isTargetInCinemaViewport = Boolean(
-        target === cinemaViewport || (targetElement && cinemaViewport.contains(targetElement))
-      );
-      if (!isTargetInCinemaViewport) {
-        return false;
-      }
-
-      const slide =
-        typeof activeElement.closest === 'function'
-          ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
-          : activeElement;
-      const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
-      const slideHeight = Math.max(slide.offsetHeight || 0, slide.scrollHeight || 0);
-      if (slideHeight > cinemaViewport.clientHeight + SCROLL_BOUNDARY_EPSILON) {
-        const viewportTop = cinemaViewport.scrollTop;
-        const viewportBottom = viewportTop + cinemaViewport.clientHeight;
-        const slideBottom = slideTop + slideHeight;
-        return direction === 1
-          ? viewportBottom < slideBottom - SCROLL_BOUNDARY_EPSILON
-          : viewportTop > slideTop + SCROLL_BOUNDARY_EPSILON;
-      }
-      return false;
-    }
-
-    // 3. Classic / Mobile Mode: check if the active section extends beyond the window viewport
-    if (
-      typeof activeElement.getBoundingClientRect === 'function' &&
-      typeof window !== 'undefined'
-    ) {
-      const rect = activeElement.getBoundingClientRect();
-      const viewportHeight = window.innerHeight || 0;
-      if (viewportHeight > 0 && rect.height > viewportHeight + SCROLL_BOUNDARY_EPSILON) {
-        return direction === 1
-          ? rect.bottom > viewportHeight + SCROLL_BOUNDARY_EPSILON
-          : rect.top < -SCROLL_BOUNDARY_EPSILON;
-      }
-    }
-
-    return false;
   }
 
   private cacheSectionElements(): void {
@@ -741,22 +750,18 @@ export class KeyboardNavigationService {
   ): {
     observer: IntersectionObserver | null;
     mutationObserver: MutationObserver | null;
-    resizeObserver: ResizeObserver | null;
-    viewportScrollCleanup: (() => void) | null;
   } {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       return {
         observer: null,
         mutationObserver: null,
-        resizeObserver: null,
-        viewportScrollCleanup: null,
       };
     }
 
-    const root =
-      mode === 'cinema' && isDesktop
-        ? this.document.querySelector<HTMLElement>('.cinema-screen-viewport')
-        : null;
+    const isCinemaDesktop = mode === 'cinema' && isDesktop;
+    const root = isCinemaDesktop
+      ? this.document.querySelector<HTMLElement>('.cinema-screen-viewport')
+      : null;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -790,30 +795,31 @@ export class KeyboardNavigationService {
       }
     );
 
-    const resizeObserver =
-      mode === 'cinema' && isDesktop && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver((entries) => {
-            if (this.pendingNavSectionId !== null) {
-              this.realignPendingNavigation();
-            } else {
-              this.handleActiveSectionResize(entries);
-            }
-            this.scheduleActiveSlideOverflowUpdate();
-          })
-        : null;
+    if (isCinemaDesktop) {
+      this.activeCinemaObserverRoot = root;
+      const cinemaCtrl = this.getOrCreateCachedCinemaController();
+      if (cinemaCtrl) {
+        cinemaCtrl.attachObservers(root);
+      } else {
+        void this.ensureCinemaControllerLoaded();
+      }
+    } else {
+      this.activeCinemaObserverRoot = null;
+      this.cinemaController?.detachObservers();
+    }
 
-    this.observeAvailableSections(observer, resizeObserver);
+    this.observeAvailableSections(observer);
 
     const mutationRoot =
       this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body;
     const mutationObserver =
       typeof MutationObserver !== 'undefined' && mutationRoot
         ? new MutationObserver((records) => {
-            this.observeAvailableSections(observer, resizeObserver);
+            this.observeAvailableSections(observer);
             if (this.pendingNavSectionId !== null) {
               this.realignPendingNavigation();
-            } else {
-              this.handleActiveSectionMutation(records);
+            } else if (this.isDesktopCinema()) {
+              this.cinemaController?.handleActiveSectionMutation(records);
             }
             if (this.isDesktopCinema()) {
               this.scheduleActiveSlideOverflowUpdate();
@@ -826,25 +832,10 @@ export class KeyboardNavigationService {
       subtree: true,
     });
 
-    let viewportScrollCleanup: (() => void) | null = null;
-    if (root && typeof root.addEventListener === 'function') {
-      const handleViewportScroll = () => {
-        this.handlePendingNavigationViewportScroll(root);
-        this.scheduleActiveSlideOverflowUpdate();
-      };
-      root.addEventListener('scroll', handleViewportScroll, { passive: true });
-      viewportScrollCleanup = () => {
-        root.removeEventListener('scroll', handleViewportScroll);
-      };
-    }
-
-    return { observer, mutationObserver, resizeObserver, viewportScrollCleanup };
+    return { observer, mutationObserver };
   }
 
-  private observeAvailableSections(
-    observer: IntersectionObserver,
-    resizeObserver: ResizeObserver | null = null
-  ): void {
+  private observeAvailableSections(observer: IntersectionObserver): void {
     const activeSections = this.sections();
     const activeIds = this.sectionIndexById();
     let observedSectionsChanged = false;
@@ -855,13 +846,6 @@ export class KeyboardNavigationService {
         this.observedSections.delete(sectionId);
         this.intersectionEntries.delete(sectionId);
         observedSectionsChanged = true;
-      }
-    }
-
-    for (const [sectionId, resizeEl] of this.observedResizeTargets) {
-      if (!activeIds.has(sectionId)) {
-        resizeObserver?.unobserve(resizeEl);
-        this.observedResizeTargets.delete(sectionId);
       }
     }
 
@@ -876,11 +860,6 @@ export class KeyboardNavigationService {
           this.sectionElements.delete(section.id);
           observedSectionsChanged = true;
         }
-        const previousResizeTarget = this.observedResizeTargets.get(section.id);
-        if (previousResizeTarget) {
-          resizeObserver?.unobserve(previousResizeTarget);
-          this.observedResizeTargets.delete(section.id);
-        }
         return;
       }
 
@@ -894,98 +873,12 @@ export class KeyboardNavigationService {
         this.sectionElements.set(section.id, element);
         observedSectionsChanged = true;
       }
-
-      if (resizeObserver) {
-        const resizeTarget =
-          typeof element.closest === 'function'
-            ? (element.closest<HTMLElement>('.cinema-slide') ?? element)
-            : element;
-        const previousResizeTarget = this.observedResizeTargets.get(section.id);
-        if (previousResizeTarget !== resizeTarget) {
-          if (previousResizeTarget) {
-            resizeObserver.unobserve(previousResizeTarget);
-          }
-          resizeObserver.observe(resizeTarget);
-          this.observedResizeTargets.set(section.id, resizeTarget);
-        }
-      }
     });
+
+    this.cinemaController?.observeResizeTargets();
 
     if (observedSectionsChanged && this.isDesktopCinema()) {
       this.syncCinemaSlideInertState();
-    }
-  }
-
-  private getCurrentViewportScrollTop(): number {
-    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-    if (this.isDesktopCinema() && this.isActiveCinemaViewport(cinemaViewport)) {
-      return cinemaViewport.scrollTop;
-    }
-    return typeof window !== 'undefined' ? (window.scrollY ?? 0) : 0;
-  }
-
-  private recordFocusedSectionResize(sectionId: string): void {
-    this.focusedSectionResizeId = sectionId;
-    this.focusedSectionResizeUntil = Date.now() + FOCUSED_SECTION_RESIZE_GUARD_MS;
-    this.focusedSectionResizeScrollTop = this.getCurrentViewportScrollTop();
-  }
-
-  private isWithinFocusedSectionResizeGuard(sectionId: string): boolean {
-    if (this.focusedSectionResizeId !== sectionId || Date.now() > this.focusedSectionResizeUntil) {
-      return false;
-    }
-    if (this.focusedSectionResizeScrollTop === null) {
-      return true;
-    }
-    const currentScrollTop = this.getCurrentViewportScrollTop();
-    return (
-      Math.abs(currentScrollTop - this.focusedSectionResizeScrollTop) <= SCROLL_SHIFT_TOLERANCE
-    );
-  }
-
-  private handleActiveSectionResize(entries: ResizeObserverEntry[]): void {
-    const activeSection = this.getCurrentSection();
-    if (!activeSection) return;
-    const activeElement = this.getSectionElement(activeSection.id);
-    if (!activeElement) return;
-    const activeSlide =
-      typeof activeElement.closest === 'function'
-        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
-        : activeElement;
-    if (!this.slideContainsElement(activeSlide, this.document.activeElement)) return;
-
-    const resizedActive = entries.some(
-      (entry) =>
-        entry.target === activeSlide ||
-        entry.target === activeElement ||
-        (typeof activeSlide.contains === 'function' && activeSlide.contains(entry.target))
-    );
-
-    if (resizedActive) {
-      this.recordFocusedSectionResize(activeSection.id);
-    }
-  }
-
-  private handleActiveSectionMutation(records: MutationRecord[]): void {
-    const activeSection = this.getCurrentSection();
-    if (!activeSection) return;
-    const activeElement = this.getSectionElement(activeSection.id);
-    if (!activeElement) return;
-    const activeSlide =
-      typeof activeElement.closest === 'function'
-        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
-        : activeElement;
-    if (!this.slideContainsElement(activeSlide, this.document.activeElement)) return;
-
-    const mutatedActive = records.some(
-      (record) =>
-        record.target === activeSlide ||
-        record.target === activeElement ||
-        (typeof activeSlide.contains === 'function' && activeSlide.contains(record.target))
-    );
-
-    if (mutatedActive) {
-      this.recordFocusedSectionResize(activeSection.id);
     }
   }
 
@@ -995,164 +888,60 @@ export class KeyboardNavigationService {
     );
   }
 
-  private setSlideInertState(slide: HTMLElement, shouldBeInert: boolean): boolean {
-    let mutated = false;
-    if (Boolean(slide.inert) !== shouldBeInert) {
-      slide.inert = shouldBeInert;
-      mutated = true;
-    }
-    const hasInertAttr =
-      typeof slide.hasAttribute === 'function' ? slide.hasAttribute('inert') : shouldBeInert;
-    if (shouldBeInert && !hasInertAttr) {
-      slide.setAttribute('inert', '');
-      mutated = true;
-    } else if (!shouldBeInert && hasInertAttr) {
-      slide.removeAttribute('inert');
-      mutated = true;
-    }
-    return mutated;
-  }
-
-  private cancelScheduledActiveSlideOverflowUpdate(): void {
-    if (this.overflowUpdateRafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this.overflowUpdateRafId);
-    }
-    this.overflowUpdateRafId = null;
-  }
-
   private scheduleActiveSlideOverflowUpdate(): void {
     if (!this.isDesktopCinema()) {
-      this.cancelScheduledActiveSlideOverflowUpdate();
+      this.pendingCinemaOverflowUpdate = false;
+      this.cinemaController?.cancelScheduledActiveSlideOverflowUpdate();
       this.activeSlideOverflowTop.set(false);
       this.activeSlideOverflowBottom.set(false);
       return;
     }
 
-    if (typeof requestAnimationFrame !== 'function') {
-      this.updateActiveSlideOverflow();
-      return;
+    const controller = this.getOrCreateCachedCinemaController();
+    if (controller) {
+      controller.scheduleActiveSlideOverflowUpdate();
+    } else {
+      this.pendingCinemaOverflowUpdate = true;
+      void this.ensureCinemaControllerLoaded();
     }
-
-    if (this.overflowUpdateRafId !== null) {
-      return;
-    }
-
-    this.overflowUpdateRafId = requestAnimationFrame(() => {
-      this.overflowUpdateRafId = requestAnimationFrame(() => {
-        this.overflowUpdateRafId = null;
-        this.updateActiveSlideOverflow();
-      });
-    });
   }
 
   syncCinemaSlideInertState(): void {
-    if (typeof this.document?.querySelectorAll !== 'function') return;
-    const slides = this.document.querySelectorAll<HTMLElement>('.cinema-slide');
-    if (slides.length === 0) return;
-
-    const cinemaStylesLoaded = this.viewModeService.cinemaStylesLoaded
-      ? this.viewModeService.cinemaStylesLoaded()
-      : false;
-    const isCinemaDesktop =
-      this.viewModeService.mode() === 'cinema' && this.isDesktopViewport() && cinemaStylesLoaded;
-    if (!isCinemaDesktop) {
-      slides.forEach((slide) => {
-        this.setSlideInertState(slide, false);
-      });
+    if (this.cinemaController) {
+      this.cinemaController.syncCinemaSlideInertState();
       return;
     }
 
-    const activeSection = this.getCurrentSection();
-    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
-    const activeSlide =
-      activeElement && typeof activeElement.closest === 'function'
-        ? activeElement.closest<HTMLElement>('.cinema-slide')
-        : null;
-
-    const isPendingNavigation = this.pendingNavSectionId !== null;
-    const intersectingSlides = new Set<HTMLElement>();
-    if (!isPendingNavigation) {
-      for (const [sectionId, entry] of this.intersectionEntries) {
-        if (
-          !entry.isIntersecting ||
-          (entry.intersectionRatio ?? 0) < CINEMA_INTERACTIVE_INTERSECTION_RATIO
-        ) {
-          continue;
-        }
-        const sectionEl = this.getSectionElement(sectionId) ?? (entry.target as HTMLElement | null);
-        const slide =
-          sectionEl && typeof sectionEl.closest === 'function'
-            ? sectionEl.closest<HTMLElement>('.cinema-slide')
-            : null;
-        if (slide) {
-          intersectingSlides.add(slide);
-        }
-      }
+    if (!this.isDesktopCinema()) {
+      this.pendingCinemaSync = false;
+      return;
     }
 
-    const focusedElement = this.document.activeElement;
-
-    if (!activeSlide && intersectingSlides.size === 0) return;
-
-    let mutated = false;
-    slides.forEach((slide) => {
-      const shouldStayInteractive =
-        slide === activeSlide ||
-        (!isPendingNavigation && intersectingSlides.has(slide)) ||
-        this.slideContainsElement(slide, focusedElement);
-
-      if (this.setSlideInertState(slide, !shouldStayInteractive)) {
-        mutated = true;
-      }
-    });
-
-    if (mutated && this.overflowUpdateRafId !== null) {
-      this.cancelScheduledActiveSlideOverflowUpdate();
-      this.scheduleActiveSlideOverflowUpdate();
+    const controller = this.getOrCreateCachedCinemaController();
+    if (controller) {
+      controller.syncCinemaSlideInertState();
+    } else {
+      this.pendingCinemaSync = true;
+      void this.ensureCinemaControllerLoaded();
     }
   }
 
   updateActiveSlideOverflow(): void {
-    this.cancelScheduledActiveSlideOverflowUpdate();
     if (!this.isDesktopCinema()) {
+      this.pendingCinemaOverflowUpdate = false;
+      this.cinemaController?.cancelScheduledActiveSlideOverflowUpdate();
       this.activeSlideOverflowTop.set(false);
       this.activeSlideOverflowBottom.set(false);
       return;
     }
 
-    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-    const activeSection = this.getCurrentSection();
-    const activeElement = activeSection ? this.getSectionElement(activeSection.id) : null;
-
-    if (
-      !activeElement ||
-      !this.isActiveCinemaViewport(cinemaViewport) ||
-      !cinemaViewport.contains(activeElement)
-    ) {
-      this.activeSlideOverflowTop.set(false);
-      this.activeSlideOverflowBottom.set(false);
-      return;
+    const controller = this.getOrCreateCachedCinemaController();
+    if (controller) {
+      controller.updateActiveSlideOverflow();
+    } else {
+      this.pendingCinemaOverflowUpdate = true;
+      void this.ensureCinemaControllerLoaded();
     }
-
-    const slide =
-      typeof activeElement.closest === 'function'
-        ? (activeElement.closest<HTMLElement>('.cinema-slide') ?? activeElement)
-        : activeElement;
-    const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
-    const slideHeight = Math.max(slide.offsetHeight || 0, slide.scrollHeight || 0);
-
-    if (slideHeight <= cinemaViewport.clientHeight + SCROLL_BOUNDARY_EPSILON) {
-      this.activeSlideOverflowTop.set(false);
-      this.activeSlideOverflowBottom.set(false);
-      return;
-    }
-
-    const viewportTop = cinemaViewport.scrollTop;
-    const viewportBottom = viewportTop + cinemaViewport.clientHeight;
-    const slideBottom = slideTop + slideHeight;
-
-    this.activeSlideOverflowTop.set(viewportTop > slideTop + SCROLL_BOUNDARY_EPSILON);
-    this.activeSlideOverflowBottom.set(viewportBottom < slideBottom - SCROLL_BOUNDARY_EPSILON);
   }
 
   private updateCurrentSectionFromEntries(): void {
@@ -1181,7 +970,10 @@ export class KeyboardNavigationService {
             : fallbackMidpoint;
         const straddlesMidpoint = rect.top <= rootMidpoint && rect.bottom >= rootMidpoint;
 
-        if (straddlesMidpoint || this.isWithinFocusedSectionResizeGuard(currentSection.id)) {
+        if (
+          straddlesMidpoint ||
+          (this.cinemaController?.isWithinFocusedSectionResizeGuard(currentSection.id) ?? false)
+        ) {
           return;
         }
       }
@@ -1340,22 +1132,6 @@ export class KeyboardNavigationService {
     this.navigateToSection(prevIndex);
   }
 
-  private getOffsetTopRelativeTo(element: HTMLElement, container: HTMLElement): number {
-    let offsetTop = 0;
-    let current: HTMLElement | null = element;
-
-    while (current && current !== container) {
-      offsetTop += current.offsetTop;
-      const parent = current.offsetParent as HTMLElement | null;
-      if (!parent || !container.contains(parent)) {
-        break;
-      }
-      current = parent;
-    }
-
-    return offsetTop;
-  }
-
   private resolveSectionFocusTarget(sectionElement: HTMLElement): {
     focusEl: HTMLElement;
     isHeading: boolean;
@@ -1459,21 +1235,8 @@ export class KeyboardNavigationService {
 
     const section = activeSections[index];
     this.requestSectionPrefetch(section.id);
-    const targetElement = this.getSectionElement(section.id);
-    const targetSlide =
-      targetElement && typeof targetElement.closest === 'function'
-        ? (targetElement.closest<HTMLElement>('.cinema-slide') ?? targetElement)
-        : targetElement;
-    const focusedElement = this.document.activeElement as HTMLElement | null;
-    if (
-      focusedElement &&
-      typeof focusedElement.blur === 'function' &&
-      typeof focusedElement.closest === 'function'
-    ) {
-      const focusedSlide = focusedElement.closest<HTMLElement>('.cinema-slide');
-      if (focusedSlide && focusedSlide !== targetSlide) {
-        focusedElement.blur();
-      }
+    if (this.isDesktopCinema()) {
+      this.getOrCreateCachedCinemaController()?.blurPreviousSlide(section.id);
     }
 
     this.clearPendingFocus();
@@ -1554,16 +1317,6 @@ export class KeyboardNavigationService {
     }
   }
 
-  private getCinemaScrollPaddingTop(cinemaViewport: HTMLElement): number {
-    if (typeof getComputedStyle === 'function') {
-      const parsed = Number.parseFloat(getComputedStyle(cinemaViewport).scrollPaddingTop || '');
-      if (Number.isFinite(parsed) && parsed > 0) {
-        return parsed;
-      }
-    }
-    return CINEMA_TARGET_SCROLL_PADDING_PX;
-  }
-
   private resolvePendingTargetElement(sectionElement: HTMLElement): HTMLElement | null {
     const containsTarget = (candidate: HTMLElement): boolean =>
       typeof sectionElement.contains === 'function' ? sectionElement.contains(candidate) : true;
@@ -1585,113 +1338,6 @@ export class KeyboardNavigationService {
     return null;
   }
 
-  private computeTargetScrollTop(
-    sectionElement: HTMLElement,
-    cinemaViewport: HTMLElement,
-    targetElement: HTMLElement | null
-  ): number {
-    const slide =
-      typeof sectionElement.closest === 'function'
-        ? (sectionElement.closest<HTMLElement>('.cinema-slide') ?? sectionElement)
-        : sectionElement;
-    const slideTop = this.getOffsetTopRelativeTo(slide, cinemaViewport);
-    if (
-      !targetElement ||
-      targetElement === sectionElement ||
-      targetElement === slide ||
-      !cinemaViewport.contains(targetElement)
-    ) {
-      return slideTop;
-    }
-
-    const targetOffsetTop = this.getOffsetTopRelativeTo(targetElement, cinemaViewport);
-    const paddingTop = this.getCinemaScrollPaddingTop(cinemaViewport);
-    return Math.max(slideTop, targetOffsetTop - paddingTop);
-  }
-
-  private getPendingTargetScrollTop(cinemaViewport: HTMLElement): number | null {
-    if (!this.pendingNavSectionId) return null;
-    const element = this.getSectionElement(this.pendingNavSectionId);
-    if (!element || !cinemaViewport.contains(element)) return null;
-    const targetElement = this.resolvePendingTargetElement(element);
-    return this.computeTargetScrollTop(element, cinemaViewport, targetElement);
-  }
-
-  private hasScrolledAwayFromPendingTarget(
-    currentScrollTop: number,
-    previousTargetScrollTop: number,
-    currentTargetScrollTop: number
-  ): boolean {
-    if (this.pendingNavLastScrollTop === null) return false;
-
-    const previousDistanceToPreviousTarget = Math.abs(
-      this.pendingNavLastScrollTop - previousTargetScrollTop
-    );
-    const currentDistanceToPreviousTarget = Math.abs(currentScrollTop - previousTargetScrollTop);
-    const movedAwayFromPreviousTarget =
-      currentDistanceToPreviousTarget > previousDistanceToPreviousTarget + SCROLL_SHIFT_TOLERANCE;
-
-    const previousDistanceToCurrentTarget = Math.abs(
-      this.pendingNavLastScrollTop - currentTargetScrollTop
-    );
-    const currentDistanceToCurrentTarget = Math.abs(currentScrollTop - currentTargetScrollTop);
-    const movedAwayFromCurrentTarget =
-      currentDistanceToCurrentTarget > previousDistanceToCurrentTarget + SCROLL_SHIFT_TOLERANCE;
-
-    return movedAwayFromPreviousTarget && movedAwayFromCurrentTarget;
-  }
-
-  private handlePendingNavigationViewportScroll(cinemaViewport: HTMLElement): void {
-    if (
-      !this.pendingNavSectionId ||
-      this.pendingNavTargetScrollTop === null ||
-      this.pendingNavLastScrollTop === null
-    ) {
-      return;
-    }
-
-    const sectionElement = this.getSectionElement(this.pendingNavSectionId);
-    const currentElement = sectionElement
-      ? (this.resolvePendingTargetElement(sectionElement) ?? sectionElement)
-      : null;
-    if (
-      this.pendingNavElement !== null &&
-      currentElement !== null &&
-      currentElement !== this.pendingNavElement
-    ) {
-      return;
-    }
-
-    const currentScrollTop = cinemaViewport.scrollTop;
-    const currentTargetScrollTop =
-      this.getPendingTargetScrollTop(cinemaViewport) ?? this.pendingNavTargetScrollTop;
-
-    // When an instant realignment interrupts an in-flight smooth scroll, Chromium's compositor
-    // can commit one residual smooth-scroll frame overshooting past the target before RAF runs.
-    if (this.pendingNavRealignRafId !== null && this.pendingNavDirection !== 0) {
-      const overshotInNavDirection =
-        this.pendingNavDirection === 1
-          ? currentScrollTop > currentTargetScrollTop
-          : currentScrollTop < currentTargetScrollTop;
-      if (overshotInNavDirection) {
-        return;
-      }
-    }
-
-    if (
-      this.hasScrolledAwayFromPendingTarget(
-        currentScrollTop,
-        this.pendingNavTargetScrollTop,
-        currentTargetScrollTop
-      )
-    ) {
-      this.clearPendingNavigation();
-      return;
-    }
-
-    this.pendingNavLastScrollTop = currentScrollTop;
-  }
-
   private realignPendingNavigation(): void {
     if (!this.pendingNavSectionId) return;
     const element = this.getSectionElement(this.pendingNavSectionId);
@@ -1710,47 +1356,9 @@ export class KeyboardNavigationService {
     const targetElement = this.resolvePendingTargetElement(element);
     const activeNavElement = targetElement ?? element;
 
-    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-    if (
-      this.isDesktopCinema() &&
-      this.isActiveCinemaViewport(cinemaViewport) &&
-      cinemaViewport.contains(element)
-    ) {
-      const targetScrollTop = this.computeTargetScrollTop(element, cinemaViewport, targetElement);
-      const previousTargetScrollTop = this.pendingNavTargetScrollTop;
-      const targetElementChanged =
-        this.pendingNavElement !== null && this.pendingNavElement !== activeNavElement;
-
-      if (
-        !targetElementChanged &&
-        previousTargetScrollTop !== null &&
-        this.pendingNavLastScrollTop !== null
-      ) {
-        if (
-          this.hasScrolledAwayFromPendingTarget(
-            cinemaViewport.scrollTop,
-            previousTargetScrollTop,
-            targetScrollTop
-          )
-        ) {
-          this.clearPendingNavigation();
-          return;
-        }
-        this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
-      }
-
-      if (
-        !targetElementChanged &&
-        previousTargetScrollTop !== null &&
-        Math.abs(targetScrollTop - previousTargetScrollTop) <= SCROLL_BOUNDARY_EPSILON
-      ) {
-        return;
-      }
-
-      if (Math.abs(cinemaViewport.scrollTop - targetScrollTop) <= SCROLL_BOUNDARY_EPSILON) {
-        this.pendingNavElement = activeNavElement;
-        this.pendingNavTargetScrollTop = targetScrollTop;
-        this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
+    if (this.isDesktopCinema()) {
+      const cinemaCtrl = this.getOrCreateCachedCinemaController();
+      if (cinemaCtrl?.realignPendingNavigation(element, targetElement, activeNavElement)) {
         return;
       }
     }
@@ -1769,52 +1377,22 @@ export class KeyboardNavigationService {
     const resolvedBehavior: ScrollBehavior =
       behavior === 'smooth' && this.prefersReducedMotion() ? 'instant' : behavior;
 
-    const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
-    if (
-      this.isDesktopCinema() &&
-      this.isActiveCinemaViewport(cinemaViewport) &&
-      cinemaViewport.contains(element)
-    ) {
-      const targetScrollTop = this.computeTargetScrollTop(element, cinemaViewport, targetElement);
-      const scrollTopBefore = cinemaViewport.scrollTop;
-      const wasSmoothPending =
-        this.pendingNavSectionId === sectionId &&
-        this.pendingNavBehavior === 'smooth' &&
-        resolvedBehavior === 'instant';
-
-      cinemaViewport.scrollTo?.({ top: targetScrollTop, behavior: resolvedBehavior });
-      if (this.pendingNavSectionId === sectionId) {
-        this.pendingNavElement = activeNavElement;
-        this.pendingNavTargetScrollTop = targetScrollTop;
-        this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
-        if (this.pendingNavDirection === 0 && targetScrollTop !== scrollTopBefore) {
-          this.pendingNavDirection = targetScrollTop > scrollTopBefore ? 1 : -1;
-        }
-        this.pendingNavBehavior = resolvedBehavior;
-
-        if (wasSmoothPending && typeof requestAnimationFrame === 'function') {
-          if (this.pendingNavRealignRafId !== null && typeof cancelAnimationFrame === 'function') {
-            cancelAnimationFrame(this.pendingNavRealignRafId);
-          }
-          this.pendingNavRealignRafId = requestAnimationFrame(() => {
-            this.pendingNavRealignRafId = null;
-            if (this.pendingNavSectionId !== sectionId) return;
-            const liveTargetScrollTop = this.getPendingTargetScrollTop(cinemaViewport);
-            if (liveTargetScrollTop === null) return;
-            if (
-              Math.abs(cinemaViewport.scrollTop - liveTargetScrollTop) > SCROLL_BOUNDARY_EPSILON
-            ) {
-              cinemaViewport.scrollTo?.({ top: liveTargetScrollTop, behavior: 'instant' });
-              this.pendingNavTargetScrollTop = liveTargetScrollTop;
-              this.pendingNavLastScrollTop = cinemaViewport.scrollTop;
-              this.scheduleActiveSlideOverflowUpdate();
-            }
-          });
-        }
+    if (this.isDesktopCinema()) {
+      const cinemaCtrl = this.getOrCreateCachedCinemaController();
+      if (
+        cinemaCtrl?.scrollToSectionElement(
+          sectionId,
+          element,
+          targetElement,
+          activeNavElement,
+          resolvedBehavior
+        )
+      ) {
+        return;
       }
-    } else {
-      activeNavElement.scrollIntoView?.({ behavior: resolvedBehavior, block: 'start' });
     }
+
+    activeNavElement.scrollIntoView?.({ behavior: resolvedBehavior, block: 'start' });
   }
 
   getCurrentSection(): Section | undefined {
@@ -1834,22 +1412,13 @@ export class KeyboardNavigationService {
   }
 
   updateCurrentSectionFromFocus(): void {
-    const activeElement = this.document.activeElement;
-    if (!activeElement) return;
-
-    // Find which section contains the focused element
-    const activeSections = this.sections();
-    for (let i = 0; i < activeSections.length; i++) {
-      const section = activeSections[i];
-      const sectionElement = this.getSectionElement(section.id);
-      if (sectionElement?.contains(activeElement)) {
-        if (this.currentSectionIndex() !== i) {
-          this.currentSectionIndex.set(i);
-          this.syncCinemaSlideInertState();
-          this.scheduleActiveSlideOverflowUpdate();
-        }
-        break;
-      }
+    const controller = this.getOrCreateCachedKeyboardController();
+    if (controller) {
+      controller.updateCurrentSectionFromFocus();
+      return;
     }
+    void this.ensureKeyboardControllerLoaded().then((loaded) => {
+      loaded?.updateCurrentSectionFromFocus();
+    });
   }
 }
