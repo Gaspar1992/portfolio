@@ -5,6 +5,7 @@ import {
   computed,
   DestroyRef,
   type ElementRef,
+  EnvironmentInjector,
   inject,
   PLATFORM_ID,
   signal,
@@ -13,6 +14,7 @@ import {
 import {
   computeHeroProofMetrics,
   formatLocationDisplay,
+  type HeroProofMetric,
   KeyboardNavigationService,
   LocaleService,
   ProfileService,
@@ -88,8 +90,21 @@ import {
                   class="hero-proof-item"
                   [attr.data-testid]="'hero-proof-' + metric.id"
                 >
-                  <span class="hero-proof-value">{{ metric.value }}</span>
-                  <span class="hero-proof-label">{{ metric.label }}</span>
+                  <button
+                    type="button"
+                    class="hero-proof-btn"
+                    [attr.data-testid]="'hero-proof-btn-' + metric.id"
+                    (mouseenter)="prefetchProofTarget(metric.id)"
+                    (focus)="prefetchProofTarget(metric.id)"
+                    (click)="activateProofMetric(metric.id)"
+                  >
+                    <span class="hero-proof-value">{{ metric.value }}</span>
+                    <span class="hero-proof-label">
+                      {{ metric.label }}
+                      <span class="hero-proof-arrow" aria-hidden="true">↗</span>
+                    </span>
+                    <span class="sr-only"> — {{ getProofMetricActionSr(metric.id) }}</span>
+                  </button>
                 </li>
               }
             </ul>
@@ -232,11 +247,6 @@ import {
 
       .hero-proof-item {
         display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.25rem;
-        padding-inline: 0.75rem;
         position: relative;
 
         &:not(:first-child)::before {
@@ -246,6 +256,34 @@ import {
           inset-block: 0.2rem;
           width: 1px;
           background: color-mix(in srgb, var(--color-gold), transparent 60%);
+          pointer-events: none;
+        }
+      }
+
+      .hero-proof-btn {
+        width: 100%;
+        min-height: 44px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        padding: 0.35rem 0.75rem;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        transition: background-color var(--transition-fast);
+
+        &:hover {
+          background: color-mix(in srgb, var(--color-gold), transparent 88%);
+        }
+
+        &:focus-visible {
+          outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+          outline-offset: -3px;
+          background: color-mix(in srgb, var(--color-gold), transparent 88%);
         }
       }
 
@@ -266,6 +304,41 @@ import {
         text-transform: uppercase;
         color: var(--color-bronze);
         line-height: 1.3;
+      }
+
+      .hero-proof-arrow {
+        display: inline-block;
+        color: var(--color-gold-text);
+        transition: transform var(--transition-fast);
+      }
+
+      .hero-proof-btn:hover .hero-proof-arrow,
+      .hero-proof-btn:focus-visible .hero-proof-arrow {
+        transform: translate(2px, -2px);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .hero-proof-btn,
+        .hero-proof-arrow {
+          transition: none;
+        }
+
+        .hero-proof-btn:hover .hero-proof-arrow,
+        .hero-proof-btn:focus-visible .hero-proof-arrow {
+          transform: none;
+        }
+      }
+
+      :host-context([data-effects-paused="true"]) {
+        .hero-proof-btn,
+        .hero-proof-arrow {
+          transition: none;
+        }
+
+        .hero-proof-btn:hover .hero-proof-arrow,
+        .hero-proof-btn:focus-visible .hero-proof-arrow {
+          transform: none;
+        }
       }
 
       .hero-actions {
@@ -466,8 +539,8 @@ import {
           padding: 0.5rem 0;
         }
 
-        .hero-proof-item {
-          padding-inline: 0.35rem;
+        .hero-proof-btn {
+          padding: 0.25rem 0.35rem;
           gap: 0.15rem;
         }
 
@@ -504,9 +577,11 @@ import {
 })
 export class HeroComponent implements AfterViewInit {
   private readonly localeService = inject(LocaleService);
+  private readonly profileService = inject(ProfileService);
+  private readonly envInjector = inject(EnvironmentInjector);
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;
-  shell = inject(ProfileService).shell;
+  shell = this.profileService.shell;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
     computeHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
@@ -547,5 +622,63 @@ export class HeroComponent implements AfterViewInit {
     if (index !== -1) {
       this.keyboardNav.navigateToSection(index);
     }
+  }
+
+  getProofMetricActionSr(metricId: HeroProofMetric['id']): string {
+    const heroCopy = this.copy().hero;
+    switch (metricId) {
+      case 'experience-years':
+        return heroCopy.proofExperienceActionSr;
+      case 'architect-since':
+        return heroCopy.proofArchitectActionSr;
+      case 'featured-productions':
+        return heroCopy.proofProjectsActionSr;
+    }
+  }
+
+  prefetchProofTarget(metricId: HeroProofMetric['id']): void {
+    const targetSection = metricId === 'featured-productions' ? 'projects' : 'experience';
+    this.keyboardNav.requestSectionPrefetch?.(targetSection);
+  }
+
+  async activateProofMetric(metricId: HeroProofMetric['id']): Promise<void> {
+    this.prefetchProofTarget(metricId);
+    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const highlightService = this.envInjector.get(SectionHighlightService);
+
+    if (metricId === 'featured-productions') {
+      const featuredIds =
+        this.profileService
+          .profile?.()
+          ?.projects.filter((project) => project.featured === true)
+          .map((project) => project.id) ?? [];
+      const itemIds = featuredIds.length > 0 ? featuredIds : ['proj-004', 'proj-005', 'proj-006'];
+      highlightService.highlightAndNavigate({
+        section: 'projects',
+        itemIds,
+        focusItemId: itemIds[0],
+      });
+      return;
+    }
+
+    if (metricId === 'architect-since') {
+      highlightService.highlightAndNavigate({
+        section: 'experience',
+        itemIds: ['exp-001'],
+        focusItemId: 'exp-001',
+      });
+      return;
+    }
+
+    const experienceIds = this.profileService.profile?.()?.experience.map((exp) => exp.id) ?? [];
+    const itemIds =
+      experienceIds.length > 0
+        ? experienceIds
+        : ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006'];
+    highlightService.highlightAndNavigate({
+      section: 'experience',
+      itemIds,
+      focusItemId: itemIds[0],
+    });
   }
 }

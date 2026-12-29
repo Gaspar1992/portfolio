@@ -236,4 +236,16 @@ describe('SectionHighlightService', () => {
       { focusTarget: false }
     );
   });
+
+  it('should use instant scroll when ViewModeService.effectsPaused is true', async () => {
+    const { ViewModeService } = await import('./view-mode.service');
+    const viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.effectsPaused.set(true);
+    try {
+      service.selectSkillAndNavigate('Angular');
+      expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith('skills', 'instant');
+    } finally {
+      viewModeService.effectsPaused.set(false);
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
+import { ViewModeService } from './view-mode.service';
 
 export type HighlightSection = 'experience' | 'projects';
 
@@ -26,6 +27,7 @@ export class SectionHighlightService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly viewModeService = inject(ViewModeService);
 
   private clearTimerId: ReturnType<typeof setTimeout> | null = null;
   private focusTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -57,7 +59,7 @@ export class SectionHighlightService {
       this.highlightedExperienceIds.set(new Set());
     }
 
-    const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+    const behavior: ScrollBehavior = this.shouldUseInstantScroll() ? 'instant' : 'smooth';
     const targetItemId = request.focusItemId ?? request.itemIds[0];
     const candidateIds = targetItemId
       ? request.section === 'experience'
@@ -91,7 +93,7 @@ export class SectionHighlightService {
       requestId: this.skillSelectionRequestId,
     });
 
-    const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+    const behavior: ScrollBehavior = this.shouldUseInstantScroll() ? 'instant' : 'smooth';
     this.keyboardNav.navigateToSectionById('skills', behavior);
   }
 
@@ -178,6 +180,10 @@ export class SectionHighlightService {
     this.clearTimerId = setTimeout(() => {
       this.clearHighlights();
     }, HIGHLIGHT_DURATION_MS);
+  }
+
+  private shouldUseInstantScroll(): boolean {
+    return this.prefersReducedMotion() || Boolean(this.viewModeService.effectsPaused?.());
   }
 
   private prefersReducedMotion(): boolean {

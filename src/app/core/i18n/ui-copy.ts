@@ -61,6 +61,9 @@ export interface UiCopy {
     sectionAriaLabel: string;
     presents: string;
     proofStripAriaLabel: string;
+    proofExperienceActionSr: string;
+    proofArchitectActionSr: string;
+    proofProjectsActionSr: string;
     downloadCv: string;
     exploreProjects: string;
     scroll: string;
@@ -259,6 +262,7 @@ export interface UiCopy {
     jumpToSection: string;
     firstLastReel: string;
     firstLastSection: string;
+    reelIndex: string;
     focusItems: string;
     activate: string;
     projectionGroup: string;
@@ -282,6 +286,17 @@ export interface UiCopy {
     copiedStatusPrefix: string;
     copiedStatusSuffix: string;
     copyErrorStatusPrefix: string;
+  };
+  reelIndex: {
+    openTriggerSr: string;
+    title: string;
+    closeLabel: string;
+    reelsHeading: string;
+    featuredProductionsHeading: string;
+    keyRepertoireHeading: string;
+    loadingProductions: string;
+    openProductionSrSuffix: string;
+    openSkillSrSuffix: string;
   };
   modalDialog: {
     closeText: string;

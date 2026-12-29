@@ -117,6 +117,7 @@ export class KeyboardNavigationService {
   currentSectionIndex = signal(0);
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
+  isReelIndexOpen = signal(false);
   isMobileMenuOpen = signal(false);
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
   readonly activeSlideOverflowTop = signal(false);
@@ -158,7 +159,14 @@ export class KeyboardNavigationService {
     });
 
     effect(() => {
-      if (!this.isDesktopCinema()) return;
+      if (!this.isDesktopCinema()) {
+        untracked(() => {
+          if (this.isReelIndexOpen()) {
+            this.isReelIndexOpen.set(false);
+          }
+        });
+        return;
+      }
       const currentIndex = this.currentSectionIndex();
       if (currentIndex <= 0) return;
       const nextSection = this.sections()[currentIndex + 1];
@@ -263,6 +271,29 @@ export class KeyboardNavigationService {
 
   private getInitialSingleKeyShortcutsEnabled(): boolean {
     return this.readStorage(SINGLE_KEY_SHORTCUTS_STORAGE_KEY) !== 'false';
+  }
+
+  toggleReelIndex(): void {
+    if (!this.isDesktopCinema()) {
+      return;
+    }
+    this.isReelIndexOpen.update((open) => !open);
+  }
+
+  closeReelIndex(): void {
+    this.isReelIndexOpen.set(false);
+  }
+
+  private hasOtherOpenDialog(): boolean {
+    const openDialog = this.document?.querySelector?.('dialog[open]');
+    if (!openDialog) {
+      return false;
+    }
+    return openDialog.id !== 'reel-index-dialog';
+  }
+
+  private shouldUseInstantScroll(): boolean {
+    return this.prefersReducedMotion() || Boolean(this.viewModeService.effectsPaused?.());
   }
 
   private prefersReducedMotion(): boolean {
@@ -480,7 +511,7 @@ export class KeyboardNavigationService {
 
       // Handle global shortcuts panel toggle (single-character shortcut)
       if (event.key === '?') {
-        if (!singleKeyEnabled) {
+        if (!singleKeyEnabled || this.isReelIndexOpen()) {
           return;
         }
         event.preventDefault();
@@ -489,6 +520,23 @@ export class KeyboardNavigationService {
       }
 
       if (this.isKeyboardPanelOpen()) {
+        return;
+      }
+
+      // Handle Cinema Mode Reel Index quick-jump dialog toggle (single-character shortcut)
+      if (event.key.toLowerCase() === 'k') {
+        if (!singleKeyEnabled || !this.isDesktopCinema()) {
+          return;
+        }
+        if (!this.isReelIndexOpen() && this.hasOtherOpenDialog()) {
+          return;
+        }
+        event.preventDefault();
+        this.isReelIndexOpen.update((open) => !open);
+        return;
+      }
+
+      if (this.isReelIndexOpen()) {
         return;
       }
 
@@ -1767,7 +1815,7 @@ export class KeyboardNavigationService {
     const activeNavElement = targetElement ?? element;
 
     const resolvedBehavior: ScrollBehavior =
-      behavior === 'smooth' && this.prefersReducedMotion() ? 'instant' : behavior;
+      behavior === 'smooth' && this.shouldUseInstantScroll() ? 'instant' : behavior;
 
     const cinemaViewport = this.document.querySelector<HTMLElement>('.cinema-screen-viewport');
     if (

@@ -170,6 +170,57 @@ describe('HeroComponent', () => {
     ).toContain('3');
   });
 
+  it('should render hero-proof-strip items as accessible buttons that navigate and highlight target sections', async () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+    });
+    fixture.detectChanges();
+
+    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const highlightSpy = vi
+      .spyOn(highlightService, 'highlightAndNavigate')
+      .mockImplementation(() => undefined);
+
+    const expBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-proof-btn-experience-years"]'
+    ) as HTMLButtonElement | null;
+    const archBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-proof-btn-architect-since"]'
+    ) as HTMLButtonElement | null;
+    const projBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-proof-btn-featured-productions"]'
+    ) as HTMLButtonElement | null;
+
+    expect(expBtn?.tagName).toBe('BUTTON');
+    expect(archBtn?.tagName).toBe('BUTTON');
+    expect(projBtn?.tagName).toBe('BUTTON');
+
+    await component.activateProofMetric('experience-years');
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'experience',
+      itemIds: ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006'],
+      focusItemId: 'exp-001',
+    });
+
+    await component.activateProofMetric('architect-since');
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'experience',
+      itemIds: ['exp-001'],
+      focusItemId: 'exp-001',
+    });
+
+    await component.activateProofMetric('featured-productions');
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'projects',
+      itemIds: ['proj-004', 'proj-005', 'proj-006'],
+      focusItemId: 'proj-004',
+    });
+  });
+
   it('should render scroll indicator as an accessible button that navigates to about', () => {
     shellSignal.set(mockShell);
     fixture.detectChanges();

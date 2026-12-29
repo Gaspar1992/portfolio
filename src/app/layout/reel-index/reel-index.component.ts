@@ -1,0 +1,88 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  type ProfileProject,
+  ProfileService,
+} from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
+
+@Component({
+  selector: 'app-reel-index',
+  imports: [ModalDialogComponent],
+  templateUrl: './reel-index.component.html',
+  styleUrl: './reel-index.component.scss',
+})
+export class ReelIndexComponent {
+  private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly profileService = inject(ProfileService);
+  private readonly sectionHighlight = inject(SectionHighlightService);
+  readonly copy = inject(LocaleService).copy;
+
+  readonly triggerElement = input<HTMLElement | null>(null);
+
+  readonly isOpen = computed(() => this.keyboardNav.isReelIndexOpen?.() ?? false);
+  readonly restoreFocusOnClose = signal(true);
+
+  readonly sections = computed(() => this.keyboardNav.getAllSections());
+  readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
+  readonly totalReelsFormatted = computed(() => this.formatReelNumber(this.sections().length));
+
+  readonly featuredProjects = computed<ProfileProject[]>(() => {
+    const projects = this.profileService.profile()?.projects ?? [];
+    return projects.filter((project) => project.featured === true);
+  });
+
+  readonly featuredSkills = computed<string[]>(() => {
+    const skills = this.profileService.shell()?.featuredSkills ?? [];
+    return skills.map((skill) => skill.trim()).filter((skill) => skill.length > 0);
+  });
+
+  constructor() {
+    effect(() => {
+      if (!this.isOpen()) {
+        return;
+      }
+      this.restoreFocusOnClose.set(true);
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+        // Graceful fallback if full profile chunk fails to load
+      });
+    });
+  }
+
+  protected formatReelNumber(reel: number): string {
+    return String(reel).padStart(2, '0');
+  }
+
+  prefetchSection(sectionId: string): void {
+    this.keyboardNav.requestSectionPrefetch?.(sectionId);
+  }
+
+  close(): void {
+    this.keyboardNav.closeReelIndex?.();
+  }
+
+  selectReel(index: number): void {
+    this.restoreFocusOnClose.set(false);
+    this.keyboardNav.closeReelIndex?.();
+    this.keyboardNav.navigateToSection(index);
+  }
+
+  selectProject(project: ProfileProject): void {
+    this.restoreFocusOnClose.set(false);
+    this.keyboardNav.closeReelIndex?.();
+    this.sectionHighlight.highlightAndNavigate({
+      section: 'projects',
+      itemIds: [project.id],
+      focusItemId: project.id,
+      subPath: project.slug ?? undefined,
+    });
+  }
+
+  selectSkill(skillName: string): void {
+    this.restoreFocusOnClose.set(false);
+    this.keyboardNav.closeReelIndex?.();
+    this.sectionHighlight.selectSkillAndNavigate(skillName);
+  }
+}

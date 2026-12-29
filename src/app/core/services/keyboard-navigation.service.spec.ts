@@ -1191,6 +1191,101 @@ describe('KeyboardNavigationService', () => {
     expect(service.currentSectionIndex()).toBe(1);
   });
 
+  it('should toggle isReelIndexOpen with K in Desktop Cinema Mode and respect singleKeyShortcutsEnabled and open dialogs', () => {
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    expect(service.isReelIndexOpen()).toBe(false);
+
+    // Pressing K opens Reel Index
+    const openEvent = {
+      key: 'k',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', openEvent);
+    expect(openEvent.preventDefault).toHaveBeenCalled();
+    expect(service.isReelIndexOpen()).toBe(true);
+
+    // While Reel Index is open, other shortcuts (including ?) are blocked
+    const blockedQuestion = {
+      key: '?',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', blockedQuestion);
+    expect(blockedQuestion.preventDefault).not.toHaveBeenCalled();
+    expect(service.isKeyboardPanelOpen()).toBe(false);
+
+    // Pressing K again closes Reel Index
+    const closeEvent = {
+      key: 'K',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', closeEvent);
+    expect(closeEvent.preventDefault).toHaveBeenCalled();
+    expect(service.isReelIndexOpen()).toBe(false);
+
+    // Disabled single-key shortcuts ignore K
+    service.setSingleKeyShortcutsEnabled(false);
+    const disabledEvent = {
+      key: 'k',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', disabledEvent);
+    expect(disabledEvent.preventDefault).not.toHaveBeenCalled();
+    expect(service.isReelIndexOpen()).toBe(false);
+    service.setSingleKeyShortcutsEnabled(true);
+
+    // Editable target ignores K
+    const input = document.createElement('input');
+    const editableEvent = {
+      key: 'k',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: input,
+      preventDefault: vi.fn(),
+    };
+    triggerEvent('keydown', editableEvent);
+    expect(editableEvent.preventDefault).not.toHaveBeenCalled();
+    expect(service.isReelIndexOpen()).toBe(false);
+
+    // Another open native dialog blocks K
+    const otherDialog = document.createElement('dialog');
+    otherDialog.id = 'other-modal';
+    otherDialog.setAttribute('open', '');
+    document.body.appendChild(otherDialog);
+    try {
+      const conflictEvent = {
+        key: 'k',
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        target: document.body,
+        preventDefault: vi.fn(),
+      };
+      triggerEvent('keydown', conflictEvent);
+      expect(conflictEvent.preventDefault).not.toHaveBeenCalled();
+      expect(service.isReelIndexOpen()).toBe(false);
+    } finally {
+      otherDialog.remove();
+    }
+  });
+
   it('should never mark slides inert when cinema-stage.css is not loaded, when intersecting, or when containing activeElement', () => {
     const viewport = document.createElement('div');
     viewport.className = 'cinema-screen-viewport';

@@ -150,6 +150,23 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       color: var(--ink-primary);
     }
 
+    .modal-title--diamond {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      color: var(--color-gold-text);
+
+      &::before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        flex-shrink: 0;
+        background: var(--color-gold);
+        transform: rotate(45deg);
+      }
+    }
+
     .modal-close {
       min-width: 44px;
       min-height: 44px;
@@ -204,6 +221,15 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .art-deco-modal,
+      .art-deco-modal::backdrop,
+      .modal-close {
+        transition: none;
+        animation: none;
+      }
+    }
+
+    :host-context([data-effects-paused="true"]) {
       .art-deco-modal,
       .art-deco-modal::backdrop,
       .modal-close {

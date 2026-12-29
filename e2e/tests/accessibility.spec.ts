@@ -567,7 +567,7 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(toggleBtn).toBeVisible();
 
     const screenHint = page.locator('.screen-hint');
-    await expect(screenHint).toContainText('KEYS 1-9 • ?');
+    await expect(screenHint).toContainText('KEYS 1-9 • K • ?');
 
     // Open shortcuts panel via floating toggle button
     await toggleBtn.click();
@@ -611,7 +611,7 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(container).toHaveAttribute('data-theme', 'sepia');
     await expect(container).toHaveAttribute('data-effects-paused', 'false');
 
-    for (const key of ['?', '2', '3', 'c', 't', 'p']) {
+    for (const key of ['?', 'k', '2', '3', 'c', 't', 'p']) {
       await page.keyboard.press(key);
     }
 
