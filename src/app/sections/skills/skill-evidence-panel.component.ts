@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { resolveSkillSlug } from '@core/utils/skill-slug';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
@@ -32,11 +33,11 @@ export interface SkillEvidence {
       data-testid="skill-evidence-panel">
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
-          <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ skillName() }}</h4>
+          <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ displaySkillName() }}</h4>
           <div class="evidence-panel-actions">
             <app-section-copy-link
               [sectionId]="copySectionId()"
-              [sectionLabel]="copy().skillEvidence.titlePrefix + skillName()"
+              [sectionLabel]="copy().skillEvidence.titlePrefix + displaySkillName()"
               buttonTestId="skill-evidence-copy-link" />
             <button
               type="button"
@@ -115,7 +116,7 @@ export interface SkillEvidence {
 
         @if (evidence().experiences.length === 0 && evidence().projects.length === 0) {
           <p class="evidence-empty" data-testid="evidence-empty">
-            {{ copy().skillEvidence.emptyPrefix }}{{ skillName() }}{{ copy().skillEvidence.emptySuffix }}
+            {{ copy().skillEvidence.emptyPrefix }}{{ displaySkillName() }}{{ copy().skillEvidence.emptySuffix }}
           </p>
         }
       </div>
@@ -357,6 +358,9 @@ export class SkillEvidencePanelComponent {
 
   readonly skillName = input.required<string>();
   readonly evidence = input.required<SkillEvidence>();
+  readonly displaySkillName = computed(() =>
+    formatSkillDisplayLabel(this.skillName(), this.localeService.locale())
+  );
 
   readonly copySectionId = computed(() => {
     const slug = resolveSkillSlug(this.skillName());

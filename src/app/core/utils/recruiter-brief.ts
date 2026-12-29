@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
+import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
@@ -225,7 +226,7 @@ export function buildRecruiterBrief(
           : [];
 
     const normalizedSkills = keySkills
-      .map((skill) => skill.trim())
+      .map((skill) => formatSkillDisplayLabel(skill, locale))
       .filter((skill) => skill.length > 0);
 
     if (normalizedSkills.length > 0) {
