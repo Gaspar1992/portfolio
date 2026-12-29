@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 
 @Component({
   selector: 'app-education',
-  imports: [DateRangePipe, SectionCopyLinkComponent],
+  imports: [DateRangePipe, SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition education-section" 
@@ -27,9 +28,32 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
           </div>
         </div>
         
-        @if ((profile()?.education?.length ?? 0) === 0) {
-          <p class="text-center" role="status" data-testid="education-empty">{{ copy().education.emptyMessage }}</p>
-        } @else {
+        @if (profile() === null && error()) {
+          <app-section-async-state
+            mode="error"
+            [sectionTitle]="copy().education.title"
+            [retrying]="isLoading()"
+            variant="compact"
+            (retry)="retryLoad()"
+          />
+        } @else if (profile() === null && isLoading()) {
+          <app-section-async-state
+            mode="loading"
+            [sectionTitle]="copy().education.title"
+            variant="compact"
+          />
+        } @else if (profile() !== null) {
+          @if (localeSwitchError()) {
+            <app-section-async-state
+              mode="locale-error"
+              [sectionTitle]="copy().education.title"
+              [retrying]="isLoading()"
+              (retry)="retryLoad()"
+            />
+          }
+          @if ((profile()?.education?.length ?? 0) === 0) {
+            <p class="text-center" role="status" data-testid="education-empty">{{ copy().education.emptyMessage }}</p>
+          } @else {
           <ul class="grid grid-2 education-list" role="list" [attr.aria-label]="copy().education.listAriaLabel" data-testid="education-grid">
             @for (edu of profile()?.education; track edu.id) {
               <li class="education-list-item">
@@ -74,6 +98,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               </li>
             }
           </ul>
+          }
         }
       </div>
     </section>
@@ -260,8 +285,19 @@ export class EducationComponent {
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 }

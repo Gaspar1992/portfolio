@@ -33,6 +33,7 @@ import { normalizeSkillName, resolveSkillEvidenceKeys } from '@core/utils/profil
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
 import { ProjectArtifactsDossierComponent } from './project-artifacts-dossier.component';
 import {
@@ -57,6 +58,7 @@ interface ArchiveMediaLink {
     ProjectAdrPanelComponent,
     ProjectArtifactsDossierComponent,
     ProjectBlueprintComponent,
+    SectionAsyncStateComponent,
     SectionCopyLinkComponent,
   ],
   template: `
@@ -80,9 +82,32 @@ interface ArchiveMediaLink {
           </div>
         </div>
 
-        @if (sortedProjects().length === 0) {
-          <p class="text-center" role="status" data-testid="projects-empty">{{ copy().projects.emptyMessage }}</p>
-        } @else {
+        @if (profile() === null && error()) {
+          <app-section-async-state
+            mode="error"
+            [sectionTitle]="copy().projects.title"
+            [retrying]="isLoading()"
+            variant="tall"
+            (retry)="retryLoad()"
+          />
+        } @else if (profile() === null && isLoading()) {
+          <app-section-async-state
+            mode="loading"
+            [sectionTitle]="copy().projects.title"
+            variant="tall"
+          />
+        } @else if (profile() !== null) {
+          @if (localeSwitchError()) {
+            <app-section-async-state
+              mode="locale-error"
+              [sectionTitle]="copy().projects.title"
+              [retrying]="isLoading()"
+              (retry)="retryLoad()"
+            />
+          }
+          @if (sortedProjects().length === 0) {
+            <p class="text-center" role="status" data-testid="projects-empty">{{ copy().projects.emptyMessage }}</p>
+          } @else {
           @if (featuredProjects().length > 0) {
             <div class="projects-marquee" data-testid="projects-grid">
               <div
@@ -403,6 +428,7 @@ interface ArchiveMediaLink {
                 }
               </ul>
             </app-disclosure-panel>
+          }
           }
         }
       </div>
@@ -834,9 +860,16 @@ export class ProjectsComponent {
   });
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
@@ -875,6 +908,10 @@ export class ProjectsComponent {
         this.archiveExpanded.set(true);
       }
     });
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   private readonly skillNameByKey = computed<Map<string, string>>(() => {

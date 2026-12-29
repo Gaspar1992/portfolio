@@ -2,10 +2,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 
 @Component({
   selector: 'app-certifications',
-  imports: [DisclosurePanelComponent, SectionCopyLinkComponent],
+  imports: [DisclosurePanelComponent, SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
     <section 
       class="section-transition certs-section" 
@@ -27,9 +28,32 @@ import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure
           </div>
         </div>
         
-        @if ((profile()?.certifications?.length ?? 0) === 0) {
-          <p class="text-center" role="status" data-testid="certifications-empty">{{ copy().certifications.emptyMessage }}</p>
-        } @else {
+        @if (profile() === null && error()) {
+          <app-section-async-state
+            mode="error"
+            [sectionTitle]="copy().certifications.title"
+            [retrying]="isLoading()"
+            variant="compact"
+            (retry)="retryLoad()"
+          />
+        } @else if (profile() === null && isLoading()) {
+          <app-section-async-state
+            mode="loading"
+            [sectionTitle]="copy().certifications.title"
+            variant="compact"
+          />
+        } @else if (profile() !== null) {
+          @if (localeSwitchError()) {
+            <app-section-async-state
+              mode="locale-error"
+              [sectionTitle]="copy().certifications.title"
+              [retrying]="isLoading()"
+              (retry)="retryLoad()"
+            />
+          }
+          @if ((profile()?.certifications?.length ?? 0) === 0) {
+            <p class="text-center" role="status" data-testid="certifications-empty">{{ copy().certifications.emptyMessage }}</p>
+          } @else {
           <ul class="certs-list" role="list" [attr.aria-label]="copy().certifications.listAriaLabel" data-testid="certifications-list">
             @for (cert of featuredCertifications(); track cert.id) {
               <li class="cert-list-item">
@@ -110,6 +134,7 @@ import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure
                 }
               </ul>
             </app-disclosure-panel>
+          }
           }
         }
 
@@ -331,9 +356,20 @@ export class CertificationsComponent {
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   readonly featuredCertifications = computed(() => {
