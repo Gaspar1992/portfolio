@@ -11,6 +11,7 @@ const profileData = mergeProfileData(
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
+  formatSkillDisplayLabel,
   getAchievements,
   getFirstParagraph,
   getSkillPriority,
@@ -71,6 +72,44 @@ describe('profile-curation', () => {
       expect(normalizeSkillDisplayLabel('Front-End Development')).toBe('Front-End Development');
       expect(normalizeSkillDisplayLabel('  Angular  ')).toBe('Angular');
       expect(normalizeSkillDisplayLabel('')).toBe('');
+    });
+  });
+
+  describe('formatSkillDisplayLabel', () => {
+    it('returns canonical English display labels by default and when locale is en', () => {
+      expect(formatSkillDisplayLabel('AI')).toBe('AI');
+      expect(formatSkillDisplayLabel('IA', 'en')).toBe('AI');
+      expect(formatSkillDisplayLabel('Architectural Design', 'en')).toBe('Architectural Design');
+      expect(formatSkillDisplayLabel('Front-end Engineering', 'en')).toBe('Front-End Development');
+      expect(formatSkillDisplayLabel('Cascading Style Sheets (CSS)', 'en')).toBe('CSS');
+      expect(formatSkillDisplayLabel('Angular', 'en')).toBe('Angular');
+      expect(formatSkillDisplayLabel('')).toBe('');
+    });
+
+    it('maps conceptual skills to Spanish display labels when locale is es while preserving proper technology names', () => {
+      expect(formatSkillDisplayLabel('AI', 'es')).toBe('IA');
+      expect(formatSkillDisplayLabel('Architectural Design', 'es')).toBe('Diseño Arquitectónico');
+      expect(formatSkillDisplayLabel('Design Patterns', 'es')).toBe('Patrones de Diseño');
+      expect(formatSkillDisplayLabel('Front-End Development', 'es')).toBe('Desarrollo Front-End');
+      expect(formatSkillDisplayLabel('Front-end Engineering', 'es')).toBe('Desarrollo Front-End');
+      expect(formatSkillDisplayLabel('Team Management', 'es')).toBe('Gestión de Equipos');
+      expect(formatSkillDisplayLabel('Mentoring', 'es')).toBe('Mentoría');
+      expect(formatSkillDisplayLabel('Browser APIs', 'es')).toBe('APIs del Navegador');
+      expect(formatSkillDisplayLabel('Application Security', 'es')).toBe(
+        'Seguridad de Aplicaciones'
+      );
+      expect(formatSkillDisplayLabel('Nx monorepo', 'es')).toBe('Monorrepo Nx');
+      expect(formatSkillDisplayLabel('Nx Monorepo', 'es')).toBe('Monorrepo Nx');
+      expect(formatSkillDisplayLabel('AI Workflows', 'es')).toBe('Flujos de IA');
+      expect(formatSkillDisplayLabel('Subagents', 'es')).toBe('Subagentes');
+      expect(formatSkillDisplayLabel('Custom Skills', 'es')).toBe('Skills Personalizadas');
+
+      expect(formatSkillDisplayLabel('Angular', 'es')).toBe('Angular');
+      expect(formatSkillDisplayLabel('TypeScript', 'es')).toBe('TypeScript');
+      expect(formatSkillDisplayLabel('RxJS', 'es')).toBe('RxJS');
+      expect(formatSkillDisplayLabel('Playwright', 'es')).toBe('Playwright');
+      expect(formatSkillDisplayLabel('MCPs', 'es')).toBe('MCPs');
+      expect(formatSkillDisplayLabel('Cascading Style Sheets (CSS)', 'es')).toBe('CSS');
     });
   });
 

@@ -2,6 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { LocaleService } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import {
   getProjectCtaLabel,
   getProjectSrContext,
@@ -96,7 +97,7 @@ export interface ArchiveMediaLink {
                 [attr.aria-label]="copy().projects.archivedTechAriaLabel"
                 data-testid="archive-project-tags">
                 @for (tech of project.technologies.slice(0, 3); track tech) {
-                  <li class="archive-tag">{{ tech }}</li>
+                  <li class="archive-tag">{{ formatSkillLabel(tech) }}</li>
                 }
               </ul>
             }
@@ -255,6 +256,10 @@ export class ProjectArchiveGridComponent {
 
   isHighlighted(projectId: string): boolean {
     return this.highlightService.highlightedProjectIds().has(projectId);
+  }
+
+  formatSkillLabel(skillName: string): string {
+    return formatSkillDisplayLabel(skillName, this.localeService.locale());
   }
 
   getProjectSrContext(project: PortfolioProject): string {

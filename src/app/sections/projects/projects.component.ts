@@ -28,7 +28,11 @@ import {
   resolveProjectDecision,
   resolveProjectLayer,
 } from '@core/utils/architecture-brief';
-import { normalizeSkillName, resolveSkillEvidenceKeys } from '@core/utils/profile-curation.mjs';
+import {
+  formatSkillDisplayLabel,
+  normalizeSkillName,
+  resolveSkillEvidenceKeys,
+} from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
@@ -222,7 +226,7 @@ type Project = PortfolioProject;
                                   [attr.aria-label]="getTechAriaLabel(tech, targetSkill)"
                                   (click)="selectTechnologySkill(targetSkill)"
                                   data-testid="project-skill-tag">
-                                  <span class="tag-label">{{ tech }}</span>
+                                  <span class="tag-label">{{ formatSkillLabel(tech) }}</span>
                                   <span class="tag-arrow u-tr" aria-hidden="true">→</span>
                                 </button>
                               </li>
@@ -230,7 +234,7 @@ type Project = PortfolioProject;
                               <li
                                 class="tag-deco"
                                 [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
-                                data-testid="project-static-tag">{{ tech }}</li>
+                                data-testid="project-static-tag">{{ formatSkillLabel(tech) }}</li>
                             }
                           }
                         </ul>
@@ -559,12 +563,18 @@ export class ProjectsComponent {
     return null;
   }
 
+  formatSkillLabel(skillName: string): string {
+    return formatSkillDisplayLabel(skillName, this.localeService.locale());
+  }
+
   getTechAriaLabel(tech: string, targetSkill: string): string {
     const t = this.copy().projects;
+    const techLabel = this.formatSkillLabel(tech);
+    const targetLabel = this.formatSkillLabel(targetSkill);
     const label =
       normalizeSkillName(tech) === normalizeSkillName(targetSkill)
-        ? tech
-        : `${tech} (${targetSkill})`;
+        ? techLabel
+        : `${techLabel} (${targetLabel})`;
     return `${t.viewSkillEvidenceAriaPrefix}${label}${t.viewSkillEvidenceAriaSuffix}`;
   }
 

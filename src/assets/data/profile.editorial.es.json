@@ -557,7 +557,7 @@
     {
       "id": "proj-005",
       "slug": "angular-nx-platform",
-      "name": "Angular & Nx Platform",
+      "name": "Plataforma Angular y Nx",
       "featured": true,
       "badge": "Arquitectura Empresarial",
       "category": "Monorrepo Nx · Escala de Plataforma",
@@ -570,7 +570,7 @@
       "preview": {
         "src": "images/projects/angular-nx-platform-architecture.svg",
         "srcNoir": "images/projects/angular-nx-platform-architecture-noir.svg",
-        "alt": "Diagrama de arquitectura de Angular y plataforma Nx mostrando aplicaciones host, librerías de dominio y funcionalidad Nx, y sistema de diseño compartido",
+        "alt": "Diagrama de arquitectura de Plataforma Angular y Nx mostrando aplicaciones host, librerías de dominio y funcionalidad Nx, y sistema de diseño compartido",
         "width": 480,
         "height": 540
       },
@@ -582,17 +582,17 @@
           "id": "nx-layer-1",
           "order": 1,
           "code": "01",
-          "title": "HOST SHELLS LIGEROS",
+          "title": "APLICACIONES HOST LIGERAS",
           "subtitle": "Composición de rutas · Arranque por entorno",
           "nodes": [
             {
-              "title": "HOST SHELL A",
+              "title": "APP HOST A",
               "subtitle": "Portal Empresarial",
               "role": "Punto de Entrada Portal",
-              "detail": "Compone rutas lazy de dominio, guardas de autenticación y el marco común sin alojar lógica de negocio local."
+              "detail": "Compone rutas diferidas de dominio, guardas de autenticación y el marco común sin alojar lógica de negocio local."
             },
             {
-              "title": "HOST SHELL B",
+              "title": "APP HOST B",
               "subtitle": "Suite de Operaciones",
               "role": "Punto de Entrada Operaciones",
               "detail": "Reutiliza las mismas librerías de dominio con ciclos de despliegue independientes y tokens de entorno propios de operaciones."
@@ -605,7 +605,7 @@
           "order": 2,
           "code": "02",
           "title": "LIBRERÍAS DE DOMINIO NX",
-          "subtitle": "Fronteras lint estrictas · Feature / Data-Access",
+          "subtitle": "Fronteras de lint estrictas · Dominio y Acceso a Datos",
           "decisionId": "nx-adr-02"
         },
         {
@@ -616,7 +616,7 @@
           "subtitle": "Primitivos de diseño · Pipelines por grafo",
           "nodes": [
             {
-              "title": "03 · UI COMPARTIDA",
+              "title": "UI COMPARTIDA",
               "subtitle": "Primitivos de Diseño",
               "role": "Núcleo del Sistema de Diseño",
               "detail": "Publica primitivos UI de Angular puros y tokens de diseño compartidos por todos los hosts como fuente única de verdad."
@@ -625,7 +625,7 @@
               "title": "CI POR AFECTADOS",
               "subtitle": "PRs acotadas al grafo",
               "role": "Verificación por Grafo",
-              "detail": "Ejecuta lint, reglas de fronteras, tests unitarios y compilación únicamente sobre los nodos del grafo Nx afectados por cada PR."
+              "detail": "Ejecuta lint, reglas de fronteras, pruebas unitarias y compilación únicamente sobre los nodos del grafo Nx afectados por cada PR."
             }
           ],
           "decisionId": "nx-adr-03"
@@ -636,54 +636,54 @@
           "id": "nx-adr-01",
           "layerId": "nx-layer-1",
           "code": "ADR-01",
-          "title": "HOST SHELLS LIGEROS",
-          "context": "Varios portales empresariales comparten autenticación, telemetría y navegación pero evolucionan con ciclos de release independientes.",
-          "decision": "Mantener las aplicaciones host como shells mínimos dedicados estrictamente a composición de rutas, tokens de entorno y marco principal.",
-          "tradeoff": "Exige disciplina en composición de features y puntos de entrada de librerías en lugar de lógica local dentro de la app.",
+          "title": "APLICACIONES HOST LIGERAS",
+          "context": "Varios portales empresariales comparten autenticación, telemetría y navegación pero evolucionan con ciclos de entrega independientes.",
+          "decision": "Mantener las aplicaciones host como contenedores mínimos dedicados estrictamente a composición de rutas, tokens de entorno y marco principal.",
+          "tradeoff": "Exige disciplina en composición de funcionalidades y puntos de entrada de librerías en lugar de lógica local dentro de la aplicación.",
           "alternatives": [
             "Única aplicación Angular monolítica para todas las unidades de negocio",
-            "Polyrepos separados con configuración de shell duplicada"
+            "Repositorios separados con configuración de aplicación host duplicada"
           ],
-          "evidence": "Topología standalone multiaplicación con fronteras lazy de features y cero importaciones cruzadas entre hosts."
+          "evidence": "Topología standalone multiaplicación con fronteras diferidas de funcionalidades y cero importaciones cruzadas entre aplicaciones host."
         },
         {
           "id": "nx-adr-02",
           "layerId": "nx-layer-2",
           "code": "ADR-02",
           "title": "FRONTERAS NX IMPUESTAS POR LINT",
-          "context": "Equipos autónomos pueden introducir dependencias circulares y acoplamiento fuerte entre dominios a medida que crece el workspace.",
-          "decision": "Aplicar etiquetas estrictas de module-boundaries en Nx separando scope (dominio) y type (feature, ui, data-access, util).",
-          "tradeoff": "Mayor coste inicial de scaffolding a cambio de CI solo por afectados y cero fugas entre dominios.",
+          "context": "Equipos autónomos pueden introducir dependencias circulares y acoplamiento fuerte entre dominios a medida que crece el espacio de trabajo.",
+          "decision": "Aplicar etiquetas estrictas de límites de módulos en Nx separando alcance (dominio) y tipo (funcionalidad, interfaz, acceso a datos y utilidades).",
+          "tradeoff": "Mayor coste inicial de configuración a cambio de CI solo por afectados y cero fugas entre dominios.",
           "alternatives": [
-            "Convenciones manuales en code review sin barreras lint",
-            "Module Federation en runtime para cada feature interna"
+            "Convenciones manuales en revisión de código sin reglas de lint",
+            "Federación de módulos en tiempo de ejecución para cada funcionalidad interna"
           ],
-          "evidence": "Reglas lint automatizadas bloquean importaciones ilegales entre dominios en las pull requests antes del merge."
+          "evidence": "Reglas de lint automatizadas bloquean importaciones ilegales entre dominios en las pull requests antes de fusionar."
         },
         {
           "id": "nx-adr-03",
           "layerId": "nx-layer-3",
           "code": "ADR-03",
           "title": "UI COMPARTIDA Y CI AFECTADO",
-          "context": "Compilar todo el workspace y sufrir regresiones en primitivos compartidos ralentiza las entregas al escalar el número de librerías.",
-          "decision": "Publicar los primitivos internos del sistema de diseño como librerías UI puras y ejecutar lint, tests y build solo sobre proyectos afectados en cada PR.",
-          "tradeoff": "Los cambios incompatibles en tokens core requieren schematics de migración coordinados en los shells consumidores.",
+          "context": "Compilar todo el espacio de trabajo y sufrir regresiones en primitivos compartidos ralentiza las entregas al escalar el número de librerías.",
+          "decision": "Publicar los primitivos internos del sistema de diseño como librerías de interfaz puras y ejecutar lint, pruebas y compilación solo sobre proyectos afectados en cada PR.",
+          "tradeoff": "Los cambios incompatibles en tokens base requieren esquemas de migración coordinados en las aplicaciones consumidoras.",
           "alternatives": [
-            "Recompilar y testear todas las apps en cada commit",
-            "Bifurcar componentes UI por cada squad de producto"
+            "Recompilar y probar todas las aplicaciones en cada commit",
+            "Bifurcar componentes de interfaz por cada equipo de producto"
           ],
-          "evidence": "El CI acotado por grafo valida únicamente las librerías impactadas preservando una única fuente de verdad de UI."
+          "evidence": "El CI acotado por grafo valida únicamente las librerías impactadas preservando una única fuente de verdad de interfaz."
         }
       ],
       "artifacts": [
         {
           "label": "Matriz de Fronteras Nx",
-          "summary": "Reglas de etiquetas scope/type (domain -> feature -> ui/data-access -> util) aplicadas en tiempo de lint.",
+          "summary": "Reglas de etiquetas de alcance y tipo (dominio -> funcionalidad -> interfaz/acceso a datos -> utilidades) aplicadas en tiempo de lint.",
           "specNote": "scope:* -> type:feature -> type:ui | type:data-access -> type:util",
           "proofBadge": "Empresa Privada"
         },
         {
-          "label": "Blueprint de Pipeline Afectado",
+          "label": "Plano de Pipeline Afectado",
           "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida.",
           "specNote": "nx affected -t lint,test,build --base=origin/main",
           "proofBadge": "Empresa Privada"
@@ -701,7 +701,7 @@
     {
       "id": "proj-006",
       "slug": "ai-systems-mcps",
-      "name": "AI Systems & MCPs",
+      "name": "Sistemas de IA y MCPs",
       "featured": true,
       "badge": "Ingeniería de IA",
       "category": "Flujos de IA · Sistemas Agénticos",
@@ -733,13 +733,13 @@
               "title": "SKILLS ANGULAR",
               "subtitle": "Signals y Standalone",
               "role": "Guía de Arquitectura",
-              "detail": "Instrucciones Markdown versionadas que codifican componentes standalone, signals, testing zoneless y convenciones del repo."
+              "detail": "Instrucciones Markdown versionadas que codifican componentes standalone, signals, pruebas zoneless y convenciones del repositorio."
             },
             {
               "title": "REGLAS A11Y Y QA",
-              "subtitle": "Checklists WCAG AA",
-              "role": "Guardrails de Calidad",
-              "detail": "Checklists WCAG 2.2 AA, umbrales de contraste y reglas de lint cargadas bajo demanda antes de implementar y revisar."
+              "subtitle": "Listas WCAG AA",
+              "role": "Controles de Calidad",
+              "detail": "Listas de comprobación WCAG 2.2 AA, umbrales de contraste y reglas de lint cargadas bajo demanda antes de implementar y revisar."
             }
           ],
           "decisionId": "ai-adr-01"
@@ -748,26 +748,26 @@
           "id": "ai-layer-2",
           "order": 2,
           "code": "02",
-          "title": "BROKER DE CONTEXTO Y HERRAMIENTAS MCP",
-          "subtitle": "Tooling determinista de repo, diseño e issues",
+          "title": "GESTOR DE CONTEXTO Y HERRAMIENTAS MCP",
+          "subtitle": "Herramientas deterministas de repo, diseño e incidencias",
           "decisionId": "ai-adr-02"
         },
         {
           "id": "ai-layer-3",
           "order": 3,
           "code": "03",
-          "title": "GATES DE SUBAGENTES ESPECIALIZADOS",
+          "title": "CONTROLES DE SUBAGENTES ESPECIALIZADOS",
           "subtitle": "Ventanas de contexto aisladas · Verificación humana",
           "nodes": [
             {
-              "title": "PLAN Y BUILD",
+              "title": "PLAN Y EJECUCIÓN",
               "subtitle": "Contexto acotado",
               "role": "Subagente de Ejecución",
-              "detail": "Opera en una ventana de contexto aislada para planificar diffs mínimos e implementar cambios dentro de las fronteras definidas."
+              "detail": "Opera en una ventana de contexto aislada para planificar cambios mínimos e implementar mejoras dentro de las fronteras definidas."
             },
             {
-              "title": "VERIFY Y AUDIT",
-              "subtitle": "Tests y Lint Gates",
+              "title": "VERIFICAR Y AUDITAR",
+              "subtitle": "Pruebas y Controles de Lint",
               "role": "Subagente de Verificación",
               "detail": "Ejecuta de forma independiente TypeScript, Biome, Vitest y pruebas de accesibilidad con Playwright antes de la revisión humana."
             }
@@ -781,14 +781,14 @@
           "layerId": "ai-layer-1",
           "code": "ADR-01",
           "title": "SKILLS DE DOMINIO VERSIONADAS",
-          "context": "Los prompts improvisados divergen entre desarrolladores y generan patrones Angular, estilos y tests inconsistentes.",
-          "decision": "Codificar reglas de arquitectura, recetas de testing y criterios de revisión en skills Markdown versionadas que se cargan bajo demanda.",
+          "context": "Los prompts improvisados divergen entre desarrolladores y generan patrones Angular, estilos y pruebas inconsistentes.",
+          "decision": "Codificar reglas de arquitectura, recetas de pruebas y criterios de revisión en skills Markdown versionadas que se cargan bajo demanda.",
           "tradeoff": "Requiere mantener los documentos de skills al ritmo de las actualizaciones del framework, como ADRs vivos.",
           "alternatives": [
-            "System prompts no estructurados por cada desarrollador",
-            "Un único archivo monolítico que satura cada prompt"
+            "Instrucciones de sistema no estructuradas por cada desarrollador",
+            "Un único archivo monolítico que satura cada consulta"
           ],
-          "evidence": "Playbooks repetibles de scaffolding y auditoría revisados en git junto al código de la aplicación.",
+          "evidence": "Guías repetibles de estructura inicial y auditoría revisadas en git junto al código de la aplicación.",
           "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/validate-profile.mjs"
         },
         {
@@ -796,41 +796,41 @@
           "layerId": "ai-layer-2",
           "code": "ADR-02",
           "title": "CAPA DE PROTOCOLO MCP",
-          "context": "Copiar y pegar tickets, esquemas y tokens de diseño en el chat pierde fidelidad y arrastra contexto obsoleto.",
-          "decision": "Conectar asistentes a servidores MCP de solo lectura o con alcance acotado para especificaciones de diseño, estructura del repo y diagnósticos de CI.",
-          "tradeoff": "Añade una configuración ligera por servidor y límites explícitos de permisos por workspace.",
+          "context": "Copiar y pegar incidencias, esquemas y tokens de diseño en el chat pierde fidelidad y arrastra contexto obsoleto.",
+          "decision": "Conectar asistentes a servidores MCP de solo lectura o con alcance acotado para especificaciones de diseño, estructura del repositorio y diagnósticos de CI.",
+          "tradeoff": "Añade una configuración ligera por servidor y límites explícitos de permisos por espacio de trabajo.",
           "alternatives": [
             "Ensamblado manual de contexto por portapapeles",
-            "Acceso libre a shell sin esquemas estructurados"
+            "Acceso libre a consola sin esquemas estructurados"
           ],
-          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, diffs de código y logs de CI.",
+          "evidence": "Contratos estructurados de herramientas mantienen sincronizadas referencias de diseño, cambios de código y registros de CI.",
           "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/scripts/sync-static-metadata.mjs"
         },
         {
           "id": "ai-adr-03",
           "layerId": "ai-layer-3",
           "code": "ADR-03",
-          "title": "GATES CON SUBAGENTES PARA AHORRO DE CONTEXTO",
+          "title": "CONTROLES CON SUBAGENTES PARA AHORRO DE CONTEXTO",
           "context": "Sesiones largas en un solo hilo acumulan ruido y degradan la precisión de la verificación.",
-          "decision": "Delegar exploración, implementación y auditorías de accesibilidad/tests a subagentes focalizados validados por lint, unit tests y E2E automatizados.",
-          "tradeoff": "Ligera latencia adicional de orquestación a cambio de verificación determinista y diffs más limpios.",
+          "decision": "Delegar exploración, implementación y auditorías de accesibilidad y pruebas a subagentes focalizados validados por lint, pruebas unitarias y E2E automatizadas.",
+          "tradeoff": "Ligera latencia adicional de orquestación a cambio de verificación determinista y cambios más limpios.",
           "alternatives": [
             "Una sola sesión monolítica para todas las tareas",
-            "Mergear diffs generados por IA sin gates automatizados en navegador"
+            "Fusionar cambios generados por IA sin controles automatizados en navegador"
           ],
-          "evidence": "Cada cambio pasa gates deterministas de TypeScript, Biome, Vitest y Playwright.",
+          "evidence": "Cada cambio pasa controles deterministas de TypeScript, Biome, Vitest y Playwright.",
           "evidenceUrl": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         }
       ],
       "artifacts": [
         {
           "label": "Protocolo de Verificación Agéntica",
-          "summary": "Flujo Plan -> Implement -> Lint/Unit/E2E con contextos de subagentes aislados.",
+          "summary": "Flujo Planificar -> Implementar -> Lint/Unitarias/E2E con contextos de subagentes aislados.",
           "url": "https://github.com/Gaspar1992/portfolio/blob/main/.github/workflows/tests.yml"
         },
         {
           "label": "Referencia Viva en Portfolio",
-          "summary": "Aplicado directamente en Gaspar1992/portfolio con gates automatizados de WCAG AA, Biome y Playwright.",
+          "summary": "Aplicado directamente en Gaspar1992/portfolio con controles automatizados de WCAG AA, Biome y Playwright.",
           "url": "https://github.com/Gaspar1992/portfolio"
         }
       ],
