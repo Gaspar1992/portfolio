@@ -3,14 +3,25 @@
  * Usado por SkillsComponent, ExperienceComponent y scripts/generate-cv-pdf.mjs.
  */
 
-export const HEADLINER_COUNT = 3;
+import {
+  CANONICAL_SKILL_LABELS,
+  formatSkillDisplayLabel,
+  normalizeSkillDisplayLabel,
+  normalizeSkillName,
+  SKILL_ALIASES,
+  SPANISH_SKILL_LABELS,
+} from './skill-display-labels.mjs';
 
-/** Aliases para unificar nombres que varían entre profile.skills y experience.skills */
-export const SKILL_ALIASES = Object.freeze({
-  ia: 'ai',
-  'cascading style sheets': 'css',
-  'front-end engineering': 'front-end development',
-});
+export {
+  CANONICAL_SKILL_LABELS,
+  formatSkillDisplayLabel,
+  normalizeSkillDisplayLabel,
+  normalizeSkillName,
+  SKILL_ALIASES,
+  SPANISH_SKILL_LABELS,
+};
+
+export const HEADLINER_COUNT = 3;
 
 /**
  * Mapa de taxonomía para vincular etiquetas específicas de proyectos o roles
@@ -21,13 +32,6 @@ export const SKILL_TAXONOMY_ALIASES = Object.freeze({
   mcps: Object.freeze(['ai']),
   subagents: Object.freeze(['ai']),
   'custom skills': Object.freeze(['ai']),
-});
-
-/** Etiquetas canónicas de visualización para alias, abreviaturas y categorías duplicadas */
-export const CANONICAL_SKILL_LABELS = Object.freeze({
-  ai: 'AI',
-  css: 'CSS',
-  'front-end development': 'Front-End Development',
 });
 
 /** Etiquetas genéricas de LinkedIn excluidas del podio LEADING ROLES */
@@ -52,23 +56,6 @@ export const SKILL_PRIORITY_WEIGHTS = Object.freeze({
 const GENERIC_SKILL_PRIORITY = -10;
 
 /**
- * Normaliza un nombre de habilidad para comparaciones consistentes.
- * Extrae alias entre paréntesis al final (ej. "Cascading Style Sheets (CSS)" -> "css")
- * y aplica SKILL_ALIASES (ej. "IA" -> "ai").
- */
-export function normalizeSkillName(raw) {
-  if (!raw) return '';
-  let value = String(raw).toLowerCase().trim();
-  const parenAtEnd = value.match(/\(([^)]+)\)\s*$/);
-  if (parenAtEnd) {
-    value = parenAtEnd[1].trim();
-  } else {
-    value = value.replace(/\s*\([^)]*\)\s*/g, '').trim();
-  }
-  return SKILL_ALIASES[value] ?? value;
-}
-
-/**
  * Resuelve todas las claves canónicas de evidencia asociadas a una etiqueta de habilidad o tecnología.
  * Incluye siempre la clave normalizada propia y cualquier alias de taxonomía en SKILL_TAXONOMY_ALIASES,
  * sin duplicados y en orden determinista.
@@ -87,22 +74,6 @@ export function resolveSkillEvidenceKeys(raw) {
     }
   }
   return keys;
-}
-
-/**
- * Devuelve la etiqueta canónica de visualización para una habilidad.
- * Normaliza alias en español ("IA" -> "AI"), etiquetas verbosas ("Cascading Style Sheets (CSS)" -> "CSS")
- * y categorías genéricas duplicadas ("Front-end Engineering" / "Front-End Development").
- */
-export function normalizeSkillDisplayLabel(raw) {
-  if (typeof raw !== 'string') return '';
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  const normalized = normalizeSkillName(trimmed);
-  if (Object.hasOwn(CANONICAL_SKILL_LABELS, normalized)) {
-    return CANONICAL_SKILL_LABELS[normalized];
-  }
-  return trimmed;
 }
 
 /** Indica si una habilidad es una categoría genérica excluida del podio */

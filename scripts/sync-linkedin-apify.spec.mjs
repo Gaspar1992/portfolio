@@ -666,4 +666,314 @@ describe('sync-linkedin-apify', () => {
       expect(result.errors[0]).not.toContain('`');
     }
   });
+
+  it('sanitizes invalid or schemeless URLs before diffing so no false-positive changes are reported', () => {
+    const existing = createBaseProfile();
+    existing.email = null;
+    existing.contactInfo.email = null;
+    existing.certifications[0].credentialUrl = null;
+
+    const payload = [
+      {
+        publicIdentifier: 'grodriguez1992',
+        linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+        firstName: 'Gaspar',
+        lastName: 'Rodríguez Valero',
+        fullName: 'Gaspar Rodríguez Valero',
+        headline: 'Frontend Engineer',
+        summary: 'Frontend Engineer',
+        industry: 'Software Development',
+        location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+        experiences: [
+          {
+            id: 'exp-001',
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            companyLogoUrl: 'media.licdn.com/logo.png',
+            location: 'Spain · Remote',
+            employmentType: 'Full-time',
+            startDate: '2022-07-01',
+            endDate: null,
+            isCurrent: true,
+            description: 'Architecture',
+            skills: ['Angular', 'TypeScript'],
+          },
+        ],
+        certifications: [
+          {
+            id: 'cert-001',
+            name: 'Angular Cert',
+            authority: 'Udemy',
+            issueDate: '2020-03-01',
+            credentialUrl: 'mailto:gaspar@example.com',
+          },
+        ],
+        projects: [
+          {
+            id: 'proj-001',
+            name: 'Vesper',
+            description: '3D game',
+            url: 'example.com/vesper',
+            technologies: ['C++', 'OpenGL'],
+            startDate: '2016-09-01',
+            endDate: '2017-06-01',
+            associatedWith: "Universitat d'Alacant",
+            images: ['https://example.com/vesper.png', 'javascript:alert(1)', 'not-a-url'],
+          },
+        ],
+      },
+    ];
+
+    const result = processApifySync(payload, existing, {
+      now: new Date('2026-12-23T12:00:00.000Z'),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('healthy-no-change');
+    expect(result.hasChanges).toBe(false);
+    expect(result.changedFields).toEqual([]);
+    expect(result.profile.experience[0].companyLogoUrl).toBeNull();
+    expect(result.profile.certifications[0].credentialUrl).toBeNull();
+    expect(result.profile.projects[0].url).toBeNull();
+    expect(result.profile.projects[0].images).toEqual(['https://example.com/vesper.png']);
+  });
+
+  it('still marks hasChanges true when existing profile contains legacy unsanitized fields', () => {
+    const existing = createBaseProfile();
+    // createBaseProfile() has legacy non-null email & contactInfo.email
+
+    const payload = [
+      {
+        publicIdentifier: 'grodriguez1992',
+        linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+        firstName: 'Gaspar',
+        lastName: 'Rodríguez Valero',
+        fullName: 'Gaspar Rodríguez Valero',
+        headline: 'Frontend Engineer',
+        experiences: [
+          {
+            id: 'exp-001',
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            location: 'Spain · Remote',
+            employmentType: 'Full-time',
+            startDate: '2022-07-01',
+            endDate: null,
+            isCurrent: true,
+            description: 'Architecture',
+            skills: ['Angular', 'TypeScript'],
+          },
+        ],
+      },
+    ];
+
+    const result = processApifySync(payload, existing, {
+      now: new Date('2026-12-23T12:00:00.000Z'),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('updated');
+    expect(result.hasChanges).toBe(true);
+    expect(result.profile.email).toBeNull();
+    expect(result.profile.contactInfo.email).toBeNull();
+  });
+
+  it('coerces projects[].associatedWith strings and objects and falls back safely for invalid types', () => {
+    const existing = createBaseProfile();
+    const normalized = normalizeProjects(
+      [
+        {
+          id: 'proj-001',
+          name: 'Vesper',
+          startDate: '2016-09-01',
+          endDate: '2017-06-01',
+          associatedWith: { name: '  Knowmad Mood  ', id: 42 },
+        },
+        {
+          name: 'Vesper',
+          startDate: '2016-09-01',
+          endDate: '2017-06-01',
+          associatedWith: { id: 99, invalid: true },
+        },
+        {
+          name: 'New Project With Object',
+          startDate: '2024-01-01',
+          associatedWith: { label: 'Missing name' },
+        },
+        {
+          name: 'New Project With Number',
+          startDate: '2024-02-01',
+          associatedWith: 12345,
+        },
+        {
+          name: 'New Project With String',
+          startDate: '2024-03-01',
+          associatedWith: '  Personal Research  ',
+        },
+      ],
+      existing.projects
+    );
+
+    expect(normalized[0].associatedWith).toBe('Knowmad Mood');
+    expect(normalized[1].associatedWith).toBe("Universitat d'Alacant");
+    expect('associatedWith' in normalized[2]).toBe(false);
+    expect('associatedWith' in normalized[3]).toBe(false);
+    expect(normalized[4].associatedWith).toBe('Personal Research');
+  });
+
+  it('skips profile write in CLI when Apify payload only differs by invalid URLs that sanitize to existing values', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-apify-invalid-urls-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const payloadPath = join(dir, 'payload.json');
+    const reportPath = join(dir, 'report.json');
+
+    const baseProfile = createBaseProfile();
+    baseProfile.email = null;
+    baseProfile.contactInfo.email = null;
+    baseProfile.certifications[0].credentialUrl = null;
+    const originalContent = `${JSON.stringify(baseProfile, null, 2)}\n`;
+
+    writeFileSync(profilePath, originalContent, 'utf8');
+    writeFileSync(
+      payloadPath,
+      JSON.stringify([
+        {
+          publicIdentifier: 'grodriguez1992',
+          linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+          firstName: 'Gaspar',
+          lastName: 'Rodríguez Valero',
+          fullName: 'Gaspar Rodríguez Valero',
+          headline: 'Frontend Engineer',
+          experiences: [
+            {
+              id: 'exp-001',
+              title: 'Front End Architect',
+              company: 'knowmad mood',
+              companyLogoUrl: 'media.licdn.com/company-logo.png',
+              location: 'Spain · Remote',
+              employmentType: 'Full-time',
+              startDate: '2022-07-01',
+              endDate: null,
+              isCurrent: true,
+              description: 'Architecture',
+              skills: ['Angular', 'TypeScript'],
+            },
+          ],
+          projects: [
+            {
+              id: 'proj-001',
+              name: 'Vesper',
+              description: '3D game',
+              url: 'example.com/vesper',
+              technologies: ['C++', 'OpenGL'],
+              startDate: '2016-09-01',
+              endDate: '2017-06-01',
+              associatedWith: { name: "Universitat d'Alacant" },
+              images: ['https://example.com/vesper.png', 'invalid-image-url'],
+            },
+          ],
+        },
+      ]),
+      'utf8'
+    );
+
+    const run = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...process.env,
+        PROFILE_PATH: profilePath,
+        APIFY_PAYLOAD_FILE: payloadPath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(run.status).toBe(0);
+    expect(readFileSync(profilePath, 'utf8')).toBe(originalContent);
+
+    const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(report.ok).toBe(true);
+    expect(report.status).toBe('healthy-no-change');
+    expect(report.hasChanges).toBe(false);
+    expect(report.changedFields).toEqual([]);
+  });
+
+  it('writes a validation-failed SYNC_REPORT_PATH without overwriting profile when Zod validation fails in CLI', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-apify-zod-fail-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const payloadPath = join(dir, 'payload.json');
+    const reportPath = join(dir, 'report.json');
+
+    const corruptProfile = {
+      ...createBaseProfile(),
+      email: null,
+      contactInfo: {
+        email: null,
+        website: null,
+        github: 'https://github.com/Gaspar1992',
+        twitter: null,
+      },
+      unmodeledKeyWithSecret: 'unexpected-value',
+    };
+    const originalContent = `${JSON.stringify(corruptProfile, null, 2)}\n`;
+
+    writeFileSync(profilePath, originalContent, 'utf8');
+    writeFileSync(
+      payloadPath,
+      JSON.stringify([
+        {
+          publicIdentifier: 'grodriguez1992',
+          linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+          firstName: 'Gaspar',
+          lastName: 'Rodríguez Valero',
+          fullName: 'Gaspar Rodríguez Valero',
+          headline: 'Principal Frontend Architect',
+          experiences: [
+            {
+              id: 'exp-001',
+              title: 'Front End Architect',
+              company: 'knowmad mood',
+              startDate: '2022-07-01',
+              isCurrent: true,
+            },
+          ],
+        },
+      ]),
+      'utf8'
+    );
+
+    const run = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...process.env,
+        APIFY_TOKEN: 'unmodeledKeyWithSecret',
+        PROFILE_PATH: profilePath,
+        APIFY_PAYLOAD_FILE: payloadPath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(run.status).toBe(1);
+    expect(readFileSync(profilePath, 'utf8')).toBe(originalContent);
+    expect(run.stderr).toContain('Source status: validation-failed');
+    expect(run.stderr).toContain('Invalid LinkedIn profile data:');
+    expect(run.stderr).not.toContain('unmodeledKeyWithSecret');
+    expect(run.stderr).toContain('[REDACTED]');
+
+    const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(report.ok).toBe(false);
+    expect(report.status).toBe('validation-failed');
+    expect(report.hasChanges).toBe(false);
+    expect(report.changedFields).toEqual([]);
+    expect(report.verifiedAt).toBeNull();
+    expect(report.errors).toHaveLength(1);
+    expect(report.errors[0]).toContain('Invalid LinkedIn profile data:');
+    expect(report.errors[0]).not.toContain('unmodeledKeyWithSecret');
+    expect(report.errors[0]).toContain('[REDACTED]');
+    expect(report.errors[0]).not.toContain('\n');
+    expect(report.errors[0]).not.toContain('`');
+  });
 });

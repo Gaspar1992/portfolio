@@ -25,7 +25,7 @@ function createExistingProfile() {
     lastName: 'Rodríguez Valero',
     fullName: 'Gaspar Rodríguez Valero',
     headline: 'Frontend Engineer',
-    email: 'gaspar.rodriguez1992@gmail.com',
+    email: null,
     linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
     vanityName: 'grodriguez1992',
     profilePictureUrl: 'profile-photo-medium.webp',
@@ -91,7 +91,7 @@ function createExistingProfile() {
     ],
     languages: [{ language: 'Spanish', proficiency: 'Native or bilingual proficiency' }],
     contactInfo: {
-      email: 'gaspar.rodriguez1992@gmail.com',
+      email: null,
       website: null,
       github: 'https://github.com/Gaspar1992',
       twitter: null,
@@ -190,9 +190,9 @@ describe('LinkedIn Apify sync core', () => {
         'Software Engineer (Systems & Frontend Architecture) | End-to-End Delivery, APIs, Performance & DX'
       );
 
-      // Local curated fields are preserved
+      // Local curated fields are preserved and personal email is sanitized
       expect(updated.profilePictureUrl).toBe('profile-photo-medium.webp');
-      expect(updated.email).toBe('gaspar.rodriguez1992@gmail.com');
+      expect(updated.email).toBeNull();
       expect(updated.contactInfo).toEqual(existing.contactInfo);
       expect(updated.interests).toEqual(['Architecture', 'Open Source']);
       expect(updated._meta.profileId).toBe('grodriguez1992');

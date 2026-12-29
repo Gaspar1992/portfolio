@@ -5,12 +5,13 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { ViewModeService } from '@core';
+import { LocaleService, ViewModeService } from '@core';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
     provideBrowserGlobalErrorListeners(),
     provideAppInitializer(() => inject(ViewModeService).initializeCinemaStyles()),
+    provideAppInitializer(() => inject(LocaleService).loadCopy()),
   ],
 };

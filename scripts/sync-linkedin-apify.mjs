@@ -13,7 +13,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
-import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import {
   DEFAULT_MAX_PROFILE_AGE_DAYS,
   evaluateProfileFreshness,
@@ -52,9 +51,7 @@ export function normalizeHonors(rawList, fallback) {
 export { formatSyncSummary, processApifySync };
 
 export function mapApifyProfile(raw, existing, options = {}) {
-  return parseLinkedInProfile(
-    sanitizeSyncedProfile(mapApifyProfileCore(raw, existing, options).profile)
-  );
+  return parseLinkedInProfile(mapApifyProfileCore(raw, existing, options).profile);
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -267,7 +264,31 @@ async function main() {
   }
 
   if (result.hasChanges) {
-    const validated = parseLinkedInProfile(sanitizeSyncedProfile(result.profile));
+    let validated;
+    try {
+      validated = parseLinkedInProfile(result.profile);
+    } catch (err) {
+      const safeMessage =
+        sanitizeDiagnosticText(
+          sanitizeSecret(err instanceof Error ? err.message : String(err), token)
+        ) || 'Mapped LinkedIn profile failed schema validation.';
+      const report = {
+        ...result,
+        ok: false,
+        status: 'validation-failed',
+        profile: null,
+        hasChanges: false,
+        changedFields: [],
+        freshness: evaluateProfileFreshness(existing, { maxAgeDays }),
+        verifiedAt: null,
+        errors: [safeMessage],
+        pullRequestOpened: false,
+        pullRequestNumber: null,
+      };
+      writeReportIfConfigured(reportPath, report);
+      console.error(formatSyncSummary(report));
+      process.exit(1);
+    }
     writeFileSync(profilePath, `${JSON.stringify(validated, null, 2)}\n`, 'utf8');
     console.log(`Updated ${profilePath} successfully.`);
   } else {
