@@ -3,6 +3,7 @@ import { LocaleService, type ProfileExperience, type ProfileProject, ProfileServ
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import {
+  formatSkillDisplayLabel,
   getAchievements,
   getFirstParagraph,
   normalizeSkillName,
@@ -196,12 +197,12 @@ const INITIAL_VISIBLE_SKILLS = 5;
                             [class.is-skill-match]="isMatchingSkill(exp.id, skill)"
                             [attr.aria-label]="
                               copy().experience.viewSkillEvidenceAriaPrefix +
-                              skill +
+                              formatSkillLabel(skill) +
                               copy().experience.viewSkillEvidenceAriaSuffix
                             "
                             (click)="selectSkill(skill)"
                             data-testid="experience-skill-tag">
-                            <span class="tag-label">{{ skill }}</span>
+                            <span class="tag-label">{{ formatSkillLabel(skill) }}</span>
                             <span class="tag-arrow" aria-hidden="true">→</span>
                           </button>
                         </li>
@@ -565,8 +566,9 @@ const INITIAL_VISIBLE_SKILLS = 5;
 })
 export class ExperienceComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
-  readonly copy = inject(LocaleService).copy;
+  readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
@@ -721,6 +723,10 @@ export class ExperienceComponent {
 
   retryLoad(): void {
     void this.profileService.retryLoad?.();
+  }
+
+  formatSkillLabel(skillName: string): string {
+    return formatSkillDisplayLabel(skillName, this.localeService.locale());
   }
 
   private getInitialExpandedNoteIds(): ReadonlySet<string> {
