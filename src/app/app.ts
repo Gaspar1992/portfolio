@@ -74,6 +74,9 @@ export class App {
   protected readonly singleKeyShortcutsEnabled = computed(
     () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
+  protected readonly isKeyboardPanelOpen = computed(
+    () => this.keyboardNav.isKeyboardPanelOpen?.() ?? false
+  );
   protected readonly viewportOverflowTop = computed(
     () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowTop?.() ?? false)
   );
@@ -158,6 +161,10 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  protected toggleKeyboardPanel(): void {
+    this.keyboardNav.isKeyboardPanelOpen?.update((open) => !open);
   }
 
   async copyRecruiterBrief(): Promise<void> {

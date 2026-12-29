@@ -436,8 +436,26 @@
   <!-- Section indicator for keyboard navigation -->
   <app-section-indicator></app-section-indicator>
 
-  <!-- Keyboard shortcuts panel on right side -->
-  @defer (on idle) {
-  <app-keyboard-shortcuts></app-keyboard-shortcuts>
+  <!-- Keyboard shortcuts toggle on right side -->
+  <button
+    #keyboardToggle
+    type="button"
+    class="keyboard-toggle"
+    [class.hidden]="isKeyboardPanelOpen()"
+    (click)="toggleKeyboardPanel()"
+    [attr.aria-label]="
+      isKeyboardPanelOpen()
+        ? copy().keyboardShortcuts.hideAriaLabel
+        : copy().keyboardShortcuts.showAriaLabel
+    "
+    aria-controls="keyboard-panel"
+    [attr.aria-expanded]="isKeyboardPanelOpen()"
+  >
+    <span class="toggle-icon" aria-hidden="true">⌘</span>
+  </button>
+
+  <!-- Keyboard shortcuts panel loaded on demand -->
+  @defer (when isKeyboardPanelOpen()) {
+  <app-keyboard-shortcuts [triggerElement]="keyboardToggle"></app-keyboard-shortcuts>
   }
 </div>
