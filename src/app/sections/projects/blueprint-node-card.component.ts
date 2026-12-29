@@ -1,0 +1,113 @@
+import { Component, inject, input, output } from '@angular/core';
+import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
+
+@Component({
+  selector: 'app-blueprint-node-card',
+  template: `
+    <div
+      class="blueprint-node-card"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="blueprint-node-card">
+      <div class="blueprint-node-header">
+        <p class="blueprint-node-heading" data-testid="blueprint-node-title">
+          <span>{{ node().title }}</span>
+          @if (node().role) {
+            <span class="blueprint-node-sep" aria-hidden="true">·</span>
+            <span class="blueprint-node-role" data-testid="blueprint-node-role">{{ node().role }}</span>
+          }
+        </p>
+        <button
+          type="button"
+          class="blueprint-node-close"
+          [attr.aria-label]="copy().projects.closeSubnodeLabel"
+          (click)="closed.emit()"
+          data-testid="blueprint-node-close">
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      @if (node().detail || node().subtitle) {
+        <p class="blueprint-node-detail" data-testid="blueprint-node-detail">
+          {{ node().detail || node().subtitle }}
+        </p>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      :host { display: block; }
+
+      .blueprint-node-card {
+        margin-top: 0.45rem;
+        padding: 0.55rem 0.65rem;
+        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 35%);
+        border-left: 3px solid var(--accent-gold-strong);
+        background: var(--surface-card);
+      }
+
+      .blueprint-node-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .blueprint-node-heading {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.35rem;
+        font-family: var(--font-display);
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-primary);
+      }
+
+      .blueprint-node-sep { color: var(--color-gold); }
+      .blueprint-node-role { color: var(--ink-accent); font-weight: 600; }
+
+      .blueprint-node-detail {
+        margin: 0.35rem 0 0;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        color: var(--ink-secondary);
+      }
+
+      .blueprint-node-close {
+        flex-shrink: 0;
+        width: 1.35rem;
+        height: 1.35rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
+        background: transparent;
+        color: var(--ink-primary);
+        font-size: 0.9rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+          border-color: var(--accent-gold-strong);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .blueprint-node-close { transition: none; }
+      }
+    `,
+  ],
+})
+export class BlueprintNodeCardComponent {
+  readonly copy = inject(LocaleService).copy;
+  readonly node = input.required<ProfileProjectBlueprintNode>();
+  readonly closed = output<void>();
+}

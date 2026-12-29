@@ -8,6 +8,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { LocaleService, type ProfileProjectBlueprintNode, type ProfileProjectLayer } from '@core';
+import { BlueprintNodeCardComponent } from './blueprint-node-card.component';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
@@ -18,6 +19,7 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
+  imports: [BlueprintNodeCardComponent],
   template: `
     <div
       class="blueprint-shell"
@@ -465,35 +467,12 @@ export interface BlueprintNodeSelection {
         </text>
       </svg>
 
-      @if (selectedSubnodeDetail(); as selected) {
-        <div
-          class="blueprint-node-card"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="blueprint-node-card">
-          <div class="blueprint-node-header">
-            <p class="blueprint-node-heading" data-testid="blueprint-node-title">
-              <span>{{ selected.node.title }}</span>
-              @if (selected.node.role) {
-                <span class="blueprint-node-sep" aria-hidden="true">·</span>
-                <span class="blueprint-node-role" data-testid="blueprint-node-role">{{ selected.node.role }}</span>
-              }
-            </p>
-            <button
-              type="button"
-              class="blueprint-node-close"
-              [attr.aria-label]="copy().projects.closeSubnodeLabel"
-              (click)="clearSelectedNode()"
-              data-testid="blueprint-node-close">
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
-          @if (selected.node.detail || selected.node.subtitle) {
-            <p class="blueprint-node-detail" data-testid="blueprint-node-detail">
-              {{ selected.node.detail || selected.node.subtitle }}
-            </p>
-          }
-        </div>
+      @defer (when selectedSubnodeDetail() !== null) {
+        @if (selectedSubnodeDetail(); as selected) {
+          <app-blueprint-node-card
+            [node]="selected.node"
+            (closed)="clearSelectedNode()" />
+        }
       }
 
       @if (expandable()) {
@@ -512,231 +491,89 @@ export interface BlueprintNodeSelection {
   `,
   styles: [
     `
-      :host { display: block; }
-
-      .blueprint-shell {
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 25%);
-        background: var(--surface-elevated);
-        padding: 0.45rem;
-        box-shadow: var(--shadow-sm);
+      :host {
+        display: block;
+        --g: var(--color-gold);
+        --ag: var(--accent-gold-strong);
+        --tf: var(--transition-fast);
+        --se: var(--surface-elevated);
+        --sc: var(--surface-card);
+        --fd: var(--font-display);
       }
 
+      .blueprint-shell { border: 1px solid color-mix(in srgb, var(--g), transparent 25%); background: var(--se); padding: 0.45rem; box-shadow: var(--shadow-sm); }
       .blueprint-svg { display: block; width: 100%; height: auto; overflow: visible; }
-      .bp-frame-outer { fill: var(--surface-elevated); stroke: var(--color-gold); stroke-width: 1.4; }
-      .bp-frame-inner { fill: none; stroke: color-mix(in srgb, var(--color-gold), transparent 45%); stroke-width: 1; }
-      .bp-corner { fill: none; stroke: var(--color-gold); stroke-width: 1.4; }
-      .bp-divider { stroke: color-mix(in srgb, var(--color-gold), transparent 55%); stroke-width: 1; }
+      :is(.bp-frame-outer, .bp-diamond) { fill: var(--se); }
+      :is(.bp-frame-inner, .bp-corner, .bp-connector, .bp-arrow, .bp-sandbox-inner) { fill: none; }
+      :is(.bp-frame-outer, .bp-corner, .bp-arrow, .bp-pin-circle) { stroke: var(--g); stroke-width: 1.4; }
+      :is(.bp-frame-inner, .bp-sandbox-inner) { stroke: color-mix(in srgb, var(--g), transparent 45%); stroke-width: 1; }
+      .bp-divider { stroke: color-mix(in srgb, var(--g), transparent 55%); stroke-width: 1; }
+      .bp-sandbox-inner { stroke-dasharray: 5 3; }
 
-      .bp-title {
-        font-family: var(--font-display);
-        font-size: 13.5px;
-        font-weight: 600;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        fill: var(--ink-primary);
-      }
-
-      .bp-subtitle { font-family: var(--font-body); font-size: 11.5px; font-style: italic; fill: var(--ink-secondary); }
-      .bp-hint { font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.14em; fill: var(--ink-accent); }
-
-      .bp-connector, .bp-arrow, .bp-diamond {
-        transition: stroke var(--transition-fast), fill var(--transition-fast), stroke-width var(--transition-fast), opacity var(--transition-fast);
-      }
-
-      .bp-connector { stroke: var(--color-gold); stroke-width: 1.3; fill: none; }
-      .bp-connector--dashed { stroke-dasharray: 4 3; }
-      .bp-arrow { fill: none; stroke: var(--color-gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-      .bp-diamond { fill: var(--surface-elevated); stroke: var(--color-gold); stroke-width: 1.2; }
-
-      .bp-connector.is-flow-active { stroke: var(--accent-gold-strong); stroke-width: 2.1; opacity: 1; }
-      .bp-arrow.is-flow-active { stroke: var(--accent-gold-strong); stroke-width: 2; opacity: 1; }
-      .bp-diamond.is-flow-active { fill: var(--accent-gold-fill); stroke: var(--accent-gold-strong); stroke-width: 1.6; opacity: 1; }
-      .bp-connector.is-flow-dimmed, .bp-arrow.is-flow-dimmed, .bp-diamond.is-flow-dimmed { opacity: 0.28; }
-
-      .bp-layer, .bp-subnode { cursor: pointer; outline: none; }
-
-      .bp-layer-box {
-        fill: var(--surface-subtle);
-        stroke: var(--border-control-gold);
-        stroke-width: 1.25;
-        transition: fill var(--transition-fast), stroke var(--transition-fast), stroke-width var(--transition-fast);
-      }
-
-      .bp-subbox {
-        fill: var(--surface-card);
-        stroke: var(--border-control-gold);
-        stroke-width: 1;
-        transition: stroke var(--transition-fast), fill var(--transition-fast), stroke-width var(--transition-fast);
-      }
-
-      .bp-sandbox-inner {
-        fill: none;
-        stroke: color-mix(in srgb, var(--color-gold), transparent 45%);
-        stroke-width: 1;
-        stroke-dasharray: 5 3;
-      }
-
-      .bp-layer:hover .bp-layer-box, .bp-layer:focus-visible .bp-layer-box { stroke: var(--accent-gold-strong); stroke-width: 2; }
-      .bp-layer:focus-visible .bp-layer-box { stroke: var(--focus-ring-color); stroke-width: 2.8; }
-      .bp-layer.is-active .bp-layer-box { fill: var(--surface-card); stroke: var(--accent-gold-strong); stroke-width: 2.4; }
-
-      .bp-subnode.is-layer-active .bp-subbox { stroke: var(--color-gold); }
-      .bp-subnode:hover .bp-subbox { stroke: var(--accent-gold-strong); stroke-width: 1.75; }
-      .bp-subnode:focus-visible .bp-subbox { stroke: var(--focus-ring-color); stroke-width: 2.4; }
-      .bp-subnode.is-active .bp-subbox { fill: var(--surface-elevated); stroke: var(--accent-gold-strong); stroke-width: 2.2; }
-
-      .bp-layer-title, .bp-node-title {
-        font-family: var(--font-display);
-        font-weight: 600;
-        text-transform: uppercase;
-        fill: var(--ink-primary);
-      }
-
+      :is(.bp-title, .bp-layer-title, .bp-node-title) { font-family: var(--fd); font-weight: 600; text-transform: uppercase; fill: var(--ink-primary); }
+      .bp-title { font-size: 13.5px; letter-spacing: 0.16em; }
       .bp-layer-title { font-size: 11.5px; letter-spacing: 0.14em; }
       .bp-node-title { font-size: 10px; letter-spacing: 0.1em; }
       .bp-node-title--compact { font-size: 9px; letter-spacing: 0.08em; }
-      .bp-layer-sub, .bp-node-sub { font-family: var(--font-body); font-style: italic; fill: var(--ink-secondary); }
+
+      :is(.bp-subtitle, .bp-layer-sub, .bp-node-sub) { font-family: var(--font-body); font-style: italic; fill: var(--ink-secondary); }
+      .bp-subtitle { font-size: 11.5px; }
       .bp-layer-sub { font-size: 11px; }
       .bp-node-sub { font-size: 10px; }
+      .bp-hint { font: 8.5px var(--fd); letter-spacing: 0.14em; fill: var(--ink-accent); }
 
-      .bp-pin-circle {
-        fill: var(--surface-inverse);
-        stroke: var(--color-gold);
-        stroke-width: 1.4;
-        transition: fill var(--transition-fast), stroke var(--transition-fast);
-      }
+      .bp-connector, .bp-arrow, .bp-diamond, .bp-layer-box, .bp-subbox, .bp-pin-circle { transition: var(--tf); }
+      .bp-connector { stroke: var(--g); stroke-width: 1.3; &.is-flow-active { stroke-width: 2.1; } }
+      .bp-connector--dashed { stroke-dasharray: 4 3; }
+      .bp-arrow { stroke-linecap: round; stroke-linejoin: round; &.is-flow-active { stroke-width: 2; } }
+      .bp-diamond { stroke: var(--g); stroke-width: 1.2; &.is-flow-active { fill: var(--accent-gold-fill); stroke-width: 1.6; } }
 
-      .bp-pin-text {
-        font-family: var(--font-display);
-        font-size: 10.5px;
-        font-weight: 700;
-        fill: var(--color-on-dark);
-        pointer-events: none;
-      }
+      :is(.bp-connector, .bp-arrow, .bp-diamond).is-flow-active { stroke: var(--ag); opacity: 1; }
+      :is(.bp-connector, .bp-arrow, .bp-diamond).is-flow-dimmed { opacity: 0.28; }
 
-      .bp-layer.is-active .bp-pin-circle { fill: var(--accent-gold-fill); stroke: var(--surface-card); }
-      .bp-layer.is-active .bp-pin-text { fill: var(--ink-on-accent); }
+      .bp-layer, .bp-subnode { cursor: pointer; outline: none; }
+      .bp-layer-box, .bp-subbox { stroke: var(--border-control-gold); }
+      .bp-layer-box { fill: var(--surface-subtle); stroke-width: 1.25; }
+      .bp-subbox { fill: var(--sc); stroke-width: 1; }
 
-      .blueprint-node-card {
-        margin-top: 0.45rem;
-        padding: 0.55rem 0.65rem;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 35%);
-        border-left: 3px solid var(--accent-gold-strong);
-        background: var(--surface-card);
-      }
-
-      .blueprint-node-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.5rem;
-      }
-
-      .blueprint-node-heading {
-        margin: 0;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.35rem;
-        font-family: var(--font-display);
-        font-size: 0.66rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--ink-primary);
-      }
-
-      .blueprint-node-sep { color: var(--color-gold); }
-      .blueprint-node-role { color: var(--ink-accent); font-weight: 600; }
-
-      .blueprint-node-detail {
-        margin: 0.35rem 0 0;
-        font-size: 0.8rem;
-        line-height: 1.45;
-        color: var(--ink-secondary);
-      }
-
-      .blueprint-node-close {
-        flex-shrink: 0;
-        width: 1.35rem;
-        height: 1.35rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
-        background: transparent;
-        color: var(--ink-primary);
-        font-size: 0.9rem;
-        line-height: 1;
-        cursor: pointer;
-        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-          border-color: var(--accent-gold-strong);
+      .bp-layer {
+        &:is(:hover, :focus-visible) .bp-layer-box { stroke: var(--ag); stroke-width: 2; }
+        &:focus-visible .bp-layer-box { stroke: var(--focus-ring-color); stroke-width: 2.8; }
+        &.is-active {
+          .bp-layer-box { fill: var(--sc); stroke: var(--ag); stroke-width: 2.4; }
+          .bp-pin-circle { fill: var(--accent-gold-fill); stroke: var(--sc); }
+          .bp-pin-text { fill: var(--ink-on-accent); }
         }
       }
 
+      .bp-subnode {
+        &.is-layer-active .bp-subbox { stroke: var(--g); }
+        &:hover .bp-subbox { stroke: var(--ag); stroke-width: 1.75; }
+        &:focus-visible .bp-subbox { stroke: var(--focus-ring-color); stroke-width: 2.4; }
+        &.is-active .bp-subbox { fill: var(--se); stroke: var(--ag); stroke-width: 2.2; }
+      }
+
+      .bp-pin-circle { fill: var(--surface-inverse); }
+      .bp-pin-text { font: 700 10.5px var(--fd); fill: var(--color-on-dark); pointer-events: none; }
       .blueprint-footer { padding-top: 0.5rem; text-align: center; }
 
       .blueprint-expand-btn {
-        width: 100%;
-        padding: 0.45rem 0.75rem;
-        border: 1px solid var(--border-control-gold);
-        background: transparent;
-        color: var(--ink-accent);
-        font-family: var(--font-display);
-        font-size: 0.62rem;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-          border-color: var(--accent-gold-strong);
-        }
+        width: 100%; padding: 0.45rem 0.75rem; border: 1px solid var(--border-control-gold);
+        background: transparent; color: var(--ink-accent); font: 600 0.62rem var(--fd);
+        letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; transition: var(--tf);
+        &:is(:hover, :focus-visible) { background: var(--accent-gold-fill); color: var(--ink-on-accent); border-color: var(--ag); }
       }
 
-      @keyframes bp-signal-flow {
-        from { stroke-dashoffset: 20; }
-        to { stroke-dashoffset: 0; }
-      }
+      @keyframes bp-signal-flow { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
 
       @media (prefers-reduced-motion: no-preference) {
-        .bp-connector.is-flow-active {
-          stroke-dasharray: 6 4;
-          animation: bp-signal-flow 1.4s linear infinite;
-        }
-
-        .bp-connector--dashed.is-flow-active {
-          stroke-dasharray: 4 3;
-          animation: bp-signal-flow 1.4s linear infinite;
-        }
+        .bp-connector.is-flow-active { stroke-dasharray: 6 4; animation: bp-signal-flow 1.4s linear infinite; }
+        .bp-connector--dashed.is-flow-active { stroke-dasharray: 4 3; }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .bp-connector,
-        .bp-arrow,
-        .bp-diamond,
-        .bp-layer-box,
-        .bp-subbox,
-        .bp-pin-circle,
-        .blueprint-node-close,
-        .blueprint-expand-btn {
-          transition: none;
-        }
-
-        .bp-connector.is-flow-active,
-        .bp-connector--dashed.is-flow-active {
-          animation: none;
-        }
+        .bp-connector, .bp-arrow, .bp-diamond, .bp-layer-box, .bp-subbox, .bp-pin-circle, .blueprint-expand-btn { transition: none; }
+        .bp-connector.is-flow-active { animation: none; }
       }
     `,
   ],
