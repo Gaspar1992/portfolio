@@ -69,7 +69,7 @@ describe('LocaleService', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults to English when no query param, storage, or Spanish browser language is set without loading Spanish copy', () => {
+  it('defaults to English when no query param, storage, or Spanish browser language is set without loading Spanish copy', async () => {
     const loaderSpy = vi.fn<() => Promise<UiCopy>>();
 
     TestBed.configureTestingModule({
@@ -78,12 +78,43 @@ describe('LocaleService', () => {
     const service = TestBed.inject(LocaleService);
     TestBed.flushEffects();
 
+    const loadedCopy = await service.loadCopy();
+
     expect(service.locale()).toBe('en');
     expect(service.intlLocale()).toBe('en-US');
     expect(service.cvPath()).toBe('cv-gaspar-rodriguez.pdf');
+    expect(loadedCopy).toBe(EN_UI_COPY);
     expect(service.copy().hero.presents).toBe('PRESENTS');
     expect(TestBed.inject(DOCUMENT).documentElement.lang).toBe('en');
     expect(loaderSpy).not.toHaveBeenCalled();
+  });
+
+  it('reuses the single in-flight Spanish copy request across constructor and loadCopy() on cold Spanish startup', async () => {
+    setUrlSearch('?lang=es');
+    let resolveSpanish!: (copy: UiCopy) => void;
+    const deferredSpanish = new Promise<UiCopy>((resolve) => {
+      resolveSpanish = resolve;
+    });
+    const spanishFixture: UiCopy = {
+      ...EN_UI_COPY,
+      hero: { ...EN_UI_COPY.hero, presents: 'PRESENTA' },
+    };
+    const loaderSpy = vi.fn<() => Promise<UiCopy>>(() => deferredSpanish);
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: SPANISH_UI_COPY_LOADER, useValue: loaderSpy }],
+    });
+    const service = TestBed.inject(LocaleService);
+    const loadPromise = service.loadCopy();
+
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+
+    resolveSpanish(spanishFixture);
+    const result = await loadPromise;
+
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+    expect(result.hero.presents).toBe('PRESENTA');
+    expect(service.copy().hero.presents).toBe('PRESENTA');
   });
 
   it('detects Spanish from navigator.language when no query param or stored preference exists', async () => {

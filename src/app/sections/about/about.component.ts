@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { LocaleService, ProfileService, type ProfileSkill } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
@@ -109,11 +110,11 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                     <button
                       type="button"
                       class="tag-deco about-skill-btn"
-                      [attr.aria-label]="skill.name + copy().about.skillEvidenceAriaSuffix"
+                      [attr.aria-label]="formatSkillLabel(skill.name) + copy().about.skillEvidenceAriaSuffix"
                       (click)="selectSkill(skill.name)"
                       data-testid="about-skill-tag"
                     >
-                      <span>{{ skill.name }}</span>
+                      <span>{{ formatSkillLabel(skill.name) }}</span>
                       <span class="about-skill-arrow" aria-hidden="true">→</span>
                     </button>
                   </li>
@@ -280,8 +281,9 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 })
 export class AboutComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
-  readonly copy = inject(LocaleService).copy;
+  readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
 
   constructor() {
@@ -349,6 +351,10 @@ export class AboutComponent {
 
   selectSkill(skillName: string): void {
     this.highlightService.selectSkillAndNavigate(skillName);
+  }
+
+  formatSkillLabel(skillName: string): string {
+    return formatSkillDisplayLabel(skillName, this.localeService.locale());
   }
 
   getTopSkills() {

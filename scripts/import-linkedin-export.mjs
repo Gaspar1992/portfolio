@@ -112,6 +112,16 @@ export function parseCSV(content) {
   return rows[0] ?? null;
 }
 
+function firstTrimmedString(...values) {
+  for (const value of values) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return '';
+}
+
 function extractFirstHttpUrl(value) {
   if (typeof value !== 'string') return null;
   const matches = value.match(/https?:\/\/[^\s,\]]+/gi);
@@ -245,6 +255,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
   const certifications = readLinkedInTable('Certifications', exportDir);
   const projects = readLinkedInTable('Projects', exportDir);
   const languages = readLinkedInTable('Languages', exportDir);
+  const honors = readLinkedInTable('Honors', exportDir);
 
   // Usar datos disponibles (JSON o CSV)
   const profile = profileJSON || profileCSV;
@@ -383,15 +394,27 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
   const skillsList =
     skills === null
       ? (existingProfile?.skills ?? [])
-      : skills
-          .map((skill) => {
-            const name = (skill.Name || skill.name || skill.Habilidad || '').trim();
-            return {
+      : (() => {
+          const seen = new Set();
+          const normalized = [];
+
+          for (const skill of skills) {
+            const name =
+              typeof skill === 'string'
+                ? skill.trim()
+                : firstTrimmedString(skill?.Name, skill?.name, skill?.Habilidad);
+            if (!name) continue;
+            const key = name.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            normalized.push({
               name,
-              expert: existingExpertMap.get(name.toLowerCase()) ?? Boolean(skill.expert),
-            };
-          })
-          .filter((s) => s.name);
+              expert: existingExpertMap.get(key) ?? Boolean(skill?.expert),
+            });
+          }
+
+          return normalized;
+        })();
 
   // Transformar certificaciones
   const certsList =
@@ -429,15 +452,21 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
     projects === null
       ? (existingProfile?.projects ?? [])
       : projects
+          .filter(
+            (proj) =>
+              proj &&
+              typeof proj === 'object' &&
+              !Array.isArray(proj) &&
+              Boolean(firstTrimmedString(proj.Name, proj.Title, proj.name, proj.title, proj.Nombre))
+          )
           .map((proj, index) => {
-            const name = (
-              proj.Name ||
-              proj.Title ||
-              proj.name ||
-              proj.title ||
-              proj.Nombre ||
-              ''
-            ).trim();
+            const name = firstTrimmedString(
+              proj.Name,
+              proj.Title,
+              proj.name,
+              proj.title,
+              proj.Nombre
+            );
             const existingProject = existingProjectsByName.get(name.toLowerCase());
             const existingStartDate =
               existingProject?.startDate && existingProject.startDate !== '1970-01-01'
@@ -453,7 +482,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
             );
 
             const normalizedProject = {
-              id: existingProject?.id ?? `proj-${index}`,
+              id: existingProject?.id ?? `proj-${String(index + 1).padStart(3, '0')}`,
               name,
               description:
                 proj.Description ||
@@ -482,8 +511,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
             }
 
             return normalizedProject;
-          })
-          .filter((p) => p.name);
+          });
 
   // Transformar idiomas
   const languagesList =
@@ -499,6 +527,38 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
               'Nativo o bilingüe',
           }))
           .filter((l) => l.language);
+
+  // Transformar honores
+  const honorsList =
+    honors === null
+      ? (existingProfile?.honors ?? [])
+      : honors
+          .map((honor) => {
+            if (typeof honor === 'string') {
+              const title = honor.trim();
+              return title ? { title, description: '' } : null;
+            }
+            if (!honor || typeof honor !== 'object' || Array.isArray(honor)) {
+              return null;
+            }
+            const title = firstTrimmedString(
+              honor.Title,
+              honor.title,
+              honor.Name,
+              honor.name,
+              honor.Título
+            );
+            if (!title) return null;
+            const description = firstTrimmedString(
+              honor.Description,
+              honor.description,
+              honor.Summary,
+              honor.summary,
+              honor.Descripción
+            );
+            return { title, description };
+          })
+          .filter(Boolean);
 
   // Construir datos base del perfil
   const baseProfile = {
@@ -534,13 +594,12 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
       twitter: profile['Twitter Handles'] || existingProfile?.contactInfo?.twitter || null,
     },
     interests: existingProfile?.interests ?? [],
-    honors: existingProfile?.honors ?? [],
+    honors: honorsList,
   };
 
   return parseLinkedInProfile(sanitizeSyncedProfile(baseProfile));
 }
 
-/**
 export { parseLinkedInDate };
 
 /**
@@ -613,6 +672,7 @@ export async function main() {
     console.log(`   - Certificaciones: ${validatedProfile.certifications.length}`);
     console.log(`   - Proyectos: ${validatedProfile.projects.length}`);
     console.log(`   - Idiomas: ${validatedProfile.languages.length}`);
+    console.log(`   - Honores: ${validatedProfile.honors.length}`);
   } catch (error) {
     console.error('\n❌ Error durante la importación:');
     console.error(error.message);
