@@ -386,4 +386,151 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       .poll(() => portraitImg.evaluate((el) => window.getComputedStyle(el).filter))
       .toBe('none');
   });
+
+  test('Corner brackets stack above cards on About/Contact and heading underlines align with dividers across all sections', async ({
+    page,
+  }) => {
+    const sections = [
+      'about',
+      'experience',
+      'projects',
+      'skills',
+      'education',
+      'certifications',
+      'contact',
+    ] as const;
+
+    const viewports = [
+      { name: 'desktop', width: 1440, height: 900 },
+      { name: 'mobile', width: 390, height: 844 },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+      await page.waitForSelector('app-hero');
+
+      // Ensure Classic mode so all seven sections can be scrolled and measured in flow
+      const viewToggle = page.locator('.view-mode-toggle');
+      if (
+        (await viewToggle.isVisible()) &&
+        (await viewToggle.getAttribute('aria-pressed')) === 'true'
+      ) {
+        await viewToggle.click();
+      }
+      await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+      // Hydrate all deferred sections by scrolling each section into view
+      for (const sectionId of sections) {
+        await expect
+          .poll(
+            async () => {
+              await page.evaluate((id) => {
+                document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+              }, sectionId);
+              return page.locator(`app-${sectionId}`).count();
+            },
+            { timeout: 15000 }
+          )
+          .toBe(1);
+        await expect(page.locator(`app-${sectionId}`)).toBeVisible();
+      }
+
+      // Verify .corner-deco stacking on #about and #contact
+      for (const cornerSectionId of ['about', 'contact'] as const) {
+        const cornerShell = page.locator(`#${cornerSectionId} .corner-deco`);
+        await expect(cornerShell).toBeVisible();
+
+        const bracketStyles = await cornerShell.evaluate((el) => {
+          const shell = window.getComputedStyle(el);
+          const before = window.getComputedStyle(el, '::before');
+          const after = window.getComputedStyle(el, '::after');
+          return {
+            isolation: shell.isolation,
+            beforeZIndex: before.zIndex,
+            beforePointerEvents: before.pointerEvents,
+            afterZIndex: after.zIndex,
+            afterPointerEvents: after.pointerEvents,
+          };
+        });
+
+        expect(bracketStyles.isolation, `${vp.name} #${cornerSectionId} isolation`).toBe('isolate');
+        expect(bracketStyles.beforeZIndex, `${vp.name} #${cornerSectionId} ::before zIndex`).toBe(
+          '1'
+        );
+        expect(
+          bracketStyles.beforePointerEvents,
+          `${vp.name} #${cornerSectionId} ::before pointerEvents`
+        ).toBe('none');
+        expect(bracketStyles.afterZIndex, `${vp.name} #${cornerSectionId} ::after zIndex`).toBe(
+          '1'
+        );
+        expect(
+          bracketStyles.afterPointerEvents,
+          `${vp.name} #${cornerSectionId} ::after pointerEvents`
+        ).toBe('none');
+      }
+
+      // Verify .section-heading-row::after aligns within 1px of .divider-deco across all 7 sections
+      for (const sectionId of sections) {
+        const headingRow = page.locator(`#${sectionId} .section-heading-row`);
+        const divider = page.locator(`#${sectionId} .divider-deco`).first();
+        await expect(headingRow).toBeVisible();
+        await expect(divider).toBeVisible();
+
+        const alignment = await page.evaluate((id) => {
+          const section = document.getElementById(id);
+          const row = section?.querySelector('.section-heading-row');
+          const h2 = row?.querySelector('h2');
+          const div = section?.querySelector('.divider-deco');
+          if (!row || !h2 || !div) {
+            return null;
+          }
+
+          const rowRect = row.getBoundingClientRect();
+          const divRect = div.getBoundingClientRect();
+          const rowAfter = window.getComputedStyle(row, '::after');
+          const h2After = window.getComputedStyle(h2, '::after');
+          const afterWidth = Number.parseFloat(rowAfter.width);
+          const afterHeight = Number.parseFloat(rowAfter.height);
+          const afterLeft = Number.parseFloat(rowAfter.left);
+          const translateX =
+            rowAfter.transform && rowAfter.transform !== 'none'
+              ? new DOMMatrix(rowAfter.transform).m41
+              : 0;
+          const afterCenterX = rowRect.left + afterLeft + translateX + afterWidth / 2;
+          const dividerCenterX = divRect.left + divRect.width / 2;
+
+          return {
+            h2AfterContent: h2After.content,
+            rowAfterContent: rowAfter.content,
+            afterWidth,
+            afterHeight,
+            offsetPx: Math.abs(afterCenterX - dividerCenterX),
+          };
+        }, sectionId);
+
+        expect(alignment, `${vp.name} #${sectionId} alignment metrics`).not.toBeNull();
+        expect(alignment?.h2AfterContent, `${vp.name} #${sectionId} h2::after content`).toBe(
+          'none'
+        );
+        expect(
+          alignment?.rowAfterContent,
+          `${vp.name} #${sectionId} .section-heading-row::after content`
+        ).not.toBe('none');
+        expect(alignment?.afterWidth ?? 0, `${vp.name} #${sectionId} underline width`).toBeCloseTo(
+          60,
+          0
+        );
+        expect(
+          alignment?.afterHeight ?? 0,
+          `${vp.name} #${sectionId} underline height`
+        ).toBeCloseTo(2, 0);
+        expect(
+          alignment?.offsetPx ?? Number.POSITIVE_INFINITY,
+          `${vp.name} #${sectionId} underline offset from .divider-deco`
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
 });
