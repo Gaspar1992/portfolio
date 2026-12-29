@@ -548,7 +548,7 @@
           "subtitle": "Design System Primitives · Graph-Scoped Pipelines",
           "nodes": [
             {
-              "title": "03 · SHARED UI",
+              "title": "SHARED UI",
               "subtitle": "Design System Primitives",
               "role": "Design System Core",
               "detail": "Publishes pure, stateless Angular UI primitives and design tokens shared across all host shells as a single source of truth."

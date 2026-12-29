@@ -1,6 +1,15 @@
-import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 
 export interface SkillEvidence {
   experiences: ProfileExperience[];
@@ -22,7 +31,7 @@ export interface SkillEvidence {
       data-testid="skill-evidence-panel">
       <div class="evidence-panel-inner">
         <div class="evidence-panel-header">
-          <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ skillName() }}</h4>
+          <h4 id="skill-evidence-title" class="evidence-panel-title">{{ copy().skillEvidence.titlePrefix }}{{ displaySkillName() }}</h4>
           <button
             type="button"
             class="evidence-close-btn"
@@ -99,7 +108,7 @@ export interface SkillEvidence {
 
         @if (evidence().experiences.length === 0 && evidence().projects.length === 0) {
           <p class="evidence-empty" data-testid="evidence-empty">
-            {{ copy().skillEvidence.emptyPrefix }}{{ skillName() }}{{ copy().skillEvidence.emptySuffix }}
+            {{ copy().skillEvidence.emptyPrefix }}{{ displaySkillName() }}{{ copy().skillEvidence.emptySuffix }}
           </p>
         }
       </div>
@@ -334,6 +343,9 @@ export class SkillEvidencePanelComponent {
 
   readonly skillName = input.required<string>();
   readonly evidence = input.required<SkillEvidence>();
+  readonly displaySkillName = computed(() =>
+    formatSkillDisplayLabel(this.skillName(), this.localeService.locale())
+  );
 
   readonly panelClose = output<void>();
   readonly experienceSelect = output<string>();

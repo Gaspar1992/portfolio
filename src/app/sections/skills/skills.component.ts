@@ -22,6 +22,7 @@ import { SectionHighlightService } from '@core/services/section-highlight.servic
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
+  formatSkillDisplayLabel,
   markHeadliners,
   normalizeSkillName,
   resolveSkillEvidenceKeys,
@@ -222,7 +223,7 @@ function scoreSkill(
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'headliners')"
                     data-testid="skill-btn-headliner">
-                    <span class="skill-name">{{ skill.name }}</span>
+                    <span class="skill-name">{{ formatSkillLabel(skill.name) }}</span>
                     <span class="skill-meta">{{ skill.totalYears }}+ {{ copy().skills.yrsLabel }} · {{ skill.count }} {{ skill.count === 1 ? copy().skills.roleSingular : copy().skills.rolePlural }}</span>
                   </button>
                 </li>
@@ -264,7 +265,7 @@ function scoreSkill(
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'expert')"
                     data-testid="skill-btn-expert">
-                    <span class="skill-name">{{ skill.name }}</span>
+                    <span class="skill-name">{{ formatSkillLabel(skill.name) }}</span>
                     @if (skill.totalYears > 0) {
                       <span class="skill-years">{{ skill.totalYears }}{{ copy().skills.yearShort }}</span>
                     }
@@ -308,7 +309,7 @@ function scoreSkill(
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'additional')"
                     data-testid="skill-btn-additional">
-                    <span class="skill-name">{{ skill.name }}</span>
+                    <span class="skill-name">{{ formatSkillLabel(skill.name) }}</span>
                   </button>
                 </li>
               }
@@ -708,12 +709,17 @@ export class SkillsComponent {
     this.selectedSkillGroup.set(null);
 
     const { statusClosedPrefix, statusClosedSuffix } = this.copy().skillEvidence;
-    this.announceStatus(`${statusClosedPrefix}${previouslySelected}${statusClosedSuffix}`);
+    const displayLabel = this.formatSkillLabel(previouslySelected);
+    this.announceStatus(`${statusClosedPrefix}${displayLabel}${statusClosedSuffix}`);
 
     if (restoreFocus) {
       const trigger = this.document.getElementById(this.getSkillButtonId(previouslySelected));
       trigger?.focus();
     }
+  }
+
+  formatSkillLabel(skillName: string): string {
+    return formatSkillDisplayLabel(skillName, this.localeService.locale());
   }
 
   getSkillButtonId(skillName: string): string {
@@ -780,8 +786,12 @@ export class SkillsComponent {
     const roleCount = evidence.experiences.length;
     const projectCount = evidence.projects.length;
 
+    const displayLabel = this.formatSkillLabel(skillName);
+
     if (roleCount === 0 && projectCount === 0) {
-      this.announceStatus(`${skillEvidence.emptyPrefix}${skillName}${skillEvidence.emptySuffix}`);
+      this.announceStatus(
+        `${skillEvidence.emptyPrefix}${displayLabel}${skillEvidence.emptySuffix}`
+      );
       return;
     }
 
@@ -800,7 +810,7 @@ export class SkillsComponent {
     }
 
     this.announceStatus(
-      `${skillEvidence.statusShowingPrefix}${skillName}: ${parts.join(
+      `${skillEvidence.statusShowingPrefix}${displayLabel}: ${parts.join(
         skillEvidence.statusAndSeparator
       )}.`
     );

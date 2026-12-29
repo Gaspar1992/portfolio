@@ -2,6 +2,7 @@ import cvManifest from '../../../../public/cv-manifest.json';
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
+import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
@@ -488,7 +489,9 @@ export function buildRecruiterBriefPreview(
       lines.push(`${labels.focus}: ${focus}`);
     }
 
-    skills = selectRoleFocusedSkills(profile, roleFocus);
+    skills = selectRoleFocusedSkills(profile, roleFocus)
+      .map((skill) => formatSkillDisplayLabel(skill, locale))
+      .filter((skill) => skill.length > 0);
     if (skills.length > 0) {
       lines.push(`${labels.keySkills}: ${skills.join(', ')}`);
     }
