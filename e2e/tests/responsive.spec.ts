@@ -462,6 +462,63 @@ test.describe('Responsive Design E2E Tests', () => {
     await expect(page.locator('section#projects')).toBeInViewport();
   });
 
+  test('auto-closes open mobile drawer on desktop resize, releasing focus trap, restoring shortcuts, and syncing --nav-height', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await page.waitForSelector('nav.main-nav');
+
+    const mainNav = page.locator('nav.main-nav');
+    const menuToggle = page.locator('.mobile-menu-toggle');
+    const scrim = page.locator('[data-testid="mobile-nav-scrim"]');
+
+    await menuToggle.click();
+    await expect(mainNav).toHaveClass(/mobile-open/);
+    await expect(scrim).toBeVisible();
+
+    // Widen viewport across the 1024px desktop breakpoint while drawer is open
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await expect(mainNav).not.toHaveClass(/mobile-open/);
+    await expect(scrim).toHaveCount(0);
+
+    // Focus should not be trapped inside <nav> and Tab must reach <main>
+    await page.locator('#nav-list a.nav-link').first().focus();
+    let reachedMain = false;
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Tab');
+      const inMain = await page.evaluate(() => Boolean(document.activeElement?.closest('main')));
+      if (inMain) {
+        reachedMain = true;
+        break;
+      }
+    }
+    expect(reachedMain).toBe(true);
+
+    // Global keyboard shortcut '?' should open the shortcuts dialog
+    await page.keyboard.press('?');
+    const shortcutsDialog = page.locator('dialog#keyboard-panel');
+    await expect(shortcutsDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(shortcutsDialog).toBeHidden();
+
+    // --nav-height should match the rendered desktop nav bar height
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const nav = document.querySelector<HTMLElement>('nav.main-nav');
+          if (!nav) return false;
+          const navVar = Number.parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--nav-height')
+          );
+          const rectHeight = Math.ceil(nav.getBoundingClientRect().height);
+          return Math.abs(navVar - rectHeight) <= 1;
+        })
+      )
+      .toBe(true);
+  });
+
   test('desktop navigation stays single-row with no overflow, overlap, or clipping from 1024px to 1440px in EN and ES', async ({
     page,
   }) => {

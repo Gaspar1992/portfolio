@@ -1,6 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   type AfterViewInit,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -9,6 +10,7 @@ import {
   inject,
   PLATFORM_ID,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -43,8 +45,31 @@ export class NavigationComponent implements AfterViewInit {
 
   constructor() {
     effect(() => {
+      if (!this.viewModeService.isDesktop()) {
+        return;
+      }
+      untracked(() => {
+        if (this.mobileMenuOpen()) {
+          this.closeMobileMenu();
+        }
+        this.activeMenuTrigger.set(null);
+      });
+    });
+
+    effect(() => {
       const isOpen = this.mobileMenuOpen();
       this.keyboardNav.isMobileMenuOpen?.set(isOpen);
+      if (!isOpen) {
+        const navEl = this.mainNav()?.nativeElement;
+        if (navEl) {
+          this.syncNavHeight(navEl.getBoundingClientRect().height);
+        }
+      }
+    });
+
+    afterRenderEffect(() => {
+      const isOpen = this.mobileMenuOpen();
+      this.viewModeService.isDesktop();
       if (!isOpen) {
         const navEl = this.mainNav()?.nativeElement;
         if (navEl) {

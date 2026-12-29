@@ -515,4 +515,65 @@ describe('NavigationComponent', () => {
     expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNav.requestSectionPrefetch).toHaveBeenCalledWith('contact');
   });
+
+  it('should auto-close mobile menu on desktop resize without restoring focus to hidden toggle and resync --nav-height', () => {
+    const nav = fixture.nativeElement.querySelector('nav.main-nav') as HTMLElement;
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    const firstLink = fixture.nativeElement.querySelector('.nav-link') as HTMLAnchorElement;
+    const rectSpy = vi.spyOn(nav, 'getBoundingClientRect');
+
+    try {
+      rectSpy.mockReturnValue({
+        height: 62,
+        width: 768,
+        top: 0,
+        left: 0,
+        right: 768,
+        bottom: 62,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect);
+
+      viewModeService.isDesktop.set(false);
+      fixture.detectChanges();
+
+      toggleBtn.click();
+      fixture.detectChanges();
+      firstLink.focus();
+
+      expect(component.mobileMenuOpen()).toBe(true);
+      expect(component.activeMenuTrigger()).toBe(toggleBtn);
+      expect(mockKeyboardNav.isMobileMenuOpen()).toBe(true);
+      expect(nav.classList.contains('mobile-open')).toBe(true);
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('62px');
+
+      rectSpy.mockReturnValue({
+        height: 64,
+        width: 1280,
+        top: 0,
+        left: 0,
+        right: 1280,
+        bottom: 64,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect);
+
+      viewModeService.isDesktop.set(true);
+      fixture.detectChanges();
+
+      expect(component.mobileMenuOpen()).toBe(false);
+      expect(component.activeMenuTrigger()).toBeNull();
+      expect(mockKeyboardNav.isMobileMenuOpen()).toBe(false);
+      expect(nav.classList.contains('mobile-open')).toBe(false);
+      expect(document.activeElement).not.toBe(toggleBtn);
+      expect(document.documentElement.style.getPropertyValue('--nav-height')).toBe('64px');
+    } finally {
+      rectSpy.mockRestore();
+      document.documentElement.style.removeProperty('--nav-height');
+    }
+  });
 });
