@@ -44,7 +44,8 @@ test.describe('Bilingual EN/ES Support', () => {
 
     // Hero and nav copy localized to Spanish
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
-    await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Descargar CV (ES)');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Descargar CV');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toContainText('(ES)');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
       'href',
       'cv-gaspar-rodriguez-es.pdf'
@@ -52,6 +53,7 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="hero-projects-link"]')).toContainText(
       'Explorar Proyectos'
     );
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toContainText('Descargar CV');
     await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
       'href',
       'cv-gaspar-rodriguez-es.pdf'
@@ -65,6 +67,16 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(proofStrip).toContainText('2022');
     await expect(proofStrip).toContainText('Proyectos destacados');
 
+    // Scroll to About and verify localized Spanish conceptual skill labels
+    const aboutAnchor = page.locator('#about');
+    await aboutAnchor.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    const aboutSkills = page.locator('[data-testid="about-skills"]');
+    await expect(aboutSkills).toContainText('Diseño Arquitectónico');
+    await expect(aboutSkills).toContainText('Patrones de Diseño');
+    await expect(aboutSkills).toContainText('Monorrepo Nx');
+    await expect(aboutSkills).not.toContainText('Architectural Design');
+    await expect(aboutSkills).not.toContainText('Design Patterns');
+
     // Scroll to Experience and verify Spanish heading + Actualidad date range
     const experienceAnchor = page.locator('#experience');
     await experienceAnchor.evaluate((el) =>
@@ -74,12 +86,18 @@ test.describe('Bilingual EN/ES Support', () => {
       'Experiencia Profesional'
     );
     await expect(page.locator('[data-testid="experience-section"]')).toContainText('Actualidad');
-
-    // Scroll to Projects and verify interactive blueprint + ADR inspector in Spanish
-    const projectsAnchor = page.locator('#projects');
-    await projectsAnchor.evaluate((el) =>
-      el.scrollIntoView({ behavior: 'instant', block: 'start' })
+    await expect(page.locator('[data-testid="experience-section"]')).toContainText(
+      'Diseño Arquitectónico'
     );
+    await expect(page.locator('[data-testid="experience-section"]')).not.toContainText(
+      'Architectural Design'
+    );
+
+    // Navigate to Projects and verify Spanish featured titles, blueprint, and ADR inspector
+    await page.locator('#nav-list a[href="#projects"]').click();
+    const projectTabs = page.locator('[data-testid="project-tab"]');
+    await expect(projectTabs.nth(1)).toContainText('02 · Plataforma Angular y Nx');
+    await expect(projectTabs.nth(2)).toContainText('03 · Sistemas de IA y MCPs');
     await expect(page.locator('[data-testid="project-adr-panel"]')).toBeVisible();
     await expect(page.locator('[data-testid="project-adr-panel"]')).toContainText('Decisión:');
     await expect(page.locator('[data-testid="project-adr-panel"]')).toContainText('Compromiso:');
@@ -88,6 +106,37 @@ test.describe('Bilingual EN/ES Support', () => {
       'Copiar resumen'
     );
 
+    // Inspect proj-005 and proj-006 in Spanish
+    await projectTabs.nth(1).click();
+    await expect(page.locator('[data-testid="project-name"]')).toContainText(
+      'Plataforma Angular y Nx'
+    );
+    await expect(page.locator('[data-testid="project-tags"]')).toContainText('Monorrepo Nx');
+    await expect(page.locator('[data-testid="project-tags"]')).toContainText('Patrones de Diseño');
+    await expect(page.locator('[data-testid="projects-section"]')).not.toContainText(
+      '03 · UI COMPARTIDA'
+    );
+
+    await projectTabs.nth(2).click();
+    await expect(page.locator('[data-testid="project-name"]')).toContainText(
+      'Sistemas de IA y MCPs'
+    );
+    await expect(page.locator('[data-testid="project-tags"]')).toContainText('Flujos de IA');
+    await expect(page.locator('[data-testid="project-tags"]')).toContainText('Subagentes');
+    await expect(page.locator('[data-testid="project-tags"]')).toContainText(
+      'Skills Personalizadas'
+    );
+
+    // Navigate to Skills and verify clicking a localized conceptual skill opens its linked evidence
+    await page.locator('#nav-list a[href="#skills"]').click();
+    const archSkillBtn = page.locator('#skill-btn-architectural-design');
+    await expect(archSkillBtn).toContainText('Diseño Arquitectónico');
+    await archSkillBtn.click();
+    const evidencePanel = page.locator('[data-testid="skill-evidence-panel"]');
+    await expect(evidencePanel).toBeVisible();
+    await expect(evidencePanel).toContainText('Evidencia de Diseño Arquitectónico');
+    await expect(evidencePanel).toContainText('Plataforma Angular y Nx');
+
     // Scroll to Certifications and verify Spanish credential names (not EN fallback)
     const certsAnchor = page.locator('#certifications');
     await certsAnchor.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'start' }));
@@ -95,14 +144,22 @@ test.describe('Bilingual EN/ES Support', () => {
       'Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)'
     );
 
-    // Scroll to Contact and verify ES CV download href
+    // Scroll to Contact and verify consistent Spanish CV download and brief buttons
     const contactAnchor = page.locator('#contact');
     await contactAnchor.evaluate((el) =>
       el.scrollIntoView({ behavior: 'instant', block: 'start' })
     );
+    await expect(page.locator('[data-testid="contact-cv-download"]')).toContainText('Descargar CV');
+    await expect(page.locator('[data-testid="contact-cv-download"]')).not.toContainText('(ES)');
     await expect(page.locator('[data-testid="contact-cv-download"]')).toHaveAttribute(
       'href',
       'cv-gaspar-rodriguez-es.pdf'
+    );
+    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toContainText(
+      'Copiar resumen para selección'
+    );
+    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).not.toContainText(
+      'recruiter'
     );
 
     // Reload and verify Spanish preference persists via localStorage

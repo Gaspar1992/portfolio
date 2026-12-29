@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import {
+  formatSkillDisplayLabel,
   getAchievements,
   getFirstParagraph,
   sortSkillsByPriority,
@@ -243,7 +244,7 @@ const renderExperienceArticle = (exp, { compact = false, locale = 'en' } = {}) =
         ${
           prioritizedSkills.length
             ? `<div class="exp-skills">${prioritizedSkills
-                .map((s) => `<span>${escapeHtml(s)}</span>`)
+                .map((s) => `<span>${escapeHtml(formatSkillDisplayLabel(s, locale))}</span>`)
                 .join('')}</div>`
             : ''
         }
@@ -277,7 +278,9 @@ export function buildCvHtml(profile, locale = 'en') {
     ? `<section class="featured-skills" aria-label="${copy.coreStackLabel}">
         <span class="featured-skills-label">${copy.coreStackLabel}</span>
         <ul class="featured-skills-list">
-          ${featuredSkills.map((skill) => `<li>${escapeHtml(skill)}</li>`).join('')}
+          ${featuredSkills
+            .map((skill) => `<li>${escapeHtml(formatSkillDisplayLabel(skill, locale))}</li>`)
+            .join('')}
         </ul>
       </section>`
     : '';
@@ -427,7 +430,16 @@ export function buildCvHtml(profile, locale = 'en') {
           </div>
           ${p.description ? `<p class="project-desc">${escapeHtml(p.description)}</p>` : ''}
           ${narrativeHtml}
-          ${p.technologies?.length ? `<span class="project-tech">${escapeHtml(p.technologies.slice(0, 5).join(' · '))}</span>` : ''}
+          ${
+            p.technologies?.length
+              ? `<span class="project-tech">${escapeHtml(
+                  p.technologies
+                    .slice(0, 5)
+                    .map((tech) => formatSkillDisplayLabel(tech, locale))
+                    .join(' · ')
+                )}</span>`
+              : ''
+          }
         </li>`;
     })
     .join('');
@@ -1164,9 +1176,9 @@ function validateCvLocale({
   }
 
   for (const skill of profile.featuredSkills || []) {
-    const trimmed = typeof skill === 'string' ? skill.trim() : '';
-    if (trimmed && !expectedHtml.includes(escapeHtml(trimmed))) {
-      errors.push(`${htmlLabel} is missing featuredSkill: "${trimmed}"`);
+    const formatted = typeof skill === 'string' ? formatSkillDisplayLabel(skill, locale) : '';
+    if (formatted && !expectedHtml.includes(escapeHtml(formatted))) {
+      errors.push(`${htmlLabel} is missing featuredSkill: "${formatted}"`);
     }
   }
 
