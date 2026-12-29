@@ -664,7 +664,7 @@ export interface BlueprintNodeSelection {
         align-items: center;
         justify-content: center;
         padding: 0;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-primary);
         font-size: 0.9rem;

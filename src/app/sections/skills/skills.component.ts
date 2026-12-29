@@ -469,7 +469,7 @@ function scoreSkill(
         padding: 0.4rem 0.85rem;
         min-height: auto;
         background: transparent;
-        border-color: color-mix(in srgb, var(--color-gold), transparent 40%);
+        border-color: var(--border-control-gold);
 
         @media (max-width: 1024px), (pointer: coarse) {
           min-width: var(--touch-target-min, 44px);

@@ -88,7 +88,7 @@ import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe
       }
 
       .footer-top-btn {
-        border-color: color-mix(in srgb, var(--color-gold), transparent 30%);
+        border-color: var(--border-control-gold);
       }
 
       .footer-brand {

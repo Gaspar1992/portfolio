@@ -9,8 +9,10 @@ import {
   type AxeViolationNodeDiagnostic,
   applyA11yState,
   evaluateIncompleteContrast,
+  evaluateInteractiveControlContrast,
   formatAxeViolationDiagnostics,
   formatContrastFailureDiagnostics,
+  formatInteractiveContrastFailureDiagnostics,
   normalizeSelector,
   WCAG_22_TAGS,
 } from '../helpers/a11y-state-matrix';
@@ -877,13 +879,14 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     });
   }
 
-  test('WCAG 2.2 SC 1.4.11: interactive control gold borders resolve to opaque tokens across Sepia, Noir, Cinema, and prefers-contrast: more', async ({
+  test('WCAG 2.2 SC 1.4.11: interactive control gold borders resolve to opaque tokens and pass 3:1 contrast across Classic, Cinema, Sepia, Noir, and prefers-contrast: more', async ({
     page,
   }) => {
     const SEPIA_GOLD = 'rgb(140, 110, 38)'; // #8c6e26
     const NOIR_GOLD = 'rgb(155, 132, 76)'; // #9b844c
     const SEPIA_HIGH_CONTRAST = 'rgb(90, 69, 0)'; // #5a4500
     const NOIR_HIGH_CONTRAST = 'rgb(224, 198, 132)'; // #e0c684
+    const NOIR_DECORATIVE_TAG = 'rgba(201, 169, 98, 0.45)';
 
     const classicSepia = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
     const classicNoir = A11Y_STATES.find((s) => s.name === 'classic-noir-desktop');
@@ -918,6 +921,10 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       const expandedToggle = document.querySelector(
         '#projects .disclosure-toggle[aria-expanded="true"]'
       );
+      const footerTopBtn = document.querySelector('.footer-top-btn');
+      const additionalSkillPills = Array.from(
+        document.querySelectorAll('.skills-group-additional .skill-marquee')
+      );
 
       return {
         tablist: tablist ? window.getComputedStyle(tablist).borderTopColor : null,
@@ -933,18 +940,64 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
         expandedToggle: expandedToggle
           ? window.getComputedStyle(expandedToggle).borderBottomColor
           : null,
+        footerTopBtn: footerTopBtn ? window.getComputedStyle(footerTopBtn).borderTopColor : null,
+        additionalSkillCount: additionalSkillPills.length,
+        additionalSkillBorders: additionalSkillPills.map(
+          (el) => window.getComputedStyle(el).borderTopColor
+        ),
       };
     });
 
-    expect(sepiaProjectsBorders).toEqual({
-      tablist: SEPIA_GOLD,
-      tabDivider: SEPIA_GOLD,
-      expandBtn: SEPIA_GOLD,
-      inactiveLayerBox: SEPIA_GOLD,
-      inactiveSubbox: SEPIA_GOLD,
-      disclosurePanel: SEPIA_GOLD,
-      expandedToggle: SEPIA_GOLD,
-    });
+    expect(sepiaProjectsBorders.tablist).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.tabDivider).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.expandBtn).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.inactiveLayerBox).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.inactiveSubbox).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.disclosurePanel).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.expandedToggle).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.footerTopBtn).toBe(SEPIA_GOLD);
+    expect(sepiaProjectsBorders.additionalSkillCount).toBeGreaterThan(0);
+    for (const borderColor of sepiaProjectsBorders.additionalSkillBorders) {
+      expect(borderColor).toBe(SEPIA_GOLD);
+    }
+
+    // Open interactive blueprint node detail card to expose .blueprint-node-close
+    const firstBlueprintSubnode = projectsSection.locator('.bp-subnode').first();
+    await expect(firstBlueprintSubnode).toBeVisible();
+    await firstBlueprintSubnode.click();
+    const blueprintCloseBtn = projectsSection.locator('[data-testid="blueprint-node-close"]');
+    await expect(blueprintCloseBtn).toBeVisible();
+    const sepiaBlueprintCloseBorder = await blueprintCloseBtn.evaluate(
+      (el) => window.getComputedStyle(el).borderTopColor
+    );
+    expect(sepiaBlueprintCloseBorder).toBe(SEPIA_GOLD);
+
+    // Ensure deferred sections are hydrated before sweeping all visible interactive controls
+    await page.locator('#experience').scrollIntoViewIfNeeded();
+    await page.locator('#skills').scrollIntoViewIfNeeded();
+    await page.locator('footer').scrollIntoViewIfNeeded();
+    await projectsSection.scrollIntoViewIfNeeded();
+
+    // Sweep all visible interactive buttons & links in Classic Sepia (default & prefers-contrast: more)
+    const classicSepiaFailures = await evaluateInteractiveControlContrast(page);
+    expect(
+      classicSepiaFailures,
+      formatInteractiveContrastFailureDiagnostics('classic-sepia-desktop', classicSepiaFailures)
+    ).toEqual([]);
+
+    await page.emulateMedia({ contrast: 'more' });
+    await expect
+      .poll(() => blueprintCloseBtn.evaluate((el) => window.getComputedStyle(el).borderTopColor))
+      .toBe(SEPIA_HIGH_CONTRAST);
+    const classicSepiaHighContrastFailures = await evaluateInteractiveControlContrast(page);
+    expect(
+      classicSepiaHighContrastFailures,
+      formatInteractiveContrastFailureDiagnostics(
+        'classic-sepia-desktop (prefers-contrast: more)',
+        classicSepiaHighContrastFailures
+      )
+    ).toEqual([]);
+    await page.emulateMedia({ contrast: 'no-preference' });
 
     // Open Skill Evidence Panel in Sepia and verify .evidence-close-btn
     const skillsSection = page.locator('#skills');
@@ -968,7 +1021,7 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     );
     expect(sepiaMobileBorder).toBe(SEPIA_GOLD);
 
-    // Check prefers-contrast: more in Sepia
+    // Check prefers-contrast: more in Sepia mobile
     await page.emulateMedia({ contrast: 'more' });
     await expect
       .poll(() => mobileIndicator.evaluate((el) => window.getComputedStyle(el).borderTopColor))
@@ -987,7 +1040,12 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     }
     await expect(expDisclosure).toHaveAttribute('aria-expanded', 'true');
 
-    const noirExperienceBorders = await page.evaluate(() => {
+    // Open blueprint node detail card in Film Noir as well
+    await projectsSection.scrollIntoViewIfNeeded();
+    await firstBlueprintSubnode.click();
+    await expect(blueprintCloseBtn).toBeVisible();
+
+    const noirBorders = await page.evaluate(() => {
       const disclosurePanel = document.querySelector('#experience .disclosure-panel');
       const expandedToggle = document.querySelector(
         '#experience .disclosure-toggle[aria-expanded="true"]'
@@ -995,6 +1053,21 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       const skillToggles = Array.from(
         document.querySelectorAll('#experience button.tag-deco.tag-deco--toggle')
       );
+      const experienceSkillBtns = Array.from(
+        document.querySelectorAll('#experience button.tag-deco.experience-skill-btn')
+      );
+      const projectSkillBtns = Array.from(
+        document.querySelectorAll('#projects button.tag-deco.project-skill-btn')
+      );
+      const projectStaticTags = Array.from(
+        document.querySelectorAll('#projects li.tag-deco[data-testid="project-static-tag"]')
+      );
+      const blueprintClose = document.querySelector('#projects .blueprint-node-close');
+      const footerTopBtn = document.querySelector('.footer-top-btn');
+      const additionalSkillPills = Array.from(
+        document.querySelectorAll('.skills-group-additional .skill-marquee')
+      );
+
       return {
         disclosurePanel: disclosurePanel
           ? window.getComputedStyle(disclosurePanel).borderTopColor
@@ -1004,15 +1077,95 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
           : null,
         skillToggleCount: skillToggles.length,
         skillToggleBorders: skillToggles.map((el) => window.getComputedStyle(el).borderTopColor),
+        experienceSkillCount: experienceSkillBtns.length,
+        experienceSkillBorders: experienceSkillBtns.map(
+          (el) => window.getComputedStyle(el).borderTopColor
+        ),
+        projectSkillCount: projectSkillBtns.length,
+        projectSkillBorders: projectSkillBtns.map(
+          (el) => window.getComputedStyle(el).borderTopColor
+        ),
+        projectStaticCount: projectStaticTags.length,
+        projectStaticBorders: projectStaticTags.map(
+          (el) => window.getComputedStyle(el).borderTopColor
+        ),
+        blueprintClose: blueprintClose
+          ? window.getComputedStyle(blueprintClose).borderTopColor
+          : null,
+        footerTopBtn: footerTopBtn ? window.getComputedStyle(footerTopBtn).borderTopColor : null,
+        additionalSkillBorders: additionalSkillPills.map(
+          (el) => window.getComputedStyle(el).borderTopColor
+        ),
       };
     });
 
-    expect(noirExperienceBorders.disclosurePanel).toBe(NOIR_GOLD);
-    expect(noirExperienceBorders.expandedToggle).toBe(NOIR_GOLD);
-    expect(noirExperienceBorders.skillToggleCount).toBeGreaterThanOrEqual(6);
-    for (const borderColor of noirExperienceBorders.skillToggleBorders) {
+    expect(noirBorders.disclosurePanel).toBe(NOIR_GOLD);
+    expect(noirBorders.expandedToggle).toBe(NOIR_GOLD);
+    expect(noirBorders.blueprintClose).toBe(NOIR_GOLD);
+    expect(noirBorders.footerTopBtn).toBe(NOIR_GOLD);
+    expect(noirBorders.skillToggleCount).toBeGreaterThanOrEqual(6);
+    for (const borderColor of noirBorders.skillToggleBorders) {
       expect(borderColor).toBe(NOIR_GOLD);
     }
+    expect(noirBorders.experienceSkillCount).toBeGreaterThan(0);
+    for (const borderColor of noirBorders.experienceSkillBorders) {
+      expect(borderColor).toBe(NOIR_GOLD);
+    }
+    expect(noirBorders.projectSkillCount).toBeGreaterThan(0);
+    for (const borderColor of noirBorders.projectSkillBorders) {
+      expect(borderColor).toBe(NOIR_GOLD);
+    }
+    for (const borderColor of noirBorders.additionalSkillBorders) {
+      expect(borderColor).toBe(NOIR_GOLD);
+    }
+    // Static non-interactive <li class="tag-deco"> elements retain their decorative Film Noir border
+    const staticTagProbeBorder = await page.evaluate(() => {
+      const existingStaticTags = Array.from(
+        document.querySelectorAll('#projects li.tag-deco[data-testid="project-static-tag"]')
+      );
+      if (existingStaticTags.length > 0) {
+        return existingStaticTags.map((el) => window.getComputedStyle(el).borderTopColor);
+      }
+      const list = document.querySelector('#projects .project-tags');
+      if (!list) return [];
+      const probe = document.createElement('li');
+      probe.className = 'tag-deco';
+      probe.textContent = 'Static Tag';
+      list.appendChild(probe);
+      const borderColor = window.getComputedStyle(probe).borderTopColor;
+      probe.remove();
+      return [borderColor];
+    });
+    expect(staticTagProbeBorder.length).toBeGreaterThan(0);
+    for (const borderColor of staticTagProbeBorder) {
+      expect(borderColor).toBe(NOIR_DECORATIVE_TAG);
+    }
+
+    // Ensure deferred sections are hydrated before sweeping all visible interactive controls
+    await page.locator('#skills').scrollIntoViewIfNeeded();
+    await page.locator('footer').scrollIntoViewIfNeeded();
+    await projectsSection.scrollIntoViewIfNeeded();
+
+    // Sweep all visible interactive buttons & links in Classic Noir (default & prefers-contrast: more)
+    const classicNoirFailures = await evaluateInteractiveControlContrast(page);
+    expect(
+      classicNoirFailures,
+      formatInteractiveContrastFailureDiagnostics('classic-noir-desktop', classicNoirFailures)
+    ).toEqual([]);
+
+    await page.emulateMedia({ contrast: 'more' });
+    await expect
+      .poll(() => blueprintCloseBtn.evaluate((el) => window.getComputedStyle(el).borderTopColor))
+      .toBe(NOIR_HIGH_CONTRAST);
+    const classicNoirHighContrastFailures = await evaluateInteractiveControlContrast(page);
+    expect(
+      classicNoirHighContrastFailures,
+      formatInteractiveContrastFailureDiagnostics(
+        'classic-noir-desktop (prefers-contrast: more)',
+        classicNoirHighContrastFailures
+      )
+    ).toEqual([]);
+    await page.emulateMedia({ contrast: 'no-preference' });
 
     // Check .mobile-reel-indicator in Noir mobile viewport
     await page.setViewportSize({ width: 393, height: 851 });
@@ -1021,14 +1174,14 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     );
     expect(noirMobileBorder).toBe(NOIR_GOLD);
 
-    // Check prefers-contrast: more in Film Noir
+    // Check prefers-contrast: more in Film Noir mobile
     await page.emulateMedia({ contrast: 'more' });
     await expect
       .poll(() => mobileIndicator.evaluate((el) => window.getComputedStyle(el).borderTopColor))
       .toBe(NOIR_HIGH_CONTRAST);
     await page.emulateMedia({ contrast: 'no-preference' });
 
-    // 3. Desktop Cinema Sepia & Noir .effects-toggle
+    // 3. Desktop Cinema Sepia & Noir .effects-toggle + full visible control sweep
     for (const cinemaState of [cinemaSepia, cinemaNoir]) {
       await applyA11yState(page, cinemaState);
       const effectsToggle = page.locator('.effects-toggle');
@@ -1037,6 +1190,23 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
         (el) => window.getComputedStyle(el).borderTopColor
       );
       expect(effectsBorder).toBe(NOIR_GOLD);
+
+      const cinemaFailures = await evaluateInteractiveControlContrast(page);
+      expect(
+        cinemaFailures,
+        formatInteractiveContrastFailureDiagnostics(cinemaState.name, cinemaFailures)
+      ).toEqual([]);
+
+      await page.emulateMedia({ contrast: 'more' });
+      const cinemaHighContrastFailures = await evaluateInteractiveControlContrast(page);
+      expect(
+        cinemaHighContrastFailures,
+        formatInteractiveContrastFailureDiagnostics(
+          `${cinemaState.name} (prefers-contrast: more)`,
+          cinemaHighContrastFailures
+        )
+      ).toEqual([]);
+      await page.emulateMedia({ contrast: 'no-preference' });
     }
   });
 });
