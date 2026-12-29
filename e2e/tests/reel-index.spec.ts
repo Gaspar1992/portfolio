@@ -1,0 +1,121 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+const WCAG_22_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const;
+
+test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+  });
+
+  test('opens Reel Index via .screen-indicator and K, passes WCAG 2.2 AA in Sepia & Noir, and jumps to project and skill', async ({
+    page,
+  }) => {
+    const trigger = page.locator('[data-testid="reel-index-trigger"]');
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Open via K shortcut
+    await page.keyboard.press('k');
+    const dialog = page.locator('#reel-index-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    // Verify 9 reels, 3 featured productions, and 6 featured skills
+    await expect(dialog.locator('.reel-index-reel-btn')).toHaveCount(9);
+    await expect(dialog.locator('[data-testid="reel-index-reel-hero"]')).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    await expect(dialog.locator('.reel-production-btn')).toHaveCount(3);
+    await expect(dialog.locator('.reel-skill-btn')).toHaveCount(6);
+
+    // WCAG 2.2 AA axe-core audit in Sepia
+    const sepiaAxe = await new AxeBuilder({ page })
+      .include('#reel-index-dialog')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(sepiaAxe.violations).toEqual([]);
+
+    // Escape closes dialog and restores focus to trigger
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+
+    // Switch to Film Noir, reopen via trigger click, and run axe-core audit
+    await page.keyboard.press('t');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+
+    const noirAxe = await new AxeBuilder({ page })
+      .include('#reel-index-dialog')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(noirAxe.violations).toEqual([]);
+
+    // Select featured production "Angular & Nx Platform"
+    await dialog.locator('[data-testid="reel-index-project-proj-005"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
+    await expect(page.locator('app-projects')).toBeVisible();
+    await expect(page.locator('#project-panel-proj-005')).toBeVisible();
+
+    // Reopen via K and select skill "Architectural Design"
+    await page.keyboard.press('k');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-testid="reel-index-skill-architectural-design"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 05 \/ 09.*SKILLS/i);
+    await expect(page.locator('app-skills')).toBeVisible();
+  });
+
+  test('disables K when singleKeyShortcutsEnabled is false while keeping .screen-indicator button operational', async ({
+    page,
+  }) => {
+    await page.locator('button.keyboard-toggle').click();
+    const shortcutsPanel = page.locator('#keyboard-panel');
+    await expect(shortcutsPanel).toBeVisible();
+    await shortcutsPanel.locator('button.shortcuts-switch').click();
+    await page.keyboard.press('Escape');
+    await expect(shortcutsPanel).not.toBeVisible();
+
+    // K does not open Reel Index when single-key shortcuts are disabled
+    await page.keyboard.press('k');
+    const dialog = page.locator('#reel-index-dialog');
+    await expect(dialog).not.toBeVisible();
+
+    // Clicking .screen-indicator still opens Reel Index
+    const trigger = page.locator('[data-testid="reel-index-trigger"]');
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-testid="reel-index-reel-contact"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 08 \/ 09.*CONTACT/i);
+  });
+
+  test('navigates and highlights target sections when activating Hero proof strip metrics', async ({
+    page,
+  }) => {
+    const architectBtn = page.locator('[data-testid="hero-proof-btn-architect-since"]');
+    await expect(architectBtn).toBeVisible();
+    await architectBtn.click();
+
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 03 \/ 09.*EXPERIENCE/i);
+    await expect(page.locator('app-experience')).toBeVisible();
+    await expect(page.locator('#experience-item-exp-001')).toBeVisible();
+
+    // Return to Hero and click Featured Productions metric
+    await page.keyboard.press('Home');
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 01 \/ 09.*HOME/i);
+
+    const projectsBtn = page.locator('[data-testid="hero-proof-btn-featured-productions"]');
+    await expect(projectsBtn).toBeVisible();
+    await projectsBtn.click();
+
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
+    await expect(page.locator('app-projects')).toBeVisible();
+  });
+});

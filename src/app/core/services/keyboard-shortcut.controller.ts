@@ -225,7 +225,7 @@ export function createKeyboardShortcutController(
 
     // Handle global shortcuts panel toggle (single-character shortcut)
     if (event.key === '?') {
-      if (!singleKeyEnabled) {
+      if (!singleKeyEnabled || host.nav.isReelIndexOpen?.()) {
         return;
       }
       event.preventDefault();
@@ -234,6 +234,24 @@ export function createKeyboardShortcutController(
     }
 
     if (host.nav.isKeyboardPanelOpen()) {
+      return;
+    }
+
+    // Handle Cinema Mode Reel Index quick-jump dialog toggle (single-character shortcut)
+    if (event.key.toLowerCase() === 'k') {
+      if (!singleKeyEnabled || !(host.viewMode.isCinema() && host.isDesktopViewport())) {
+        return;
+      }
+      const openDialog = host.document?.querySelector?.('dialog[open]');
+      if (!host.nav.isReelIndexOpen?.() && openDialog && openDialog.id !== 'reel-index-dialog') {
+        return;
+      }
+      event.preventDefault();
+      host.nav.isReelIndexOpen?.update((open) => !open);
+      return;
+    }
+
+    if (host.nav.isReelIndexOpen?.()) {
       return;
     }
 

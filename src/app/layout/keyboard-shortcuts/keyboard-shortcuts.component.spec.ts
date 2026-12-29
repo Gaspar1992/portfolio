@@ -223,7 +223,7 @@ describe('KeyboardShortcutsComponent', () => {
       fixture.nativeElement.querySelectorAll('.shortcut-item:not([data-single-char-shortcut])')
     ) as HTMLElement[];
 
-    expect(singleCharItems.length).toBe(5);
+    expect(singleCharItems.length).toBe(6);
     expect(nonPrintableItems.length).toBe(5);
     expect(singleCharItems.every((item) => !item.classList.contains('shortcut-disabled'))).toBe(
       true
@@ -367,14 +367,16 @@ describe('KeyboardShortcutsComponent', () => {
     expect(descriptions).toContain('Prev / Next reel');
     expect(descriptions).toContain('Jump to reel');
     expect(descriptions).toContain('First / Last reel');
+    expect(descriptions).toContain('Film program / Reel index');
     expect(descriptions).toContain('Cinema mode');
     expect(descriptions).toContain('Pause effects');
     expect(kbdTexts).toContain('9');
+    expect(kbdTexts).toContain('K');
     expect(kbdTexts).toContain('C');
     expect(kbdTexts).toContain('T');
     expect(kbdTexts).toContain('P');
     expect(kbdTexts).toContain('?');
-    expect(prefDesc).toBe('Enable 1–9, C, T, P, ?');
+    expect(prefDesc).toBe('Enable 1–9, K, C, T, P, ?');
   });
 
   it('should show section labels, 1–8, C, T, and ? and hide P in Desktop Classic mode', () => {

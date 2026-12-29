@@ -30,6 +30,9 @@ export class KeyboardShortcutsComponent {
   );
   singleKeyShortcutsDesc = computed(() => {
     const keys: string[] = [];
+    if (this.isDesktopCinema()) {
+      keys.push('K');
+    }
     if (this.isDesktop()) {
       keys.push('C');
     }

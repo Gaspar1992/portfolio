@@ -1,0 +1,110 @@
+<app-modal-dialog
+  class="reel-index-modal"
+  variant="centered"
+  dialogId="reel-index-dialog"
+  dialogTestId="reel-index-dialog"
+  closeButtonTestId="reel-index-close"
+  titleId="reel-index-title"
+  titleClass="modal-title--diamond"
+  [title]="copy().reelIndex.title"
+  [closeLabel]="copy().reelIndex.closeLabel"
+  [open]="isOpen"
+  [triggerElement]="triggerElement()"
+  [restoreFocusOnClose]="restoreFocusOnClose()"
+  [passthroughKeys]="['k', 'K']"
+  (closed)="close()"
+>
+  <div class="reel-index-grid">
+    <!-- Left Column: Reels (01–09) -->
+    <section class="reel-index-column reel-index-reels" aria-labelledby="reel-index-reels-heading">
+      <h4 id="reel-index-reels-heading" class="reel-index-section-heading">
+        {{ copy().reelIndex.reelsHeading }} (01–{{ totalReelsFormatted() }})
+      </h4>
+
+      <ul class="reel-index-list" data-testid="reel-index-reels-list">
+        @for (section of sections(); track section.id; let i = $index) {
+        <li class="reel-index-list-item">
+          <button
+            type="button"
+            class="reel-index-reel-btn"
+            [class.is-active]="currentSectionIndex() === i"
+            [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
+            [attr.data-testid]="'reel-index-reel-' + section.id"
+            (mouseenter)="prefetchSection(section.id)"
+            (focus)="prefetchSection(section.id)"
+            (click)="selectReel(i)"
+          >
+            <span class="reel-item-text">
+              <span class="reel-item-number">{{ formatReelNumber(i + 1) }}</span>
+              <span class="reel-item-label">{{ section.label }}</span>
+            </span>
+            @if (currentSectionIndex() === i) {
+            <span class="reel-active-diamond" aria-hidden="true"></span>
+            }
+          </button>
+        </li>
+        }
+      </ul>
+    </section>
+
+    <!-- Right Column: Featured Productions & Key Repertoire -->
+    <div class="reel-index-column reel-index-evidence">
+      <section class="reel-index-group" aria-labelledby="reel-index-productions-heading">
+        <h4 id="reel-index-productions-heading" class="reel-index-section-heading">
+          {{ copy().reelIndex.featuredProductionsHeading }}
+        </h4>
+
+        @if (featuredProjects().length > 0) {
+        <ul class="reel-productions-list" data-testid="reel-index-productions-list">
+          @for (project of featuredProjects(); track project.id) {
+          <li>
+            <button
+              type="button"
+              class="reel-production-btn"
+              [attr.data-testid]="'reel-index-project-' + project.id"
+              (mouseenter)="prefetchSection('projects')"
+              (focus)="prefetchSection('projects')"
+              (click)="selectProject(project)"
+            >
+              <span class="reel-production-name">
+                {{ project.name }}
+                <span class="sr-only">{{ copy().reelIndex.openProductionSrSuffix }}</span>
+              </span>
+              <span class="reel-production-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+          }
+        </ul>
+        } @else {
+        <p class="reel-index-loading">{{ copy().reelIndex.loadingProductions }}</p>
+        }
+      </section>
+
+      @if (featuredSkills().length > 0) {
+      <section class="reel-index-group" aria-labelledby="reel-index-skills-heading">
+        <h4 id="reel-index-skills-heading" class="reel-index-section-heading">
+          {{ copy().reelIndex.keyRepertoireHeading }}
+        </h4>
+
+        <ul class="reel-skills-list" data-testid="reel-index-skills-list">
+          @for (skill of featuredSkills(); track skill) {
+          <li>
+            <button
+              type="button"
+              class="reel-skill-btn"
+              [attr.data-testid]="'reel-index-skill-' + skill.toLowerCase().replaceAll(' ', '-')"
+              (mouseenter)="prefetchSection('skills')"
+              (focus)="prefetchSection('skills')"
+              (click)="selectSkill(skill)"
+            >
+              {{ skill }}
+              <span class="sr-only">{{ copy().reelIndex.openSkillSrSuffix }}</span>
+            </button>
+          </li>
+          }
+        </ul>
+      </section>
+      }
+    </div>
+  </div>
+</app-modal-dialog>

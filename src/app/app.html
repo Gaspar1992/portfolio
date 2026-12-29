@@ -84,9 +84,37 @@
         <div class="cinema-beam-dust"></div>
       </div>
       <div class="cinema-screen-header">
-        <span class="screen-indicator" role="status" aria-live="polite" aria-atomic="true">
+        <button
+          #reelIndexTrigger
+          type="button"
+          class="screen-indicator"
+          [attr.aria-expanded]="isReelIndexOpen()"
+          aria-controls="reel-index-dialog"
+          data-testid="reel-index-trigger"
+          (mouseenter)="prefetchReelIndexData()"
+          (focus)="prefetchReelIndexData()"
+          (click)="toggleReelIndex()"
+        >
+          <span class="screen-indicator-text">
+            {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
+            {{ currentSectionLabel() | uppercase }}
+          </span>
+          <span class="screen-indicator-caret" aria-hidden="true">▾</span>
+          @if (singleKeyShortcutsEnabled()) {
+          <kbd class="screen-indicator-kbd" aria-hidden="true">K</kbd>
+          }
+          <span class="sr-only"> — {{ copy().reelIndex.openTriggerSr }}</span>
+        </button>
+
+        <span
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="reel-status-live"
+        >
           {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
-          {{ currentSectionLabel() | uppercase }}
+          {{ currentSectionLabel() }}
         </span>
 
         <nav class="screen-chapters" [attr.aria-label]="copy().app.chaptersAriaLabel">
@@ -604,7 +632,9 @@
         </section>
         } }
       </div>
-      @if (isDesktopCinema()) {
+      @if (isDesktopCinema()) { @defer (when isReelIndexOpen(); on idle) {
+      <app-reel-index [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
+      }
       <div
         class="cinema-scroll-cue cinema-scroll-cue-top"
         [class.visible]="viewportOverflowTop()"

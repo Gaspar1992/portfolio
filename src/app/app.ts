@@ -4,11 +4,13 @@ import {
   computed,
   DestroyRef,
   DOCUMENT,
+  type ElementRef,
   effect,
   inject,
   PLATFORM_ID,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import {
@@ -24,6 +26,7 @@ import {
 } from '@core';
 import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
+import { ReelIndexComponent } from '@layout/reel-index/reel-index.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
@@ -49,6 +52,7 @@ const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
     FooterComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
+    ReelIndexComponent,
     NavigationComponent,
     UpperCasePipe,
   ],
@@ -78,6 +82,9 @@ export class App {
   protected readonly isKeyboardPanelOpen = computed(
     () => this.keyboardNav.isKeyboardPanelOpen?.() ?? false
   );
+  protected readonly isReelIndexOpen = computed(
+    () => this.keyboardNav.isReelIndexOpen?.() ?? false
+  );
   protected readonly viewportOverflowTop = computed(
     () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowTop?.() ?? false)
   );
@@ -88,7 +95,7 @@ export class App {
     const themeLabel = this.theme().toUpperCase();
     const appCopy = this.copy().app;
     return this.singleKeyShortcutsEnabled()
-      ? `${themeLabel} • ${appCopy.keysHintPrefix}${this.sections().length} • ?`
+      ? `${themeLabel} • ${appCopy.keysHintPrefix}${this.sections().length} • K • ?`
       : `${themeLabel} • ${appCopy.shortcutsOff}`;
   });
   protected readonly totalReelsFormatted = computed(() =>
@@ -112,6 +119,11 @@ export class App {
 
   protected readonly briefCopied = signal(false);
   protected readonly briefStatusMessage = signal('');
+  private readonly reelIndexTriggerRef =
+    viewChild<ElementRef<HTMLButtonElement>>('reelIndexTrigger');
+  protected readonly reelIndexTriggerEl = computed(
+    () => this.reelIndexTriggerRef()?.nativeElement ?? null
+  );
 
   constructor() {
     effect(() => {
@@ -167,6 +179,16 @@ export class App {
 
   navigateToSection(index: number): void {
     this.keyboardNav.navigateToSection(index);
+  }
+
+  toggleReelIndex(): void {
+    this.keyboardNav.toggleReelIndex?.();
+  }
+
+  prefetchReelIndexData(): void {
+    void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+      // Deferred sections or dialog open can retry later
+    });
   }
 
   rewindToStart(): void {

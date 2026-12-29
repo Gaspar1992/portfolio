@@ -1,0 +1,258 @@
+:host {
+  --modal-max-width: 820px;
+}
+
+.reel-index-grid {
+  --reel-divider: color-mix(in srgb, var(--color-gold), transparent 65%);
+  --reel-item-hover-bg: color-mix(in srgb, var(--color-gold), transparent 90%);
+  --reel-item-active-bg: color-mix(in srgb, var(--color-gold), transparent 84%);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  border: 1px solid var(--reel-divider);
+  background: var(--surface-card);
+}
+
+.reel-index-column {
+  padding: 1.15rem 1.25rem;
+  min-width: 0;
+}
+
+.reel-index-reels {
+  border-inline-end: 1px solid var(--reel-divider);
+}
+
+.reel-index-evidence {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.reel-index-section-heading {
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--reel-divider);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-gold-text);
+}
+
+.reel-index-list,
+.reel-productions-list,
+.reel-skills-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reel-index-list-item + .reel-index-list-item {
+  border-top: 1px solid color-mix(in srgb, var(--color-gold), transparent 82%);
+}
+
+.reel-index-reel-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  font-size: 0.96rem;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+
+  &:hover {
+    background: var(--reel-item-hover-bg);
+    color: var(--color-gold-text);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+    outline-offset: -3px;
+    background: var(--reel-item-hover-bg);
+    color: var(--color-gold-text);
+  }
+
+  &.is-active {
+    background: var(--reel-item-active-bg);
+    border-inline-start-color: var(--color-gold);
+    color: var(--color-gold-text);
+    font-weight: 600;
+  }
+}
+
+.reel-item-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.reel-item-number {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+  color: var(--color-gold-text);
+  flex-shrink: 0;
+}
+
+.reel-active-diamond {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--color-gold);
+  transform: rotate(45deg);
+}
+
+.reel-productions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.reel-production-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--border-control-gold);
+  border-radius: 0;
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  letter-spacing: 0.04em;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+
+  &:hover {
+    background: var(--reel-item-hover-bg);
+    border-color: var(--color-gold);
+    color: var(--color-gold-text);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+    outline-offset: 2px;
+    background: var(--reel-item-hover-bg);
+    border-color: var(--color-gold);
+    color: var(--color-gold-text);
+  }
+}
+
+.reel-production-arrow {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  color: var(--color-gold-text);
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.reel-production-btn:hover .reel-production-arrow,
+.reel-production-btn:focus-visible .reel-production-arrow {
+  transform: translateX(3px);
+}
+
+.reel-index-loading {
+  margin: 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.reel-skills-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.reel-skill-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border-control-gold);
+  border-radius: 0;
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+
+  &:hover {
+    background: var(--accent-gold-fill);
+    border-color: var(--accent-gold-strong);
+    color: var(--ink-on-accent);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+    outline-offset: 2px;
+    background: var(--accent-gold-fill);
+    border-color: var(--accent-gold-strong);
+    color: var(--ink-on-accent);
+  }
+}
+
+@media (max-width: 720px) {
+  .reel-index-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .reel-index-reels {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--reel-divider);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-index-reel-btn,
+  .reel-production-btn,
+  .reel-production-arrow,
+  .reel-skill-btn {
+    transition: none;
+  }
+
+  .reel-production-btn:hover .reel-production-arrow,
+  .reel-production-btn:focus-visible .reel-production-arrow {
+    transform: none;
+  }
+}
+
+:host-context([data-effects-paused="true"]) {
+  .reel-index-reel-btn,
+  .reel-production-btn,
+  .reel-production-arrow,
+  .reel-skill-btn {
+    transition: none;
+  }
+
+  .reel-production-btn:hover .reel-production-arrow,
+  .reel-production-btn:focus-visible .reel-production-arrow {
+    transform: none;
+  }
+}

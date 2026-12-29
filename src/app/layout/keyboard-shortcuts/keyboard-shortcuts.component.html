@@ -92,6 +92,19 @@
         </span>
       </div>
 
+      @if (isDesktopCinema()) {
+      <div
+        class="shortcut-item"
+        [class.shortcut-disabled]="!singleKeyShortcutsEnabled()"
+        data-single-char-shortcut="true"
+      >
+        <div class="shortcut-keys">
+          <kbd>K</kbd>
+        </div>
+        <span class="shortcut-desc">{{ copy().keyboardShortcuts.reelIndex }}</span>
+      </div>
+      }
+
       <div class="shortcut-item">
         <div class="shortcut-keys">
           <kbd>Tab</kbd>

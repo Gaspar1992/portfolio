@@ -13,7 +13,10 @@ export class SectionIndicatorComponent {
   currentIndex = this.keyboardNav.currentSectionIndex;
   totalSections = computed(() => this.keyboardNav.getTotalSections());
   isVisible = computed(
-    () => this.keyboardNav.isNavigatingWithKeyboard() && !this.keyboardNav.isKeyboardPanelOpen()
+    () =>
+      this.keyboardNav.isNavigatingWithKeyboard() &&
+      !this.keyboardNav.isKeyboardPanelOpen() &&
+      !this.keyboardNav.isReelIndexOpen?.()
   );
 
   currentSectionLabel = computed(() => {

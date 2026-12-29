@@ -2,12 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { SectionHighlightService } from './section-highlight.service';
+import { ViewModeService } from './view-mode.service';
 
 describe('SectionHighlightService', () => {
   let service: SectionHighlightService;
+  let viewModeService: ViewModeService;
   let mockKeyboardNav: { navigateToSectionById: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    if (typeof window.localStorage?.removeItem === 'function') {
+      window.localStorage.removeItem('portfolio_effects_paused');
+    }
     mockKeyboardNav = {
       navigateToSectionById: vi.fn().mockReturnValue(true),
     };
@@ -16,10 +21,15 @@ describe('SectionHighlightService', () => {
       providers: [{ provide: KeyboardNavigationService, useValue: mockKeyboardNav }],
     });
 
+    viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.effectsPaused.set(false);
     service = TestBed.inject(SectionHighlightService);
   });
 
   afterEach(() => {
+    if (typeof window.localStorage?.removeItem === 'function') {
+      window.localStorage.removeItem('portfolio_effects_paused');
+    }
     document.body.innerHTML = '';
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -247,5 +257,21 @@ describe('SectionHighlightService', () => {
       'angular-nx-platform',
       { focusTarget: false }
     );
+  });
+
+  it('should use instant scroll when ViewModeService.effectsPaused is true', () => {
+    viewModeService.effectsPaused.set(true);
+    try {
+      service.selectSkillAndNavigate('Angular');
+      expect(mockKeyboardNav.navigateToSectionById).toHaveBeenCalledWith(
+        'skills',
+        'instant',
+        undefined,
+        'push',
+        'angular'
+      );
+    } finally {
+      viewModeService.effectsPaused.set(false);
+    }
   });
 });

@@ -95,6 +95,7 @@ describe('App', () => {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
+    isReelIndexOpen: signal(false),
     singleKeyShortcutsEnabled: signal(true),
     activeSlideOverflowTop: signal(false),
     activeSlideOverflowBottom: signal(false),
@@ -113,6 +114,12 @@ describe('App', () => {
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
     requestSectionPrefetch: vi.fn(),
+    toggleReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.update((open) => !open);
+    }),
+    closeReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.set(false);
+    }),
   };
 
   beforeEach(async () => {
@@ -125,6 +132,9 @@ describe('App', () => {
     mockEffectsPaused.set(false);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
+    mockKeyboardNavService.isReelIndexOpen.set(false);
+    mockKeyboardNavService.toggleReelIndex.mockClear();
+    mockKeyboardNavService.closeReelIndex.mockClear();
     mockKeyboardNavService.currentSectionIndex.set(0);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
     mockKeyboardNavService.activeSlideOverflowBottom.set(false);
@@ -390,7 +400,7 @@ describe('App', () => {
 
     const hint = fixture.nativeElement.querySelector('.screen-hint') as HTMLElement;
     expect(hint).toBeTruthy();
-    expect(hint.textContent?.replace(/\s+/g, ' ').trim()).toBe('SEPIA • KEYS 1-8 • ?');
+    expect(hint.textContent?.replace(/\s+/g, ' ').trim()).toBe('SEPIA • KEYS 1-8 • K • ?');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
     fixture.detectChanges();
@@ -409,7 +419,40 @@ describe('App', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll('.screen-chapter-btn').length).toBe(8);
     expect(el.querySelector('.screen-indicator')?.textContent).toContain('REEL 01 / 08');
-    expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8');
+    expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8 • K • ?');
+  });
+
+  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', () => {
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const triggerBtn = el.querySelector<HTMLButtonElement>('button.screen-indicator');
+    const liveStatus = el.querySelector<HTMLElement>('[data-testid="reel-status-live"]');
+
+    expect(triggerBtn).toBeTruthy();
+    expect(triggerBtn?.getAttribute('type')).toBe('button');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
+    expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(triggerBtn?.getAttribute('role')).toBeNull();
+    expect(triggerBtn?.querySelector('.screen-indicator-kbd')?.textContent?.trim()).toBe('K');
+
+    expect(liveStatus).toBeTruthy();
+    expect(liveStatus?.getAttribute('role')).toBe('status');
+    expect(liveStatus?.getAttribute('aria-live')).toBe('polite');
+    expect(liveStatus?.textContent).toContain('REEL 01 / 08');
+
+    triggerBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
+    expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+
+    mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
+    fixture.detectChanges();
+    expect(triggerBtn?.querySelector('.screen-indicator-kbd')).toBeNull();
   });
 
   it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
