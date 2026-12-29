@@ -10,11 +10,11 @@ import { LocaleService, type ProfileProjectArtifact } from '@core';
         [attr.aria-labelledby]="'artifacts-dossier-title-' + projectId()"
         data-testid="project-artifacts-dossier">
         <header class="artifacts-dossier-header">
-          <h3
+          <h4
             class="artifacts-dossier-title"
             [id]="'artifacts-dossier-title-' + projectId()">
             {{ copy().projects.adrArtifactsHeading }}
-          </h3>
+          </h4>
           <span
             class="artifacts-dossier-badge"
             data-testid="artifacts-dossier-badge">

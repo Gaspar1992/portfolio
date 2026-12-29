@@ -189,8 +189,8 @@
   }
 
   &.is-active {
-    background: #c5a8698c;
-    color: var(--color-text);
+    background: var(--accent-gold-fill);
+    color: var(--ink-on-accent);
     font-weight: 700;
   }
 }

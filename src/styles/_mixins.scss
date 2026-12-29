@@ -12,6 +12,7 @@
 
 @mixin wrappable-control {
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
   max-width: 100%;
 }

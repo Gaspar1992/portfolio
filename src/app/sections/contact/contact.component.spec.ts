@@ -704,4 +704,88 @@ describe('ContactComponent', () => {
     expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
     expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
   });
+
+  it('should move focus to #contact-title instead of document.body and announce cleared status when clicking Clear Context', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    const clearBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-clear-context"]'
+    ) as HTMLButtonElement;
+    const contactTitle = fixture.nativeElement.querySelector('#contact-title') as HTMLElement;
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+
+    expect(clearBtn).toBeTruthy();
+    expect(contactTitle).toBeTruthy();
+
+    clearBtn.focus();
+    expect(document.activeElement).toBe(clearBtn);
+
+    clearBtn.click();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
+    ).toBeNull();
+    expect(document.activeElement).toBe(contactTitle);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
+  });
+
+  it('should fall back to focusing the first interactive control inside #contact if #contact-title is missing', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    const contactTitle = fixture.nativeElement.querySelector('#contact-title') as HTMLElement;
+    contactTitle.remove();
+
+    const clearBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-clear-context"]'
+    ) as HTMLButtonElement;
+    clearBtn.focus();
+    clearBtn.click();
+    fixture.detectChanges();
+
+    const contactSection = fixture.nativeElement.querySelector('#contact') as HTMLElement;
+    expect(document.activeElement).not.toBe(document.body);
+    expect(contactSection.contains(document.activeElement)).toBe(true);
+  });
 });

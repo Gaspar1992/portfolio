@@ -1,13 +1,19 @@
 import {
   Component,
   computed,
+  DestroyRef,
   type ElementRef,
   inject,
   input,
   output,
   viewChildren,
 } from '@angular/core';
-import { LocaleService, type ProfileProjectBlueprintNode, type ProfileProjectLayer } from '@core';
+import {
+  LocaleService,
+  type ProfileProjectBlueprintNode,
+  type ProfileProjectLayer,
+  ViewModeService,
+} from '@core';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
@@ -23,7 +29,8 @@ export interface BlueprintNodeSelection {
       class="blueprint-shell"
       [class.blueprint-shell--expanded]="expanded()"
       data-testid="project-blueprint"
-      [attr.data-variant]="variant()">
+      [attr.data-variant]="variant()"
+      [attr.data-effects-paused]="effectsPaused()">
       <svg
         class="blueprint-svg"
         viewBox="0 0 460 476"
@@ -465,11 +472,16 @@ export interface BlueprintNodeSelection {
         </text>
       </svg>
 
+      <p
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="blueprint-node-status">{{ selectedSubnodeAnnouncement() }}</p>
+
       @if (selectedSubnodeDetail(); as selected) {
         <div
           class="blueprint-node-card"
-          aria-live="polite"
-          aria-atomic="true"
           data-testid="blueprint-node-card">
           <div class="blueprint-node-header">
             <p class="blueprint-node-heading" data-testid="blueprint-node-title">
@@ -496,8 +508,8 @@ export interface BlueprintNodeSelection {
         </div>
       }
 
-      @if (expandable()) {
-        <div class="blueprint-footer">
+      <div class="blueprint-footer" [class.blueprint-footer--compact]="!expandable()">
+        @if (expandable()) {
           <button
             type="button"
             class="blueprint-expand-btn"
@@ -506,8 +518,17 @@ export interface BlueprintNodeSelection {
             data-testid="inspect-diagram-btn">
             {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
           </button>
-        </div>
-      }
+        }
+        <button
+          type="button"
+          class="blueprint-effects-btn"
+          [attr.aria-label]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
+          [attr.title]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
+          (click)="toggleEffects()"
+          data-testid="blueprint-effects-toggle">
+          <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
+        </button>
+      </div>
     </div>
   `,
   styles: [
@@ -658,13 +679,15 @@ export interface BlueprintNodeSelection {
 
       .blueprint-node-close {
         flex-shrink: 0;
-        width: 1.35rem;
-        height: 1.35rem;
+        min-width: 1.625rem;
+        min-height: 1.625rem;
+        width: 1.625rem;
+        height: 1.625rem;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         padding: 0;
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 45%);
+        border: 1px solid var(--border-control-gold);
         background: transparent;
         color: var(--ink-primary);
         font-size: 0.9rem;
@@ -680,10 +703,29 @@ export interface BlueprintNodeSelection {
         }
       }
 
-      .blueprint-footer { padding-top: 0.5rem; text-align: center; }
+      @media (max-width: 1024px), (pointer: coarse) {
+        .blueprint-node-close {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          width: var(--touch-target-min, 44px);
+          height: var(--touch-target-min, 44px);
+        }
+      }
+
+      .blueprint-footer {
+        display: flex;
+        align-items: stretch;
+        gap: 0.4rem;
+        padding-top: 0.5rem;
+      }
+
+      .blueprint-footer--compact {
+        justify-content: flex-end;
+      }
 
       .blueprint-expand-btn {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         padding: 0.45rem 0.75rem;
         border: 1px solid var(--border-control-gold);
         background: transparent;
@@ -704,6 +746,30 @@ export interface BlueprintNodeSelection {
         }
       }
 
+      .blueprint-effects-btn {
+        flex-shrink: 0;
+        min-width: 2.15rem;
+        min-height: 2rem;
+        padding: 0.45rem 0.55rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border-control-gold);
+        background: transparent;
+        color: var(--ink-accent);
+        font-size: 0.78rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+          border-color: var(--accent-gold-strong);
+        }
+      }
+
       @keyframes bp-signal-flow {
         from { stroke-dashoffset: 20; }
         to { stroke-dashoffset: 0; }
@@ -713,11 +779,13 @@ export interface BlueprintNodeSelection {
         .bp-connector.is-flow-active {
           stroke-dasharray: 6 4;
           animation: bp-signal-flow 1.4s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
 
         .bp-connector--dashed.is-flow-active {
           stroke-dasharray: 4 3;
           animation: bp-signal-flow 1.4s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
 
@@ -729,7 +797,8 @@ export interface BlueprintNodeSelection {
         .bp-subbox,
         .bp-pin-circle,
         .blueprint-node-close,
-        .blueprint-expand-btn {
+        .blueprint-expand-btn,
+        .blueprint-effects-btn {
           transition: none;
         }
 
@@ -742,7 +811,12 @@ export interface BlueprintNodeSelection {
   ],
 })
 export class ProjectBlueprintComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly viewModeService = inject(ViewModeService);
+  private isDestroyed = false;
+
   readonly copy = inject(LocaleService).copy;
+  readonly effectsPaused = this.viewModeService.effectsPaused;
   readonly projectName = input.required<string>();
   readonly subtitle = input<string | null>(null);
   readonly variant = input<BlueprintVariant>('nx-monorepo');
@@ -758,6 +832,12 @@ export class ProjectBlueprintComponent {
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
   private readonly subnodeNodes = viewChildren<ElementRef<SVGGElement>>('subnodeNode');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+    });
+  }
 
   readonly resolvedSubtitle = computed(
     () => this.subtitle()?.trim() || this.copy().projects.blueprintFallbackSubtitle
@@ -812,6 +892,16 @@ export class ProjectBlueprintComponent {
     return { layer, node, nodeIndex: selection.nodeIndex };
   });
 
+  readonly selectedSubnodeAnnouncement = computed(() => {
+    const selected = this.selectedSubnodeDetail();
+    if (!selected) return '';
+
+    return [selected.node.title, selected.node.role, selected.node.detail || selected.node.subtitle]
+      .map((part) => part?.trim())
+      .filter((part): part is string => Boolean(part))
+      .join(' — ');
+  });
+
   isSubnodeActive(layerId: string, nodeIndex: number): boolean {
     const selection = this.activeNode();
     if (!selection || selection.layerId !== layerId || selection.nodeIndex !== nodeIndex) {
@@ -862,8 +952,40 @@ export class ProjectBlueprintComponent {
     this.nodeSelected.emit({ layerId, nodeIndex });
   }
 
+  toggleEffects(): void {
+    this.viewModeService.toggleEffects();
+  }
+
   clearSelectedNode(): void {
+    const selection = this.activeNode();
+    const fallbackLayerId = selection?.layerId ?? this.activeLayerId();
     this.nodeSelected.emit(null);
+
+    queueMicrotask(() => {
+      if (this.isDestroyed) return;
+      if (selection) {
+        const subnodeTarget = this.subnodeNodes().find((ref) => {
+          const el = ref.nativeElement;
+          return (
+            el.getAttribute('data-layer-id') === selection.layerId &&
+            Number(el.getAttribute('data-node-index')) === selection.nodeIndex
+          );
+        })?.nativeElement;
+        if (subnodeTarget?.isConnected) {
+          subnodeTarget.focus();
+          return;
+        }
+      }
+
+      if (fallbackLayerId) {
+        const layerTarget = this.layerNodes().find(
+          (ref) => ref.nativeElement.getAttribute('data-layer-id') === fallbackLayerId
+        )?.nativeElement;
+        if (layerTarget?.isConnected) {
+          layerTarget.focus();
+        }
+      }
+    });
   }
 
   onLayerKeydown(event: KeyboardEvent, index: number): void {

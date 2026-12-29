@@ -64,8 +64,8 @@
         }
 
         &.is-active {
-          background: rgba(201, 169, 98, 0.3);
-          color: var(--ink-primary);
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
         }
       }
     }
@@ -113,11 +113,12 @@
     background: var(--surface-subtle);
     color: var(--ink-primary);
     border-color: rgba(201, 169, 98, 0.45);
+  }
 
-    &.tag-deco--toggle,
-    &.about-skill-btn {
-      border-color: var(--border-control-gold);
-    }
+  button.tag-deco,
+  a.tag-deco,
+  .tag-deco--toggle {
+    border-color: var(--border-control-gold);
   }
 
   button.tag-deco:hover,

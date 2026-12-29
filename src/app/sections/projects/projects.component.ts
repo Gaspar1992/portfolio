@@ -128,6 +128,19 @@ interface ArchiveMediaLink {
                   </div>
 
                   <div class="spotlight-body" [class.has-preview]="hasVisualDiagram(project)">
+                    <header class="project-header">
+                      <div class="project-title-row">
+                        <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
+                        @if (project.slug) {
+                          <app-section-copy-link
+                            [sectionId]="'projects/' + project.slug"
+                            [sectionLabel]="project.name"
+                            buttonTestId="project-copy-link" />
+                        }
+                      </div>
+                      <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
+                    </header>
+
                     @if (hasInteractiveBlueprint(project)) {
                       <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
                         <app-project-blueprint
@@ -180,19 +193,6 @@ interface ArchiveMediaLink {
                     }
 
                     <div class="spotlight-content">
-                      <header class="project-header">
-                        <div class="project-title-row">
-                          <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
-                          @if (project.slug) {
-                            <app-section-copy-link
-                              [sectionId]="'projects/' + project.slug"
-                              [sectionLabel]="project.name"
-                              buttonTestId="project-copy-link" />
-                          }
-                        </div>
-                        <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
-                      </header>
-
                       @if (project.narrative) {
                         <div class="project-narrative" data-testid="project-narrative">
                           <p><strong class="narrative-label">{{ copy().projects.challengeLabel }}</strong> {{ project.narrative.challenge }}</p>
@@ -485,18 +485,23 @@ interface ArchiveMediaLink {
   styles: [
     `
     :host {
-      --gold-border: color-mix(in srgb, var(--color-gold), transparent 35%);
-      --gold-line: color-mix(in srgb, var(--color-gold), transparent 60%);
+      --gb: color-mix(in srgb, var(--color-gold), transparent 35%);
+      --gl: color-mix(in srgb, var(--color-gold), transparent 60%);
       --cb: var(--border-control-gold);
     }
 
-    .projects-marquee, .project-card, .spotlight-content {
+    .projects-marquee, .project-card {
       display: flex;
       flex-direction: column;
     }
 
+    .project-playbill, .project-title-row, .project-tags, .archive-tags, .project-links, .lightbox-actions, .archive-item-header, .archive-links {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
     .projects-marquee { gap: 1.1rem; }
-    .spotlight-content, .archive-list-item, .archive-item { min-width: 0; }
+    .archive-list-item { min-width: 0; }
 
     .reel-tablist {
       display: grid;
@@ -524,14 +529,12 @@ interface ArchiveMediaLink {
     .reel-tab + .reel-tab { border-left: 1px solid var(--cb); }
 
     .project-playbill {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
       padding-bottom: 0.75rem;
       margin-bottom: 1.5rem;
-      border-bottom: 1px solid var(--gold-line);
+      border-bottom: 1px solid var(--gl);
       font-size: 0.72rem;
       font-weight: 700;
       line-height: 1;
@@ -542,7 +545,7 @@ interface ArchiveMediaLink {
     .archive-date, .archive-link { color: var(--color-gold-text); }
 
     .playbill-platform {
-      border: 1px solid var(--gold-border);
+      border: 1px solid var(--gb);
       background: var(--color-cream-light);
       padding: 0.25rem 0.65rem;
       font-size: 0.64rem;
@@ -550,11 +553,13 @@ interface ArchiveMediaLink {
       letter-spacing: 0.16em;
     }
 
-    .spotlight-body { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
-    .spotlight-body.has-preview { grid-template-columns: minmax(240px, 5fr) minmax(0, 7fr); }
+    .spotlight-body { display: grid; grid-template: 'header' 'details' / 1fr; gap: 0 2rem; align-items: start; }
+    .spotlight-body.has-preview { grid-template: 'media header' auto 'media details' 1fr / minmax(240px, 5fr) minmax(0, 7fr); }
+    .spotlight-media { grid-area: media; }
+    .spotlight-content { display: flex; flex-direction: column; min-width: 0; grid-area: details; }
 
     .spotlight-media:not(.spotlight-media--blueprint) {
-      border: 1px solid var(--gold-border);
+      border: 1px solid var(--gb);
       padding: 0.5rem;
       background: var(--surface-subtle);
       box-shadow: var(--shadow-sm);
@@ -569,20 +574,11 @@ interface ArchiveMediaLink {
       align-self: start;
     }
 
-    .project-title-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-    }
+    .project-title-row { align-items: center; gap: 0.65rem; }
 
-    .spotlight-adr {
-      margin-bottom: 1.1rem;
-    }
+    .spotlight-adr { margin-bottom: 1.1rem; }
 
-    .projects-diagram-modal--wide {
-      --modal-max-width: 920px;
-    }
+    .projects-diagram-modal--wide { --modal-max-width: 920px; }
 
     .lightbox-blueprint-layout {
       display: grid;
@@ -602,7 +598,7 @@ interface ArchiveMediaLink {
       background: transparent;
       color: var(--ink-primary);
       cursor: zoom-in;
-      &:hover .inspect-diagram-chip, &:focus-visible .inspect-diagram-chip {
+      &:is(:hover, :focus-visible) .inspect-diagram-chip {
         background: var(--surface-inverse);
         color: var(--color-on-dark);
       }
@@ -627,6 +623,8 @@ interface ArchiveMediaLink {
     .inspect-icon { width: 0.8rem; height: 0.8rem; flex-shrink: 0; }
 
     .project-header {
+      grid-area: header;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -650,27 +648,21 @@ interface ArchiveMediaLink {
     .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; color: var(--ink-primary); }
     .narrative-label { font-size: 0.78rem; letter-spacing: 0.12em; }
 
-    .project-tags, .archive-tags {
-      list-style: none;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-    }
-
-    .project-tags { margin: 0 0 1.25rem; gap: 0.45rem; align-items: center; }
+    .project-tags, .archive-tags { list-style: none; padding: 0; }
+    .project-tags { align-items: center; margin: 0 0 1.25rem; gap: 0.45rem; }
     .project-tag-item { display: inline-flex; }
     .project-skill-btn {
       display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; appearance: none;
-      &:hover, &:focus-visible { background: var(--accent-gold-fill); color: var(--ink-on-accent); border-color: var(--accent-gold-strong); }
+      &:is(:hover, :focus-visible) { background: var(--accent-gold-fill); color: var(--ink-on-accent); border-color: var(--accent-gold-strong); }
       &:focus-visible { outline: 2px solid var(--accent-gold-strong); outline-offset: 2px; }
-      &:hover .tag-arrow, &:focus-visible .tag-arrow { transform: translateX(2px); opacity: 1; }
+      &:is(:hover, :focus-visible) .tag-arrow { transform: translateX(2px); opacity: 1; }
       .tag-arrow { font-size: 0.72rem; line-height: 1; opacity: 0.72; transition: transform var(--transition-fast), opacity var(--transition-fast); }
     }
     @media (prefers-reduced-motion: reduce) {
       .project-skill-btn, .project-skill-btn .tag-arrow { transform: none; transition: none; }
     }
-    .project-links, .lightbox-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    .project-links { margin-top: 0.25rem; align-items: center; }
+    .project-links, .lightbox-actions { gap: 0.75rem; }
+    .project-links { align-items: center; margin-top: 0.25rem; }
 
     .projects-archive-disclosure { margin-top: 1.5rem; }
 
@@ -683,8 +675,8 @@ interface ArchiveMediaLink {
       gap: 1.15rem;
     }
 
-    .archive-item { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; }
-    .archive-list-item + .archive-list-item { border-left: 1px solid var(--gold-line); padding-left: 1.15rem; }
+    .archive-item { display: flex; flex-direction: column; min-width: 0; gap: 0.75rem; height: 100%; }
+    .archive-list-item + .archive-list-item { border-left: 1px solid var(--gl); padding-left: 1.15rem; }
 
     .archive-item-top {
       display: flex;
@@ -698,64 +690,38 @@ interface ArchiveMediaLink {
     .emblem-accent-fill { fill: var(--color-gold); }
     .emblem-ink { stroke: var(--ink-primary); }
 
-    .archive-era-badge, .archive-tag { border: 1px solid var(--gold-border); background: var(--color-cream-light); font-size: 0.58rem; font-weight: 600; }
+    .archive-era-badge, .archive-tag { border: 1px solid var(--gb); background: var(--color-cream-light); font-size: 0.58rem; font-weight: 600; }
     .archive-era-badge { color: var(--ink-secondary); padding: 0.2rem 0.55rem; line-height: 1.3; letter-spacing: 0.14em; }
 
     .archive-item-header {
-      display: flex;
-      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 0.35rem 0.65rem;
       padding-bottom: 0.55rem;
-      border-bottom: 1px solid var(--gold-line);
+      border-bottom: 1px solid var(--gl);
     }
 
     .archive-item-title { margin-bottom: 0; font-size: 0.85rem; letter-spacing: 0.12em; line-height: 1.35; }
     .archive-date { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
 
-    .archive-description {
-      margin: 0;
-      font-size: 0.82rem;
-      line-height: 1.5;
-      color: var(--ink-secondary);
-    }
-
-    .archive-takeaway {
-      margin: 0;
-      padding-left: 0.7rem;
-      border-left: 2px solid var(--color-gold);
-      font-size: 0.82rem;
-      font-style: italic;
-      line-height: 1.5;
-      color: var(--ink-primary);
-    }
+    .archive-description, .archive-takeaway { margin: 0; font-size: 0.82rem; line-height: 1.5; }
+    .archive-description { color: var(--ink-secondary); }
+    .archive-takeaway { padding-left: 0.7rem; border-left: 2px solid var(--color-gold); font-style: italic; color: var(--ink-primary); }
 
     .archive-tags { margin: 0; gap: 0.35rem; }
-
     .archive-tag { color: var(--ink-primary); padding: 0.15rem 0.45rem; letter-spacing: 0.1em; }
 
-    .archive-footer {
-      margin-top: auto;
-      padding-top: 0.65rem;
-      border-top: 1px solid var(--gold-line);
-    }
-
-    .archive-links {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 1.1rem;
-    }
+    .archive-footer { margin-top: auto; padding-top: 0.65rem; border-top: 1px solid var(--gl); }
+    .archive-links { align-items: center; gap: 0.5rem 1.1rem; }
 
     .archive-link {
       font-size: 0.64rem;
       font-weight: 600;
       letter-spacing: 0.14em;
       padding-bottom: 0.1rem;
-      border-bottom: 1px solid var(--gold-border);
+      border-bottom: 1px solid var(--gb);
       white-space: nowrap;
-      &:hover, &:focus-visible { border-bottom-color: var(--color-gold); }
+      &:is(:hover, :focus-visible) { border-bottom-color: var(--color-gold); }
     }
 
     .archive-badge { font-size: 0.62rem; letter-spacing: 0.11em; color: var(--color-text-muted); }
@@ -764,7 +730,7 @@ interface ArchiveMediaLink {
       display: flex;
       justify-content: center;
       padding: 0.75rem;
-      border: 1px solid var(--gold-border);
+      border: 1px solid var(--gb);
       background: var(--surface-subtle);
     }
 
@@ -776,18 +742,14 @@ interface ArchiveMediaLink {
     }
 
     @container section-container (max-width: 640px) {
-      .reel-tablist, .spotlight-body.has-preview, .archive-grid { grid-template-columns: 1fr; }
+      .reel-tablist, .archive-grid { grid-template-columns: 1fr; }
+      .spotlight-body.has-preview { grid-template: 'header' 'media' 'details' / 1fr; }
       .reel-tab { text-align: left; }
       .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--cb); }
-      .spotlight-media { max-width: 420px; margin-inline: auto; }
+      .spotlight-media { max-width: 420px; margin: 0 auto 1.5rem; }
       .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
       .archive-grid { gap: 0.9rem; }
-      .archive-list-item + .archive-list-item {
-        border-left: 0;
-        padding-left: 0;
-        border-top: 1px solid var(--gold-line);
-        padding-top: 0.9rem;
-      }
+      .archive-list-item + .archive-list-item { border: 0; border-top: 1px solid var(--gl); padding: 0.9rem 0 0; }
     }
   `,
   ],

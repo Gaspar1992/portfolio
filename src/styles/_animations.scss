@@ -129,7 +129,9 @@
   .cinema-beam .cinema-beam-dust::before,
   .cinema-beam-dust::before,
   .cinema-screen-header .screen-indicator::before,
-  .recording-symbol {
+  .recording-symbol,
+  .bp-connector.is-flow-active,
+  .bp-connector--dashed.is-flow-active {
     animation-play-state: paused;
   }
 }

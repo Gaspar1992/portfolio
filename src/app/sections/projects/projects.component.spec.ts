@@ -805,4 +805,75 @@ describe('ProjectsComponent', () => {
       component.buildArchitectureBrief(projectWithBlueprint)
     );
   });
+
+  it('should render featured project card headings in exact DOM order H3, H4, H4 with project title first', () => {
+    const projectWithBlueprintArtifactsAndAdr: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-heading-order',
+      name: 'Angular-helpers',
+      blueprintVariant: 'worker-sandbox',
+      blueprintSubtitle: 'Worker Isolation',
+      defaultLayerId: 'layer-1',
+      layers: [
+        {
+          id: 'layer-1',
+          order: 1,
+          code: '01',
+          title: 'MAIN THREAD FACADE',
+          subtitle: 'Non-Blocking Callers',
+          decisionId: 'adr-01',
+        },
+      ],
+      decisions: [
+        {
+          id: 'adr-01',
+          layerId: 'layer-1',
+          code: 'ADR-01',
+          title: 'Thin Angular Injection Facade',
+          context: 'Keep Angular bindings lightweight.',
+          decision: 'Delegate execution to worker engine.',
+          tradeoff: 'Requires message serialization.',
+          alternatives: ['Main thread execution'],
+          evidence: 'Unit test suite',
+        },
+      ],
+      artifacts: [
+        {
+          label: 'npm Package',
+          summary: 'Published Angular helpers library.',
+          url: 'https://www.npmjs.com/package/angular-helpers',
+        },
+      ],
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [projectWithBlueprintArtifactsAndAdr],
+    });
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('article.project-card') as HTMLElement;
+    expect(card).toBeTruthy();
+
+    const headings: HTMLElement[] = Array.from(card.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+    expect(headings.map((el) => el.tagName)).toEqual(['H3', 'H4', 'H4']);
+    expect(headings[0].getAttribute('data-testid')).toBe('project-name');
+    expect(headings[0].textContent?.trim()).toBe('Angular-helpers');
+    expect(headings[1].classList.contains('artifacts-dossier-title')).toBe(true);
+    expect(headings[2].classList.contains('adr-title')).toBe(true);
+
+    // Edge case: omitting artifacts preserves valid H3 -> H4 heading order
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [{ ...projectWithBlueprintArtifactsAndAdr, artifacts: [] }],
+    });
+    fixture.detectChanges();
+
+    const headingsWithoutArtifacts: HTMLElement[] = Array.from(
+      card.querySelectorAll('h1, h2, h3, h4, h5, h6')
+    );
+    expect(headingsWithoutArtifacts.map((el) => el.tagName)).toEqual(['H3', 'H4']);
+    expect(headingsWithoutArtifacts[0].getAttribute('data-testid')).toBe('project-name');
+    expect(headingsWithoutArtifacts[1].classList.contains('adr-title')).toBe(true);
+  });
 });

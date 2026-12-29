@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { ProfileProjectLayer } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ProfileProjectLayer, ViewModeService } from '@core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BlueprintNodeSelection,
   type BlueprintVariant,
@@ -10,6 +10,7 @@ import {
 describe('ProjectBlueprintComponent', () => {
   let fixture: ComponentFixture<ProjectBlueprintComponent>;
   let component: ProjectBlueprintComponent;
+  let viewModeService: ViewModeService;
 
   const mockLayers: ProfileProjectLayer[] = [
     {
@@ -71,6 +72,12 @@ describe('ProjectBlueprintComponent', () => {
       imports: [ProjectBlueprintComponent],
     }).compileComponents();
 
+    viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.effectsPaused.set(false);
+    if (typeof localStorage?.removeItem === 'function') {
+      localStorage.removeItem('portfolio_effects_paused');
+    }
+
     fixture = TestBed.createComponent(ProjectBlueprintComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('projectName', 'Angular-helpers');
@@ -78,6 +85,13 @@ describe('ProjectBlueprintComponent', () => {
     fixture.componentRef.setInput('layers', mockLayers);
     fixture.componentRef.setInput('activeLayerId', 'layer-2');
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    viewModeService?.effectsPaused.set(false);
+    if (typeof localStorage?.removeItem === 'function') {
+      localStorage.removeItem('portfolio_effects_paused');
+    }
   });
 
   it.each<[BlueprintVariant, number, number, number]>([
@@ -226,5 +240,143 @@ describe('ProjectBlueprintComponent', () => {
     expect(card.querySelector('[data-testid="blueprint-node-detail"]').textContent.trim()).toBe(
       'Typed Request Envelope'
     );
+  });
+
+  it('should keep the live status region mounted before selection and update it on subnode changes', () => {
+    const statusRegion: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-node-status"]'
+    );
+    expect(statusRegion).toBeTruthy();
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.textContent?.trim()).toBe('');
+
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', { layerId: 'layer-1', nodeIndex: 0 });
+    fixture.detectChanges();
+
+    const card: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-node-card"]'
+    );
+    expect(card?.getAttribute('aria-live')).toBeNull();
+    expect(card?.getAttribute('aria-atomic')).toBeNull();
+    expect(statusRegion?.textContent?.trim()).toBe(
+      'REGEX FACADE — Ingress Contract — Wraps untrusted patterns into typed request envelopes.'
+    );
+
+    fixture.componentRef.setInput('activeLayerId', 'layer-3');
+    fixture.componentRef.setInput('activeNode', { layerId: 'layer-3', nodeIndex: 1 });
+    fixture.detectChanges();
+
+    expect(statusRegion?.textContent?.trim()).toBe(
+      'PERMISSION GUARD — Error Normalization — Maps native rejections to actionable typed error codes.'
+    );
+
+    fixture.componentRef.setInput('activeNode', null);
+    fixture.detectChanges();
+
+    expect(statusRegion?.textContent?.trim()).toBe('');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="blueprint-node-status"]')
+    ).toBeTruthy();
+  });
+
+  it('should restore focus to the originating subnode when closing the detail card', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', { layerId: 'layer-1', nodeIndex: 1 });
+    fixture.detectChanges();
+
+    const subnodes: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-subnode"]')
+    );
+    const focusSpy = vi.spyOn(subnodes[1], 'focus');
+
+    const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-node-close"]'
+    );
+    closeBtn.click();
+    fixture.componentRef.setInput('activeNode', null);
+    fixture.detectChanges();
+
+    await Promise.resolve();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should fall back to focusing the active layer node if the originating subnode is absent on close', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-2');
+    fixture.componentRef.setInput('activeNode', { layerId: 'layer-2', nodeIndex: 0 });
+    fixture.detectChanges();
+
+    const layerNodes: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+    );
+    const layerFocusSpy = vi.spyOn(layerNodes[1], 'focus');
+
+    component.clearSelectedNode();
+    await Promise.resolve();
+
+    expect(layerFocusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should synchronize the blueprint pause button with ViewModeService in inline and lightbox modes', () => {
+    const shell: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="project-blueprint"]'
+    );
+    const toggleBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-effects-toggle"]'
+    );
+
+    expect(shell.getAttribute('data-effects-paused')).toBe('false');
+    expect(toggleBtn.getAttribute('aria-label')).toBe('Pause ambient effects');
+    expect(toggleBtn.getAttribute('title')).toBe('Pause ambient effects');
+    expect(toggleBtn.getAttribute('aria-pressed')).toBeNull();
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    expect(viewModeService.effectsPaused()).toBe(true);
+    expect(shell.getAttribute('data-effects-paused')).toBe('true');
+    expect(toggleBtn.getAttribute('aria-label')).toBe('Resume ambient effects');
+    expect(toggleBtn.getAttribute('title')).toBe('Resume ambient effects');
+
+    // Lightbox mode (expandable = false) still renders the synchronized pause control
+    fixture.componentRef.setInput('expandable', false);
+    fixture.componentRef.setInput('expanded', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="inspect-diagram-btn"]')).toBeNull();
+    const lightboxToggle: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-effects-toggle"]'
+    );
+    expect(lightboxToggle).toBeTruthy();
+    expect(lightboxToggle?.getAttribute('aria-label')).toBe('Resume ambient effects');
+
+    lightboxToggle?.click();
+    fixture.detectChanges();
+
+    expect(viewModeService.effectsPaused()).toBe(false);
+    expect(shell.getAttribute('data-effects-paused')).toBe('false');
+  });
+
+  it('should guard focus restoration if destroyed before clearSelectedNode microtask runs', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', {
+      layerId: 'layer-1',
+      nodeIndex: 0,
+    } satisfies BlueprintNodeSelection);
+    fixture.detectChanges();
+
+    const subnodes: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-subnode"]')
+    );
+    const focusSpy = vi.spyOn(subnodes[0], 'focus');
+
+    component.clearSelectedNode();
+    fixture.destroy();
+
+    await Promise.resolve();
+
+    expect(focusSpy).not.toHaveBeenCalled();
   });
 });

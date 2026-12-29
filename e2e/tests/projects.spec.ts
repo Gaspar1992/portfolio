@@ -299,4 +299,134 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(inquiryBanner).toHaveCount(0);
     await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();
   });
+
+  test('should keep blueprint live status mounted, restore focus on subnode close, and pause connector animations across modes and mobile', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#projects');
+    await page.waitForSelector('[data-testid="projects-section"]');
+
+    const projectsSection = page.locator('[data-testid="projects-section"]');
+    const blueprint = projectsSection.locator('[data-testid="project-blueprint"]');
+    await expect(blueprint).toBeVisible();
+
+    // 1. Live status region is mounted before any subnode selection
+    const statusRegion = blueprint.locator('[data-testid="blueprint-node-status"]');
+    await expect(statusRegion).toBeAttached();
+    await expect(statusRegion).toHaveAttribute('role', 'status');
+    await expect(statusRegion).toHaveAttribute('aria-live', 'polite');
+    await expect(statusRegion).toHaveAttribute('aria-atomic', 'true');
+    await expect(statusRegion).toHaveText('');
+
+    // Select first subnode and verify status announcement updates while card has no aria-live
+    const firstSubnode = blueprint.locator('[data-testid="blueprint-subnode"]').first();
+    await firstSubnode.click();
+
+    const nodeCard = blueprint.locator('[data-testid="blueprint-node-card"]');
+    await expect(nodeCard).toBeVisible();
+    await expect(nodeCard).not.toHaveAttribute('aria-live', /.+/);
+    await expect(statusRegion).toContainText('REGEX FACADE');
+
+    // 2. Closing the subnode detail card returns focus to the originating subnode (not BODY)
+    const closeBtn = blueprint.locator('[data-testid="blueprint-node-close"]');
+    await closeBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(nodeCard).toHaveCount(0);
+    await expect(firstSubnode).toBeFocused();
+    await expect(statusRegion).toHaveText('');
+
+    const getActiveConnectorPlayStates = async (rootSelector: string) =>
+      page.evaluate((selector) => {
+        const root = document.querySelector(selector);
+        if (!root) return [];
+        return Array.from(root.querySelectorAll('.bp-connector.is-flow-active')).map(
+          (el) => window.getComputedStyle(el).animationPlayState
+        );
+      }, rootSelector);
+
+    // 3. Cinema Mode: pause and resume connector animations via blueprint toggle
+    const pauseToggle = blueprint.locator('[data-testid="blueprint-effects-toggle"]');
+    await expect(pauseToggle).toBeVisible();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'false');
+    await expect
+      .poll(() => getActiveConnectorPlayStates('[data-testid="projects-section"]'))
+      .toContain('running');
+
+    await pauseToggle.click();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'true');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-effects-paused', 'true');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="projects-section"]');
+        return states.length > 0 && states.every((state) => state === 'paused');
+      })
+      .toBe(true);
+
+    // Verify lightbox inherits paused state and can resume
+    await blueprint.locator('[data-testid="inspect-diagram-btn"]').click();
+    const lightbox = page.locator('[data-testid="diagram-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    const lightboxBlueprint = lightbox.locator('[data-testid="project-blueprint"]');
+    await expect(lightboxBlueprint).toHaveAttribute('data-effects-paused', 'true');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="diagram-lightbox"]');
+        return states.length > 0 && states.every((state) => state === 'paused');
+      })
+      .toBe(true);
+
+    await lightboxBlueprint.locator('[data-testid="blueprint-effects-toggle"]').click();
+    await expect(lightboxBlueprint).toHaveAttribute('data-effects-paused', 'false');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="diagram-lightbox"]');
+        return states.length > 0 && states.every((state) => state === 'running');
+      })
+      .toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(lightbox).not.toBeVisible();
+
+    // 4. Classic Mode: pause and resume connector animations via blueprint toggle
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await projectsSection.scrollIntoViewIfNeeded();
+    await expect(pauseToggle).toBeVisible();
+
+    await pauseToggle.click();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'true');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="projects-section"]');
+        return states.length > 0 && states.every((state) => state === 'paused');
+      })
+      .toBe(true);
+
+    await pauseToggle.click();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'false');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="projects-section"]');
+        return states.length > 0 && states.every((state) => state === 'running');
+      })
+      .toBe(true);
+
+    // 5. Mobile viewport: pause and resume connector animations via blueprint toggle
+    await page.setViewportSize({ width: 390, height: 844 });
+    await projectsSection.scrollIntoViewIfNeeded();
+    await expect(pauseToggle).toBeVisible();
+
+    await pauseToggle.click();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'true');
+    await expect
+      .poll(async () => {
+        const states = await getActiveConnectorPlayStates('[data-testid="projects-section"]');
+        return states.length > 0 && states.every((state) => state === 'paused');
+      })
+      .toBe(true);
+
+    await pauseToggle.click();
+    await expect(blueprint).toHaveAttribute('data-effects-paused', 'false');
+  });
 });
