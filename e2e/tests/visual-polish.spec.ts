@@ -572,6 +572,7 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
         if (!host || !section || !footerEl) return null;
 
         const hostStyle = window.getComputedStyle(host);
+        const sectionStyle = window.getComputedStyle(section);
         const footerStyle = window.getComputedStyle(footerEl);
         const hostRect = host.getBoundingClientRect();
         const sectionRect = section.getBoundingClientRect();
@@ -579,6 +580,8 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
 
         return {
           hostDisplay: hostStyle.display,
+          hostMinHeight: hostStyle.minHeight,
+          sectionMinHeight: sectionStyle.minHeight,
           hostHeight: hostRect.height,
           sectionHeight: sectionRect.height,
           footerMarginTop: Number.parseFloat(footerStyle.marginTop),
@@ -593,9 +596,15 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
         `${vp.name}: app-contact host height should match #contact height`
       ).toBeLessThanOrEqual(2);
       expect(
-        metrics?.hostHeight ?? Number.POSITIVE_INFINITY,
-        `${vp.name}: app-contact host should not retain the 1152px full-viewport floor`
-      ).toBeLessThan(1152);
+        metrics?.hostMinHeight === 'auto' ||
+          Number.parseFloat(metrics?.hostMinHeight ?? 'NaN') === 0,
+        `${vp.name}: app-contact host should not retain a min-height viewport floor (got ${metrics?.hostMinHeight})`
+      ).toBe(true);
+      expect(
+        metrics?.sectionMinHeight === 'auto' ||
+          Number.parseFloat(metrics?.sectionMinHeight ?? 'NaN') === 0,
+        `${vp.name}: #contact section should not retain a min-height viewport floor (got ${metrics?.sectionMinHeight})`
+      ).toBe(true);
       expect(
         metrics?.footerGap ?? Number.POSITIVE_INFINITY,
         `${vp.name}: no blank gap beyond footer margin-top between #contact and footer`
