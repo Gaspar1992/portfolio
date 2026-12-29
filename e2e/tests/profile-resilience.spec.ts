@@ -111,14 +111,16 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
     ).toBeVisible();
     await expect(page.locator('[data-testid="certifications-empty"]')).toHaveCount(0);
 
-    // Return to Projects, allow chunk to succeed, and click Retry without full page reload
+    // Return to Projects, wait for reel transition to settle, then allow chunk to succeed and click Retry
     await page.keyboard.press('4');
     await expect(projectsErrorCard).toBeVisible();
+    const retryBtn = page.locator(
+      '[data-testid="projects-section"] [data-testid="section-retry-btn"]'
+    );
+    await retryBtn.hover();
 
     abortEnglish = false;
-    await page
-      .locator('[data-testid="projects-section"] [data-testid="section-retry-btn"]')
-      .click();
+    await retryBtn.click();
 
     await expect(projectsErrorCard).toHaveCount(0);
     await expect(page.locator('[data-testid="projects-grid"]')).toBeVisible();
