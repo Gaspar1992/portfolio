@@ -227,4 +227,70 @@ describe('ProjectBlueprintComponent', () => {
       'Typed Request Envelope'
     );
   });
+
+  it('should restore focus to the previously selected subnode when dismissing the detail card', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', {
+      layerId: 'layer-1',
+      nodeIndex: 1,
+    } satisfies BlueprintNodeSelection);
+    fixture.detectChanges();
+
+    const subnodes: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-subnode"]')
+    );
+    const focusSpy = vi.spyOn(subnodes[1], 'focus');
+
+    const closeBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-node-close"]'
+    );
+    closeBtn.focus();
+    closeBtn.click();
+
+    fixture.componentRef.setInput('activeNode', null);
+    fixture.detectChanges();
+
+    await Promise.resolve();
+
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(subnodes[1]);
+  });
+
+  it('should fall back to focusing the active layer when dismissing without a matching subnode', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-2');
+    fixture.componentRef.setInput('activeNode', null);
+    fixture.detectChanges();
+
+    const layers: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+    );
+    const layerFocusSpy = vi.spyOn(layers[1], 'focus');
+
+    component.clearSelectedNode();
+    await Promise.resolve();
+
+    expect(layerFocusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(layers[1]);
+  });
+
+  it('should guard focus restoration if destroyed before the microtask runs', async () => {
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', {
+      layerId: 'layer-1',
+      nodeIndex: 0,
+    } satisfies BlueprintNodeSelection);
+    fixture.detectChanges();
+
+    const subnodes: SVGGElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="blueprint-subnode"]')
+    );
+    const focusSpy = vi.spyOn(subnodes[0], 'focus');
+
+    component.clearSelectedNode();
+    fixture.destroy();
+
+    await Promise.resolve();
+
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
 });

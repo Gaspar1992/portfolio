@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   type ElementRef,
   inject,
   input,
@@ -658,8 +659,10 @@ export interface BlueprintNodeSelection {
 
       .blueprint-node-close {
         flex-shrink: 0;
-        width: 1.35rem;
-        height: 1.35rem;
+        min-width: 1.625rem;
+        min-height: 1.625rem;
+        width: 1.625rem;
+        height: 1.625rem;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -677,6 +680,15 @@ export interface BlueprintNodeSelection {
           background: var(--accent-gold-fill);
           color: var(--ink-on-accent);
           border-color: var(--accent-gold-strong);
+        }
+      }
+
+      @media (max-width: 1024px), (pointer: coarse) {
+        .blueprint-node-close {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+          width: var(--touch-target-min, 44px);
+          height: var(--touch-target-min, 44px);
         }
       }
 
@@ -713,11 +725,13 @@ export interface BlueprintNodeSelection {
         .bp-connector.is-flow-active {
           stroke-dasharray: 6 4;
           animation: bp-signal-flow 1.4s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
 
         .bp-connector--dashed.is-flow-active {
           stroke-dasharray: 4 3;
           animation: bp-signal-flow 1.4s linear infinite;
+          animation-play-state: var(--ambient-play-state, running);
         }
       }
 
@@ -742,6 +756,9 @@ export interface BlueprintNodeSelection {
   ],
 })
 export class ProjectBlueprintComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private isDestroyed = false;
+
   readonly copy = inject(LocaleService).copy;
   readonly projectName = input.required<string>();
   readonly subtitle = input<string | null>(null);
@@ -758,6 +775,12 @@ export class ProjectBlueprintComponent {
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
   private readonly subnodeNodes = viewChildren<ElementRef<SVGGElement>>('subnodeNode');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+    });
+  }
 
   readonly resolvedSubtitle = computed(
     () => this.subtitle()?.trim() || this.copy().projects.blueprintFallbackSubtitle
@@ -863,7 +886,35 @@ export class ProjectBlueprintComponent {
   }
 
   clearSelectedNode(): void {
+    const selection = this.activeNode();
+    const subnodeIndex = selection
+      ? this.selectableSubnodes().findIndex(
+          (item) => item.layerId === selection.layerId && item.nodeIndex === selection.nodeIndex
+        )
+      : -1;
+    const layerIndex =
+      this.activeLayerIndex() >= 0
+        ? this.activeLayerIndex()
+        : selection
+          ? this.sortedLayers().findIndex((layer) => layer.id === selection.layerId)
+          : -1;
+
     this.nodeSelected.emit(null);
+
+    queueMicrotask(() => {
+      if (this.isDestroyed) return;
+      const subnodeTarget =
+        subnodeIndex >= 0 ? this.subnodeNodes()[subnodeIndex]?.nativeElement : undefined;
+      if (subnodeTarget?.isConnected) {
+        subnodeTarget.focus();
+        return;
+      }
+      const layerTarget =
+        layerIndex >= 0 ? this.layerNodes()[layerIndex]?.nativeElement : undefined;
+      if (layerTarget?.isConnected) {
+        layerTarget.focus();
+      }
+    });
   }
 
   onLayerKeydown(event: KeyboardEvent, index: number): void {

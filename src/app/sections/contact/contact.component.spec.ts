@@ -704,4 +704,108 @@ describe('ContactComponent', () => {
     expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
     expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
   });
+
+  it('should move focus to #contact-title when clearing the inquiry context banner', async () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    });
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    const clearBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-clear-context"]'
+    ) as HTMLButtonElement;
+    const heading = fixture.nativeElement.querySelector('#contact-title') as HTMLHeadingElement;
+    const focusSpy = vi.spyOn(heading, 'focus');
+
+    clearBtn.focus();
+    clearBtn.click();
+    fixture.detectChanges();
+
+    await Promise.resolve();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
+    ).toBeNull();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('should fall back to focusing the primary Contact action if #contact-title is unavailable', async () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    });
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    const heading = fixture.nativeElement.querySelector('#contact-title') as HTMLHeadingElement;
+    heading.remove();
+
+    const primaryAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-cv-download"]'
+    ) as HTMLAnchorElement;
+    const focusSpy = vi.spyOn(primaryAction, 'focus');
+
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    await Promise.resolve();
+
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(primaryAction);
+  });
+
+  it('should guard inquiry clear focus restoration if component is destroyed before microtask runs', async () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    });
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    const heading = fixture.nativeElement.querySelector('#contact-title') as HTMLHeadingElement;
+    const focusSpy = vi.spyOn(heading, 'focus');
+
+    component.clearInquiryContext();
+    fixture.destroy();
+
+    await Promise.resolve();
+
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
 });

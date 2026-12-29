@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
@@ -18,7 +27,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
+              <h2 #contactTitle class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
                 [sectionLabel]="copy().contact.title" />
@@ -168,6 +177,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
             <div class="contact-actions-bar" data-testid="contact-actions-bar">
               <div class="contact-cv-wrapper">
                 <a
+                  #primaryContactAction
                   [href]="cvPath()"
                   download
                   class="btn-deco btn-gold contact-cv-btn"
@@ -669,6 +679,10 @@ export class ContactComponent {
   private previousInquiryKey: string | null = null;
   private isDestroyed = false;
 
+  private readonly contactTitle = viewChild<ElementRef<HTMLHeadingElement>>('contactTitle');
+  private readonly primaryContactAction =
+    viewChild<ElementRef<HTMLAnchorElement>>('primaryContactAction');
+
   profile = this.profileService.profile;
   readonly inquiryContext = this.contactContextService.context;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
@@ -715,6 +729,18 @@ export class ContactComponent {
     this.resetInquiryBriefCopyState();
     this.contactContextService.clearContext();
     this.announceInquiryBriefStatus(this.copy().contact.inquiryContextClearedStatus);
+    queueMicrotask(() => {
+      if (this.isDestroyed) return;
+      const titleEl = this.contactTitle()?.nativeElement;
+      if (titleEl?.isConnected) {
+        titleEl.focus();
+        return;
+      }
+      const fallbackAction = this.primaryContactAction()?.nativeElement;
+      if (fallbackAction?.isConnected) {
+        fallbackAction.focus();
+      }
+    });
   }
 
   private resetInquiryBriefCopyState(): void {
