@@ -233,6 +233,21 @@ export interface UiCopy {
     recruiterBriefCopied: string;
     recruiterBriefCopiedStatus: string;
     recruiterBriefCopyErrorStatus: string;
+    topicsGroupAriaLabel: string;
+    topicAdvisory: string;
+    topicRole: string;
+    topicAi: string;
+    draftKicker: string;
+    draftSubjectLabel: string;
+    resetDraft: string;
+    copyDraft: string;
+    draftCopied: string;
+    copyMessageAndOpenLinkedIn: string;
+    draftCopiedStatus: string;
+    draftCopyErrorStatus: string;
+    draftLinkedInCopiedStatus: string;
+    draftLinkedInCopyErrorStatus: string;
+    draftResetStatus: string;
   };
   footer: {
     estLabel: string;

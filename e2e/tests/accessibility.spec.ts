@@ -1258,7 +1258,7 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(discussBtn).toBeVisible();
     await discussBtn.click();
 
-    const inquiryBanner = page.locator('.contact-inquiry-banner');
+    const inquiryBanner = page.locator('[data-testid="contact-inquiry-context"]');
     await expect(inquiryBanner).toBeVisible();
 
     const clearBtn = page.locator('.inquiry-clear-btn');

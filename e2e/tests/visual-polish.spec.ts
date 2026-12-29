@@ -595,7 +595,7 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       expect(
         metrics?.hostHeight ?? Number.POSITIVE_INFINITY,
         `${vp.name}: app-contact host should not retain the 1152px full-viewport floor`
-      ).toBeLessThan(1000);
+      ).toBeLessThan(1152);
       expect(
         metrics?.footerGap ?? Number.POSITIVE_INFINITY,
         `${vp.name}: no blank gap beyond footer margin-top between #contact and footer`

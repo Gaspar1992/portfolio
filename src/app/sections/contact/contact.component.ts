@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
+import { buildMailtoHref, type ContactInquiryTopic } from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
@@ -45,6 +46,26 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               </div>
             </div>
 
+            <div
+              class="contact-topic-chips"
+              role="group"
+              [attr.aria-label]="copy().contact.topicsGroupAriaLabel"
+              data-testid="contact-topic-chips"
+            >
+              @for (item of topicChips(); track item.id) {
+                <button
+                  type="button"
+                  class="contact-topic-chip"
+                  [class.is-active]="!inquiryContext() && selectedTopic() === item.id"
+                  [attr.aria-pressed]="!inquiryContext() && selectedTopic() === item.id"
+                  [attr.data-testid]="'contact-topic-' + item.id"
+                  (click)="selectTopic(item.id)"
+                >
+                  {{ item.label }}
+                </button>
+              }
+            </div>
+
             @if (inquiryContext(); as ctx) {
               <div
                 class="contact-inquiry-banner"
@@ -68,15 +89,19 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                     <span class="inquiry-adr-ref">· {{ ctx.adrCode }}: {{ ctx.adrTitle }}</span>
                   }
                 </h3>
+                <p class="draft-subject" data-testid="contact-draft-subject">
+                  <strong>{{ copy().contact.draftSubjectLabel }}</strong>
+                  {{ correspondenceDraft().subject }}
+                </p>
                 <p class="inquiry-brief-preview" data-testid="contact-inquiry-brief">
                   {{ ctx.briefText }}
                 </p>
                 <div class="inquiry-actions">
-                  @if (contactEmail(); as email) {
+                  @if (mailtoHref(); as mailto) {
                     <a
-                      [href]="'mailto:' + email"
+                      [href]="mailto"
                       class="btn-deco btn-gold inquiry-direct-btn"
-                      [attr.aria-label]="copy().contact.sendEmailAriaPrefix + email"
+                      [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
                       data-testid="contact-inquiry-direct-action"
                     >
                       <svg
@@ -100,6 +125,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                       [href]="url"
                       target="_blank"
                       rel="noopener noreferrer"
+                      (click)="copyDraftForLinkedIn()"
                       class="btn-deco btn-gold inquiry-direct-btn"
                       data-testid="contact-inquiry-direct-action"
                     >
@@ -116,7 +142,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                           d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
                         />
                       </svg>
-                      <span>{{ copy().contact.messageOnLinkedIn }}</span>
+                      <span>{{ copy().contact.copyMessageAndOpenLinkedIn }}</span>
                     </a>
                   }
                   <button
@@ -129,6 +155,90 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   </button>
                 </div>
               </div>
+            } @else {
+              <div
+                class="contact-inquiry-banner contact-draft-box"
+                data-testid="contact-correspondence-draft"
+              >
+                <div class="inquiry-banner-header">
+                  <span class="inquiry-kicker">{{ copy().contact.draftKicker }}</span>
+                  <button
+                    type="button"
+                    class="inquiry-clear-btn"
+                    (click)="resetDraft()"
+                    data-testid="contact-reset-draft"
+                  >
+                    {{ copy().contact.resetDraft }}
+                  </button>
+                </div>
+                <p class="draft-subject" data-testid="contact-draft-subject">
+                  <strong>{{ copy().contact.draftSubjectLabel }}</strong>
+                  {{ correspondenceDraft().subject }}
+                </p>
+                <p class="draft-body" data-testid="contact-draft-body">
+                  {{ correspondenceDraft().body }}
+                </p>
+                <div class="inquiry-actions">
+                  @if (mailtoHref(); as mailto) {
+                    <a
+                      [href]="mailto"
+                      class="btn-deco btn-gold inquiry-direct-btn"
+                      [attr.aria-label]="
+                        copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
+                      "
+                      data-testid="contact-draft-primary-action"
+                    >
+                      <svg
+                        class="inquiry-action-icon"
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <rect x="3" y="5" width="18" height="14" rx="1"></rect>
+                        <path d="M3 7l9 6 9-6"></path>
+                      </svg>
+                      <span>{{ copy().contact.emailAboutArchitecture }}</span>
+                    </a>
+                  } @else if (profile()?.linkedInUrl) {
+                    <a
+                      [href]="profile()?.linkedInUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      (click)="copyDraftForLinkedIn()"
+                      class="btn-deco btn-gold inquiry-direct-btn"
+                      data-testid="contact-draft-primary-action"
+                    >
+                      <svg
+                        class="inquiry-action-icon"
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
+                        />
+                      </svg>
+                      <span>{{ copy().contact.copyMessageAndOpenLinkedIn }}</span>
+                    </a>
+                  }
+                  <button
+                    type="button"
+                    class="btn-deco inquiry-copy-btn"
+                    (click)="copyActiveDraft()"
+                    data-testid="contact-copy-draft"
+                  >
+                    <span>{{ draftCopied() ? copy().contact.draftCopied : copy().contact.copyDraft }}</span>
+                  </button>
+                </div>
+              </div>
             }
             <span
               class="sr-only"
@@ -137,12 +247,6 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               aria-atomic="true"
               data-testid="contact-brief-copy-status"
             >{{ inquiryBriefStatusMessage() }}</span>
-
-            @if (!inquiryContext()) {
-              <p class="text-center contact-text">
-                {{ copy().contact.introText }}
-              </p>
-            }
 
             <div class="contact-meta-strip" data-testid="contact-meta-strip">
               <p class="contact-availability" data-testid="contact-availability">
@@ -211,12 +315,12 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 [attr.aria-label]="copy().contact.methodsAriaLabel"
                 data-testid="contact-methods"
               >
-              @if (contactEmail(); as email) {
+              @if (mailtoHref(); as mailto) {
                 <li class="contact-method-item">
                   <a
-                    [href]="'mailto:' + email"
+                    [href]="mailto"
                     class="contact-link"
-                    [attr.aria-label]="copy().contact.sendEmailAriaPrefix + email"
+                    [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
                     data-testid="contact-email"
                   >
                     <span class="contact-icon" aria-hidden="true">@</span>
@@ -225,7 +329,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   <button
                     type="button"
                     class="contact-copy-btn"
-                    (click)="copyEmail(email)"
+                    (click)="copyEmail(contactEmail()!)"
                     [attr.aria-label]="copy().contact.copyEmailAria"
                     [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
                     data-testid="contact-copy-email"
@@ -311,7 +415,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       }
 
       .contact-shell {
-        max-width: 660px;
+        max-width: 720px;
         margin-inline: auto;
         position: relative;
       }
@@ -324,11 +428,40 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         margin-block: 0.4rem 0.85rem;
       }
 
-      .contact-text {
-        font-size: 0.96rem;
-        line-height: 1.5;
-        margin-block-end: 0.65rem;
-        color: var(--color-black-soft);
+      .contact-topic-chips {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.65rem;
+        margin-block-end: 0.85rem;
+      }
+
+      .contact-topic-chip {
+        min-height: var(--touch-target-min);
+        padding: 0.55rem 0.65rem;
+        border: 1px solid var(--border-control);
+        background: var(--surface-elevated);
+        color: var(--ink-primary);
+        font-family: var(--font-display);
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        line-height: 1.3;
+        text-transform: uppercase;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          border-color: var(--accent-gold-strong);
+          color: var(--ink-accent);
+        }
+
+        &.is-active {
+          border-color: var(--accent-gold-strong);
+          background: var(--accent-gold-soft);
+          color: var(--surface-inverse);
+        }
       }
 
       .contact-inquiry-banner {
@@ -336,6 +469,20 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         padding: 0.75rem 0.95rem;
         border: 1px solid var(--color-gold);
         background: var(--surface-elevated);
+      }
+
+      .draft-subject {
+        margin: 0 0 0.35rem;
+        font-size: 0.88rem;
+        line-height: 1.4;
+        color: var(--ink-primary);
+      }
+
+      .draft-body {
+        margin: 0 0 0.75rem;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        color: var(--ink-secondary);
       }
 
       .inquiry-banner-header {
@@ -618,6 +765,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       }
 
       @media (max-width: 720px) {
+        .contact-topic-chips,
         .inquiry-actions {
           grid-template-columns: 1fr;
         }
@@ -644,6 +792,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       }
 
       @container section-container (max-width: 720px) {
+        .contact-topic-chips,
         .inquiry-actions {
           grid-template-columns: 1fr;
         }
@@ -705,6 +854,19 @@ export class ContactComponent {
     () => this.profile()?.contactInfo?.github ?? this.shell()?.contactInfo?.github ?? null
   );
   readonly inquiryContext = this.contactContextService.context;
+  readonly selectedTopic = this.contactContextService.topic;
+  readonly correspondenceDraft = this.contactContextService.draft;
+  readonly topicChips = computed<readonly { id: ContactInquiryTopic; label: string }[]>(() => [
+    { id: 'advisory', label: this.copy().contact.topicAdvisory },
+    { id: 'role', label: this.copy().contact.topicRole },
+    { id: 'ai', label: this.copy().contact.topicAi },
+  ]);
+  readonly mailtoHref = computed(() => {
+    const email = this.contactEmail();
+    const draft = this.correspondenceDraft();
+    return buildMailtoHref(email, draft.subject, draft.body);
+  });
+  readonly draftCopied = signal(false);
   readonly locationDisplay = computed(() => formatLocationDisplay(this.summarySource()));
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;
@@ -748,6 +910,19 @@ export class ContactComponent {
     });
   }
 
+  selectTopic(topic: ContactInquiryTopic): void {
+    this.previousInquiryKey = null;
+    this.resetInquiryBriefCopyState();
+    this.contactContextService.selectTopic(topic);
+  }
+
+  resetDraft(): void {
+    this.previousInquiryKey = null;
+    this.resetInquiryBriefCopyState();
+    this.contactContextService.resetTopic();
+    this.announceInquiryBriefStatus(this.copy().contact.draftResetStatus);
+  }
+
   clearInquiryContext(): void {
     this.previousInquiryKey = null;
     this.resetInquiryBriefCopyState();
@@ -789,7 +964,50 @@ export class ContactComponent {
   private resetInquiryBriefCopyState(): void {
     this.clearInquiryBriefTimers();
     this.inquiryBriefCopied.set(false);
+    this.draftCopied.set(false);
     this.inquiryBriefStatusMessage.set('');
+  }
+
+  async copyActiveDraft(): Promise<void> {
+    const draftText = this.correspondenceDraft().clipboardText;
+    const copied = await this.writeTextToClipboard(draftText);
+    if (this.isDestroyed) return;
+
+    this.draftCopied.set(copied);
+    this.announceInquiryBriefStatus(
+      copied ? this.copy().contact.draftCopiedStatus : this.copy().contact.draftCopyErrorStatus
+    );
+  }
+
+  async copyDraftForLinkedIn(): Promise<void> {
+    const draftText = this.correspondenceDraft().clipboardText;
+    const copied = await this.writeTextToClipboard(draftText);
+    if (this.isDestroyed) return;
+
+    this.draftCopied.set(copied);
+    this.announceInquiryBriefStatus(
+      copied
+        ? this.copy().contact.draftLinkedInCopiedStatus
+        : this.copy().contact.draftLinkedInCopyErrorStatus
+    );
+  }
+
+  private async writeTextToClipboard(text: string): Promise<boolean> {
+    if (
+      !text ||
+      typeof navigator === 'undefined' ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.writeText !== 'function'
+    ) {
+      return false;
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async copyInquiryBrief(): Promise<void> {
@@ -821,6 +1039,7 @@ export class ContactComponent {
     this.inquiryBriefResetTimeoutId = setTimeout(() => {
       this.inquiryBriefResetTimeoutId = null;
       this.inquiryBriefCopied.set(false);
+      this.draftCopied.set(false);
       this.inquiryBriefStatusMessage.set('');
     }, 2000);
   }

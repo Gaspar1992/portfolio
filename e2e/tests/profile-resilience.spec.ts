@@ -117,10 +117,10 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
     const retryBtn = page.locator(
       '[data-testid="projects-section"] [data-testid="section-retry-btn"]'
     );
-    await retryBtn.hover();
+    await retryBtn.focus();
 
     abortEnglish = false;
-    await retryBtn.click();
+    await page.keyboard.press('Enter');
 
     await expect(projectsErrorCard).toHaveCount(0);
     await expect(page.locator('[data-testid="projects-grid"]')).toBeVisible();
