@@ -97,7 +97,7 @@ export class ProfileService {
 
   /**
    * Asegura que el chunk completo del perfil para el idioma activo esté cargado.
-   * Llamado por entrada en viewport de secciones diferidas, prefetch en idle o loadProfile().
+   * Llamado por hidratación de secciones diferidas, prefetch de secciones o loadProfile().
    */
   async ensureFullProfileLoaded(): Promise<LinkedInProfile> {
     this.fullProfileRequested = true;

@@ -598,4 +598,33 @@ describe('App', () => {
       'Arquitecto Front End · Angular y Sistemas de IA — Diseño plataformas Angular escalables y flujos asistidos por IA.'
     );
   });
+
+  it('should not prefetch full profile during idle timeout while prefetchedSections is empty', () => {
+    fixture.destroy();
+    vi.useFakeTimers();
+    try {
+      const idleFixture = TestBed.createComponent(App);
+      mockProfileService.shell.set(sampleShell);
+      idleFixture.detectChanges();
+
+      vi.advanceTimersByTime(5000);
+      TestBed.flushEffects();
+
+      expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+      idleFixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should load full profile when prefetchedSections receives a deferred section ID', () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+    expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['projects']));
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
+  });
 });
