@@ -1,5 +1,11 @@
 import { Component, computed, inject } from '@angular/core';
-import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe } from '@core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+  UpperCasePipe,
+} from '@core';
 
 @Component({
   selector: 'app-footer',
@@ -25,6 +31,14 @@ import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe
         </div>
 
         <div class="footer-actions" data-testid="footer-actions">
+          <button
+            type="button"
+            class="btn-deco btn-gold footer-action-btn"
+            (click)="openPlaybill($event)"
+            data-testid="footer-playbill-btn"
+          >
+            <span>{{ copy().footer.openPlaybill }}</span>
+          </button>
           <button
             type="button"
             class="btn-deco footer-action-btn footer-top-btn"
@@ -69,6 +83,8 @@ import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe
         display: flex;
         justify-content: center;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem 1rem;
         margin-block-end: 1.5rem;
       }
 
@@ -144,6 +160,7 @@ import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe
 })
 export class FooterComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly playbillService = inject(PlaybillDossierService);
 
   shell = inject(ProfileService).shell;
   readonly copy = inject(LocaleService).copy;
@@ -161,5 +178,12 @@ export class FooterComponent {
 
   scrollToTop(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  openPlaybill(event: MouseEvent): void {
+    this.playbillService.open({
+      tab: 'brief',
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
   }
 }

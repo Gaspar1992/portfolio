@@ -15,6 +15,8 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
+  PlaybillDossierService,
+  type PlaybillTab,
   ProfileService,
   type ProfileShell,
   RecruiterBriefService,
@@ -31,6 +33,7 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
+import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -49,6 +52,7 @@ const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
     NavigationComponent,
+    PlaybillDossierComponent,
     UpperCasePipe,
   ],
   templateUrl: './app.html',
@@ -100,6 +104,7 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
+  protected readonly playbillService = inject(PlaybillDossierService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -158,6 +163,17 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
+  }
+
+  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.playbillService.open({
+      tab,
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
   }
 
   async copyRecruiterBrief(): Promise<void> {

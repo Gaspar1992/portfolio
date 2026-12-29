@@ -522,7 +522,7 @@ describe('ContactComponent', () => {
     expect(directAction.textContent?.trim()).toBe('Message on LinkedIn');
     expect(copyInquiryBtn).toBeTruthy();
     expect(fallbackBox).toBeNull();
-    expect(recruiterBriefBtn).toBeNull();
+    expect(recruiterBriefBtn).toBeTruthy();
 
     await component.copyInquiryBrief();
     fixture.detectChanges();
@@ -534,7 +534,7 @@ describe('ContactComponent', () => {
     expect(copiedText).toContain('ADR-02');
     expect(statusRegion.textContent?.trim()).toBe('Architecture brief copied to clipboard');
 
-    // Clear Context hides inquiry banner, restores fallback box, and announces status
+    // Clear Context hides inquiry banner, keeps Copy Recruiter Brief visible, and announces status
     component.clearInquiryContext();
     fixture.detectChanges();
 
@@ -545,6 +545,18 @@ describe('ContactComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
     ).toBeTruthy();
     expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
+  });
+
+  it('should keep Copy Recruiter Brief and Recruiter Playbill accessible when email is configured', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+    ).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
+    ).toBeTruthy();
   });
 
   it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {

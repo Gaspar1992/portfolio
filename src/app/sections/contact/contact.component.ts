@@ -1,5 +1,12 @@
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
-import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
+import {
+  formatLocationDisplay,
+  LocaleService,
+  PlaybillDossierService,
+  type PlaybillTab,
+  ProfileService,
+  RecruiterBriefService,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
@@ -147,23 +154,34 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 <p class="contact-email-fallback" data-testid="contact-email-fallback">
                   {{ copy().contact.emailFallback }}
                 </p>
-                <button
-                  type="button"
-                  class="btn-deco contact-brief-btn"
-                  (click)="copyRecruiterBrief()"
-                  data-testid="contact-copy-recruiter-brief"
-                >
-                  <span>{{ briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief }}</span>
-                </button>
-                <span
-                  class="sr-only"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  data-testid="contact-brief-status"
-                >{{ briefStatusMessage() }}</span>
               </div>
             }
+
+            <div class="contact-recruiter-bar" data-testid="contact-recruiter-bar">
+              <button
+                type="button"
+                class="btn-deco contact-brief-btn"
+                (click)="openPlaybill($event, 'brief')"
+                data-testid="contact-playbill-btn"
+              >
+                <span>{{ copy().contact.openPlaybill }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-deco contact-brief-btn"
+                (click)="copyRecruiterBrief()"
+                data-testid="contact-copy-recruiter-brief"
+              >
+                <span>{{ briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief }}</span>
+              </button>
+              <span
+                class="sr-only"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                data-testid="contact-brief-status"
+              >{{ briefStatusMessage() }}</span>
+            </div>
 
             <div class="contact-actions-bar" data-testid="contact-actions-bar">
               <div class="contact-cv-wrapper">
@@ -172,6 +190,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   download
                   class="btn-deco btn-gold contact-cv-btn"
                   data-testid="contact-cv-download"
+                  (click)="openPlaybillFromLink($event, 'cv')"
                 >
                   <svg
                     class="contact-cv-icon"
@@ -456,10 +475,19 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       }
 
       .contact-email-fallback-box {
-        margin-block: 0 0.85rem;
+        margin-block: 0 0.75rem;
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
+      }
+
+      .contact-recruiter-bar {
+        margin-block: 0 0.85rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 0.65rem 0.85rem;
       }
 
       .contact-email-fallback {
@@ -658,6 +686,7 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly playbillService = inject(PlaybillDossierService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -708,6 +737,21 @@ export class ContactComponent {
       }
       this.previousInquiryKey = nextKey;
     });
+  }
+
+  openPlaybill(event: MouseEvent, tab: PlaybillTab = 'brief'): void {
+    this.playbillService.open({
+      tab,
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
+  }
+
+  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    this.openPlaybill(event, tab);
   }
 
   clearInquiryContext(): void {

@@ -1,3 +1,4 @@
+import cvManifest from '../../../../public/cv-manifest.json';
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
@@ -5,11 +6,47 @@ import { isSafeHttpUrl } from './url-validation.mjs';
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
 
+export type RecruiterRoleFocus = 'frontend-architecture' | 'staff-engineering' | 'ai-mcp-systems';
+
+export interface RecruiterRoleOption {
+  id: RecruiterRoleFocus;
+  label: string;
+}
+
+export interface RecruiterBriefLink {
+  id: 'linkedin' | 'github' | 'website' | 'portfolio' | 'cv';
+  label: string;
+  url: string;
+}
+
+export interface RecruiterBriefInquiryPreview {
+  heading: string;
+  layer: string | null;
+  decision: string | null;
+  context: string | null;
+}
+
+export interface RecruiterBriefPreview {
+  roleFocus: RecruiterRoleFocus;
+  roleFocusLabel: string;
+  headline: string;
+  location: string | null;
+  focus: string | null;
+  skills: string[];
+  links: RecruiterBriefLink[];
+  inquiry: RecruiterBriefInquiryPreview | null;
+  plainText: string;
+}
+
 export interface HeroProofMetric {
   id: 'experience-years' | 'architect-since' | 'featured-productions';
   value: string;
   label: string;
 }
+
+export const CV_MANIFEST_FEATURED_PROJECTS: readonly string[] = Object.freeze(
+  Array.isArray(cvManifest.featuredProjects) ? [...cvManifest.featuredProjects] : []
+);
 
 const PORTFOLIO_URL_EN = 'https://gaspar1992.github.io/portfolio/';
 const PORTFOLIO_URL_ES = 'https://gaspar1992.github.io/portfolio/?lang=es';
@@ -18,6 +55,61 @@ const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es
 
 export function getPortfolioUrl(locale: Locale = 'en'): string {
   return locale === 'es' ? PORTFOLIO_URL_ES : PORTFOLIO_URL_EN;
+}
+
+export function getCvPathForLocale(locale: Locale = 'en'): string {
+  return locale === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf';
+}
+
+const ROLE_FOCUS_LABELS: Record<Locale, Record<RecruiterRoleFocus, string>> = {
+  en: {
+    'frontend-architecture': 'Frontend Architecture',
+    'staff-engineering': 'Staff Engineering',
+    'ai-mcp-systems': 'AI & MCP Systems',
+  },
+  es: {
+    'frontend-architecture': 'Arquitectura Frontend',
+    'staff-engineering': 'Ingeniería Staff',
+    'ai-mcp-systems': 'Sistemas IA y MCP',
+  },
+};
+
+const ROLE_SKILL_PRIORITIES: Record<RecruiterRoleFocus, readonly string[]> = {
+  'frontend-architecture': [
+    'architectural design',
+    'angular',
+    'typescript',
+    'nx monorepo',
+    'design patterns',
+    'ai',
+  ],
+  'staff-engineering': [
+    'architectural design',
+    'nx monorepo',
+    'design patterns',
+    'team management',
+    'mentoring',
+    'angular',
+    'typescript',
+    'ai',
+  ],
+  'ai-mcp-systems': [
+    'ai',
+    'architectural design',
+    'typescript',
+    'angular',
+    'nx monorepo',
+    'design patterns',
+  ],
+};
+
+export function getRoleFocusOptions(locale: Locale = 'en'): readonly RecruiterRoleOption[] {
+  const labels = ROLE_FOCUS_LABELS[locale] ?? ROLE_FOCUS_LABELS.en;
+  return [
+    { id: 'frontend-architecture', label: labels['frontend-architecture'] },
+    { id: 'staff-engineering', label: labels['staff-engineering'] },
+    { id: 'ai-mcp-systems', label: labels['ai-mcp-systems'] },
+  ];
 }
 
 const BRIEF_LABELS: Record<
@@ -36,6 +128,10 @@ const BRIEF_LABELS: Record<
     layer: string;
     decision: string;
     inquiryBrief: string;
+    roleFocusPrefix: string;
+    featuredPrefix: string;
+    staffTrackSummary: (years: string | null, architectSince: string | null) => string;
+    aiTrackSummary: (aiProject: string | null) => string;
   }
 > = {
   en: {
@@ -52,6 +148,16 @@ const BRIEF_LABELS: Record<
     layer: 'Layer',
     decision: 'Decision',
     inquiryBrief: 'Context',
+    roleFocusPrefix: 'Role Focus',
+    featuredPrefix: 'Featured',
+    staffTrackSummary: (years, architectSince) => {
+      const parts: string[] = [];
+      if (years) parts.push(`${years} years experience`);
+      if (architectSince) parts.push(`Architect since ${architectSince}`);
+      return parts.join(' · ');
+    },
+    aiTrackSummary: (aiProject) =>
+      aiProject ? `AI & MCP Systems (${aiProject})` : 'AI & MCP Systems',
   },
   es: {
     yearsExperience: 'Años de experiencia',
@@ -67,6 +173,16 @@ const BRIEF_LABELS: Record<
     layer: 'Capa',
     decision: 'Decisión',
     inquiryBrief: 'Contexto',
+    roleFocusPrefix: 'Enfoque de rol',
+    featuredPrefix: 'Destacados',
+    staffTrackSummary: (years, architectSince) => {
+      const parts: string[] = [];
+      if (years) parts.push(`${years} años de experiencia`);
+      if (architectSince) parts.push(`Arquitecto desde ${architectSince}`);
+      return parts.join(' · ');
+    },
+    aiTrackSummary: (aiProject) =>
+      aiProject ? `Sistemas IA y MCP (${aiProject})` : 'Sistemas IA y MCP',
   },
 };
 
@@ -172,116 +288,272 @@ export function computeHeroProofMetrics(
   return metrics;
 }
 
+function collectVerifiedSkills(profile: ProfileSummarySource): string[] {
+  const seen = new Set<string>();
+  const collected: string[] = [];
+
+  const addSkill = (raw: string | null | undefined) => {
+    const trimmed = raw?.trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    collected.push(trimmed);
+  };
+
+  for (const skill of profile.featuredSkills ?? []) {
+    addSkill(skill);
+  }
+
+  if ('skills' in profile && Array.isArray(profile.skills)) {
+    for (const skill of profile.skills) {
+      if (skill.expert) {
+        addSkill(skill.name);
+      }
+    }
+  }
+
+  if ('experience' in profile && Array.isArray(profile.experience)) {
+    for (const exp of profile.experience) {
+      for (const skill of exp.skills ?? []) {
+        addSkill(skill);
+      }
+    }
+  }
+
+  return collected;
+}
+
+function selectRoleFocusedSkills(
+  profile: ProfileSummarySource,
+  roleFocus?: RecruiterRoleFocus
+): string[] {
+  const defaultSkills = (
+    profile.featuredSkills && profile.featuredSkills.length > 0
+      ? profile.featuredSkills
+      : 'skills' in profile
+        ? (profile.skills ?? [])
+            .filter((skill) => skill.expert)
+            .slice(0, 6)
+            .map((skill) => skill.name)
+        : []
+  )
+    .map((skill) => skill.trim())
+    .filter((skill) => skill.length > 0);
+
+  if (!roleFocus || roleFocus === 'frontend-architecture') {
+    return defaultSkills;
+  }
+
+  const allVerified = collectVerifiedSkills(profile);
+  const priorityOrder = ROLE_SKILL_PRIORITIES[roleFocus];
+  const prioritized: string[] = [];
+  const used = new Set<string>();
+
+  for (const target of priorityOrder) {
+    const match = allVerified.find((skill) => skill.toLowerCase() === target);
+    if (match && !used.has(match.toLowerCase())) {
+      prioritized.push(match);
+      used.add(match.toLowerCase());
+    }
+  }
+
+  for (const skill of defaultSkills) {
+    if (!used.has(skill.toLowerCase())) {
+      prioritized.push(skill);
+      used.add(skill.toLowerCase());
+    }
+  }
+
+  return prioritized.slice(0, 6);
+}
+
+function resolveRoleHeadline(
+  fullName: string,
+  baseHeadline: string | undefined,
+  roleFocus: RecruiterRoleFocus | undefined,
+  locale: Locale
+): string {
+  const defaultHeadline =
+    fullName && baseHeadline ? `${fullName} — ${baseHeadline}` : fullName || baseHeadline || '';
+
+  if (!roleFocus || roleFocus === 'frontend-architecture') {
+    return defaultHeadline;
+  }
+
+  const roleLabel = ROLE_FOCUS_LABELS[locale]?.[roleFocus] ?? ROLE_FOCUS_LABELS.en[roleFocus];
+  if (!fullName) {
+    return baseHeadline ? `${baseHeadline} · ${roleLabel}` : roleLabel;
+  }
+  return baseHeadline
+    ? `${fullName} — ${baseHeadline} (${roleLabel})`
+    : `${fullName} — ${roleLabel}`;
+}
+
+function resolveRoleFocusSummary(
+  profile: ProfileSummarySource,
+  baseSummary: string | undefined,
+  roleFocus: RecruiterRoleFocus | undefined,
+  locale: Locale
+): string | null {
+  const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
+  if (!roleFocus || roleFocus === 'frontend-architecture') {
+    return baseSummary ?? null;
+  }
+
+  if (roleFocus === 'staff-engineering') {
+    const metrics = computeHeroProofMetrics(profile, new Date(), locale);
+    const years = metrics.find((m) => m.id === 'experience-years')?.value ?? null;
+    const architectSince = metrics.find((m) => m.id === 'architect-since')?.value ?? null;
+    const trackLine = labels.staffTrackSummary(years, architectSince);
+    const featuredLine =
+      CV_MANIFEST_FEATURED_PROJECTS.length > 0
+        ? `${labels.featuredPrefix}: ${CV_MANIFEST_FEATURED_PROJECTS.join(', ')}.`
+        : '';
+    const parts = [trackLine ? `${trackLine}.` : '', baseSummary ?? '', featuredLine].filter(
+      Boolean
+    );
+    return parts.join(' ').trim() || null;
+  }
+
+  // ai-mcp-systems
+  const aiProject =
+    CV_MANIFEST_FEATURED_PROJECTS.find((name) => /\b(ai|mcp)\b/i.test(name)) ?? null;
+  const aiTrack = labels.aiTrackSummary(aiProject);
+  const parts = [`${aiTrack}.`, baseSummary ?? ''].filter(Boolean);
+  return parts.join(' ').trim() || null;
+}
+
 /**
- * Builds a structured plain-text recruiter brief suitable for pasting into
- * ATS notes, hiring threads, or internal emails.
+ * Builds a structured preview model of the recruiter brief for interactive
+ * display and exact plain-text clipboard copying.
  */
-export function buildRecruiterBrief(
+export function buildRecruiterBriefPreview(
   profile: ProfileSummarySource | null | undefined,
   locale: Locale = 'en',
-  inquiryContext?: ContactInquiryContext | null
-): string {
+  inquiryContext?: ContactInquiryContext | null,
+  roleFocus?: RecruiterRoleFocus
+): RecruiterBriefPreview {
+  const resolvedRoleFocus: RecruiterRoleFocus = roleFocus ?? 'frontend-architecture';
+  const roleFocusLabel =
+    ROLE_FOCUS_LABELS[locale]?.[resolvedRoleFocus] ?? ROLE_FOCUS_LABELS.en[resolvedRoleFocus];
+
   if (!profile && !inquiryContext) {
-    return '';
+    return {
+      roleFocus: resolvedRoleFocus,
+      roleFocusLabel,
+      headline: '',
+      location: null,
+      focus: null,
+      skills: [],
+      links: [],
+      inquiry: null,
+      plainText: '',
+    };
   }
 
   const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
   const lines: string[] = [];
 
+  let headline = '';
+  let location: string | null = null;
+  let focus: string | null = null;
+  let skills: string[] = [];
+  const links: RecruiterBriefLink[] = [];
+
   if (profile) {
     const fullName = profile.fullName?.trim() || `${profile.firstName} ${profile.lastName}`.trim();
-    const headline = profile.headline?.trim();
+    const baseHeadline = profile.headline?.trim();
+    headline = resolveRoleHeadline(fullName, baseHeadline, roleFocus, locale);
 
-    if (fullName && headline) {
-      lines.push(`${fullName} — ${headline}`);
-    } else if (fullName) {
-      lines.push(fullName);
+    if (headline) {
+      lines.push(headline);
     }
 
-    const location =
+    const resolvedLocation =
       profile.locationDisplay?.trim() ||
       [profile.location?.city, profile.location?.country]
         .filter((part): part is string => Boolean(part?.trim()))
         .join(', ');
 
-    if (location) {
-      lines.push(`${labels.location}: ${location}`);
+    if (resolvedLocation) {
+      location = resolvedLocation;
+      lines.push(`${labels.location}: ${resolvedLocation}`);
     }
 
     const fallbackSummary = 'summary' in profile ? profile.summary?.trim() : undefined;
-    const summary = profile.valueProposition?.trim() || fallbackSummary;
-    if (summary) {
-      lines.push(`${labels.focus}: ${summary}`);
+    const baseSummary = profile.valueProposition?.trim() || fallbackSummary;
+    focus = resolveRoleFocusSummary(profile, baseSummary, roleFocus, locale);
+    if (focus) {
+      lines.push(`${labels.focus}: ${focus}`);
     }
 
-    const keySkills =
-      profile.featuredSkills && profile.featuredSkills.length > 0
-        ? profile.featuredSkills
-        : 'skills' in profile
-          ? (profile.skills ?? [])
-              .filter((skill) => skill.expert)
-              .slice(0, 6)
-              .map((skill) => skill.name)
-          : [];
-
-    const normalizedSkills = keySkills
-      .map((skill) => skill.trim())
-      .filter((skill) => skill.length > 0);
-
-    if (normalizedSkills.length > 0) {
-      lines.push(`${labels.keySkills}: ${normalizedSkills.join(', ')}`);
+    skills = selectRoleFocusedSkills(profile, roleFocus);
+    if (skills.length > 0) {
+      lines.push(`${labels.keySkills}: ${skills.join(', ')}`);
     }
 
-    const verifiedLinks: string[] = [];
     if (profile.linkedInUrl && isSafeHttpUrl(profile.linkedInUrl)) {
-      verifiedLinks.push(`LinkedIn: ${profile.linkedInUrl}`);
+      links.push({ id: 'linkedin', label: 'LinkedIn', url: profile.linkedInUrl });
     }
     if (profile.contactInfo?.github && isSafeHttpUrl(profile.contactInfo.github)) {
-      verifiedLinks.push(`GitHub: ${profile.contactInfo.github}`);
+      links.push({ id: 'github', label: 'GitHub', url: profile.contactInfo.github });
     }
     if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
-      verifiedLinks.push(`${labels.website}: ${profile.contactInfo.website}`);
+      links.push({ id: 'website', label: labels.website, url: profile.contactInfo.website });
     }
-    verifiedLinks.push(`Portfolio: ${labels.portfolioUrl}`);
-    verifiedLinks.push(`CV (PDF): ${labels.cvUrl}`);
+    links.push({ id: 'portfolio', label: 'Portfolio', url: labels.portfolioUrl });
+    links.push({ id: 'cv', label: 'CV (PDF)', url: labels.cvUrl });
 
-    if (verifiedLinks.length > 0) {
-      lines.push(...verifiedLinks);
+    for (const link of links) {
+      lines.push(`${link.label}: ${link.url}`);
     }
   }
+
+  let inquiry: RecruiterBriefInquiryPreview | null = null;
 
   if (inquiryContext) {
     const inquiryLines: string[] = [];
     const projectName = inquiryContext.projectName?.trim();
     const projectCategory = inquiryContext.projectCategory?.trim();
-    if (projectName) {
-      inquiryLines.push(
-        projectCategory
-          ? `${labels.inquiryContext}: ${projectName} (${projectCategory})`
-          : `${labels.inquiryContext}: ${projectName}`
-      );
+    const heading = projectName
+      ? projectCategory
+        ? `${labels.inquiryContext}: ${projectName} (${projectCategory})`
+        : `${labels.inquiryContext}: ${projectName}`
+      : '';
+    if (heading) {
+      inquiryLines.push(heading);
     }
 
     const layerParts = [inquiryContext.layerCode?.trim(), inquiryContext.layerTitle?.trim()].filter(
       (part): part is string => Boolean(part)
     );
-    if (layerParts.length > 0) {
-      inquiryLines.push(`${labels.layer}: ${layerParts.join(' — ')}`);
+    const layer = layerParts.length > 0 ? `${labels.layer}: ${layerParts.join(' — ')}` : null;
+    if (layer) {
+      inquiryLines.push(layer);
     }
 
     const adrParts = [inquiryContext.adrCode?.trim(), inquiryContext.adrTitle?.trim()].filter(
       (part): part is string => Boolean(part)
     );
-    if (adrParts.length > 0) {
-      inquiryLines.push(`${labels.decision}: ${adrParts.join(': ')}`);
+    const decision = adrParts.length > 0 ? `${labels.decision}: ${adrParts.join(': ')}` : null;
+    if (decision) {
+      inquiryLines.push(decision);
     }
 
     const briefText = inquiryContext.briefText?.trim();
-    if (briefText) {
-      inquiryLines.push(`${labels.inquiryBrief}: ${briefText}`);
+    const context = briefText ? `${labels.inquiryBrief}: ${briefText}` : null;
+    if (context) {
+      inquiryLines.push(context);
     }
 
     if (inquiryLines.length > 0) {
+      inquiry = {
+        heading: heading || labels.inquiryContext,
+        layer,
+        decision,
+        context,
+      };
       if (lines.length > 0) {
         lines.push('');
       }
@@ -289,5 +561,28 @@ export function buildRecruiterBrief(
     }
   }
 
-  return lines.join('\n');
+  return {
+    roleFocus: resolvedRoleFocus,
+    roleFocusLabel,
+    headline,
+    location,
+    focus,
+    skills,
+    links,
+    inquiry,
+    plainText: lines.join('\n'),
+  };
+}
+
+/**
+ * Builds a structured plain-text recruiter brief suitable for pasting into
+ * ATS notes, hiring threads, or internal emails.
+ */
+export function buildRecruiterBrief(
+  profile: ProfileSummarySource | null | undefined,
+  locale: Locale = 'en',
+  inquiryContext?: ContactInquiryContext | null,
+  roleFocus?: RecruiterRoleFocus
+): string {
+  return buildRecruiterBriefPreview(profile, locale, inquiryContext, roleFocus).plainText;
 }

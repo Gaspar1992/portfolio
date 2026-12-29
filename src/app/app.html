@@ -360,6 +360,7 @@
                 download
                 class="btn-deco btn-gold the-end-cta"
                 data-testid="the-end-cv-link"
+                (click)="openPlaybillFromLink($event, 'cv')"
               >
                 <span
                   >{{ copy().nav.downloadCv
@@ -439,5 +440,10 @@
   <!-- Keyboard shortcuts panel on right side -->
   @defer (on idle) {
   <app-keyboard-shortcuts></app-keyboard-shortcuts>
+  }
+
+  <!-- Recruiter Playbill Dossier (deferred until opened or idle prefetch) -->
+  @defer (when playbillService.hasOpened(); prefetch on idle) {
+  <app-playbill-dossier></app-playbill-dossier>
   }
 </div>

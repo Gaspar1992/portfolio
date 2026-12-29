@@ -205,7 +205,7 @@
         download
         class="nav-link nav-drawer-cv-link"
         data-testid="nav-drawer-cv-link"
-        (click)="closeMobileMenu()"
+        (click)="openPlaybillFromDrawer($event, mobileMenuToggle)"
         >{{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></a
       >
     </li>
@@ -252,6 +252,7 @@
       download
       class="nav-cv-link"
       data-testid="nav-cv-link"
+      (click)="openPlaybill($event)"
     >
       {{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span>
     </a>

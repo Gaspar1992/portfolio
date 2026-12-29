@@ -4,6 +4,7 @@ export * from './pipes/uppercase.pipe';
 export type * from './schemas/profile.schema';
 export * from './services/keyboard-navigation.service';
 export * from './services/locale.service';
+export * from './services/playbill-dossier.service';
 export * from './services/profile.service';
 export * from './services/recruiter-brief.service';
 export * from './services/view-mode.service';
