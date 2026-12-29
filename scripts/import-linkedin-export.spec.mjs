@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   parseCSV,
   parseCSVRows,
+  parseLinkedInDate,
   parseLinkedInWebsite,
   parseRequiredLinkedInDate,
   transformLinkedInExport,
@@ -33,6 +34,12 @@ afterEach(() => {
 });
 
 describe('import-linkedin-export', () => {
+  it('re-exports parseLinkedInDate for direct date normalization', () => {
+    expect(parseLinkedInDate('Mar 2020')).toBe('2020-03-01');
+    expect(parseLinkedInDate('Present')).toBeNull();
+    expect(parseLinkedInDate('')).toBeNull();
+  });
+
   it('returns null for missing required dates and rejects unparseable dates', () => {
     expect(parseRequiredLinkedInDate('', 'experience[0].startDate')).toBeNull();
     expect(parseRequiredLinkedInDate(null, 'projects[0].startDate')).toBeNull();
@@ -371,6 +378,7 @@ describe('import-linkedin-export', () => {
 
     expect(result.projects).toHaveLength(2);
     expect(result.projects[0]).toMatchObject({
+      id: 'proj-001',
       name: 'Portfolio',
       description: 'Personal site, built with Angular',
       url: 'https://gaspar.dev',
@@ -378,6 +386,7 @@ describe('import-linkedin-export', () => {
       endDate: null,
     });
     expect(result.projects[1]).toMatchObject({
+      id: 'proj-002',
       name: 'Vesper',
       url: 'https://example.com/vesper',
       startDate: '2016-09-01',
@@ -442,6 +451,7 @@ describe('import-linkedin-export', () => {
         },
       ],
       languages: [{ language: 'Spanish', proficiency: 'Native' }],
+      honors: [{ title: 'Existing Honor', description: 'Preserved when file is absent' }],
     };
 
     const partialExportDir = createTempExportDir({
@@ -459,10 +469,12 @@ describe('import-linkedin-export', () => {
     expect(preserved.certifications).toEqual(existingProfile.certifications);
     expect(preserved.projects).toEqual(existingProfile.projects);
     expect(preserved.languages).toEqual(existingProfile.languages);
+    expect(preserved.honors).toEqual(existingProfile.honors);
 
     const headerOnlyExportDir = createTempExportDir({
       'Profile.csv': 'First Name,Last Name,Headline\nGaspar,Rodríguez Valero,Front End Architect\n',
       'Certifications.csv': 'Name,Url,Authority,Started On,Finished On\n',
+      'Honors.csv': 'Title,Description,Issued On\n',
     });
 
     const clearedCerts = transformLinkedInExport({
@@ -471,7 +483,96 @@ describe('import-linkedin-export', () => {
     });
 
     expect(clearedCerts.certifications).toEqual([]);
+    expect(clearedCerts.honors).toEqual([]);
     expect(clearedCerts.experience).toEqual(existingProfile.experience);
     expect(clearedCerts.skills).toEqual(existingProfile.skills);
+  });
+
+  it('imports Honors from CSV and JSON, supporting alternate keys, string items, and dropping blank titles', () => {
+    const csvExportDir = createTempExportDir({
+      'Profile.csv': 'First Name,Last Name\nGaspar,Rodríguez Valero\n',
+      'Honors.csv': [
+        'Title,Description,Issued On',
+        'Honors in Final Project,"Awarded top distinction",Jun 2016',
+        '   ,Should be ignored,May 2015',
+        'Dean List,,2014',
+      ].join('\n'),
+    });
+
+    const csvResult = transformLinkedInExport({ exportDir: csvExportDir });
+    expect(csvResult.honors).toEqual([
+      { title: 'Honors in Final Project', description: 'Awarded top distinction' },
+      { title: 'Dean List', description: '' },
+    ]);
+
+    const jsonExportDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+      'Honors.json': [
+        { title: 'Best Architecture Award', summary: 'Selected among 50 teams' },
+        { Name: 'Open Source Mention', Description: 'Community contribution' },
+        { Título: 'Mención Honorífica', Descripción: 'Proyecto destacado' },
+        'String Honor Entry',
+        '   ',
+        { title: '   ', description: 'Blank title dropped' },
+      ],
+    });
+
+    const jsonResult = transformLinkedInExport({ exportDir: jsonExportDir });
+    expect(jsonResult.honors).toEqual([
+      { title: 'Best Architecture Award', description: 'Selected among 50 teams' },
+      { title: 'Open Source Mention', description: 'Community contribution' },
+      { title: 'Mención Honorífica', description: 'Proyecto destacado' },
+      { title: 'String Honor Entry', description: '' },
+    ]);
+  });
+
+  it('deduplicates skills case-insensitively and numbers new projects 1-based without gaps while preserving matched project IDs', () => {
+    const exportDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+      'Skills.json': [
+        { Name: 'Angular' },
+        { Name: 'angular' },
+        { Name: 'ANGULAR' },
+        { Name: 'TypeScript' },
+        { Name: 'typescript' },
+        { Name: '   ' },
+      ],
+      'Projects.json': [
+        { Name: '   ', 'Start Date': '' },
+        { Name: 'New Alpha', 'Start Date': 'Jan 2025' },
+        { Name: 'Existing Project', 'Start Date': 'Jan 2022' },
+        { Name: 'New Beta', 'Start Date': 'Feb 2025' },
+      ],
+    });
+
+    const existingProfile = {
+      skills: [{ name: 'angular', expert: true }],
+      projects: [
+        {
+          id: 'proj-custom-99',
+          name: 'Existing Project',
+          startDate: '2022-01-01',
+          technologies: ['Angular'],
+        },
+      ],
+    };
+
+    const result = transformLinkedInExport({ exportDir, existingProfile });
+
+    expect(result.skills).toEqual([
+      { name: 'Angular', expert: true },
+      { name: 'TypeScript', expert: false },
+    ]);
+    expect(result.projects.map((p) => ({ id: p.id, name: p.name }))).toEqual([
+      { id: 'proj-001', name: 'New Alpha' },
+      { id: 'proj-custom-99', name: 'Existing Project' },
+      { id: 'proj-003', name: 'New Beta' },
+    ]);
   });
 });
