@@ -1,5 +1,11 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { LocaleService, type ProfileProjectDecision, type ProfileProjectLayer } from '@core';
+import {
+  type HashParamInput,
+  LocaleService,
+  type ProfileProjectDecision,
+  type ProfileProjectLayer,
+  resolveProjectSlug,
+} from '@core';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
 import {
@@ -38,6 +44,10 @@ import type { PortfolioProject } from './project-link-helpers';
               [layers]="modalProject.layers ?? []"
               [activeLayerId]="activeLayer()?.id ?? null"
               [activeNode]="activeNode()"
+              [copySectionId]="'projects/' + getProjectSlug(modalProject)"
+              [copyHashParams]="adrCopyParams()"
+              [copyLabel]="modalProject.name"
+              copyButtonTestId="lightbox-node-copy-link"
               [expandable]="false"
               [expanded]="true"
               (layerSelected)="layerSelected.emit($event)"
@@ -48,6 +58,10 @@ import type { PortfolioProject } from './project-link-helpers';
                 [decision]="activeDecision()"
                 [layer]="activeLayer()"
                 [artifacts]="modalProject.artifacts ?? []"
+                [copySectionId]="'projects/' + getProjectSlug(modalProject)"
+                [copyHashParams]="adrCopyParams()"
+                [copyLabel]="activeDecision() ? modalProject.name + ' · ' + activeDecision()!.code + ' ' + activeDecision()!.title : modalProject.name"
+                copyButtonTestId="lightbox-adr-copy-link"
                 [expanded]="true"
                 panelTestId="diagram-lightbox-adr" />
 
@@ -154,4 +168,18 @@ export class ProjectLightboxModalComponent {
     if (!project) return null;
     return project.preview || this.isInteractive() ? 'diagram-lightbox-caption' : null;
   });
+
+  readonly adrCopyParams = computed<HashParamInput | null>(() => {
+    const layer = this.activeLayer();
+    const adr = this.activeDecision();
+    if (!layer && !adr) return null;
+    return {
+      layer: layer?.id ?? null,
+      adr: adr?.code ?? null,
+    };
+  });
+
+  getProjectSlug(project: PortfolioProject): string {
+    return resolveProjectSlug(project);
+  }
 }

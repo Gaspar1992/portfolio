@@ -1,5 +1,11 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
-import { LocaleService } from '@core';
+import {
+  formatSectionHash,
+  type HashParamInput,
+  LocaleService,
+  normalizeHashParams,
+  parseSectionHash,
+} from '@core';
 
 export type CopyLinkState = 'idle' | 'copied' | 'failed';
 
@@ -212,6 +218,7 @@ export class SectionCopyLinkComponent {
 
   readonly sectionId = input.required<string>();
   readonly sectionLabel = input.required<string>();
+  readonly hashParams = input<HashParamInput | null>(null);
   readonly buttonTestId = input<string>('section-copy-link');
 
   readonly copyState = signal<CopyLinkState>('idle');
@@ -257,8 +264,19 @@ export class SectionCopyLinkComponent {
   }
 
   private buildSectionUrl(): string {
-    const id = this.sectionId().replace(/^#/, '').trim();
-    if (!id || typeof window === 'undefined' || !window.location?.href) {
+    const rawId = this.sectionId().replace(/^#/, '').trim();
+    if (!rawId || typeof window === 'undefined' || !window.location?.href) {
+      return '';
+    }
+    const parsed = parseSectionHash(rawId);
+    const mergedParams = {
+      ...(parsed?.params ?? {}),
+      ...normalizeHashParams(this.hashParams()),
+    };
+    const formattedHash = parsed
+      ? formatSectionHash(parsed.sectionId, parsed.subPath, mergedParams)
+      : formatSectionHash(rawId, null, mergedParams);
+    if (!formattedHash) {
       return '';
     }
     try {
@@ -268,10 +286,10 @@ export class SectionCopyLinkComponent {
       } else if (url.searchParams.has('lang')) {
         url.searchParams.set('lang', 'en');
       }
-      url.hash = id;
+      url.hash = formattedHash.slice(1);
       return url.toString();
     } catch {
-      return `#${id}`;
+      return formattedHash;
     }
   }
 

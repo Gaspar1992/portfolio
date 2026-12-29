@@ -1,8 +1,9 @@
 import { Component, inject, input } from '@angular/core';
-import { LocaleService } from '@core';
+import { LocaleService, resolveProjectSlug } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import {
   getProjectCtaLabel,
   getProjectSrContext,
@@ -18,7 +19,7 @@ export interface ArchiveMediaLink {
 
 @Component({
   selector: 'app-project-archive-grid',
-  imports: [DateRangePipe],
+  imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <ul class="archive-grid" role="list" [attr.aria-label]="copy().projects.archiveGridAriaLabel">
       @for (project of projects(); track project.id) {
@@ -73,6 +74,10 @@ export interface ArchiveMediaLink {
 
             <header class="archive-item-header">
               <h3 [id]="'project-' + project.id" class="archive-item-title" data-testid="project-name">{{ project.name }}</h3>
+              <app-section-copy-link
+                [sectionId]="'projects/' + getProjectSlug(project)"
+                [sectionLabel]="project.name"
+                buttonTestId="archive-project-copy-link" />
               @if (project.startDate) {
                 <span class="archive-date" data-testid="archive-project-date">
                   {{ project.startDate | dateRange: project.endDate : false }}
@@ -253,9 +258,17 @@ export class ProjectArchiveGridComponent {
   readonly copy = this.localeService.copy;
 
   readonly projects = input.required<ReadonlyArray<PortfolioProject>>();
+  readonly highlightedProjectId = input<string | null>(null);
 
   isHighlighted(projectId: string): boolean {
-    return this.highlightService.highlightedProjectIds().has(projectId);
+    return (
+      this.highlightService.highlightedProjectIds().has(projectId) ||
+      this.highlightedProjectId() === projectId
+    );
+  }
+
+  getProjectSlug(project: PortfolioProject): string {
+    return resolveProjectSlug(project);
   }
 
   formatSkillLabel(skillName: string): string {

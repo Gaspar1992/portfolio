@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  KeyboardNavigationService,
   LocaleService,
   type ProfileExperience,
   type ProfileProject,
@@ -28,6 +29,7 @@ import {
   resolveSkillEvidenceKeys,
   type SkillScoreCandidate,
 } from '@core/utils/profile-curation.mjs';
+import { resolveSkillSlug } from '@core/utils/skill-slug';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
@@ -602,11 +604,14 @@ export class SkillsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly evidencePanel = viewChild(SkillEvidencePanelComponent);
 
   private statusAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private lastHashSection: string | null = null;
+  private lastHashSubPath: string | null = null;
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
@@ -661,8 +666,79 @@ export class SkillsComponent {
 
         this.selectedSkillName.set(matched.name);
         this.selectedSkillGroup.set(matched.group);
+        this.syncSkillHash(matched.name);
         this.announceEvidenceOpened(matched.name);
         this.schedulePanelFocus({ scrollIntoView: true });
+      });
+    });
+
+    effect(() => {
+      const section = this.keyboardNav.activeHashSection?.();
+      const subPath = this.keyboardNav.activeHashSubPath?.();
+      const headliners = this.headlinerSkills();
+      const experts = this.expertSkills();
+      const additionals = this.additionalSkills();
+
+      const wasSameSectionWithSubPath =
+        this.lastHashSection === 'skills' && this.lastHashSubPath !== null;
+      this.lastHashSection = section ?? null;
+      this.lastHashSubPath = subPath ?? null;
+
+      if (section !== 'skills') {
+        return;
+      }
+
+      if (headliners.length + experts.length + additionals.length === 0) {
+        return;
+      }
+
+      if (!subPath) {
+        if (wasSameSectionWithSubPath) {
+          untracked(() => {
+            if (this.highlightService.pendingSkillSelection()) return;
+            if (this.selectedSkillName() !== null) {
+              this.selectedSkillName.set(null);
+              this.selectedSkillGroup.set(null);
+            }
+          });
+        }
+        return;
+      }
+
+      const normalizedSlug = resolveSkillSlug(subPath);
+      if (!normalizedSlug) return;
+
+      const matchBySlug = (
+        list: readonly SkillWithStats[],
+        group: SkillGroup
+      ): { name: string; group: SkillGroup } | null => {
+        const found = list.find(
+          (skill) =>
+            resolveSkillSlug(skill.name) === normalizedSlug ||
+            resolveSkillEvidenceKeys(skill.name).some(
+              (key) => resolveSkillSlug(key) === normalizedSlug
+            )
+        );
+        return found ? { name: found.name, group } : null;
+      };
+
+      const matched =
+        matchBySlug(headliners, 'headliners') ??
+        matchBySlug(experts, 'expert') ??
+        matchBySlug(additionals, 'additional');
+
+      if (!matched) return;
+
+      untracked(() => {
+        if (
+          this.selectedSkillName() === matched.name &&
+          this.selectedSkillGroup() === matched.group
+        ) {
+          return;
+        }
+        this.selectedSkillName.set(matched.name);
+        this.selectedSkillGroup.set(matched.group);
+        this.announceEvidenceOpened(matched.name);
       });
     });
   }
@@ -723,6 +799,7 @@ export class SkillsComponent {
     }
     this.selectedSkillName.set(skillName);
     this.selectedSkillGroup.set(group);
+    this.syncSkillHash(skillName);
     this.announceEvidenceOpened(skillName);
     this.schedulePanelFocus();
   }
@@ -743,6 +820,7 @@ export class SkillsComponent {
 
     this.selectedSkillName.set(null);
     this.selectedSkillGroup.set(null);
+    this.syncSkillHash(null);
 
     const { statusClosedPrefix, statusClosedSuffix } = this.copy().skillEvidence;
     const displayLabel = this.formatSkillLabel(previouslySelected);
@@ -754,14 +832,21 @@ export class SkillsComponent {
     }
   }
 
+  private syncSkillHash(skillName: string | null): void {
+    const slug = skillName ? resolveSkillSlug(skillName) || null : null;
+    if (typeof this.keyboardNav.setSectionHashState === 'function') {
+      this.keyboardNav.setSectionHashState('skills', slug, null, 'replace');
+    } else {
+      this.keyboardNav.setSectionSubHash?.('skills', slug);
+    }
+  }
+
   formatSkillLabel(skillName: string): string {
     return formatSkillDisplayLabel(skillName, this.localeService.locale());
   }
 
   getSkillButtonId(skillName: string): string {
-    const slug = normalizeSkillName(skillName)
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+    const slug = resolveSkillSlug(skillName);
     return `skill-btn-${slug || 'item'}`;
   }
 

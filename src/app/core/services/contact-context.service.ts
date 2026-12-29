@@ -1,4 +1,4 @@
-import { computed, Injectable, inject, signal } from '@angular/core';
+import { computed, effect, Injectable, inject, signal, untracked } from '@angular/core';
 import {
   formatArchitectureBrief,
   resolveProjectDecision,
@@ -10,6 +10,8 @@ import {
   composeCorrespondenceDraft,
   DEFAULT_CONTACT_TOPIC,
 } from '../utils/contact-correspondence';
+import { resolveProjectSlug } from '../utils/hash-navigation';
+import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LocaleService } from './locale.service';
 import { ProfileService } from './profile.service';
 
@@ -39,9 +41,105 @@ export interface ContactInquiryContext {
 export class ContactContextService {
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
+  private hydratedFromHash = false;
 
   readonly selection = signal<ContactInquirySelection | null>(null);
   readonly topic = signal<ContactInquiryTopic>(DEFAULT_CONTACT_TOPIC);
+
+  constructor() {
+    effect(() => {
+      const section = this.keyboardNav.activeHashSection?.();
+      const params = this.keyboardNav.activeHashParams?.() ?? {};
+      const profile = this.profileService.profile();
+
+      if (section !== 'contact') {
+        return;
+      }
+
+      const projectParam = params['project']?.trim().toLowerCase() || null;
+      if (!projectParam) {
+        if (this.hydratedFromHash) {
+          this.hydratedFromHash = false;
+          untracked(() => {
+            if (this.selection() !== null) {
+              this.selection.set(null);
+            }
+          });
+        }
+        return;
+      }
+
+      if (!profile?.projects?.length) {
+        return;
+      }
+
+      const matchedProject = profile.projects.find(
+        (item) =>
+          item.slug?.toLowerCase() === projectParam ||
+          resolveProjectSlug(item) === projectParam ||
+          item.id.toLowerCase() === projectParam
+      );
+
+      if (!matchedProject) {
+        if (this.hydratedFromHash) {
+          this.hydratedFromHash = false;
+          untracked(() => {
+            if (this.selection() !== null) {
+              this.selection.set(null);
+            }
+          });
+        }
+        return;
+      }
+
+      const layerParam = params['layer']?.trim().toLowerCase() || null;
+      const adrParam = params['adr']?.trim().toLowerCase() || null;
+
+      const matchedDecision = adrParam
+        ? (matchedProject.decisions?.find(
+            (decision) =>
+              decision.code.toLowerCase() === adrParam || decision.id.toLowerCase() === adrParam
+          ) ?? null)
+        : null;
+
+      const matchedLayer = layerParam
+        ? (matchedProject.layers?.find(
+            (layer) =>
+              layer.id.toLowerCase() === layerParam || layer.code.toLowerCase() === layerParam
+          ) ?? null)
+        : matchedDecision
+          ? (matchedProject.layers?.find(
+              (layer) =>
+                layer.id === matchedDecision.layerId || layer.decisionId === matchedDecision.id
+            ) ?? null)
+          : null;
+
+      const resolvedLayer = resolveProjectLayer(matchedProject, matchedLayer?.id ?? null);
+      const resolvedAdr = resolveProjectDecision(matchedProject, {
+        layerId: resolvedLayer?.id ?? null,
+        adrId: matchedDecision?.id ?? null,
+      });
+
+      const nextSelection: ContactInquirySelection = {
+        projectId: matchedProject.id,
+        layerId: resolvedLayer?.id ?? null,
+        adrId: resolvedAdr?.id ?? null,
+      };
+
+      this.hydratedFromHash = true;
+      untracked(() => {
+        const current = this.selection();
+        if (
+          current?.projectId !== nextSelection.projectId ||
+          (current?.layerId ?? null) !== nextSelection.layerId ||
+          (current?.adrId ?? null) !== nextSelection.adrId
+        ) {
+          this.selection.set(nextSelection);
+        }
+      });
+    });
+  }
 
   readonly context = computed<ContactInquiryContext | null>(() => {
     const selected = this.selection();
@@ -86,6 +184,7 @@ export class ContactContextService {
   );
 
   setContext(selection: ContactInquirySelection): void {
+    this.hydratedFromHash = false;
     this.selection.set({
       projectId: selection.projectId,
       layerId: selection.layerId ?? null,
@@ -94,15 +193,21 @@ export class ContactContextService {
   }
 
   clearContext(): void {
+    this.hydratedFromHash = false;
     this.selection.set(null);
+    if (this.keyboardNav.activeHashSection?.() === 'contact') {
+      this.keyboardNav.setSectionHashState?.('contact', null, null, 'replace');
+    }
   }
 
   selectTopic(topic: ContactInquiryTopic): void {
+    this.hydratedFromHash = false;
     this.selection.set(null);
     this.topic.set(topic);
   }
 
   resetTopic(): void {
+    this.hydratedFromHash = false;
     this.selection.set(null);
     this.topic.set(DEFAULT_CONTACT_TOPIC);
   }

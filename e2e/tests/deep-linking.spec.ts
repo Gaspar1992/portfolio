@@ -1,0 +1,188 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * E2E Test: Unified Hash Deep-Linking with Sub-Parameters & Direct Copy Controls
+ * Covers featured project blueprint layers/nodes/ADRs, archived projects,
+ * skill evidence dossiers, Contact architecture inquiries, lang preservation,
+ * reload & browser history navigation, and invalid-parameter resilience.
+ */
+test.describe('Unified Hash Deep-Linking E2E', () => {
+  test('should hydrate featured project layer, subnode, and ADR from cold load with ?lang=es preserved', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/?lang=es#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=0');
+
+    const projectsSection = page.locator('app-projects [data-testid="projects-section"]');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+
+    // Correct tab, layer, ADR, and subnode card hydrated
+    const tabs = projectsSection.locator('[data-testid="project-tab"]');
+    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(projectsSection.locator('[data-testid="adr-title"]')).toContainText('ADR-01');
+    const nodeCard = projectsSection.locator('[data-testid="blueprint-node-card"]');
+    await expect(nodeCard).toBeVisible();
+    await expect(nodeCard.locator('[data-testid="blueprint-node-title"]')).toContainText(
+      'SKILLS ANGULAR'
+    );
+
+    // Copy link on ADR panel preserves ?lang=es and layer/adr params
+    const adrCopyBtn = projectsSection.locator('[data-testid="adr-copy-link"]');
+    await expect(adrCopyBtn).toBeVisible();
+    await adrCopyBtn.click();
+    const copiedAdrUrl = await page.evaluate(() => navigator.clipboard.readText());
+    const parsedAdrUrl = new URL(copiedAdrUrl);
+    expect(parsedAdrUrl.searchParams.get('lang')).toBe('es');
+    expect(parsedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
+
+    // Copy link on subnode card preserves ?lang=es and includes &node=0
+    const nodeCopyBtn = nodeCard.locator('[data-testid="blueprint-node-copy-link"]');
+    await expect(nodeCopyBtn).toBeVisible();
+    await nodeCopyBtn.click();
+    const copiedNodeUrl = await page.evaluate(() => navigator.clipboard.readText());
+    const parsedNodeUrl = new URL(copiedNodeUrl);
+    expect(parsedNodeUrl.searchParams.get('lang')).toBe('es');
+    expect(parsedNodeUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=0');
+
+    // Reloading restores exact state and preserves ?lang=es
+    await page.reload();
+    await expect(page.locator('app-projects [data-testid="adr-title"]')).toContainText('ADR-01', {
+      timeout: 15000,
+    });
+    await expect(page.locator('app-projects [data-testid="blueprint-node-card"]')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('lang')).toBe('es');
+
+    // Discuss This Architecture pushes history to Contact with params and supports Browser Back/Forward
+    await page.locator('app-projects [data-testid="project-discuss-btn"]').click();
+    await expect(page).toHaveURL(/#contact\?project=ai-systems-mcps&layer=ai-layer-1&adr=ADR-01/);
+    await expect(page.locator('app-contact [data-testid="contact-inquiry-context"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await page.goBack();
+    await expect(page).toHaveURL(/#projects\/ai-systems-mcps\?layer=ai-layer-1&adr=ADR-01&node=0/);
+    await expect(page.locator('app-projects [data-testid="adr-title"]')).toContainText('ADR-01');
+    await page.goForward();
+    await expect(page).toHaveURL(/#contact\?project=ai-systems-mcps&layer=ai-layer-1&adr=ADR-01/);
+    expect(errors).toEqual([]);
+  });
+
+  test('should expand and highlight archived project from #projects/<archived-slug>', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#projects/tradams-retrogame');
+
+    const projectsSection = page.locator('app-projects [data-testid="projects-section"]');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+
+    const archiveToggle = projectsSection.locator('[data-testid="projects-archive-toggle"]');
+    await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true');
+
+    const tradamsCard = projectsSection.locator('#project-item-proj-001');
+    await expect(tradamsCard).toBeVisible();
+    await expect(tradamsCard).toHaveClass(/is-highlighted/);
+
+    const copyBtn = tradamsCard.locator('[data-testid="archive-project-copy-link"]');
+    await expect(copyBtn).toBeVisible();
+    await copyBtn.click();
+    const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URL(copiedUrl).hash).toBe('#projects/tradams-retrogame');
+    expect(errors).toEqual([]);
+  });
+
+  test('should hydrate skill dossier from #skills/<slug>, support copy link, and clear hash on close', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#skills/typescript');
+
+    const skillsSection = page.locator('app-skills [data-testid="skills-section"]');
+    await expect(skillsSection).toBeVisible({ timeout: 15000 });
+
+    const evidencePanel = skillsSection.locator('[data-testid="skill-evidence-panel"]');
+    await expect(evidencePanel).toBeVisible();
+    await expect(evidencePanel.locator('#skill-evidence-title')).toContainText('TypeScript');
+
+    // Copy link in skill evidence panel
+    const copyBtn = evidencePanel.locator('[data-testid="skill-evidence-copy-link"]');
+    await expect(copyBtn).toBeVisible();
+    await copyBtn.click();
+    const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URL(copiedUrl).hash).toBe('#skills/typescript');
+
+    // Closing evidence panel resets hash to #skills
+    await evidencePanel.locator('[data-testid="evidence-close-btn"]').click();
+    await expect(evidencePanel).toBeHidden();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#skills');
+    expect(errors).toEqual([]);
+  });
+
+  test('should hydrate Contact inquiry banner from #contact params, copy link, and reset hash on clear', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#contact?project=ai-systems-mcps&layer=ai-layer-2&adr=ADR-02');
+
+    const contactSection = page.locator('app-contact [data-testid="contact-section"]');
+    await expect(contactSection).toBeVisible({ timeout: 15000 });
+
+    const banner = contactSection.locator('[data-testid="contact-inquiry-context"]');
+    await expect(banner).toBeVisible();
+    await expect(banner.locator('[data-testid="contact-inquiry-topic"]')).toContainText(
+      'AI Systems & MCPs'
+    );
+    await expect(banner.locator('[data-testid="contact-inquiry-topic"]')).toContainText('ADR-02');
+
+    // Copy inquiry deep link
+    const copyBtn = banner.locator('[data-testid="contact-inquiry-copy-link"]');
+    await expect(copyBtn).toBeVisible();
+    await copyBtn.click();
+    const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URL(copiedUrl).hash).toBe(
+      '#contact?project=ai-systems-mcps&layer=ai-layer-2&adr=ADR-02'
+    );
+
+    // Clear resets hash back to #contact
+    await banner.locator('[data-testid="contact-clear-context"]').click();
+    await expect(banner).toBeHidden();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#contact');
+    expect(errors).toEqual([]);
+  });
+
+  test('should tolerate invalid hash parameters safely without errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/#projects/ai-systems-mcps?layer=invalid-layer&adr=ADR-99&node=999');
+
+    const projectsSection = page.locator('app-projects [data-testid="projects-section"]');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+    // Falls back safely to default layer without opening broken node card
+    await expect(
+      projectsSection.locator('[data-testid="adr-panel"], [data-testid="project-adr-panel"]')
+    ).toBeVisible();
+    await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});

@@ -66,7 +66,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await tabs.nth(0).focus();
     await page.keyboard.press('ArrowRight');
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(/#projects\/angular-nx-platform$/);
+    await expect(page).toHaveURL(/#projects\/angular-nx-platform(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular & Nx Platform'
     );
@@ -86,7 +86,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
 
     await page.keyboard.press('End');
     await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(/#projects\/ai-systems-mcps$/);
+    await expect(page).toHaveURL(/#projects\/ai-systems-mcps(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'AI Systems & MCPs'
     );
@@ -101,7 +101,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
 
     await page.keyboard.press('Home');
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(/#projects\/angular-helpers$/);
+    await expect(page).toHaveURL(/#projects\/angular-helpers(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular-helpers'
     );

@@ -2518,6 +2518,90 @@ describe('KeyboardNavigationService', () => {
     TestBed.flushEffects();
     expect(resizeObserverSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should parse and serialize unified #sectionId[/subPath][?k=v&...] hashes while preserving window.location.search', () => {
+    const mockLocation = {
+      pathname: '/portfolio/',
+      search: '?lang=es',
+      hash: '#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=0',
+    };
+    const replaceStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+    const pushStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, replaceState: replaceStateSpy, pushState: pushStateSpy },
+    });
+
+    triggerEvent('hashchange', new Event('hashchange'));
+
+    expect(service.getCurrentSection()?.id).toBe('projects');
+    expect(service.activeHashSection()).toBe('projects');
+    expect(service.activeHashSubPath()).toBe('ai-systems-mcps');
+    expect(service.activeHashParams()).toEqual({
+      layer: 'ai-layer-1',
+      adr: 'ADR-01',
+      node: '0',
+    });
+
+    // Updating hash state with setSectionHashState preserves ?lang=es in search
+    service.setSectionHashState(
+      'projects',
+      'ai-systems-mcps',
+      { layer: 'ai-layer-2', adr: 'ADR-02', node: null },
+      'replace'
+    );
+    expect(service.activeHashParams()).toEqual({ layer: 'ai-layer-2', adr: 'ADR-02' });
+    expect(replaceStateSpy).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/portfolio/?lang=es#projects/ai-systems-mcps?layer=ai-layer-2&adr=ADR-02'
+    );
+
+    // Same-section popstate updates params reactively without losing search
+    mockLocation.hash = '#projects/ai-systems-mcps?layer=ai-layer-3&adr=ADR-03&node=1';
+    triggerEvent('popstate', new Event('popstate'));
+    expect(service.activeHashParams()).toEqual({
+      layer: 'ai-layer-3',
+      adr: 'ADR-03',
+      node: '1',
+    });
+
+    // Navigating to contact with params sets query params in hash
+    service.navigateToSectionById('contact', 'instant', undefined, 'push', null, {
+      params: { project: 'ai-systems-mcps', layer: 'ai-layer-3', adr: 'ADR-03' },
+    });
+    expect(service.activeHashSection()).toBe('contact');
+    expect(service.activeHashSubPath()).toBeNull();
+    expect(service.activeHashParams()).toEqual({
+      project: 'ai-systems-mcps',
+      layer: 'ai-layer-3',
+      adr: 'ADR-03',
+    });
+    expect(pushStateSpy).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/portfolio/?lang=es#contact?project=ai-systems-mcps&layer=ai-layer-3&adr=ADR-03'
+    );
+
+    // Navigating to a different section clears previous section subPath and params
+    service.navigateToSectionById('skills', 'instant');
+    expect(service.activeHashSection()).toBe('skills');
+    expect(service.activeHashSubPath()).toBeNull();
+    expect(service.activeHashParams()).toEqual({});
+    expect(mockLocation.hash).toBe('#skills');
+  });
 });
 
 describe('KeyboardNavigationService lazy controller loading', () => {

@@ -13,11 +13,14 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
+  type HashParamInput,
+  type HistoryMode,
   KeyboardNavigationService,
   LocaleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
+  resolveProjectSlug,
   ViewModeService,
 } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
@@ -177,6 +180,9 @@ type Project = PortfolioProject;
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
                           [activeNode]="getActiveNode(project)"
+                          [copySectionId]="'projects/' + getProjectSlug(project)"
+                          [copyHashParams]="getProjectAdrCopyParams(project)"
+                          [copyLabel]="project.name"
                           (layerSelected)="selectLayer(project.id, $event)"
                           (nodeSelected)="selectNode(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
@@ -236,6 +242,9 @@ type Project = PortfolioProject;
                           [decision]="activeAdr"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
+                          [copySectionId]="'projects/' + getProjectSlug(project)"
+                          [copyHashParams]="getProjectAdrCopyParams(project)"
+                          [copyLabel]="project.name + ' · ' + activeAdr.code + ' ' + activeAdr.title"
                           panelTestId="project-adr-panel" />
                       }
 
@@ -330,7 +339,9 @@ type Project = PortfolioProject;
               panelTestId="projects-archive-panel"
               [(expanded)]="archiveExpanded">
               @defer (when archiveExpanded()) {
-                <app-project-archive-grid [projects]="archivedProjects()" />
+                <app-project-archive-grid
+                  [projects]="archivedProjects()"
+                  [highlightedProjectId]="deepLinkedArchiveProjectId()" />
               }
             </app-disclosure-panel>
           }
@@ -563,7 +574,9 @@ export class ProjectsComponent {
   readonly archiveExpanded = signal(false);
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
+  readonly selectedDecisionByProject = signal<Record<string, string | null>>({});
   readonly selectedNodeByProject = signal<Record<string, BlueprintNodeSelection | null>>({});
+  readonly deepLinkedArchiveProjectId = signal<string | null>(null);
   readonly lightboxProjectId = signal<string | null>(null);
   readonly lightboxProject = computed<Project | null>(() => {
     const id = this.lightboxProjectId();
@@ -616,15 +629,64 @@ export class ProjectsComponent {
     });
 
     effect(() => {
+      const section = this.keyboardNav.activeHashSection?.();
       const subPath = this.keyboardNav.activeHashSubPath?.();
-      if (!subPath) return;
+      const params = this.keyboardNav.activeHashParams?.() ?? {};
+      const featured = this.featuredProjects();
+      const archived = this.archivedProjects();
+
+      if (section && section !== 'projects') {
+        untracked(() => {
+          if (this.deepLinkedArchiveProjectId() !== null) {
+            this.deepLinkedArchiveProjectId.set(null);
+          }
+        });
+        return;
+      }
+
+      if (!subPath || (featured.length === 0 && archived.length === 0)) {
+        return;
+      }
 
       const normalized = subPath.toLowerCase();
-      const matchedIndex = this.featuredProjects().findIndex(
-        (project) => project.slug?.toLowerCase() === normalized
+      const matchedFeaturedIndex = featured.findIndex(
+        (project) =>
+          project.slug?.toLowerCase() === normalized ||
+          resolveProjectSlug(project) === normalized ||
+          project.id.toLowerCase() === normalized
       );
-      if (matchedIndex !== -1 && this.selectedTabIndex() !== matchedIndex) {
-        this.selectedTabIndex.set(matchedIndex);
+
+      if (matchedFeaturedIndex !== -1) {
+        const matchedProject = featured[matchedFeaturedIndex];
+        untracked(() => {
+          if (this.deepLinkedArchiveProjectId() !== null) {
+            this.deepLinkedArchiveProjectId.set(null);
+          }
+          if (this.selectedTabIndex() !== matchedFeaturedIndex) {
+            this.selectedTabIndex.set(matchedFeaturedIndex);
+            this.resetBriefCopyState();
+          }
+          this.hydrateProjectHashParams(matchedProject, params);
+        });
+        return;
+      }
+
+      const matchedArchived = archived.find(
+        (project) =>
+          project.slug?.toLowerCase() === normalized ||
+          resolveProjectSlug(project) === normalized ||
+          project.id.toLowerCase() === normalized
+      );
+
+      if (matchedArchived) {
+        untracked(() => {
+          if (!this.archiveExpanded()) {
+            this.archiveExpanded.set(true);
+          }
+          if (this.deepLinkedArchiveProjectId() !== matchedArchived.id) {
+            this.deepLinkedArchiveProjectId.set(matchedArchived.id);
+          }
+        });
       }
     });
 
@@ -666,7 +728,120 @@ export class ProjectsComponent {
   });
 
   isHighlighted(projectId: string): boolean {
-    return this.highlightService.highlightedProjectIds().has(projectId);
+    return (
+      this.highlightService.highlightedProjectIds().has(projectId) ||
+      this.deepLinkedArchiveProjectId() === projectId
+    );
+  }
+
+  getProjectSlug(project: Project): string {
+    return resolveProjectSlug(project);
+  }
+
+  getProjectAdrCopyParams(project: Project): HashParamInput {
+    const layer = this.getActiveLayer(project);
+    const adr = this.getActiveDecision(project);
+    return {
+      layer: layer?.id ?? null,
+      adr: adr?.code ?? null,
+    };
+  }
+
+  private buildProjectHashParams(project: Project): Record<string, string> {
+    if (!this.hasInteractiveBlueprint(project)) {
+      return {};
+    }
+    const params: Record<string, string> = {};
+    const layer = this.getActiveLayer(project);
+    const adr = this.getActiveDecision(project);
+    const node = this.getActiveNode(project);
+    if (layer) {
+      params['layer'] = layer.id;
+    }
+    if (adr) {
+      params['adr'] = adr.code;
+    }
+    if (node) {
+      params['node'] = String(node.nodeIndex);
+    }
+    return params;
+  }
+
+  private syncProjectHash(project: Project, historyMode: HistoryMode = 'replace'): void {
+    const slug = resolveProjectSlug(project);
+    const params = this.buildProjectHashParams(project);
+    if (typeof this.keyboardNav.setSectionHashState === 'function') {
+      this.keyboardNav.setSectionHashState('projects', slug, params, historyMode);
+    } else {
+      this.keyboardNav.setSectionSubHash?.('projects', slug);
+    }
+  }
+
+  private hydrateProjectHashParams(
+    project: Project,
+    params: Readonly<Record<string, string>>
+  ): void {
+    if (!this.hasInteractiveBlueprint(project)) {
+      return;
+    }
+
+    const layerParam = params['layer']?.trim().toLowerCase() || null;
+    const adrParam = params['adr']?.trim().toLowerCase() || null;
+    const nodeParam = params['node']?.trim() ?? null;
+
+    const matchedDecision = adrParam
+      ? (project.decisions?.find(
+          (decision) =>
+            decision.code.toLowerCase() === adrParam || decision.id.toLowerCase() === adrParam
+        ) ?? null)
+      : null;
+
+    const matchedLayer = layerParam
+      ? (project.layers?.find(
+          (layer) =>
+            layer.id.toLowerCase() === layerParam || layer.code.toLowerCase() === layerParam
+        ) ?? null)
+      : matchedDecision
+        ? (project.layers?.find(
+            (layer) =>
+              layer.id === matchedDecision.layerId || layer.decisionId === matchedDecision.id
+          ) ?? null)
+        : null;
+
+    const resolvedLayer = resolveProjectLayer(project, matchedLayer?.id ?? null);
+    if (resolvedLayer && this.selectedLayerByProject()[project.id] !== resolvedLayer.id) {
+      this.selectedLayerByProject.update((current) => ({
+        ...current,
+        [project.id]: resolvedLayer.id,
+      }));
+    }
+
+    const nextDecisionId = matchedDecision?.id ?? null;
+    if ((this.selectedDecisionByProject()[project.id] ?? null) !== nextDecisionId) {
+      this.selectedDecisionByProject.update((current) => ({
+        ...current,
+        [project.id]: nextDecisionId,
+      }));
+    }
+
+    let nextNode: BlueprintNodeSelection | null = null;
+    if (resolvedLayer && nodeParam !== null && /^\d+$/.test(nodeParam)) {
+      const parsedIndex = Number.parseInt(nodeParam, 10);
+      if (resolvedLayer.nodes && parsedIndex >= 0 && parsedIndex < resolvedLayer.nodes.length) {
+        nextNode = { layerId: resolvedLayer.id, nodeIndex: parsedIndex };
+      }
+    }
+
+    const currentNode = this.selectedNodeByProject()[project.id] ?? null;
+    if (
+      currentNode?.layerId !== nextNode?.layerId ||
+      currentNode?.nodeIndex !== nextNode?.nodeIndex
+    ) {
+      this.selectedNodeByProject.update((current) => ({
+        ...current,
+        [project.id]: nextNode,
+      }));
+    }
   }
 
   isMatchingTechnology(projectId: string, tech: string): boolean {
@@ -775,10 +950,11 @@ export class ProjectsComponent {
       this.resetBriefCopyState();
     }
     this.selectedTabIndex.set(nextIndex);
+    this.deepLinkedArchiveProjectId.set(null);
 
     const selectedProject = featured[nextIndex];
-    if (selectedProject?.slug) {
-      this.keyboardNav.setSectionSubHash?.('projects', selectedProject.slug);
+    if (selectedProject) {
+      this.syncProjectHash(selectedProject, 'replace');
     }
 
     if (focusTab) {
@@ -814,6 +990,7 @@ export class ProjectsComponent {
   getActiveDecision(project: Project): ProfileProjectDecision | null {
     return resolveProjectDecision(project, {
       layerId: this.selectedLayerByProject()[project.id],
+      adrId: this.selectedDecisionByProject()[project.id],
     });
   }
 
@@ -834,6 +1011,13 @@ export class ProjectsComponent {
       [projectId]: layerId,
     }));
 
+    if (this.selectedDecisionByProject()[projectId]) {
+      this.selectedDecisionByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+
     const activeSelection = this.selectedNodeByProject()[projectId];
     if (activeSelection && activeSelection.layerId !== layerId) {
       this.selectedNodeByProject.update((current) => ({
@@ -841,20 +1025,38 @@ export class ProjectsComponent {
         [projectId]: null,
       }));
     }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
   }
 
   selectNode(projectId: string, selection: BlueprintNodeSelection | null): void {
     if (selection) {
-      this.selectedLayerByProject.update((current) => ({
-        ...current,
-        [projectId]: selection.layerId,
-      }));
+      if (this.selectedLayerByProject()[projectId] !== selection.layerId) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: selection.layerId,
+        }));
+        if (this.selectedDecisionByProject()[projectId]) {
+          this.selectedDecisionByProject.update((current) => ({
+            ...current,
+            [projectId]: null,
+          }));
+        }
+      }
     }
 
     this.selectedNodeByProject.update((current) => ({
       ...current,
       [projectId]: selection,
     }));
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
   }
 
   buildArchitectureBrief(project: Project): string {
@@ -894,7 +1096,11 @@ export class ProjectsComponent {
       layerId: layer?.id ?? null,
       adrId: adr?.id ?? null,
     });
-    this.navigateToContact();
+    this.navigateToContact({
+      project: resolveProjectSlug(project),
+      layer: layer?.id ?? null,
+      adr: adr?.code ?? null,
+    });
   }
 
   discussArchitectureFromLightbox(project: Project): void {
@@ -1056,7 +1262,13 @@ export class ProjectsComponent {
     this.archiveExpanded.update((expanded) => !expanded);
   }
 
-  navigateToContact(): void {
+  navigateToContact(params?: HashParamInput | null): void {
+    if (params) {
+      this.keyboardNav.navigateToSectionById('contact', 'smooth', undefined, 'push', null, {
+        params,
+      });
+      return;
+    }
     this.keyboardNav.navigateToSectionById('contact');
   }
 

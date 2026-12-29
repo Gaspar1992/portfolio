@@ -1,13 +1,16 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import {
+  type HashParamInput,
   LocaleService,
   type ProfileProjectArtifact,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
 } from '@core';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
   selector: 'app-project-adr-panel',
+  imports: [SectionCopyLinkComponent],
   template: `
     @if (decision(); as adr) {
       <section
@@ -20,11 +23,20 @@ import {
           <h4 class="adr-title" data-testid="adr-title">
             {{ adr.code }} · {{ adr.title }}
           </h4>
-          @if (layer(); as activeLayer) {
-            <span class="adr-layer-badge" data-testid="adr-layer-label">
-              {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
-            </span>
-          }
+          <div class="adr-header-actions">
+            @if (layer(); as activeLayer) {
+              <span class="adr-layer-badge" data-testid="adr-layer-label">
+                {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
+              </span>
+            }
+            @if (copySectionId(); as sectionId) {
+              <app-section-copy-link
+                [sectionId]="sectionId"
+                [hashParams]="copyHashParams()"
+                [sectionLabel]="resolvedCopyLabel()"
+                [buttonTestId]="copyButtonTestId()" />
+            }
+          </div>
         </header>
 
         <dl class="adr-details" data-testid="adr-details">
@@ -114,12 +126,19 @@ import {
       .adr-header {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 0.4rem 0.75rem;
         padding-bottom: 0.55rem;
         margin-bottom: 0.65rem;
         border-bottom: 1px solid color-mix(in srgb, var(--color-gold), transparent 60%);
+      }
+
+      .adr-header-actions {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
       }
 
       .adr-title {
@@ -240,4 +259,15 @@ export class ProjectAdrPanelComponent {
   readonly artifacts = input<ReadonlyArray<ProfileProjectArtifact>>([]);
   readonly expanded = input<boolean>(false);
   readonly panelTestId = input<string>('adr-panel');
+  readonly copySectionId = input<string | null>(null);
+  readonly copyHashParams = input<HashParamInput | null>(null);
+  readonly copyLabel = input<string | null>(null);
+  readonly copyButtonTestId = input<string>('adr-copy-link');
+
+  readonly resolvedCopyLabel = computed(() => {
+    const custom = this.copyLabel()?.trim();
+    if (custom) return custom;
+    const adr = this.decision();
+    return adr ? `${adr.code} · ${adr.title}` : this.copy().projects.title;
+  });
 }

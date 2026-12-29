@@ -7,5 +7,6 @@ export * from './services/locale.service';
 export * from './services/profile.service';
 export * from './services/recruiter-brief.service';
 export * from './services/view-mode.service';
+export * from './utils/hash-navigation';
 export * from './utils/profile-formatting.mjs';
 export * from './utils/recruiter-brief';

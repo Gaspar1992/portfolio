@@ -1,8 +1,10 @@
 import { Component, inject, input, output } from '@angular/core';
-import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
+import { type HashParamInput, LocaleService, type ProfileProjectBlueprintNode } from '@core';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
 @Component({
   selector: 'app-blueprint-node-card',
+  imports: [SectionCopyLinkComponent],
   template: `
     <div
       class="blueprint-node-card"
@@ -15,14 +17,23 @@ import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
             <span class="blueprint-node-role" data-testid="blueprint-node-role">{{ node().role }}</span>
           }
         </p>
-        <button
-          type="button"
-          class="blueprint-node-close"
-          [attr.aria-label]="copy().projects.closeSubnodeLabel"
-          (click)="closed.emit()"
-          data-testid="blueprint-node-close">
-          <span aria-hidden="true">×</span>
-        </button>
+        <div class="blueprint-node-actions">
+          @if (copySectionId(); as sectionId) {
+            <app-section-copy-link
+              [sectionId]="sectionId"
+              [hashParams]="copyHashParams()"
+              [sectionLabel]="copyLabel()"
+              [buttonTestId]="copyButtonTestId()" />
+          }
+          <button
+            type="button"
+            class="blueprint-node-close"
+            [attr.aria-label]="copy().projects.closeSubnodeLabel"
+            (click)="closed.emit()"
+            data-testid="blueprint-node-close">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
       </div>
       @if (node().detail || node().subtitle) {
         <p class="blueprint-node-detail" data-testid="blueprint-node-detail">
@@ -74,6 +85,13 @@ import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
         color: var(--ink-secondary);
       }
 
+      .blueprint-node-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+
       .blueprint-node-close {
         flex-shrink: 0;
         min-width: 1.625rem;
@@ -101,7 +119,14 @@ import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
       }
 
       @media (max-width: 1024px), (pointer: coarse) {
-        .blueprint-node-close {
+        .blueprint-node-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+
+      .blueprint-node-close {
           min-width: var(--touch-target-min, 44px);
           min-height: var(--touch-target-min, 44px);
           width: var(--touch-target-min, 44px);
@@ -110,7 +135,14 @@ import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .blueprint-node-close { transition: none; }
+        .blueprint-node-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+
+      .blueprint-node-close { transition: none; }
       }
     `,
   ],
@@ -118,5 +150,9 @@ import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
 export class BlueprintNodeCardComponent {
   readonly copy = inject(LocaleService).copy;
   readonly node = input.required<ProfileProjectBlueprintNode>();
+  readonly copySectionId = input<string | null>(null);
+  readonly copyHashParams = input<HashParamInput | null>(null);
+  readonly copyLabel = input<string>('');
+  readonly copyButtonTestId = input<string>('blueprint-node-copy-link');
   readonly closed = output<void>();
 }

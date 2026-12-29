@@ -1,8 +1,13 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, type ProfileExperience, ProfileService } from '@core';
+import {
+  KeyboardNavigationService,
+  type LinkedInProfile,
+  type ProfileExperience,
+  ProfileService,
+} from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import profileJson from '../../../assets/data/profile.synced.json';
 import { SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 import { SkillsComponent } from './skills.component';
@@ -75,6 +80,10 @@ describe('SkillsComponent', () => {
     fixture = TestBed.createComponent(SkillsComponent);
     component = fixture.componentInstance;
     profileService = TestBed.inject(ProfileService);
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, '', window.location.pathname);
   });
 
   it('should create', () => {
@@ -1270,6 +1279,42 @@ describe('SkillsComponent', () => {
           createProject({ url: 'ftp://github.com/repo', associatedWith: 'Archive' })
         )
       ).toBe('Archive');
+    });
+
+    it('should hydrate #skills/<slug> after deferred profile load, sync hash on toggle/close, and render copy link', () => {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+
+      // Set hash before profile is loaded
+      keyboardNav.setSectionHashState('skills', 'typescript', null, 'replace');
+      fixture.detectChanges();
+      expect(component.selectedSkillName()).toBeNull();
+
+      // Load profile -> panel opens automatically
+      profileService.profile.set(mockProfile);
+      fixture.detectChanges();
+      expect(component.selectedSkillName()).toBe('TypeScript');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="skill-evidence-copy-link"]')
+      ).toBeTruthy();
+
+      // Closing panel resets hash back to #skills
+      component.closeEvidencePanel(false);
+      fixture.detectChanges();
+      expect(component.selectedSkillName()).toBeNull();
+      expect(keyboardNav.activeHashSubPath()).toBeNull();
+      expect(window.location.hash).toBe('#skills');
+
+      // Toggling a skill updates hash to normalized slug
+      component.toggleSkill('Node.js', 'expert');
+      fixture.detectChanges();
+      expect(keyboardNav.activeHashSubPath()).toBe('node-js');
+      expect(window.location.hash).toBe('#skills/node-js');
+
+      // Invalid slug is ignored safely
+      component.closeEvidencePanel(false);
+      keyboardNav.setSectionHashState('skills', 'unknown-skill-xyz', null, 'replace');
+      fixture.detectChanges();
+      expect(component.selectedSkillName()).toBeNull();
     });
   });
 });

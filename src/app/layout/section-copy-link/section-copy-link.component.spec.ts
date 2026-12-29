@@ -171,4 +171,34 @@ describe('SectionCopyLinkComponent', () => {
     expect(copiedUrl.searchParams.get('ref')).toBe('recruiter');
     expect(copiedUrl.hash).toBe('#about');
   });
+
+  it('should serialize hashParams into the fragment while preserving lang=es and search params', async () => {
+    window.history.replaceState({}, '', `${window.location.pathname}?ref=techlead`);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const localeService = TestBed.inject(LocaleService);
+    localeService.locale.set('es');
+    fixture.componentRef.setInput('sectionId', 'projects/ai-systems-mcps');
+    fixture.componentRef.setInput('hashParams', {
+      layer: 'ai-layer-1',
+      adr: 'ADR-01',
+      node: '0',
+      ignored: null,
+    });
+    fixture.componentRef.setInput('sectionLabel', 'AI Systems & MCPs · ADR-01');
+    fixture.detectChanges();
+
+    await component.copySectionLink();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedUrl.searchParams.get('ref')).toBe('techlead');
+    expect(copiedUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=0');
+  });
 });
