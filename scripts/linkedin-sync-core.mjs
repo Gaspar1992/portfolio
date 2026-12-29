@@ -4,6 +4,7 @@
  */
 
 import { findOrphanedEditorialKeys } from '../src/app/core/utils/profile-merge.mjs';
+import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import {
   normalizeLocation as normalizeLocationCore,
   parseLinkedInDate,
@@ -593,7 +594,13 @@ export function normalizeProjects(rawList, fallback) {
         endDate: parseLinkedInDate(item.endDate ?? item.endsAt),
       };
 
-      const associatedWith = item.associatedWith ?? existingProject?.associatedWith;
+      const liveAssociatedWith =
+        typeof item.associatedWith === 'string'
+          ? cleanString(item.associatedWith)
+          : isPlainObject(item.associatedWith)
+            ? cleanString(item.associatedWith.name)
+            : null;
+      const associatedWith = liveAssociatedWith ?? existingProject?.associatedWith;
       if (associatedWith !== undefined) {
         project.associatedWith = associatedWith;
       }
@@ -737,7 +744,7 @@ export function mapApifyProfile(raw, existing, options = {}) {
   track('honors', honorsResult.fromLive);
 
   // Explicitly preserve local curated fields and never spread untrusted raw properties.
-  const profile = {
+  const profile = sanitizeSyncedProfile({
     ...existing,
     _meta: {
       ...existing._meta,
@@ -766,7 +773,7 @@ export function mapApifyProfile(raw, existing, options = {}) {
     contactInfo: structuredClone(existing.contactInfo),
     interests: structuredClone(existing.interests),
     honors: honorsResult.value,
-  };
+  });
 
   const changedFields = TRACKED_FIELDS.filter(
     (field) => JSON.stringify(existing[field]) !== JSON.stringify(profile[field])
