@@ -361,8 +361,12 @@ describe('recruiter-brief utilities', () => {
       expect(preview.roleFocus).toBe('ai-mcp-systems');
       expect(preview.roleFocusLabel).toBe('AI & MCP Systems');
       expect(preview.skills).toContain('AI');
-      expect(preview.links.some((l) => l.url.includes('linkedin.com'))).toBe(true);
-      expect(preview.links.some((l) => l.url.includes('cv-gaspar-rodriguez.pdf'))).toBe(true);
+      expect(preview.links.some((l) => l.url === baseProfile.linkedInUrl)).toBe(true);
+      expect(
+        preview.links.some(
+          (l) => l.url === 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf'
+        )
+      ).toBe(true);
       expect(preview.plainText).toBe(
         buildRecruiterBrief(baseProfile, 'en', null, 'ai-mcp-systems')
       );

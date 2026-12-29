@@ -31,9 +31,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
       'aria-pressed',
       'true'
     );
-    const staffFocusText = await page
-      .locator('[data-testid="playbill-brief-focus"]')
-      .textContent();
+    const staffFocusText = await page.locator('[data-testid="playbill-brief-focus"]').textContent();
     expect(staffFocusText).not.toBe(initialFocusText);
 
     // Switch role focus to AI & MCP Systems
