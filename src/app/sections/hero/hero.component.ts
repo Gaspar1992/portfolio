@@ -398,12 +398,11 @@ import {
 
         .btn-deco {
           width: 100%;
-          max-width: 300px;
+          max-width: 100%;
           min-height: 48px;
           padding: 0.7rem 1.25rem;
           font-size: 0.78rem;
           letter-spacing: 0.1em;
-          white-space: nowrap;
         }
 
         .scroll-indicator {

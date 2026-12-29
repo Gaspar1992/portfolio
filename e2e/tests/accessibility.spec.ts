@@ -1039,4 +1039,122 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       expect(effectsBorder).toBe(NOIR_GOLD);
     }
   });
+
+  test('WCAG 2.2 SC 1.4.4: .btn-deco action buttons wrap cleanly without clipping or horizontal overflow at 200% text size', async ({
+    page,
+  }) => {
+    const configs = [
+      { name: 'classic-desktop', mode: 'standard' as const, width: 1280, height: 800 },
+      { name: 'cinema-desktop', mode: 'cinema' as const, width: 1280, height: 800 },
+      { name: 'classic-tablet', mode: 'standard' as const, width: 768, height: 1024 },
+      { name: 'classic-mobile', mode: 'standard' as const, width: 390, height: 844 },
+    ];
+    const locales = ['en', 'es'] as const;
+    const sections = [
+      { id: 'hero', component: 'app-hero' },
+      { id: 'projects', component: 'app-projects' },
+      { id: 'contact', component: 'app-contact' },
+    ] as const;
+
+    const auditVisibleActionButtons = async (sectionId: string, label: string) => {
+      const result = await page.evaluate((targetSectionId) => {
+        const sectionEl = document.getElementById(targetSectionId);
+        const buttons = sectionEl
+          ? Array.from(sectionEl.querySelectorAll<HTMLElement>('.btn-deco'))
+          : [];
+
+        const visibleButtons = buttons
+          .filter((el) => {
+            if (el.closest('[inert]')) return false;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          })
+          .map((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+              testId: el.getAttribute('data-testid') ?? el.className,
+              text: (el.textContent ?? '').trim().replace(/\s+/g, ' '),
+              scrollWidth: el.scrollWidth,
+              clientWidth: el.clientWidth,
+              height: Math.round(rect.height * 10) / 10,
+            };
+          });
+
+        return {
+          docScrollWidth: document.documentElement.scrollWidth,
+          docClientWidth: document.documentElement.clientWidth,
+          visibleButtons,
+        };
+      }, sectionId);
+
+      expect(
+        result.visibleButtons.length,
+        `[${label}] Expected at least one visible .btn-deco in #${sectionId}`
+      ).toBeGreaterThan(0);
+
+      for (const btn of result.visibleButtons) {
+        expect(
+          btn.scrollWidth,
+          `[WCAG 2.2 SC 1.4.4][${label}] #${sectionId} .btn-deco (${btn.testId}: "${btn.text}") clipped horizontally (scrollWidth=${btn.scrollWidth} > clientWidth=${btn.clientWidth})`
+        ).toBeLessThanOrEqual(btn.clientWidth);
+        expect(
+          btn.height,
+          `[WCAG 2.2 SC 1.4.4][${label}] #${sectionId} .btn-deco (${btn.testId}) height ${btn.height}px is below 44px touch target`
+        ).toBeGreaterThanOrEqual(44);
+      }
+
+      expect(
+        result.docScrollWidth,
+        `[WCAG 2.2 SC 1.4.4][${label}] Document overflowed horizontally at 200% text size on #${sectionId} (scrollWidth=${result.docScrollWidth} > clientWidth=${result.docClientWidth})`
+      ).toBeLessThanOrEqual(result.docClientWidth);
+    };
+
+    for (const locale of locales) {
+      for (const config of configs) {
+        await applyA11yState(
+          page,
+          {
+            name: config.mode === 'cinema' ? 'cinema-sepia-desktop' : 'classic-sepia-desktop',
+            mode: config.mode,
+            theme: 'sepia',
+            viewport: { width: config.width, height: config.height },
+          },
+          { locale }
+        );
+
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+
+        for (const section of sections) {
+          if (config.mode === 'cinema') {
+            if (section.id !== 'hero') {
+              const navLink = page.locator(`nav a[href="#${section.id}"]`).first();
+              await expect(navLink).toBeVisible();
+              await navLink.click();
+            }
+            await expect(page.locator(`${section.component}:not([inert]) .btn-deco`).first()).toBeVisible({
+              timeout: 10000,
+            });
+          } else {
+            await expect
+              .poll(
+                async () => {
+                  await page.evaluate((id) => {
+                    document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+                  }, section.id);
+                  return page.locator(`#${section.id} .btn-deco`).first().isVisible();
+                },
+                { timeout: 10000 }
+              )
+              .toBe(true);
+          }
+
+          await auditVisibleActionButtons(section.id, `${config.name}-${locale}`);
+        }
+      }
+    }
+  });
 });

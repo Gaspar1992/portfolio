@@ -510,7 +510,6 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         padding: 0.5rem 0.7rem;
         font-size: 0.7rem;
         letter-spacing: 0.11em;
-        white-space: nowrap;
         justify-content: center;
         isolation: isolate;
 
