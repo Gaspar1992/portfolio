@@ -69,13 +69,15 @@ describe('ContactComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display email contact link when email is available', () => {
+  it('should display email contact link with prefilled subject and body when email is available', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    const emailLink = fixture.nativeElement.querySelector('a[href^="mailto:"]');
+    const emailLink = fixture.nativeElement.querySelector('[data-testid="contact-email"]');
     expect(emailLink).toBeTruthy();
-    expect(emailLink.getAttribute('href')).toBe('mailto:john.doe@example.com');
+    const href = emailLink.getAttribute('href') as string;
+    expect(href).toMatch(/^mailto:john\.doe@example\.com\?subject=.+&body=.+/);
+    expect(decodeURIComponent(href)).toContain('Architecture Advisory Inquiry');
   });
 
   it('should not display email link when email is not available', () => {
@@ -519,7 +521,7 @@ describe('ContactComponent', () => {
     expect(directAction.getAttribute('href')).toBe('https://linkedin.com/in/johndoe');
     expect(directAction.getAttribute('target')).toBe('_blank');
     expect(directAction.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(directAction.textContent?.trim()).toBe('Message on LinkedIn');
+    expect(directAction.textContent?.trim()).toBe('Copy Message & Open LinkedIn');
     expect(copyInquiryBtn).toBeTruthy();
     expect(fallbackBox).toBeNull();
     expect(recruiterBriefBtn).toBeNull();
@@ -593,7 +595,10 @@ describe('ContactComponent', () => {
       '[data-testid="contact-inquiry-direct-action"]'
     ) as HTMLAnchorElement;
     expect(directAction).toBeTruthy();
-    expect(directAction.getAttribute('href')).toBe('mailto:john.doe@example.com');
+    const mailtoHref = directAction.getAttribute('href') as string;
+    expect(mailtoHref).toMatch(/^mailto:john\.doe@example\.com\?subject=.+&body=.+/);
+    expect(decodeURIComponent(mailtoHref)).toContain('Angular-helpers');
+    expect(decodeURIComponent(mailtoHref)).toContain('ADR-02');
     expect(directAction.textContent?.trim()).toBe('Enviar correo');
 
     component.clearInquiryContext();
@@ -703,5 +708,112 @@ describe('ContactComponent', () => {
 
     expect(topicEl().textContent).toContain('ADR-01: Aislamiento en workers');
     expect(briefEl().textContent).toContain('Compromiso: Solo payloads clonables.');
+  });
+
+  it('should render three topic chips with aria-pressed and update bilingual correspondence draft on click and reset', async () => {
+    const localeService = TestBed.inject(LocaleService);
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+    fixture.detectChanges();
+
+    const advisoryChip = fixture.nativeElement.querySelector(
+      '[data-testid="contact-topic-advisory"]'
+    ) as HTMLButtonElement;
+    const roleChip = fixture.nativeElement.querySelector(
+      '[data-testid="contact-topic-role"]'
+    ) as HTMLButtonElement;
+    const aiChip = fixture.nativeElement.querySelector(
+      '[data-testid="contact-topic-ai"]'
+    ) as HTMLButtonElement;
+    const subjectEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-draft-subject"]') as HTMLElement;
+    const bodyEl = () =>
+      fixture.nativeElement.querySelector('[data-testid="contact-draft-body"]') as HTMLElement;
+
+    expect(advisoryChip.tagName).toBe('BUTTON');
+    expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
+    expect(roleChip.getAttribute('aria-pressed')).toBe('false');
+    expect(aiChip.getAttribute('aria-pressed')).toBe('false');
+    expect(subjectEl().textContent).toContain('Architecture Advisory Inquiry');
+
+    roleChip.click();
+    fixture.detectChanges();
+    expect(advisoryChip.getAttribute('aria-pressed')).toBe('false');
+    expect(roleChip.getAttribute('aria-pressed')).toBe('true');
+    expect(subjectEl().textContent).toContain('Staff / Principal Role Inquiry');
+    expect(bodyEl().textContent).toContain('Staff or Principal Frontend Engineering');
+
+    aiChip.click();
+    fixture.detectChanges();
+    expect(aiChip.getAttribute('aria-pressed')).toBe('true');
+    expect(subjectEl().textContent).toContain('AI & MCP Systems Inquiry');
+
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+    expect(aiChip.textContent?.trim()).toBe('Sistemas de IA y MCP');
+    expect(subjectEl().textContent).toContain('Consulta sobre sistemas de IA y MCP');
+
+    const resetBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-reset-draft"]'
+    ) as HTMLButtonElement;
+    resetBtn.click();
+    fixture.detectChanges();
+    expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
+    expect(subjectEl().textContent).toContain('Consulta sobre consultoría de arquitectura');
+
+    localeService.setLocale('en');
+  });
+
+  it('should copy active draft and announce status for Copy Draft and Copy Message & Open LinkedIn including clipboard failure fallback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const profileNoEmail = {
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    };
+    profileService.profile.set(profileNoEmail);
+    fixture.detectChanges();
+
+    const primaryAction = fixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
+    ) as HTMLAnchorElement;
+    const copyDraftBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-copy-draft"]'
+    ) as HTMLButtonElement;
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="contact-brief-copy-status"]'
+    ) as HTMLElement;
+
+    expect(primaryAction.getAttribute('href')).toBe('https://linkedin.com/in/johndoe');
+    expect(primaryAction.getAttribute('target')).toBe('_blank');
+    expect(primaryAction.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(primaryAction.textContent?.trim()).toBe('Copy Message & Open LinkedIn');
+
+    await component.copyActiveDraft();
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('Architecture Advisory Inquiry');
+    expect(copyDraftBtn.textContent?.trim()).toBe('Draft Copied');
+    expect(statusRegion.textContent?.trim()).toBe('Correspondence draft copied to clipboard');
+
+    await component.copyDraftForLinkedIn();
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(statusRegion.textContent?.trim()).toBe('Message copied to clipboard. Opening LinkedIn.');
+
+    // Clipboard failure fallback still announces helpful message while keeping LinkedIn link usable
+    writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
+    await component.copyDraftForLinkedIn();
+    fixture.detectChanges();
+    expect(statusRegion.textContent?.trim()).toContain('Unable to copy automatically');
+    expect(primaryAction.getAttribute('href')).toBe('https://linkedin.com/in/johndoe');
   });
 });

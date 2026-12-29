@@ -212,4 +212,46 @@ describe('ContactContextService', () => {
     );
     expect(briefEs).toContain('Capa L1 (Sandbox de Workers)');
   });
+
+  it('defaults to advisory topic and updates draft reactively across topics and locales', () => {
+    expect(service.topic()).toBe('advisory');
+    expect(service.draft().source).toBe('topic');
+    expect(service.draft().subject).toBe('Architecture Advisory Inquiry');
+
+    service.selectTopic('role');
+    expect(service.topic()).toBe('role');
+    expect(service.draft().subject).toBe('Staff / Principal Role Inquiry');
+
+    service.selectTopic('ai');
+    expect(service.topic()).toBe('ai');
+    expect(service.draft().subject).toBe('AI & MCP Systems Inquiry');
+
+    localeService.locale.set('es');
+    expect(service.draft().subject).toBe('Consulta sobre sistemas de IA y MCP');
+
+    service.resetTopic();
+    expect(service.topic()).toBe('advisory');
+    expect(service.draft().subject).toBe('Consulta sobre consultoría de arquitectura');
+  });
+
+  it('prioritizes project and ADR context in draft and clears project context when selecting a topic', () => {
+    service.setContext({
+      projectId: 'proj-004',
+      layerId: 'ah-layer-1',
+      adrId: 'ah-adr-01',
+    });
+
+    const projectDraft = service.draft();
+    expect(projectDraft.source).toBe('project');
+    expect(projectDraft.topic).toBeNull();
+    expect(projectDraft.subject).toContain('Angular-helpers');
+    expect(projectDraft.subject).toContain('ADR-01');
+    expect(projectDraft.body).toContain('Tradeoff: Requires structured-clone payloads.');
+
+    service.selectTopic('ai');
+    expect(service.selection()).toBeNull();
+    expect(service.context()).toBeNull();
+    expect(service.draft().source).toBe('topic');
+    expect(service.draft().topic).toBe('ai');
+  });
 });

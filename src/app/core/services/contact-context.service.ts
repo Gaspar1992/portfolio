@@ -4,6 +4,12 @@ import {
   resolveProjectDecision,
   resolveProjectLayer,
 } from '../utils/architecture-brief';
+import {
+  type ContactCorrespondenceDraft,
+  type ContactInquiryTopic,
+  composeCorrespondenceDraft,
+  DEFAULT_CONTACT_TOPIC,
+} from '../utils/contact-correspondence';
 import { LocaleService } from './locale.service';
 import { ProfileService } from './profile.service';
 
@@ -35,6 +41,7 @@ export class ContactContextService {
   private readonly localeService = inject(LocaleService);
 
   readonly selection = signal<ContactInquirySelection | null>(null);
+  readonly topic = signal<ContactInquiryTopic>(DEFAULT_CONTACT_TOPIC);
 
   readonly context = computed<ContactInquiryContext | null>(() => {
     const selected = this.selection();
@@ -70,6 +77,14 @@ export class ContactContextService {
     };
   });
 
+  readonly draft = computed<ContactCorrespondenceDraft>(() =>
+    composeCorrespondenceDraft({
+      locale: this.localeService.locale(),
+      topic: this.topic(),
+      inquiryContext: this.context(),
+    })
+  );
+
   setContext(selection: ContactInquirySelection): void {
     this.selection.set({
       projectId: selection.projectId,
@@ -80,5 +95,15 @@ export class ContactContextService {
 
   clearContext(): void {
     this.selection.set(null);
+  }
+
+  selectTopic(topic: ContactInquiryTopic): void {
+    this.selection.set(null);
+    this.topic.set(topic);
+  }
+
+  resetTopic(): void {
+    this.selection.set(null);
+    this.topic.set(DEFAULT_CONTACT_TOPIC);
   }
 }
