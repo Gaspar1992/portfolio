@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
 describe('NavigationComponent', () => {
@@ -45,6 +45,12 @@ describe('NavigationComponent', () => {
     fixture = TestBed.createComponent(NavigationComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    window.localStorage.removeItem('portfolio_effects_paused');
+    window.localStorage.removeItem('portfolio_theme');
+    window.localStorage.removeItem('portfolio_view_mode');
   });
 
   it('should create', () => {
