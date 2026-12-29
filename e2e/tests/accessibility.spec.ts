@@ -1135,7 +1135,9 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
               await expect(navLink).toBeVisible();
               await navLink.click();
             }
-            await expect(page.locator(`${section.component}:not([inert]) .btn-deco`).first()).toBeVisible({
+            await expect(
+              page.locator(`${section.component}:not([inert]) .btn-deco`).first()
+            ).toBeVisible({
               timeout: 10000,
             });
           } else {
