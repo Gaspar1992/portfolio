@@ -1039,4 +1039,40 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       expect(effectsBorder).toBe(NOIR_GOLD);
     }
   });
+
+  test('WCAG 2.2 SC 2.4.3: clearing Contact inquiry context via keyboard keeps focus on #contact-title', async ({
+    page,
+  }) => {
+    const classicSepia = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepia).toBeDefined();
+    if (!classicSepia) return;
+
+    await applyA11yState(page, classicSepia);
+
+    const projectsAnchor = page.locator('#projects');
+    await projectsAnchor.scrollIntoViewIfNeeded();
+    const projectsSection = page.locator('[data-testid="projects-section"]');
+    await expect(projectsSection).toBeVisible();
+
+    const discussBtn = projectsSection.locator('[data-testid="project-discuss-btn"]').first();
+    await discussBtn.scrollIntoViewIfNeeded();
+    await expect(discussBtn).toBeVisible();
+    await discussBtn.click();
+
+    const inquiryBanner = page.locator('.contact-inquiry-banner');
+    await expect(inquiryBanner).toBeVisible();
+
+    const clearBtn = page.locator('.inquiry-clear-btn');
+    await expect(clearBtn).toBeVisible();
+    await clearBtn.focus();
+    await expect(clearBtn).toBeFocused();
+
+    await page.keyboard.press('Enter');
+
+    await expect(inquiryBanner).toHaveCount(0);
+    await expect(page.locator('#contact-title')).toBeFocused();
+    await expect(page.locator('[data-testid="contact-brief-copy-status"]')).toContainText(
+      'Architecture inquiry context cleared'
+    );
+  });
 });

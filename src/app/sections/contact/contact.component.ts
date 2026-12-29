@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { formatLocationDisplay, LocaleService, ProfileService, RecruiterBriefService } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
@@ -8,6 +17,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
   imports: [SectionCopyLinkComponent],
   template: `
     <section
+      #contactSection
       class="section-transition contact-section"
       id="contact"
       aria-labelledby="contact-title"
@@ -18,7 +28,12 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         <div class="corner-deco contact-shell">
           <div class="card-deco contact-card">
             <div class="section-heading-row">
-              <h2 class="text-center" id="contact-title" tabindex="-1">{{ copy().contact.title }}</h2>
+              <h2
+                #contactTitle
+                class="text-center"
+                id="contact-title"
+                tabindex="-1"
+              >{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
                 [sectionLabel]="copy().contact.title" />
@@ -660,6 +675,8 @@ export class ContactComponent {
   private readonly contactContextService = inject(ContactContextService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
+  private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');
+  private readonly contactSection = viewChild<ElementRef<HTMLElement>>('contactSection');
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -714,7 +731,30 @@ export class ContactComponent {
     this.previousInquiryKey = null;
     this.resetInquiryBriefCopyState();
     this.contactContextService.clearContext();
+    this.focusAfterClearingInquiryContext();
     this.announceInquiryBriefStatus(this.copy().contact.inquiryContextClearedStatus);
+  }
+
+  private focusAfterClearingInquiryContext(): void {
+    const heading = this.contactTitle()?.nativeElement;
+    if (heading?.isConnected && typeof heading.focus === 'function') {
+      heading.focus({ preventScroll: true });
+      return;
+    }
+
+    const section = this.contactSection()?.nativeElement;
+    if (!section) return;
+
+    const interactiveElements = section.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    for (const el of interactiveElements) {
+      if (el.closest('.contact-inquiry-banner')) continue;
+      if (typeof el.focus === 'function') {
+        el.focus({ preventScroll: true });
+        return;
+      }
+    }
   }
 
   private resetInquiryBriefCopyState(): void {
