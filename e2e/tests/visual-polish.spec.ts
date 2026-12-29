@@ -386,4 +386,116 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       .poll(() => portraitImg.evaluate((el) => window.getComputedStyle(el).filter))
       .toBe('none');
   });
+
+  test('Classic Mode sizes app-contact.cinema-slide naturally without blank gap above footer across viewports', async ({
+    page,
+  }) => {
+    const viewports = [
+      { name: 'desktop', width: 1440, height: 900 },
+      { name: 'tablet', width: 768, height: 1024 },
+      { name: 'mobile', width: 390, height: 844 },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/#contact');
+
+      const viewToggle = page.locator('.view-mode-toggle');
+      if (
+        (await viewToggle.isVisible()) &&
+        (await viewToggle.getAttribute('aria-pressed')) === 'true'
+      ) {
+        await viewToggle.click();
+      }
+
+      await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+      await page.waitForSelector('app-contact');
+
+      const contactSection = page.locator('#contact');
+      await contactSection.scrollIntoViewIfNeeded();
+      await expect(contactSection).toBeVisible();
+
+      const footer = page.locator('[data-testid="footer"]');
+      await expect(footer).toBeVisible();
+
+      const metrics = await page.evaluate(() => {
+        const host = document.querySelector<HTMLElement>('app-contact.cinema-slide');
+        const section = document.querySelector<HTMLElement>('#contact');
+        const footerEl = document.querySelector<HTMLElement>('[data-testid="footer"]');
+        if (!host || !section || !footerEl) return null;
+
+        const hostStyle = window.getComputedStyle(host);
+        const footerStyle = window.getComputedStyle(footerEl);
+        const hostRect = host.getBoundingClientRect();
+        const sectionRect = section.getBoundingClientRect();
+        const footerRect = footerEl.getBoundingClientRect();
+
+        return {
+          hostDisplay: hostStyle.display,
+          hostHeight: hostRect.height,
+          sectionHeight: sectionRect.height,
+          footerMarginTop: Number.parseFloat(footerStyle.marginTop),
+          footerGap: footerRect.top - sectionRect.bottom,
+        };
+      });
+
+      expect(metrics, `${vp.name}: contact and footer elements should exist`).not.toBeNull();
+      expect(metrics?.hostDisplay, `${vp.name}: host remains a block container`).toBe('block');
+      expect(
+        Math.abs((metrics?.hostHeight ?? 0) - (metrics?.sectionHeight ?? 0)),
+        `${vp.name}: app-contact host height should match #contact height`
+      ).toBeLessThanOrEqual(2);
+      expect(
+        metrics?.hostHeight ?? Number.POSITIVE_INFINITY,
+        `${vp.name}: app-contact host should not retain the 1152px full-viewport floor`
+      ).toBeLessThan(1000);
+      expect(
+        metrics?.footerGap ?? Number.POSITIVE_INFINITY,
+        `${vp.name}: no blank gap beyond footer margin-top between #contact and footer`
+      ).toBeGreaterThanOrEqual(-1);
+      expect(
+        metrics?.footerGap ?? Number.POSITIVE_INFINITY,
+        `${vp.name}: no blank gap beyond footer margin-top between #contact and footer`
+      ).toBeLessThanOrEqual((metrics?.footerMarginTop ?? 32) + 4);
+
+      const footerControl = footer.locator('[data-testid="footer-back-to-top"]');
+      await footerControl.focus();
+      await expect(footerControl).toBeFocused();
+      await expect(footerControl).toBeInViewport();
+    }
+  });
+
+  test('Desktop Cinema Mode Reel 08 fills projected stage height and keeps footer links hidden', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+
+    await page.keyboard.press('8');
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 08 \/ 09.*CONTACT/i);
+    await expect(page.locator('app-contact')).toBeVisible();
+
+    const cinemaMetrics = await page.evaluate(() => {
+      const viewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
+      const slide = document.querySelector<HTMLElement>('app-contact.cinema-slide');
+      if (!viewport || !slide) return null;
+
+      return {
+        viewportHeight: viewport.clientHeight,
+        slideHeight: slide.getBoundingClientRect().height,
+        slideDisplay: window.getComputedStyle(slide).display,
+      };
+    });
+
+    expect(cinemaMetrics).not.toBeNull();
+    expect(cinemaMetrics?.slideDisplay).toBe('block');
+    expect(cinemaMetrics?.slideHeight ?? 0).toBeGreaterThanOrEqual(
+      (cinemaMetrics?.viewportHeight ?? 1) - 1
+    );
+
+    await expect(page.locator('[data-testid="footer"]')).toBeHidden();
+    await expect(page.locator('[data-testid="footer-back-to-top"]')).toBeHidden();
+  });
 });

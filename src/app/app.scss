@@ -1,9 +1,13 @@
 /* Component-level styles for App shell */
 
 @media screen {
-  :where(.section-placeholder, app-contact.cinema-slide) {
+  :where(.section-placeholder) {
     display: block;
     min-height: max(95vh, 72rem);
+  }
+
+  :where(app-contact.cinema-slide) {
+    display: block;
   }
 }
 
