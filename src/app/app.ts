@@ -126,9 +126,13 @@ export class App {
       effect(() => {
         if (this.prefetchedSections().size > 0) {
           untracked(() => {
-            void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-              // Deferred sections or explicit loadProfile() can retry later
-            });
+            if (this.profileService.requestFullProfile) {
+              this.profileService.requestFullProfile();
+            } else {
+              void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+                // Deferred sections or explicit loadProfile() can retry later
+              });
+            }
           });
         }
       });

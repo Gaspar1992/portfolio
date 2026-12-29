@@ -72,13 +72,11 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   {{ ctx.briefText }}
                 </p>
                 <div class="inquiry-actions">
-                  @if (profile()?.contactInfo?.email) {
+                  @if (contactEmail(); as email) {
                     <a
-                      [href]="'mailto:' + profile()?.contactInfo?.email"
+                      [href]="'mailto:' + email"
                       class="btn-deco btn-gold inquiry-direct-btn"
-                      [attr.aria-label]="
-                        copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
-                      "
+                      [attr.aria-label]="copy().contact.sendEmailAriaPrefix + email"
                       data-testid="contact-inquiry-direct-action"
                     >
                       <svg
@@ -97,9 +95,9 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                       </svg>
                       <span>{{ copy().contact.emailAboutArchitecture }}</span>
                     </a>
-                  } @else if (profile()?.linkedInUrl) {
+                  } @else if (linkedInUrl(); as url) {
                     <a
-                      [href]="profile()?.linkedInUrl"
+                      [href]="url"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="btn-deco btn-gold inquiry-direct-btn"
@@ -157,7 +155,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               }
             </div>
 
-            @if (!profile()?.contactInfo?.email && !inquiryContext()) {
+            @if (!contactEmail() && !inquiryContext()) {
               <div class="contact-email-fallback-box">
                 <p class="contact-email-fallback" data-testid="contact-email-fallback">
                   {{ copy().contact.emailFallback }}
@@ -213,14 +211,12 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 [attr.aria-label]="copy().contact.methodsAriaLabel"
                 data-testid="contact-methods"
               >
-              @if (profile()?.contactInfo?.email) {
+              @if (contactEmail(); as email) {
                 <li class="contact-method-item">
                   <a
-                    [href]="'mailto:' + profile()?.contactInfo?.email"
+                    [href]="'mailto:' + email"
                     class="contact-link"
-                    [attr.aria-label]="
-                      copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
-                    "
+                    [attr.aria-label]="copy().contact.sendEmailAriaPrefix + email"
                     data-testid="contact-email"
                   >
                     <span class="contact-icon" aria-hidden="true">@</span>
@@ -229,7 +225,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   <button
                     type="button"
                     class="contact-copy-btn"
-                    (click)="copyEmail(profile()?.contactInfo?.email ?? '')"
+                    (click)="copyEmail(email)"
                     [attr.aria-label]="copy().contact.copyEmailAria"
                     [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
                     data-testid="contact-copy-email"
@@ -246,10 +242,10 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 </li>
               }
 
-              @if (profile()?.linkedInUrl) {
+              @if (linkedInUrl(); as url) {
                 <li class="contact-method-item">
                   <a
-                    [href]="profile()?.linkedInUrl"
+                    [href]="url"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="contact-link"
@@ -274,10 +270,10 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 </li>
               }
 
-              @if (profile()?.contactInfo?.github) {
+              @if (githubUrl(); as github) {
                 <li class="contact-method-item">
                   <a
-                    [href]="profile()?.contactInfo?.github"
+                    [href]="github"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="contact-link"
@@ -689,8 +685,27 @@ export class ContactComponent {
   private isDestroyed = false;
 
   profile = this.profileService.profile;
+  readonly shell = computed(() => this.profileService.shell?.() ?? null);
+  private readonly summarySource = computed(() => {
+    const profile = this.profile();
+    const shell = this.shell();
+    const localeSwitchError = this.profileService.localeSwitchError?.() ?? null;
+    if (localeSwitchError && shell) {
+      return shell;
+    }
+    return profile ?? shell;
+  });
+  readonly contactEmail = computed(
+    () => this.profile()?.contactInfo?.email ?? this.shell()?.contactInfo?.email ?? null
+  );
+  readonly linkedInUrl = computed(
+    () => this.profile()?.linkedInUrl ?? this.shell()?.linkedInUrl ?? null
+  );
+  readonly githubUrl = computed(
+    () => this.profile()?.contactInfo?.github ?? this.shell()?.contactInfo?.github ?? null
+  );
   readonly inquiryContext = this.contactContextService.context;
-  readonly locationDisplay = computed(() => formatLocationDisplay(this.profile()));
+  readonly locationDisplay = computed(() => formatLocationDisplay(this.summarySource()));
   readonly copy = this.localeService.copy;
   readonly cvPath = this.localeService.cvPath;
   readonly copied = signal(false);
@@ -711,7 +726,11 @@ export class ContactComponent {
   readonly copyStatusMessage = signal('');
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearCopyTimers();
@@ -777,7 +796,7 @@ export class ContactComponent {
     const ctx = this.inquiryContext();
     if (!ctx) return;
 
-    const copied = await this.recruiterBriefService.copyBrief(this.profile(), undefined, ctx);
+    const copied = await this.recruiterBriefService.copyBrief(this.summarySource(), undefined, ctx);
     if (this.isDestroyed || this.inquiryContext()?.briefText !== ctx.briefText) return;
 
     this.inquiryBriefCopied.set(copied);
@@ -819,7 +838,7 @@ export class ContactComponent {
 
   async copyRecruiterBrief(): Promise<void> {
     const copied = await this.recruiterBriefService.copyBrief(
-      this.profile(),
+      this.summarySource(),
       undefined,
       this.inquiryContext()
     );

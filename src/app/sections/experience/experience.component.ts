@@ -11,12 +11,18 @@ import {
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
 @Component({
   selector: 'app-experience',
-  imports: [DateRangePipe, DisclosurePanelComponent, SectionCopyLinkComponent],
+  imports: [
+    DateRangePipe,
+    DisclosurePanelComponent,
+    SectionAsyncStateComponent,
+    SectionCopyLinkComponent,
+  ],
   template: `
     <section 
       class="section-transition experience-section" 
@@ -38,6 +44,29 @@ const INITIAL_VISIBLE_SKILLS = 5;
           </div>
         </div>
 
+        @if (profile() === null && error()) {
+          <app-section-async-state
+            mode="error"
+            [sectionTitle]="copy().experience.title"
+            [retrying]="isLoading()"
+            variant="tall"
+            (retry)="retryLoad()"
+          />
+        } @else if (profile() === null && isLoading()) {
+          <app-section-async-state
+            mode="loading"
+            [sectionTitle]="copy().experience.title"
+            variant="tall"
+          />
+        } @else {
+          @if (localeSwitchError()) {
+            <app-section-async-state
+              mode="locale-error"
+              [sectionTitle]="copy().experience.title"
+              [retrying]="isLoading()"
+              (retry)="retryLoad()"
+            />
+          }
         <div class="film-reel" aria-hidden="true">
           <span class="reel-label reel-label--left">KODAK · SAFETY FILM · 5247</span>
           <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
@@ -210,6 +239,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
             </li>
           }
         </ul>
+        }
       </div>
     </section>
   `,
@@ -540,6 +570,9 @@ export class ExperienceComponent {
   private readonly profileService = inject(ProfileService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   private readonly autoExpandedNoteIds = new Set<string>();
   private readonly projectsById = computed<Map<string, ProfileProject>>(() => {
@@ -551,7 +584,11 @@ export class ExperienceComponent {
   readonly expandedNotes = signal<ReadonlySet<string>>(this.getInitialExpandedNoteIds());
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
     effect(() => {
       const experiences = this.profile()?.experience ?? [];
       const toAutoExpand: string[] = [];
@@ -682,6 +719,10 @@ export class ExperienceComponent {
 
   selectSkill(skillName: string): void {
     this.highlightService.selectSkillAndNavigate(skillName);
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   formatSkillLabel(skillName: string): string {

@@ -131,6 +131,32 @@
         <!-- About -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="about"
+          [attr.aria-label]="copy().sections.about"
+          aria-busy="true"
+          data-testid="about-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="about-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.about }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{ copy().sections.about }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -161,6 +187,34 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('experience'))
         {
         <app-experience class="cinema-slide"></app-experience>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="experience"
+          [attr.aria-label]="copy().sections.experience"
+          aria-busy="true"
+          data-testid="experience-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="experience-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.experience }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{
+                copy().sections.experience
+              }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -190,6 +244,34 @@
         <!-- Projects -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide"></app-projects>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="projects"
+          [attr.aria-label]="copy().sections.projects"
+          aria-busy="true"
+          data-testid="projects-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="projects-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.projects }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{
+                copy().sections.projects
+              }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -219,6 +301,32 @@
         <!-- Skills -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="skills"
+          [attr.aria-label]="copy().sections.skills"
+          aria-busy="true"
+          data-testid="skills-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="skills-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.skills }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{ copy().sections.skills }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -249,6 +357,34 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('education'))
         {
         <app-education class="cinema-slide"></app-education>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="education"
+          [attr.aria-label]="copy().sections.education"
+          aria-busy="true"
+          data-testid="education-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="education-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.education }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{
+                copy().sections.education
+              }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -279,6 +415,34 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when
         shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="certifications"
+          [attr.aria-label]="copy().sections.certifications"
+          aria-busy="true"
+          data-testid="certifications-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="certifications-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.certifications }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{
+                copy().sections.certifications
+              }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -308,6 +472,34 @@
         <!-- Contact -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
+        } @loading (minimum 150ms) {
+        <section
+          class="cinema-slide section-loading"
+          id="contact"
+          [attr.aria-label]="copy().sections.contact"
+          aria-busy="true"
+          data-testid="contact-section"
+        >
+          <div
+            class="section-loading-card"
+            role="status"
+            aria-live="polite"
+            data-testid="contact-loading"
+          >
+            <span class="section-loading-kicker">{{ copy().sections.contact }}</span>
+            <div class="section-loading-bars" aria-hidden="true">
+              <span class="section-loading-bar section-loading-bar--lg"></span>
+              <span class="section-loading-bar section-loading-bar--md"></span>
+              <span class="section-loading-bar section-loading-bar--sm"></span>
+            </div>
+            <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+            <span class="sr-only"
+              >{{ copy().sectionState.loadingAnnouncementPrefix }}{{
+                copy().sections.contact
+              }}</span
+            >
+          </div>
+        </section>
         } @placeholder {
         <div class="cinema-slide section-placeholder">
           <section

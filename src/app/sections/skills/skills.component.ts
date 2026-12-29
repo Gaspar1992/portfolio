@@ -29,6 +29,7 @@ import {
   type SkillScoreCandidate,
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
@@ -169,7 +170,7 @@ function scoreSkill(
 
 @Component({
   selector: 'app-skills',
-  imports: [SectionCopyLinkComponent, SkillEvidencePanelComponent],
+  imports: [SectionAsyncStateComponent, SectionCopyLinkComponent, SkillEvidencePanelComponent],
   template: `
     <section
       class="section-transition skills-section"
@@ -198,6 +199,29 @@ function scoreSkill(
           </div>
         </div>
 
+        @if (profile() === null && error()) {
+          <app-section-async-state
+            mode="error"
+            [sectionTitle]="copy().skills.title"
+            [retrying]="isLoading()"
+            variant="default"
+            (retry)="retryLoad()"
+          />
+        } @else if (profile() === null && isLoading()) {
+          <app-section-async-state
+            mode="loading"
+            [sectionTitle]="copy().skills.title"
+            variant="default"
+          />
+        } @else {
+          @if (localeSwitchError()) {
+            <app-section-async-state
+              mode="locale-error"
+              [sectionTitle]="copy().skills.title"
+              [retrying]="isLoading()"
+              (retry)="retryLoad()"
+            />
+          }
         <!-- Leading Roles (Podio) -->
         @if (headlinerSkills().length > 0) {
           <div class="skills-group skills-group-headliners">
@@ -328,6 +352,7 @@ function scoreSkill(
               }
             }
           </div>
+        }
         }
       </div>
     </section>
@@ -585,6 +610,9 @@ export class SkillsComponent {
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   private readonly currentYear = new Date().getFullYear();
 
@@ -593,7 +621,11 @@ export class SkillsComponent {
   readonly evidenceStatusMessage = signal('');
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
     this.destroyRef.onDestroy(() => {
       this.clearStatusAnnounceTimer();
     });
@@ -678,6 +710,10 @@ export class SkillsComponent {
 
   isSkillSelected(skillName: string): boolean {
     return this.selectedSkillName() === skillName;
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   toggleSkill(skillName: string, group: SkillGroup): void {

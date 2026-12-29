@@ -290,4 +290,17 @@ export interface UiCopy {
   dateRange: {
     present: string;
   };
+  sectionState: {
+    loadingLabel: string;
+    loadingAnnouncementPrefix: string;
+    loadingSubtitle: string;
+    errorTitlePrefix: string;
+    errorDescription: string;
+    retryButton: string;
+    retryingButton: string;
+    reloadPage: string;
+    localeSwitchBannerTitle: string;
+    localeSwitchBannerDescription: string;
+    localeSwitchRetryButton: string;
+  };
 }

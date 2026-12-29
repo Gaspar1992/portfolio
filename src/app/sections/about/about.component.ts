@@ -3,6 +3,7 @@ import { LocaleService, ProfileService, type ProfileSkill } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
   'front-end development',
@@ -13,7 +14,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 ]);
 @Component({
   selector: 'app-about',
-  imports: [SectionCopyLinkComponent],
+  imports: [SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
     <section
       class="section-transition about-section"
@@ -38,6 +39,29 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
             </div>
           </div>
 
+          @if (profile() === null && error()) {
+            <app-section-async-state
+              mode="error"
+              [sectionTitle]="copy().about.title"
+              [retrying]="isLoading()"
+              variant="compact"
+              (retry)="retryLoad()"
+            />
+          } @else if (profile() === null && isLoading()) {
+            <app-section-async-state
+              mode="loading"
+              [sectionTitle]="copy().about.title"
+              variant="compact"
+            />
+          } @else {
+            @if (localeSwitchError()) {
+              <app-section-async-state
+                mode="locale-error"
+                [sectionTitle]="copy().about.title"
+                [retrying]="isLoading()"
+                (retry)="retryLoad()"
+              />
+            }
           <div class="about-content">
             <div class="about-portrait" data-testid="about-portrait">
               <figure
@@ -122,6 +146,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
               </ul>
             </article>
           </div>
+          }
           </div>
         </div>
       </div>
@@ -285,9 +310,20 @@ export class AboutComponent {
   private readonly profileService = inject(ProfileService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
+  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly error = computed(() => this.profileService.error?.() ?? null);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
 
   constructor() {
-    void this.profileService.ensureFullProfileLoaded?.();
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   readonly firstParagraph = computed(() => {

@@ -295,4 +295,19 @@ export const EN_UI_COPY: UiCopy = {
   dateRange: {
     present: 'Present',
   },
+  sectionState: {
+    loadingLabel: 'Loading section',
+    loadingAnnouncementPrefix: 'Loading ',
+    loadingSubtitle: 'Retrieving archival portfolio details…',
+    errorTitlePrefix: 'Unable to load ',
+    errorDescription:
+      'The portfolio data could not be loaded right now. Check your connection and retry to restore this section.',
+    retryButton: 'Retry Loading',
+    retryingButton: 'Retrying…',
+    reloadPage: 'Reload page',
+    localeSwitchBannerTitle: 'English details could not be loaded',
+    localeSwitchBannerDescription:
+      'Showing the previously loaded version for now. Retry to load this section in English.',
+    localeSwitchRetryButton: 'Retry',
+  },
 };

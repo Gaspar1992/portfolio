@@ -295,4 +295,19 @@ export const ES_UI_COPY: UiCopy = {
   dateRange: {
     present: 'Actualidad',
   },
+  sectionState: {
+    loadingLabel: 'Cargando sección',
+    loadingAnnouncementPrefix: 'Cargando ',
+    loadingSubtitle: 'Recuperando los detalles del portafolio…',
+    errorTitlePrefix: 'No se pudo cargar ',
+    errorDescription:
+      'Los datos del portafolio no se pudieron cargar en este momento. Comprueba tu conexión y reintenta para restaurar esta sección.',
+    retryButton: 'Reintentar carga',
+    retryingButton: 'Reintentando…',
+    reloadPage: 'Recargar página',
+    localeSwitchBannerTitle: 'No se pudieron cargar los detalles en español',
+    localeSwitchBannerDescription:
+      'Se muestra temporalmente la versión cargada anteriormente. Reintenta para cargar esta sección en español.',
+    localeSwitchRetryButton: 'Reintentar',
+  },
 };

@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import editorialProfileData from '../../../assets/data/profile.editorial.json';
 import rawProfileData from '../../../assets/data/profile.synced.json';
+import type { Locale } from '../i18n/ui-copy';
 import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
 import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 import { LOCALE_STORAGE_KEY, LocaleService } from './locale.service';
-import { type LinkedInProfile, ProfileService } from './profile.service';
+import { type LinkedInProfile, PROFILE_LOCALE_LOADER, ProfileService } from './profile.service';
 
 describe('ProfileService', () => {
   let service: ProfileService;
@@ -351,5 +352,141 @@ describe('ProfileService', () => {
 
     localeService.setLocale('en');
     TestBed.flushEffects();
+  });
+
+  describe('resilience: loading, error, retryLoad, and localeSwitchError', () => {
+    const enProfile: LinkedInProfile = {
+      ...mockProfile,
+      headline: 'Front End Architect',
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    };
+    const esProfile: LinkedInProfile = {
+      ...mockProfile,
+      headline: 'Arquitecto Front End',
+      location: { city: 'Madrid', country: 'España', countryCode: 'ES' },
+    };
+
+    function setupWithLoader(loader: (locale: Locale) => Promise<LinkedInProfile>) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: PROFILE_LOCALE_LOADER,
+            useValue: loader,
+          },
+        ],
+      });
+      return {
+        resilientService: TestBed.inject(ProfileService),
+        localeService: TestBed.inject(LocaleService),
+      };
+    }
+
+    it('should track loading state while chunk is pending and clear it on resolve', async () => {
+      let resolveEn!: (value: LinkedInProfile) => void;
+      const pendingPromise = new Promise<LinkedInProfile>((resolve) => {
+        resolveEn = resolve;
+      });
+      const { resilientService } = setupWithLoader(() => pendingPromise);
+
+      const loadPromise = resilientService.ensureFullProfileLoaded();
+      expect(resilientService.isLoading()).toBe(true);
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.profile()).toBeNull();
+
+      resolveEn(enProfile);
+      await loadPromise;
+
+      expect(resilientService.isLoading()).toBe(false);
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.profile()).toEqual(enProfile);
+      expect(resilientService.loadedLocale()).toBe('en');
+    });
+
+    it('should record error on initial load failure and recover via retryLoad()', async () => {
+      let shouldFail = true;
+      const loader = vi.fn((locale: Locale) => {
+        if (shouldFail) {
+          return Promise.reject(new Error(`Network aborted for ${locale}`));
+        }
+        return Promise.resolve(enProfile);
+      });
+      const { resilientService } = setupWithLoader(loader);
+
+      // requestFullProfile() must not produce an unhandled rejection
+      resilientService.requestFullProfile();
+      await vi.waitFor(() => {
+        expect(resilientService.error()).toBeInstanceOf(Error);
+      });
+
+      expect(resilientService.profile()).toBeNull();
+      expect(resilientService.isLoading()).toBe(false);
+      expect(resilientService.localeSwitchError()).toBeNull();
+      expect(resilientService.error()?.message).toContain('Network aborted');
+
+      // Retry succeeds
+      shouldFail = false;
+      const recovered = await resilientService.retryLoad();
+      expect(recovered).toEqual(enProfile);
+      expect(resilientService.profile()).toEqual(enProfile);
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.localeSwitchError()).toBeNull();
+      expect(loader).toHaveBeenCalledTimes(2);
+    });
+
+    it('should keep English profile readable and expose localeSwitchError when Spanish chunk fails, then recover on retryLoad()', async () => {
+      let failSpanish = true;
+      const loader = vi.fn((locale: Locale) => {
+        if (locale === 'en') {
+          return Promise.resolve(enProfile);
+        }
+        if (failSpanish) {
+          return Promise.reject(new Error('Failed to fetch es chunk'));
+        }
+        return Promise.resolve(esProfile);
+      });
+      const { resilientService, localeService } = setupWithLoader(loader);
+
+      // Load English first
+      await resilientService.ensureFullProfileLoaded();
+      expect(resilientService.profile()?.headline).toBe('Front End Architect');
+      expect(resilientService.loadedLocale()).toBe('en');
+
+      // Switch to Spanish while Spanish chunk fails
+      localeService.setLocale('es');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(resilientService.localeSwitchError()).toBeInstanceOf(Error);
+      });
+
+      // English content stays visible while error & localeSwitchError are active for 'es'
+      expect(resilientService.profile()?.headline).toBe('Front End Architect');
+      expect(resilientService.error()?.message).toContain('Failed to fetch es chunk');
+      expect(resilientService.localeSwitchError()?.message).toContain('Failed to fetch es chunk');
+
+      // Switching back to English clears active error immediately (tracked per locale)
+      localeService.setLocale('en');
+      TestBed.flushEffects();
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.localeSwitchError()).toBeNull();
+
+      // Switch to Spanish again, then allow retryLoad() to succeed
+      localeService.setLocale('es');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(resilientService.localeSwitchError()).toBeInstanceOf(Error);
+      });
+
+      failSpanish = false;
+      const recoveredEs = await resilientService.retryLoad();
+      expect(recoveredEs?.headline).toBe('Arquitecto Front End');
+      expect(resilientService.profile()?.headline).toBe('Arquitecto Front End');
+      expect(resilientService.loadedLocale()).toBe('es');
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.localeSwitchError()).toBeNull();
+
+      localeService.setLocale('en');
+      TestBed.flushEffects();
+    });
   });
 });

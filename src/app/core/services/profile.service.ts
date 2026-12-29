@@ -7,7 +7,15 @@
  * dinámicamente por idioma bajo demanda (cero Zod y cero merge en runtime).
  */
 
-import { computed, effect, Injectable, inject, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  Injectable,
+  InjectionToken,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import generatedProfileShell from '../../../assets/data/profile.shell.generated.json';
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell, ProfileShellBundle } from '../schemas/profile.schema';
@@ -28,6 +36,8 @@ export type {
   ProfileShellBundle,
   ProfileSkill,
 } from '../schemas/profile.schema';
+
+export type ProfileLocaleLoader = (locale: Locale) => Promise<LinkedInProfile>;
 
 const profileShellBundle = generatedProfileShell as unknown as ProfileShellBundle;
 
@@ -64,35 +74,104 @@ async function loadLocaleProfileData(locale: Locale): Promise<LinkedInProfile> {
   return pending;
 }
 
+export const PROFILE_LOCALE_LOADER = new InjectionToken<ProfileLocaleLoader>(
+  'PROFILE_LOCALE_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => loadLocaleProfileData,
+  }
+);
+
+function normalizeLoadError(error: unknown, locale: Locale): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  const message =
+    typeof error === 'string' && error.trim().length > 0
+      ? error
+      : `Failed to load profile chunk for locale "${locale}"`;
+  return new Error(message);
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class ProfileService {
   private readonly localeService = inject(LocaleService);
-  private loadedLocale: Locale | null = null;
+  private readonly localeLoader = inject(PROFILE_LOCALE_LOADER);
   private fullProfileRequested = false;
+  private lastEffectLocale: Locale = this.localeService.locale();
+  private readonly localeErrors = signal<Partial<Record<Locale, Error>>>({});
 
   readonly shell = computed<ProfileShell>(
     () => profileShellBundle[this.localeService.locale()] ?? profileShellBundle.en
   );
   readonly profile = signal<LinkedInProfile | null>(null);
+  readonly loadedLocale = signal<Locale | null>(null);
   readonly isLoading = signal<boolean>(false);
-  readonly error = computed(() => undefined);
+  readonly error = computed<Error | null>(
+    () => this.localeErrors()[this.localeService.locale()] ?? null
+  );
+  readonly localeSwitchError = computed<Error | null>(() => {
+    const activeError = this.error();
+    if (!activeError) {
+      return null;
+    }
+    const currentProfile = this.profile();
+    const currentLoadedLocale = this.loadedLocale();
+    if (
+      currentProfile !== null &&
+      currentLoadedLocale !== null &&
+      currentLoadedLocale !== this.localeService.locale()
+    ) {
+      return activeError;
+    }
+    return null;
+  });
 
   constructor() {
     effect(() => {
       const targetLocale = this.localeService.locale();
-      if (!this.fullProfileRequested) {
-        return;
-      }
-      if (targetLocale === this.loadedLocale && this.profile() !== null) {
+      const previousLocale = this.lastEffectLocale;
+      this.lastEffectLocale = targetLocale;
+      if (previousLocale === targetLocale) {
         return;
       }
 
-      void this.ensureFullProfileLoaded().catch(() => {
-        // Keep current profile as graceful fallback if dynamic chunk fails
+      untracked(() => {
+        if (!this.fullProfileRequested) {
+          return;
+        }
+        if (targetLocale === this.loadedLocale() && this.profile() !== null) {
+          return;
+        }
+
+        this.requestFullProfile();
       });
     });
+  }
+
+  /**
+   * Solicita la carga del perfil completo capturando cualquier fallo de red/chunk
+   * para evitar promesas rechazadas sin controlar en los constructores de secciones.
+   */
+  requestFullProfile(): void {
+    void this.ensureFullProfileLoaded().catch(() => {
+      // Failure is recorded in reactive error state for section-level recovery UI
+    });
+  }
+
+  /**
+   * Reintenta la carga del chunk del perfil para el idioma activo tras un fallo.
+   */
+  async retryLoad(): Promise<LinkedInProfile | null> {
+    const targetLocale = this.localeService.locale();
+    this.clearLocaleError(targetLocale);
+    try {
+      return await this.ensureFullProfileLoaded();
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -103,32 +182,41 @@ export class ProfileService {
     this.fullProfileRequested = true;
     const targetLocale = this.localeService.locale();
 
-    if (targetLocale === this.loadedLocale) {
+    if (targetLocale === this.loadedLocale()) {
       const current = this.profile();
       if (current !== null) {
+        this.clearLocaleError(targetLocale);
         this.isLoading.set(false);
         return current;
       }
     }
 
-    const cached = cachedProfiles[targetLocale];
-    if (cached) {
-      if (this.localeService.locale() === targetLocale) {
-        this.loadedLocale = targetLocale;
-        this.isLoading.set(false);
-        this.profile.set(cached);
+    if (this.localeLoader === loadLocaleProfileData) {
+      const cached = cachedProfiles[targetLocale];
+      if (cached) {
+        this.clearLocaleError(targetLocale);
+        if (this.localeService.locale() === targetLocale) {
+          this.loadedLocale.set(targetLocale);
+          this.isLoading.set(false);
+          this.profile.set(cached);
+        }
+        return cached;
       }
-      return cached;
     }
 
+    this.clearLocaleError(targetLocale);
     this.isLoading.set(true);
     try {
-      const loadedProfile = await loadLocaleProfileData(targetLocale);
+      const loadedProfile = await this.localeLoader(targetLocale);
+      this.clearLocaleError(targetLocale);
       if (this.localeService.locale() === targetLocale) {
-        this.loadedLocale = targetLocale;
+        this.loadedLocale.set(targetLocale);
         this.profile.set(loadedProfile);
       }
       return loadedProfile;
+    } catch (error) {
+      this.setLocaleError(targetLocale, normalizeLoadError(error, targetLocale));
+      throw error;
     } finally {
       if (this.localeService.locale() === targetLocale) {
         this.isLoading.set(false);
@@ -142,10 +230,29 @@ export class ProfileService {
   async loadProfile(): Promise<LinkedInProfile> {
     const targetLocale = this.localeService.locale();
     const current = this.profile();
-    if (current && (this.loadedLocale === targetLocale || this.loadedLocale === null)) {
+    const currentLoadedLocale = this.loadedLocale();
+    if (current && (currentLoadedLocale === targetLocale || currentLoadedLocale === null)) {
       return current;
     }
     return this.ensureFullProfileLoaded();
+  }
+
+  private setLocaleError(locale: Locale, error: Error): void {
+    this.localeErrors.update((current) => ({
+      ...current,
+      [locale]: error,
+    }));
+  }
+
+  private clearLocaleError(locale: Locale): void {
+    if (!this.localeErrors()[locale]) {
+      return;
+    }
+    this.localeErrors.update((current) => {
+      const next = { ...current };
+      delete next[locale];
+      return next;
+    });
   }
 
   /**

@@ -788,4 +788,73 @@ describe('ContactComponent', () => {
     expect(document.activeElement).not.toBe(document.body);
     expect(contactSection.contains(document.activeElement)).toBe(true);
   });
+
+  it('should render LinkedIn, GitHub, accurate location, and working Recruiter Brief copy from shell() while profile() is null', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const mockShell = {
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect',
+      valueProposition: 'Frontend Architecture at Scale',
+      locationDisplay: 'Madrid, Spain · Remote (EU)',
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+      linkedInUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+      featuredSkills: ['Angular', 'TypeScript'],
+      contactInfo: {
+        email: null,
+        website: null,
+        github: 'https://github.com/Gaspar1992',
+        twitter: null,
+      },
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+    };
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ContactComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal<LinkedInProfile | null>(null),
+            shell: signal(mockShell),
+            localeSwitchError: signal<Error | null>(null),
+            requestFullProfile: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const shellFixture = TestBed.createComponent(ContactComponent);
+    shellFixture.detectChanges();
+
+    const linkedInLink = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-linkedin"]'
+    ) as HTMLAnchorElement | null;
+    const githubLink = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-github"]'
+    ) as HTMLAnchorElement | null;
+    const availability = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-availability"]'
+    ) as HTMLElement | null;
+
+    expect(linkedInLink?.getAttribute('href')).toBe('https://www.linkedin.com/in/grodriguez1992/');
+    expect(githubLink?.getAttribute('href')).toBe('https://github.com/Gaspar1992');
+    expect(availability?.textContent?.trim()).toBe('Madrid, Spain · Remote (EU)');
+
+    await shellFixture.componentInstance.copyRecruiterBrief();
+    shellFixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('Gaspar Rodríguez Valero');
+    expect(shellFixture.componentInstance.briefCopied()).toBe(true);
+  });
 });
