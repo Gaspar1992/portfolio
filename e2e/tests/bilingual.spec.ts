@@ -270,4 +270,174 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(viewToggle.locator('.view-mode-label')).toHaveText('Clásico');
     await expect(viewToggle).toHaveAttribute('title', 'Cambiar a modo cine');
   });
+
+  test('preloads Spanish UI copy on cold /?lang=es with 500ms chunk delay without English flash or nav width shift', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    let spanishChunkRequests = 0;
+    await page.route('**/*.js', async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes('Explorar Proyectos')) {
+        spanishChunkRequests += 1;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      await route.fulfill({ response, body });
+    });
+
+    await page.addInitScript(() => {
+      type NavSnapshot = {
+        navLabels: string[];
+        navWidths: number[];
+        totalNavWidth: number;
+        filmLabel: string;
+        heroBadge: string;
+        heroCvText: string;
+        heroProjectsText: string;
+      };
+      const win = window as unknown as {
+        __firstPaintSnapshot?: NavSnapshot;
+        __everSawEnglishNav?: boolean;
+      };
+      win.__everSawEnglishNav = false;
+
+      const englishLabels = new Set([
+        'Home',
+        'About',
+        'Experience',
+        'Projects',
+        'Skills',
+        'Education',
+        'Certifications',
+        'Contact',
+      ]);
+
+      const captureIfReady = (): void => {
+        const navLinks = Array.from(document.querySelectorAll('#nav-list a[href^="#"]'));
+        if (navLinks.length === 8) {
+          const labels = navLinks.map((el) => el.textContent?.trim() ?? '');
+          if (labels.some((label) => englishLabels.has(label))) {
+            win.__everSawEnglishNav = true;
+          }
+          if (!win.__firstPaintSnapshot) {
+            const widths = navLinks.map((el) => el.getBoundingClientRect().width);
+            const totalNavWidth = widths.reduce((sum, w) => sum + w, 0);
+            const filmLabel = document.querySelector('.film-label')?.textContent?.trim() ?? '';
+            const heroBadge =
+              document.querySelector('.film-badge')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+            const heroCvText =
+              document.querySelector('[data-testid="hero-cv-link"]')?.textContent?.trim() ?? '';
+            const heroProjectsText =
+              document.querySelector('[data-testid="hero-projects-link"]')?.textContent?.trim() ??
+              '';
+            win.__firstPaintSnapshot = {
+              navLabels: labels,
+              navWidths: widths,
+              totalNavWidth,
+              filmLabel,
+              heroBadge,
+              heroCvText,
+              heroProjectsText,
+            };
+          }
+        }
+      };
+
+      const observer = new MutationObserver(() => {
+        captureIfReady();
+      });
+      observer.observe(document, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+
+    await page.goto('/?lang=es', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#nav-list a[href^="#"]')).toHaveCount(8);
+    await expect(page.locator('.film-label')).toHaveText('PRESENTA');
+
+    const initialRenderedWidth = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const navLinks = Array.from(document.querySelectorAll('#nav-list a[href^="#"]'));
+      return navLinks.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+    });
+
+    // Wait after initial render to confirm no delayed copy-swap layout shift occurs
+    await page.waitForTimeout(300);
+
+    const { firstPaintSnapshot, everSawEnglishNav, settledNavLabels, settledTotalWidth } =
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          __firstPaintSnapshot?: {
+            navLabels: string[];
+            navWidths: number[];
+            totalNavWidth: number;
+            filmLabel: string;
+            heroBadge: string;
+            heroCvText: string;
+            heroProjectsText: string;
+          };
+          __everSawEnglishNav?: boolean;
+        };
+        const navLinks = Array.from(document.querySelectorAll('#nav-list a[href^="#"]'));
+        const settledLabels = navLinks.map((el) => el.textContent?.trim() ?? '');
+        const settledWidth = navLinks.reduce(
+          (sum, el) => sum + el.getBoundingClientRect().width,
+          0
+        );
+        return {
+          firstPaintSnapshot: win.__firstPaintSnapshot,
+          everSawEnglishNav: win.__everSawEnglishNav ?? false,
+          settledNavLabels: settledLabels,
+          settledTotalWidth: settledWidth,
+        };
+      });
+
+    const expectedSpanishNav = [
+      'Inicio',
+      'Sobre mí',
+      'Experiencia',
+      'Proyectos',
+      'Habilidades',
+      'Formación',
+      'Certificaciones',
+      'Contacto',
+    ];
+
+    expect(spanishChunkRequests).toBe(1);
+    expect(everSawEnglishNav).toBe(false);
+    expect(firstPaintSnapshot).toBeTruthy();
+    expect(firstPaintSnapshot?.navLabels).toEqual(expectedSpanishNav);
+    expect(firstPaintSnapshot?.filmLabel).toBe('PRESENTA');
+    expect(firstPaintSnapshot?.heroBadge).toContain('MCMXXVI');
+    expect(firstPaintSnapshot?.heroBadge).toContain('PRESENTA');
+    expect(firstPaintSnapshot?.heroCvText).toContain('Descargar CV (ES)');
+    expect(firstPaintSnapshot?.heroProjectsText).toContain('Explorar Proyectos');
+    expect(settledNavLabels).toEqual(expectedSpanishNav);
+    expect(Math.abs(initialRenderedWidth - settledTotalWidth)).toBeLessThan(0.5);
+  });
+
+  test('does not request the lazy Spanish UI copy chunk on English cold load', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    let spanishChunkRequests = 0;
+    await page.route('**/*.js', async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes('Explorar Proyectos')) {
+        spanishChunkRequests += 1;
+      }
+      await route.fulfill({ response, body });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.film-label')).toHaveText('PRESENTS');
+    await expect(page.locator('#nav-list a[href="#about"]')).toHaveText('About');
+    expect(spanishChunkRequests).toBe(0);
+  });
 });
