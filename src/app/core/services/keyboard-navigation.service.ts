@@ -153,8 +153,8 @@ export class KeyboardNavigationService {
   private pendingNavAwaitingPlaceholder = false;
   private pendingNavTargetElement: HTMLElement | null = null;
   private pendingNavTargetIds: readonly string[] | null = null;
-  private pendingNavWindowTargetY: number | null = null;
-  private pendingNavWindowLastY: number | null = null;
+  private pendingWindowTargetScrollY: number | null = null;
+  private pendingWindowLastScrollY: number | null = null;
   private pendingFocusSectionId: string | null = null;
   private pendingFocusPlaceholderElement: HTMLElement | null = null;
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -284,7 +284,7 @@ export class KeyboardNavigationService {
       const isDesktop = this.isDesktopViewport();
       const activeSectionIds = this.sectionIds();
 
-      const { observer, mutationObserver } = untracked(() => {
+      const { observer, mutationObserver, windowScrollCleanup } = untracked(() => {
         const maxIndex = Math.max(0, activeSectionIds.length - 1);
         if (this.currentSectionIndex() > maxIndex) {
           this.currentSectionIndex.set(maxIndex);
@@ -321,6 +321,7 @@ export class KeyboardNavigationService {
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
         this.cinemaController?.detachObservers();
+        windowScrollCleanup?.();
         observer?.disconnect();
         mutationObserver?.disconnect();
         this.observedSections.clear();
@@ -678,8 +679,8 @@ export class KeyboardNavigationService {
     this.pendingNavAwaitingPlaceholder = false;
     this.pendingNavTargetElement = null;
     this.pendingNavTargetIds = null;
-    this.pendingNavWindowTargetY = null;
-    this.pendingNavWindowLastY = null;
+    this.pendingWindowTargetScrollY = null;
+    this.pendingWindowLastScrollY = null;
     this.cinemaController?.clearPendingNavigation();
     if (hadScheduledMutationPass && this.pendingFocusSectionId !== null) {
       if (this.isDesktopCinema()) {
@@ -839,11 +840,13 @@ export class KeyboardNavigationService {
   ): {
     observer: IntersectionObserver | null;
     mutationObserver: MutationObserver | null;
+    windowScrollCleanup: (() => void) | null;
   } {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       return {
         observer: null,
         mutationObserver: null,
+        windowScrollCleanup: null,
       };
     }
 
@@ -884,6 +887,7 @@ export class KeyboardNavigationService {
       }
     );
 
+    let windowScrollCleanup: (() => void) | null = null;
     if (isCinemaDesktop) {
       this.activeCinemaObserverRoot = root;
       const cinemaCtrl = this.getOrCreateCachedCinemaController();
@@ -895,6 +899,15 @@ export class KeyboardNavigationService {
     } else {
       this.activeCinemaObserverRoot = null;
       this.cinemaController?.detachObservers();
+      if (typeof window.addEventListener === 'function') {
+        const handleWindowScroll = () => {
+          this.handlePendingWindowScroll();
+        };
+        window.addEventListener('scroll', handleWindowScroll, { passive: true });
+        windowScrollCleanup = () => {
+          window.removeEventListener('scroll', handleWindowScroll);
+        };
+      }
     }
 
     this.observeAvailableSections(observer);
@@ -910,9 +923,9 @@ export class KeyboardNavigationService {
         this.realignPendingNavigation();
       } else {
         if (this.pendingFocusSectionId !== null) {
-          const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
-          if (pendingFocusEl) {
-            this.tryCompletePendingFocus(pendingFocusEl);
+          const focusSectionElement = this.getSectionElement(this.pendingFocusSectionId);
+          if (focusSectionElement) {
+            this.tryCompletePendingFocus(focusSectionElement);
           }
         }
         if (this.isDesktopCinema()) {
@@ -948,7 +961,7 @@ export class KeyboardNavigationService {
       subtree: true,
     });
 
-    return { observer, mutationObserver };
+    return { observer, mutationObserver, windowScrollCleanup };
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
@@ -1325,16 +1338,15 @@ export class KeyboardNavigationService {
     }
 
     const { focusEl, isHeading } = this.resolveSectionFocusTarget(sectionElement);
-    if (
-      !isHeading &&
-      (sectionElement === this.pendingFocusPlaceholderElement ||
-        this.isPlaceholderElement(sectionElement))
-    ) {
-      if (sectionElement !== this.pendingFocusPlaceholderElement) {
+    if (!isHeading) {
+      if (sectionElement === this.pendingFocusPlaceholderElement) {
+        return;
+      }
+      if (this.isSectionPlaceholder(this.pendingFocusSectionId)) {
         this.pendingFocusPlaceholderElement = sectionElement;
         this.focusElementWithoutScroll(focusEl);
+        return;
       }
-      return;
     }
 
     this.clearPendingFocus();
@@ -1512,33 +1524,74 @@ export class KeyboardNavigationService {
       if (cinemaCtrl?.realignPendingNavigation(element, targetElement, activeNavElement)) {
         return;
       }
-    }
-
-    if (
-      !this.isDesktopCinema() &&
-      typeof window !== 'undefined' &&
-      this.pendingNavWindowTargetY !== null &&
-      this.pendingNavWindowLastY !== null
-    ) {
-      const currentY = window.scrollY ?? 0;
-      const rectTop =
-        typeof activeNavElement.getBoundingClientRect === 'function'
-          ? activeNavElement.getBoundingClientRect().top
-          : 0;
-      const currentTargetY = Math.max(0, currentY + rectTop);
-      const movedAwayFromPrevious =
-        Math.abs(currentY - this.pendingNavWindowTargetY) >
-        Math.abs(this.pendingNavWindowLastY - this.pendingNavWindowTargetY) + 8;
-      const movedAwayFromCurrent =
-        Math.abs(currentY - currentTargetY) >
-        Math.abs(this.pendingNavWindowLastY - currentTargetY) + 8;
-      if (movedAwayFromPrevious && movedAwayFromCurrent) {
-        this.clearPendingNavigation();
-        return;
-      }
+    } else if (this.hasPendingWindowScrolledAway(activeNavElement)) {
+      this.clearPendingNavigation();
+      return;
     }
 
     this.scrollToSectionElement(this.pendingNavSectionId, 'instant');
+  }
+
+  private getWindowTargetScrollY(element: HTMLElement): number | null {
+    if (typeof window === 'undefined' || typeof element.getBoundingClientRect !== 'function') {
+      return null;
+    }
+    const scrollY = window.scrollY ?? 0;
+    const rect = element.getBoundingClientRect();
+    if (!Number.isFinite(rect.top)) {
+      return null;
+    }
+    return scrollY + rect.top;
+  }
+
+  private hasPendingWindowScrolledAway(activeNavElement: HTMLElement): boolean {
+    if (
+      typeof window === 'undefined' ||
+      this.pendingWindowTargetScrollY === null ||
+      this.pendingWindowLastScrollY === null
+    ) {
+      return false;
+    }
+
+    const currentScrollY = window.scrollY ?? 0;
+    const currentTargetScrollY =
+      this.getWindowTargetScrollY(activeNavElement) ?? this.pendingWindowTargetScrollY;
+    const scrollShiftTolerance = 8;
+
+    const prevDistToPrev = Math.abs(
+      this.pendingWindowLastScrollY - this.pendingWindowTargetScrollY
+    );
+    const currDistToPrev = Math.abs(currentScrollY - this.pendingWindowTargetScrollY);
+    const movedAwayFromPrev = currDistToPrev > prevDistToPrev + scrollShiftTolerance;
+
+    const prevDistToCurr = Math.abs(this.pendingWindowLastScrollY - currentTargetScrollY);
+    const currDistToCurr = Math.abs(currentScrollY - currentTargetScrollY);
+    const movedAwayFromCurr = currDistToCurr > prevDistToCurr + scrollShiftTolerance;
+
+    if (movedAwayFromPrev && movedAwayFromCurr) {
+      return true;
+    }
+
+    this.pendingWindowLastScrollY = currentScrollY;
+    return false;
+  }
+
+  private handlePendingWindowScroll(): void {
+    if (
+      this.isDesktopCinema() ||
+      !this.pendingNavSectionId ||
+      this.pendingWindowTargetScrollY === null ||
+      this.pendingWindowLastScrollY === null
+    ) {
+      return;
+    }
+
+    const element = this.getSectionElement(this.pendingNavSectionId);
+    if (!element) return;
+    const activeNavElement = this.resolvePendingTargetElement(element) ?? element;
+    if (this.hasPendingWindowScrolledAway(activeNavElement)) {
+      this.clearPendingNavigation();
+    }
   }
 
   private scrollToSectionElement(sectionId: string, behavior: ScrollBehavior): void {
@@ -1568,10 +1621,13 @@ export class KeyboardNavigationService {
     }
 
     activeNavElement.scrollIntoView?.({ behavior: resolvedBehavior, block: 'start' });
-    if (this.pendingNavSectionId === sectionId && typeof window !== 'undefined') {
-      const currentY = window.scrollY ?? 0;
-      this.pendingNavWindowTargetY = currentY;
-      this.pendingNavWindowLastY = currentY;
+    if (
+      this.pendingNavSectionId === sectionId &&
+      !this.isDesktopCinema() &&
+      typeof window !== 'undefined'
+    ) {
+      this.pendingWindowLastScrollY = window.scrollY ?? 0;
+      this.pendingWindowTargetScrollY = this.getWindowTargetScrollY(activeNavElement);
     }
   }
 

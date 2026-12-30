@@ -3214,6 +3214,148 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeHashParams()).toEqual({});
     expect(mockLocation.hash).toBe('#skills');
   });
+
+  it('should keep pending focus armed across placeholder -> loading -> hydrated section transitions', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+      Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+      Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+      viewport.scrollTop = 0;
+      viewport.scrollTo = vi.fn((options?: ScrollToOptions) => {
+        if (typeof options?.top === 'number') {
+          viewport.scrollTop = options.top;
+        }
+      }) as unknown as typeof viewport.scrollTo;
+
+      const placeholder = document.createElement('section');
+      placeholder.className = 'cinema-slide section-placeholder';
+      placeholder.id = 'experience';
+      Object.defineProperty(placeholder, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(placeholder, 'offsetParent', { value: viewport, configurable: true });
+
+      viewport.appendChild(placeholder);
+      document.body.appendChild(viewport);
+
+      vi.stubGlobal(
+        'getComputedStyle',
+        vi.fn(
+          () =>
+            ({
+              display: 'block',
+              overflowY: 'scroll',
+              scrollPaddingTop: '24px',
+            }) as CSSStyleDeclaration
+        )
+      );
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('experience', 'smooth');
+      expect(document.activeElement).toBe(placeholder);
+
+      // Transition 1: @placeholder -> @loading (no heading yet)
+      const loadingSection = document.createElement('section');
+      loadingSection.className = 'cinema-slide section-loading';
+      loadingSection.id = 'experience';
+      Object.defineProperty(loadingSection, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(loadingSection, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(loadingSection, placeholder);
+      mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+      expect(document.activeElement).toBe(loadingSection);
+
+      // Transition 2: @loading -> hydrated component with h2 heading
+      const hydratedWrapper = document.createElement('div');
+      hydratedWrapper.className = 'cinema-slide';
+      const hydratedSection = document.createElement('section');
+      hydratedSection.id = 'experience';
+      const heading = document.createElement('h2');
+      heading.textContent = 'Motion Picture Credits';
+      hydratedSection.appendChild(heading);
+      hydratedWrapper.appendChild(hydratedSection);
+      Object.defineProperty(hydratedWrapper, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(hydratedWrapper, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(hydratedWrapper, loadingSection);
+      mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+
+      expect(document.activeElement).toBe(heading);
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should cancel standard-mode pending scroll realignment when window scrolls away from target', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      viewModeService.mode.set('standard');
+      let mockScrollY = 0;
+      Object.defineProperty(window, 'scrollY', {
+        get: () => mockScrollY,
+        configurable: true,
+      });
+
+      const certSection = document.createElement('section');
+      certSection.id = 'certifications';
+      const scrollIntoViewSpy = vi.fn(() => {
+        mockScrollY = 4000;
+      });
+      certSection.scrollIntoView = scrollIntoViewSpy;
+      certSection.getBoundingClientRect = () =>
+        ({ top: 4000 - mockScrollY, bottom: 4600 - mockScrollY }) as DOMRect;
+      document.body.appendChild(certSection);
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('certifications', 'instant');
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+      scrollIntoViewSpy.mockClear();
+
+      // User scrolls far away from #certifications (e.g. up to #about)
+      mockScrollY = 600;
+      triggerEvent('scroll', new Event('scroll'));
+
+      // Subsequent DOM mutation must not yank the viewport back to #certifications
+      mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+      expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('KeyboardNavigationService lazy controller loading', () => {

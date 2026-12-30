@@ -1173,4 +1173,174 @@ describe('ProjectsComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="archive-project-copy-link"]')
     ).toBeTruthy();
   });
+
+  it('should select featured project and hydrate blueprint params from legacy #projects?project=<slug>', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const secondProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-ai',
+      name: 'AI Systems & MCPs',
+      slug: 'ai-systems-mcps',
+      featured: true,
+      startDate: '2024-01-01',
+      blueprintVariant: 'agentic-mcp',
+      layers: [
+        {
+          id: 'ai-layer-1',
+          order: 1,
+          code: '01',
+          title: 'Skills',
+          subtitle: 'Skills summary',
+          decisionId: 'adr-1',
+          nodes: [
+            { title: 'Node A', detail: 'Detail A' },
+            { title: 'Node B', detail: 'Detail B' },
+          ],
+        },
+      ],
+      decisions: [
+        {
+          id: 'adr-1',
+          layerId: 'ai-layer-1',
+          code: 'ADR-01',
+          title: 'Skills Decision',
+          context: 'Ctx',
+          decision: 'Dec',
+          tradeoff: 'Trade',
+          alternatives: [],
+          evidence: 'Ev',
+        },
+      ],
+    };
+    const firstProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-first',
+      name: 'Angular-helpers',
+      slug: 'angular-helpers',
+      featured: true,
+      startDate: '2025-01-01',
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [firstProject, secondProject],
+    });
+    keyboardNav.setSectionHashState(
+      'projects',
+      null,
+      { project: 'ai-systems-mcps', layer: 'ai-layer-1', adr: 'ADR-01', node: '1' },
+      'replace'
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(1);
+    expect(component.activeFeaturedProject()?.id).toBe('proj-ai');
+    expect(component.getActiveLayer(secondProject)?.id).toBe('ai-layer-1');
+    expect(component.getActiveDecision(secondProject)?.code).toBe('ADR-01');
+    expect(component.getActiveNode(secondProject)).toEqual({
+      layerId: 'ai-layer-1',
+      nodeIndex: 1,
+    });
+  });
+
+  it('should prefer subPath over params.project when both are present in #projects hash', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const firstProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-first',
+      name: 'Angular-helpers',
+      slug: 'angular-helpers',
+      featured: true,
+      startDate: '2025-01-01',
+    };
+    const secondProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-second',
+      name: 'Angular & Nx Platform',
+      slug: 'angular-nx-platform',
+      featured: true,
+      startDate: '2024-06-01',
+    };
+    const thirdProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-third',
+      name: 'AI Systems & MCPs',
+      slug: 'ai-systems-mcps',
+      featured: true,
+      startDate: '2024-01-01',
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [firstProject, secondProject, thirdProject],
+    });
+    keyboardNav.setSectionHashState(
+      'projects',
+      'angular-nx-platform',
+      { project: 'ai-systems-mcps' },
+      'replace'
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(1);
+    expect(component.activeFeaturedProject()?.id).toBe('proj-second');
+  });
+
+  it('should expand and highlight archived project from legacy #projects?project=<archived-slug>', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const archivedProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-001',
+      name: 'Tradams - RetroGame',
+      featured: false,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [mockProfile.projects[0], archivedProject],
+    });
+    keyboardNav.setSectionHashState('projects', null, { project: 'tradams-retrogame' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.archiveExpanded()).toBe(true);
+    expect(component.isHighlighted('proj-001')).toBe(true);
+  });
+
+  it('should ignore empty or unknown params.project without changing default tab or expanding archive', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const archivedProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-001',
+      name: 'Tradams - RetroGame',
+      featured: false,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [mockProfile.projects[0], archivedProject],
+    });
+
+    keyboardNav.setSectionHashState('projects', null, { project: '   ' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(0);
+    expect(component.archiveExpanded()).toBe(false);
+
+    keyboardNav.setSectionHashState('projects', null, { project: 'unknown-slug' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(0);
+    expect(component.archiveExpanded()).toBe(false);
+    expect(component.isHighlighted('proj-001')).toBe(false);
+  });
 });

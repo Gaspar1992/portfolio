@@ -120,6 +120,7 @@ const BRIEF_LABELS: Record<
     focus: string;
     keySkills: string;
     website: string;
+    portfolio: string;
     portfolioUrl: string;
     cvUrl: string;
     inquiryContext: string;
@@ -138,6 +139,7 @@ const BRIEF_LABELS: Record<
     focus: 'Focus',
     keySkills: 'Key Skills',
     website: 'Website',
+    portfolio: 'Portfolio',
     portfolioUrl: PORTFOLIO_URL_EN,
     cvUrl: CV_URL_EN,
     inquiryContext: 'Architecture Inquiry',
@@ -161,6 +163,7 @@ const BRIEF_LABELS: Record<
     focus: 'Enfoque',
     keySkills: 'Habilidades clave',
     website: 'Web',
+    portfolio: 'Portafolio',
     portfolioUrl: PORTFOLIO_URL_ES,
     cvUrl: CV_URL_ES,
     inquiryContext: 'Consulta de Arquitectura',
@@ -471,7 +474,7 @@ export function buildRecruiterBriefPreview(
     if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
       links.push({ id: 'website', label: labels.website, url: profile.contactInfo.website });
     }
-    links.push({ id: 'portfolio', label: 'Portfolio', url: labels.portfolioUrl });
+    links.push({ id: 'portfolio', label: labels.portfolio, url: labels.portfolioUrl });
     links.push({ id: 'cv', label: 'CV (PDF)', url: labels.cvUrl });
 
     for (const link of links) {
