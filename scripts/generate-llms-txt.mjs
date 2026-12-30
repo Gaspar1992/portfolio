@@ -269,10 +269,13 @@ export function buildLlmsTxt(profile, options = {}) {
     '- `get_profile_summary` (read-only): Returns name, headline, value proposition, location, locale, CV URLs, and public contact channels.'
   );
   lines.push(
-    '- `get_experience` (read-only): Returns professional experience entries with optional `limit`.'
+    '- `get_experience` (read-only): Returns professional experience entries (including `relatedProjectIds`) with optional `limit`.'
   );
   lines.push(
     '- `get_skills` (read-only): Returns featured and full skill lists with optional `category` and `expertOnly` filters.'
+  );
+  lines.push(
+    '- `get_projects` (read-only): Returns portfolio projects with slugs, `#projects/<slug>` deep links, narratives, architecture layers, ADRs, and artifacts, with optional `featured`, `skill`, and `slugOrId` filters.'
   );
   lines.push(
     '- `get_contact_channels` (read-only): Returns direct email availability, LinkedIn, GitHub, CV URLs, and supported inquiry topics.'

@@ -33,6 +33,7 @@ describe('generate-llms-txt', () => {
     expect(output).toContain('`get_profile_summary`');
     expect(output).toContain('`get_experience`');
     expect(output).toContain('`get_skills`');
+    expect(output).toContain('`get_projects`');
     expect(output).toContain('`get_contact_channels`');
     expect(output).toContain('`prepare_contact_inquiry`');
   });
