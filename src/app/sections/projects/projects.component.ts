@@ -504,11 +504,12 @@ export class ProjectsComponent {
         return;
       }
 
-      if (!subPath || (featured.length === 0 && archived.length === 0)) {
+      const projectSlug = subPath?.trim() || params['project']?.trim() || null;
+      if (!projectSlug || (featured.length === 0 && archived.length === 0)) {
         return;
       }
 
-      const normalized = subPath.toLowerCase();
+      const normalized = projectSlug.toLowerCase();
       const matchedFeaturedIndex = featured.findIndex(
         (project) =>
           project.slug?.toLowerCase() === normalized ||
