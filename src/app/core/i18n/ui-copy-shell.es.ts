@@ -9,7 +9,15 @@ export interface UiShellCopy {
   sectionIndicator: UiCopy['sectionIndicator'];
   sectionState: UiCopy['sectionState'];
   keyboardShortcuts: Pick<UiCopy['keyboardShortcuts'], 'showAriaLabel' | 'hideAriaLabel'>;
-  reelIndex: Pick<UiCopy['reelIndex'], 'openTriggerSr'>;
+  reelIndex: Pick<
+    UiCopy['reelIndex'],
+    | 'openTriggerSr'
+    | 'title'
+    | 'loadingDialog'
+    | 'dialogErrorTitle'
+    | 'dialogErrorDescription'
+    | 'closeDialogButton'
+  >;
   contact: Pick<
     UiCopy['contact'],
     | 'profileSr'
@@ -122,6 +130,12 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
   },
   reelIndex: {
     openTriggerSr: 'Abrir Programa de Proyección e Índice de Carretes',
+    title: 'Programa de Proyección · Índice de Carretes',
+    loadingDialog: 'Preparando el Programa de Proyección e Índice de Carretes…',
+    dialogErrorTitle: 'No se pudo abrir el Índice de Carretes',
+    dialogErrorDescription:
+      'El diálogo del Programa de Proyección no se pudo cargar en este momento. Recarga la página para restaurar la navegación.',
+    closeDialogButton: 'Cerrar',
   },
   contact: {
     profileSr: ' (perfil)',

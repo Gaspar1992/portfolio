@@ -135,7 +135,11 @@ describe('ReelIndexComponent', () => {
   const mockProfileService = {
     shell: signal<ProfileShell>(sampleShell),
     profile: signal<LinkedInProfile | null>(sampleProfile),
+    isLoading: signal<boolean>(false),
+    error: signal<Error | null>(null),
+    localeSwitchError: signal<Error | null>(null),
     ensureFullProfileLoaded: vi.fn().mockResolvedValue(sampleProfile),
+    retryLoad: vi.fn().mockResolvedValue(sampleProfile),
   };
 
   const mockHighlightService = {
@@ -151,7 +155,13 @@ describe('ReelIndexComponent', () => {
     mockKeyboardNav.closeReelIndex.mockClear();
     mockProfileService.shell.set(sampleShell);
     mockProfileService.profile.set(sampleProfile);
+    mockProfileService.isLoading.set(false);
+    mockProfileService.error.set(null);
+    mockProfileService.localeSwitchError.set(null);
     mockProfileService.ensureFullProfileLoaded.mockClear();
+    mockProfileService.ensureFullProfileLoaded.mockResolvedValue(sampleProfile);
+    mockProfileService.retryLoad.mockClear();
+    mockProfileService.retryLoad.mockResolvedValue(sampleProfile);
     mockHighlightService.highlightAndNavigate.mockClear();
     mockHighlightService.selectSkillAndNavigate.mockClear();
 
@@ -362,5 +372,132 @@ describe('ReelIndexComponent', () => {
     } finally {
       triggerBtn.remove();
     }
+  });
+
+  it('should render Art Deco error state with Retry button when profile fails to load', () => {
+    mockProfileService.profile.set(null);
+    mockProfileService.error.set(new Error('ChunkLoadError'));
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const errorCard = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-productions-error"]'
+    );
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-productions-retry"]'
+    );
+
+    expect(errorCard).toBeTruthy();
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to load Featured Productions');
+    expect(host.querySelector('[data-testid="reel-index-productions-loading"]')).toBeNull();
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn?.disabled).toBe(false);
+    expect(retryBtn?.textContent?.trim()).toBe('Retry Loading');
+  });
+
+  it('should disable Retry button and show retrying copy while profile load is in flight', () => {
+    mockProfileService.profile.set(null);
+    mockProfileService.error.set(new Error('Network error'));
+    mockProfileService.isLoading.set(true);
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const retryBtn = fixture.nativeElement.querySelector(
+      '[data-testid="reel-index-productions-retry"]'
+    ) as HTMLButtonElement;
+
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn.disabled).toBe(true);
+    expect(retryBtn.textContent?.trim()).toBe('Retrying…');
+  });
+
+  it('should call retryLoad() and recover featured productions after retry succeeds', () => {
+    mockProfileService.profile.set(null);
+    mockProfileService.error.set(new Error('ChunkLoadError'));
+    mockProfileService.retryLoad.mockImplementationOnce(async () => {
+      mockProfileService.error.set(null);
+      mockProfileService.profile.set(sampleProfile);
+      return sampleProfile;
+    });
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-productions-retry"]'
+    );
+    expect(retryBtn).toBeTruthy();
+
+    retryBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockProfileService.retryLoad).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-testid="reel-index-productions-error"]')).toBeNull();
+    expect(host.querySelectorAll('.reel-production-btn').length).toBe(3);
+  });
+
+  it('should keep cached productions visible and show inline retry banner when localeSwitchError is active', () => {
+    mockProfileService.localeSwitchError.set(new Error('Locale chunk failed'));
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const banner = host.querySelector<HTMLElement>('[data-testid="reel-index-locale-error"]');
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-locale-retry"]'
+    );
+
+    expect(host.querySelectorAll('.reel-production-btn').length).toBe(3);
+    expect(banner).toBeTruthy();
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn?.disabled).toBe(false);
+
+    retryBtn?.click();
+    expect(mockProfileService.retryLoad).toHaveBeenCalledTimes(1);
+
+    mockProfileService.isLoading.set(true);
+    fixture.detectChanges();
+    expect(retryBtn?.disabled).toBe(true);
+  });
+
+  it('should render localized empty status message when profile is loaded without featured projects', () => {
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      projects: sampleProfile.projects.map((project) => ({ ...project, featured: false })),
+    });
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const emptyMsg = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-productions-empty"]'
+    );
+
+    expect(emptyMsg).toBeTruthy();
+    expect(emptyMsg?.getAttribute('role')).toBe('status');
+    expect(emptyMsg?.textContent?.trim()).toBe('No featured productions available right now.');
+    expect(host.querySelector('[data-testid="reel-index-productions-loading"]')).toBeNull();
+    expect(host.querySelector('[data-testid="reel-index-productions-error"]')).toBeNull();
+  });
+
+  it('should not re-trigger ensureFullProfileLoaded when ProfileService.error updates while dialog stays open', () => {
+    mockProfileService.profile.set(null);
+    mockProfileService.ensureFullProfileLoaded.mockImplementationOnce(async () => {
+      // Simulate ProfileService reading error signal and recording a failure
+      void mockProfileService.error();
+      mockProfileService.error.set(new Error('ChunkLoadError'));
+      throw new Error('ChunkLoadError');
+    });
+
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    mockProfileService.error.set(new Error('Updated error'));
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
   });
 });

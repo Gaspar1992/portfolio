@@ -211,6 +211,10 @@ export class App {
     this.keyboardNav.toggleReelIndex?.();
   }
 
+  closeReelIndex(): void {
+    this.keyboardNav.closeReelIndex?.();
+  }
+
   prefetchReelIndexData(): void {
     void this.profileService.ensureFullProfileLoaded?.().catch(() => {
       // Deferred sections or dialog open can retry later

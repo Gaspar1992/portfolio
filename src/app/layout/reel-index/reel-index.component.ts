@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   KeyboardNavigationService,
   LocaleService,
@@ -30,8 +39,13 @@ export class ReelIndexComponent {
   readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
   readonly totalReelsFormatted = computed(() => this.formatReelNumber(this.sections().length));
 
+  readonly profile = computed(() => this.profileService.profile?.() ?? null);
+  readonly profileError = computed(() => this.profileService.error?.() ?? null);
+  readonly isProfileLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+
   readonly featuredProjects = computed<ProfileProject[]>(() => {
-    const projects = this.profileService.profile()?.projects ?? [];
+    const projects = this.profile()?.projects ?? [];
     return projects.filter((project) => project.featured === true);
   });
 
@@ -45,11 +59,17 @@ export class ReelIndexComponent {
       if (!this.isOpen()) {
         return;
       }
-      this.restoreFocusOnClose.set(true);
-      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-        // Graceful fallback if full profile chunk fails to load
+      untracked(() => {
+        this.restoreFocusOnClose.set(true);
+        void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+          // Failure is recorded in ProfileService.error() for inline recovery UI
+        });
       });
     });
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   protected formatReelNumber(reel: number): string {

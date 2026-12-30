@@ -344,6 +344,13 @@ export interface UiCopy {
     featuredProductionsHeading: string;
     keyRepertoireHeading: string;
     loadingProductions: string;
+    emptyProductions: string;
+    productionsErrorTitle: string;
+    productionsErrorDescription: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
+    dialogErrorDescription: string;
+    closeDialogButton: string;
     openProductionSrSuffix: string;
     openSkillSrSuffix: string;
   };
