@@ -2,10 +2,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import { buildLlmsTxt, DEFAULT_LLMS_PATHS, generateLlmsTxt } from './generate-llms-txt.mjs';
 
 describe('generate-llms-txt', () => {
-  const sampleProfile = JSON.parse(readFileSync(DEFAULT_LLMS_PATHS.profile, 'utf8'));
+  const sampleSynced = JSON.parse(readFileSync(DEFAULT_LLMS_PATHS.syncedProfile, 'utf8'));
+  const sampleEditorial = JSON.parse(readFileSync(DEFAULT_LLMS_PATHS.editorialProfile, 'utf8'));
+  const sampleProfile = mergeProfileData(sampleSynced, sampleEditorial);
 
   it('keeps committed public/llms.txt in sync with profile data', () => {
     const check = generateLlmsTxt({ check: true });
@@ -33,6 +36,7 @@ describe('generate-llms-txt', () => {
     expect(output).toContain('`get_profile_summary`');
     expect(output).toContain('`get_experience`');
     expect(output).toContain('`get_skills`');
+    expect(output).toContain('`get_projects`');
     expect(output).toContain('`get_contact_channels`');
     expect(output).toContain('`prepare_contact_inquiry`');
   });
@@ -94,29 +98,44 @@ describe('generate-llms-txt', () => {
     expect(output).toContain('cv-gaspar-rodriguez-es.pdf');
   });
 
-  it('returns an actionable error instead of throwing ENOENT when profile JSON is missing', () => {
-    const result = generateLlmsTxt({
+  it('returns actionable errors instead of throwing ENOENT when source JSON files are missing', () => {
+    const missingSynced = generateLlmsTxt({
       paths: {
-        profile: join(tmpdir(), 'nonexistent-profile-llms-test.json'),
+        syncedProfile: join(tmpdir(), 'nonexistent-profile-synced-llms-test.json'),
+        editorialProfile: DEFAULT_LLMS_PATHS.editorialProfile,
         cvManifest: DEFAULT_LLMS_PATHS.cvManifest,
         output: join(tmpdir(), 'nonexistent-llms.txt'),
       },
       check: true,
     });
-    expect(result.ok).toBe(false);
-    expect(result.error).toContain('build:profile');
+    expect(missingSynced.ok).toBe(false);
+    expect(missingSynced.error).toContain('Missing synced profile source');
+
+    const missingEditorial = generateLlmsTxt({
+      paths: {
+        syncedProfile: DEFAULT_LLMS_PATHS.syncedProfile,
+        editorialProfile: join(tmpdir(), 'nonexistent-profile-editorial-llms-test.json'),
+        cvManifest: DEFAULT_LLMS_PATHS.cvManifest,
+        output: join(tmpdir(), 'nonexistent-llms.txt'),
+      },
+      check: true,
+    });
+    expect(missingEditorial.ok).toBe(false);
+    expect(missingEditorial.error).toContain('Missing editorial profile source');
   });
 
-  it('writes output and validates freshness in check mode', () => {
+  it('merges source files directly, writes output, and detects drift without profile.generated.json', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'generate-llms-txt-'));
     try {
       const paths = {
-        profile: join(tempDir, 'profile.generated.json'),
+        syncedProfile: join(tempDir, 'profile.synced.json'),
+        editorialProfile: join(tempDir, 'profile.editorial.json'),
         cvManifest: join(tempDir, 'cv-manifest.json'),
         output: join(tempDir, 'llms.txt'),
       };
 
-      writeFileSync(paths.profile, JSON.stringify(sampleProfile, null, 2), 'utf8');
+      writeFileSync(paths.syncedProfile, JSON.stringify(sampleSynced, null, 2), 'utf8');
+      writeFileSync(paths.editorialProfile, JSON.stringify(sampleEditorial, null, 2), 'utf8');
       writeFileSync(
         paths.cvManifest,
         JSON.stringify({
@@ -135,6 +154,24 @@ describe('generate-llms-txt', () => {
 
       const syncedCheck = generateLlmsTxt({ paths, check: true });
       expect(syncedCheck.ok).toBe(true);
+
+      // Mutate a rendered field in syncedProfile and verify check detects drift directly
+      const updatedSynced = {
+        ...sampleSynced,
+        skills: [...(sampleSynced.skills ?? []), { name: 'WebMCP Direct Merge Test' }],
+      };
+      writeFileSync(paths.syncedProfile, JSON.stringify(updatedSynced, null, 2), 'utf8');
+
+      const driftCheck = generateLlmsTxt({ paths, check: true });
+      expect(driftCheck.ok).toBe(false);
+      expect(driftCheck.error).toContain('out of sync');
+
+      const regenerated = generateLlmsTxt({ paths, check: false });
+      expect(regenerated.ok).toBe(true);
+      expect(regenerated.content).toContain('WebMCP Direct Merge Test');
+
+      const resyncedCheck = generateLlmsTxt({ paths, check: true });
+      expect(resyncedCheck.ok).toBe(true);
 
       writeFileSync(paths.output, '# Stale content\n', 'utf8');
       const staleCheck = generateLlmsTxt({ paths, check: true });
