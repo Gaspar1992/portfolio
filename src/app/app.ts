@@ -38,6 +38,7 @@ import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
+import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -72,6 +73,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
     PlaybillDossierComponent,
+    ProductionCreditsComponent,
     ReelIndexComponent,
     NavigationComponent,
     NgTemplateOutlet,

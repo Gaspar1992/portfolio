@@ -1522,4 +1522,102 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       }
     }
   });
+
+  test('Production Credits colophon meets WCAG AA contrast and keyboard accessibility when expanded in Sepia and Film Noir', async ({
+    page,
+  }) => {
+    const scenarios = [
+      {
+        name: 'classic-sepia-desktop' as const,
+        mode: 'standard' as const,
+        theme: 'sepia' as const,
+      },
+      {
+        name: 'classic-noir-desktop' as const,
+        mode: 'standard' as const,
+        theme: 'noir' as const,
+      },
+      {
+        name: 'cinema-sepia-desktop' as const,
+        mode: 'cinema' as const,
+        theme: 'sepia' as const,
+      },
+      {
+        name: 'cinema-noir-desktop' as const,
+        mode: 'cinema' as const,
+        theme: 'noir' as const,
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      await applyA11yState(page, {
+        name: scenario.name,
+        mode: scenario.mode,
+        theme: scenario.theme,
+        viewport: { width: 1280, height: 800 },
+      });
+
+      let containerSelector: string;
+      if (scenario.mode === 'cinema') {
+        const chapterButtons = page.locator('.screen-chapter-btn');
+        await chapterButtons.last().click();
+        await expect(page.locator('#the-end')).toBeVisible();
+        containerSelector = '#the-end';
+      } else {
+        const footer = page.locator('[data-testid="footer"]');
+        await footer.scrollIntoViewIfNeeded();
+        await expect(footer).toBeVisible();
+        containerSelector = '[data-testid="footer"]';
+      }
+
+      const details = page.locator(`${containerSelector} [data-testid="production-credits"]`);
+      const summary = page.locator(
+        `${containerSelector} [data-testid="production-credits-summary"]`
+      );
+      await expect(details).toBeVisible();
+      await expect(details).not.toHaveAttribute('open', '');
+
+      // Open via keyboard Enter key
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      await expect(details).toHaveAttribute('open', '');
+
+      const repoLink = page.locator(
+        `${containerSelector} [data-testid="production-credits-repo-link"]`
+      );
+      const llmsLink = page.locator(
+        `${containerSelector} [data-testid="production-credits-llms-link"]`
+      );
+      await expect(repoLink).toBeVisible();
+      await expect(llmsLink).toBeVisible();
+      await expect(repoLink).toHaveAttribute('href', 'https://github.com/Gaspar1992/portfolio');
+      await expect(llmsLink).toHaveAttribute('href', 'llms.txt');
+
+      // Verify minimum 44px touch target height on summary and links
+      const heights = await page.evaluate((sel) => {
+        const root = document.querySelector(sel);
+        const s = root?.querySelector('[data-testid="production-credits-summary"]');
+        const r = root?.querySelector('[data-testid="production-credits-repo-link"]');
+        const l = root?.querySelector('[data-testid="production-credits-llms-link"]');
+        return {
+          summary: s ? Math.round(s.getBoundingClientRect().height) : 0,
+          repo: r ? Math.round(r.getBoundingClientRect().height) : 0,
+          llms: l ? Math.round(l.getBoundingClientRect().height) : 0,
+        };
+      }, containerSelector);
+      expect(heights.summary, `[${scenario.name}] summary height`).toBeGreaterThanOrEqual(44);
+      expect(heights.repo, `[${scenario.name}] repo link height`).toBeGreaterThanOrEqual(44);
+      expect(heights.llms, `[${scenario.name}] llms link height`).toBeGreaterThanOrEqual(44);
+
+      const results = await new AxeBuilder({ page })
+        .include(`${containerSelector} [data-testid="production-credits"]`)
+        .withTags([...WCAG_22_TAGS])
+        .analyze();
+
+      expect(
+        results.violations,
+        `[${scenario.name}] Expected 0 axe WCAG AA violations in expanded Production Credits`
+      ).toEqual([]);
+    }
+  });
 });

@@ -260,6 +260,20 @@ export interface UiCopy {
     rewindReel: string;
     rewindReelSr: string;
     openPlaybill: string;
+    productionCredits: {
+      toggleLabel: string;
+      runtimeLabel: string;
+      runtimeValue: string;
+      themingLabel: string;
+      themingValue: string;
+      qualityLabel: string;
+      qualityValue: string;
+      agentLabel: string;
+      agentValue: string;
+      sourceLinkLabel: string;
+      llmsLinkLabel: string;
+      externalLinkSr: string;
+    };
   };
   playbill: {
     kicker: string;
