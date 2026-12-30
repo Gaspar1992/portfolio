@@ -78,6 +78,12 @@ export const EN_UI_COPY: UiCopy = {
     bioAriaLabel: 'Biography',
     topSkillsAriaLabel: 'Top skills',
     skillEvidenceAriaSuffix: ' — View evidence in Technical Repertoire',
+    manifestoAriaLabel: 'Architectural manifesto pillars',
+    collaborationAriaLabel: 'Collaboration model',
+    pillarLinkFallbackProjects: 'Explore Projects',
+    pillarLinkFallbackExperience: 'View Experience',
+    pillarLinkFallbackContact: 'Start a Conversation',
+    navigateToSectionAriaPrefix: 'Navigate to ',
   },
   experience: {
     title: 'Motion Picture Credits',
@@ -197,6 +203,10 @@ export const EN_UI_COPY: UiCopy = {
     academicRecord: 'Academic Record',
     courseworkLabel: 'Coursework & Activities:',
     gradeSrLabel: 'Grade: ',
+    relatedProjectsHeading: 'University Archive',
+    relatedProjectsAriaLabel: 'Related university projects',
+    openRelatedProjectAriaPrefix: 'Open ',
+    openRelatedProjectAriaSuffix: ' in Featured Productions',
   },
   certifications: {
     title: 'Credentials',

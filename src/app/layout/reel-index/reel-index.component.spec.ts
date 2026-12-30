@@ -321,6 +321,28 @@ describe('ReelIndexComponent', () => {
     expect(
       fixture.nativeElement.querySelector('#reel-index-skills-heading')?.textContent?.trim()
     ).toBe('Repertorio Clave');
+
+    const skillChips = Array.from(
+      fixture.nativeElement.querySelectorAll('.reel-skill-btn') as NodeListOf<HTMLButtonElement>
+    ).map((btn) => btn.childNodes[0]?.textContent?.trim());
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'Patrones de Diseño',
+      'IA',
+    ]);
+
+    const archBtn = fixture.nativeElement.querySelector(
+      '[data-testid="reel-index-skill-architectural-design"]'
+    ) as HTMLButtonElement;
+    expect(archBtn).toBeTruthy();
+    archBtn.click();
+    fixture.detectChanges();
+    expect(mockHighlightService.selectSkillAndNavigate).toHaveBeenCalledWith(
+      'Architectural Design'
+    );
   });
 
   it('should restore focus to triggerElement when dismissed via close button', () => {

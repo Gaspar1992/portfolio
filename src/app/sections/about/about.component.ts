@@ -1,5 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
-import { LocaleService, ProfileService, type ProfileSkill } from '@core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  type ProfileAboutManifesto,
+  type ProfileAboutManifestoPillar,
+  type ProfileAboutManifestoTargetSection,
+  ProfileService,
+  type ProfileSkill,
+} from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
@@ -7,6 +15,8 @@ import {
   SectionAsyncStateComponent,
   type SectionAsyncStateMode,
 } from '@shared/ui/section-async-state/section-async-state.component';
+
+const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const;
 
 const GENERIC_SKILL_EXCLUSIONS = new Set([
   'front-end development',
@@ -111,7 +121,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
               }
 
               @for (paragraph of summaryParagraphs(); track $index) {
-                <p>{{ paragraph }}</p>
+                <p class="about-narrative">{{ paragraph }}</p>
               }
 
               <ul
@@ -136,6 +146,71 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
               </ul>
             </article>
           </div>
+
+          @if (aboutManifesto(); as manifesto) {
+            @if (manifesto.pillars.length > 0) {
+              <div
+                class="about-manifesto"
+                role="region"
+                [attr.aria-label]="copy().about.manifestoAriaLabel"
+                data-testid="about-manifesto"
+              >
+                <div class="manifesto-pillars-grid">
+                  @for (pillar of manifesto.pillars; track pillar.title) {
+                    <article class="manifesto-pillar" data-testid="about-manifesto-pillar">
+                      <div class="manifesto-pillar-body">
+                        <h3 class="manifesto-pillar-title">
+                          <span class="manifesto-pillar-numeral" aria-hidden="true"
+                            >{{ getRomanNumeral($index) }} ·
+                          </span>
+                          <span>{{ pillar.title }}</span>
+                        </h3>
+                        <p class="manifesto-pillar-summary">{{ pillar.summary }}</p>
+                      </div>
+                      <a
+                        class="manifesto-pillar-link"
+                        [href]="'#' + pillar.targetSection"
+                        [attr.aria-label]="getPillarLinkAriaLabel(pillar)"
+                        (click)="navigateToSection($event, pillar.targetSection)"
+                        data-testid="about-manifesto-link"
+                      >
+                        <span>{{ getPillarLinkLabel(pillar) }}</span>
+                        <span class="manifesto-link-arrow" aria-hidden="true">→</span>
+                      </a>
+                    </article>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (manifesto.collaboration; as collaboration) {
+              <div
+                class="about-collaboration"
+                role="region"
+                [attr.aria-label]="copy().about.collaborationAriaLabel"
+                data-testid="about-collaboration"
+              >
+                <div class="about-collaboration-copy">
+                  <h3 class="about-collaboration-heading">{{ collaboration.heading }}</h3>
+                  <ul class="about-collaboration-modes" data-testid="about-collaboration-modes">
+                    @for (mode of collaboration.modes; track mode) {
+                      <li class="about-collaboration-mode">{{ mode }}</li>
+                    }
+                  </ul>
+                </div>
+                <a
+                  class="btn-deco about-collaboration-cta"
+                  [href]="'#' + collaboration.targetSection"
+                  [attr.aria-label]="getCollaborationCtaAriaLabel(collaboration.ctaLabel, collaboration.targetSection)"
+                  (click)="navigateToSection($event, collaboration.targetSection)"
+                  data-testid="about-collaboration-cta"
+                >
+                  <span>{{ collaboration.ctaLabel }}</span>
+                  <span class="manifesto-link-arrow" aria-hidden="true">→</span>
+                </a>
+              </div>
+            }
+          }
           }
           </div>
         </div>
@@ -231,6 +306,41 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         margin-block-end: 1rem;
       }
 
+      .about-text .quote-deco {
+        font-family: var(--font-heading);
+        font-size: clamp(1.15rem, 2.4vw, 1.4rem);
+        font-style: italic;
+        line-height: 1.55;
+        text-align: start;
+        color: var(--ink-primary);
+        border-inline-start: 2px solid var(--border-control-gold);
+        padding: 0.25rem 0 0.25rem 1.4rem;
+        margin-block: 0 1.25rem;
+      }
+
+      .about-text .quote-deco::before {
+        position: static;
+        display: block;
+        content: "“";
+        font-family: var(--font-display);
+        font-size: 2.5rem;
+        line-height: 0.7;
+        margin-block-end: 0.35rem;
+        color: var(--accent-gold);
+        opacity: 0.65;
+      }
+
+      .about-text .quote-deco::after {
+        content: none;
+      }
+
+      .about-narrative {
+        font-size: 1.02rem;
+        line-height: 1.75;
+        color: var(--ink-secondary);
+        margin-block-end: 1.25rem;
+      }
+
       .about-tags {
         list-style: none;
         padding: 0;
@@ -272,12 +382,192 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
           opacity var(--transition-fast);
       }
 
+      .about-manifesto {
+        margin-block-start: clamp(2rem, 4vw, 2.75rem);
+        padding-block-start: clamp(1.75rem, 3.5vw, 2.5rem);
+        border-block-start: 1px solid var(--border-control-gold);
+      }
+
+      .manifesto-pillars-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(1.1rem, 2.5vw, 1.75rem);
+      }
+
+      .manifesto-pillar {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1.25rem;
+        padding: 1.4rem 1.35rem;
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-control-gold);
+      }
+
+      .manifesto-pillar-body {
+        min-width: 0;
+      }
+
+      .manifesto-pillar-title {
+        font-family: var(--font-display);
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        line-height: 1.45;
+        text-transform: uppercase;
+        color: var(--ink-primary);
+        margin-block-end: 0.65rem;
+      }
+
+      .manifesto-pillar-numeral {
+        color: var(--ink-accent);
+      }
+
+      .manifesto-pillar-summary {
+        font-family: var(--font-body);
+        font-size: 0.92rem;
+        line-height: 1.65;
+        color: var(--ink-secondary);
+        margin-block-end: 0;
+      }
+
+      .manifesto-pillar-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        width: fit-content;
+        font-family: var(--font-display);
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink-accent);
+        text-decoration: none;
+        border-block-end: 1px solid var(--border-control-gold);
+        padding-block-end: 0.2rem;
+        transition:
+          color var(--transition-fast),
+          border-color var(--transition-fast);
+
+        &:hover,
+        &:focus-visible {
+          color: var(--ink-primary);
+          border-block-end-color: var(--ink-primary);
+        }
+
+        &:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
+        &:hover .manifesto-link-arrow,
+        &:focus-visible .manifesto-link-arrow {
+          transform: translateX(3px);
+        }
+      }
+
+      .manifesto-link-arrow {
+        font-size: 0.85em;
+        line-height: 1;
+        transition: transform var(--transition-fast);
+      }
+
+      .about-collaboration {
+        margin-block-start: clamp(2rem, 4vw, 2.5rem);
+        padding-block-start: clamp(1.5rem, 3vw, 2rem);
+        border-block-start: 1px solid var(--border-control-gold);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem 2rem;
+      }
+
+      .about-collaboration-copy {
+        min-width: 0;
+        flex: 1 1 280px;
+      }
+
+      .about-collaboration-heading {
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--ink-accent);
+        margin-block-end: 0.45rem;
+      }
+
+      .about-collaboration-modes {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0;
+        font-family: var(--font-body);
+        font-size: 1rem;
+        line-height: 1.6;
+        color: var(--ink-primary);
+      }
+
+      .about-collaboration-mode {
+        display: inline-flex;
+        align-items: center;
+
+        & + &::before {
+          content: "·";
+          margin-inline: 0.6rem;
+          color: var(--accent-gold);
+        }
+      }
+
+      .about-collaboration-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.55rem;
+        padding: 0.85rem 1.5rem;
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        border: 1.5px solid var(--ink-primary);
+        background: var(--surface-elevated);
+        color: var(--ink-primary);
+        flex-shrink: 0;
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+          background: var(--ink-primary);
+          color: var(--surface-elevated);
+          border-color: var(--ink-primary);
+        }
+
+        &:focus-visible {
+          outline: var(--focus-ring-width) solid var(--focus-ring-color);
+          outline-offset: var(--focus-ring-offset);
+        }
+
+        &:hover .manifesto-link-arrow,
+        &:focus-visible .manifesto-link-arrow {
+          transform: translateX(3px);
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .about-skill-btn,
         .about-skill-btn:hover,
         .about-skill-arrow,
         .about-skill-btn:hover .about-skill-arrow,
-        .about-skill-btn:focus-visible .about-skill-arrow {
+        .about-skill-btn:focus-visible .about-skill-arrow,
+        .manifesto-pillar-link,
+        .manifesto-link-arrow,
+        .manifesto-pillar-link:hover .manifesto-link-arrow,
+        .manifesto-pillar-link:focus-visible .manifesto-link-arrow,
+        .about-collaboration-cta,
+        .about-collaboration-cta:hover .manifesto-link-arrow,
+        .about-collaboration-cta:focus-visible .manifesto-link-arrow {
           transform: none;
           transition: none;
         }
@@ -290,12 +580,35 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         .about-portrait {
           margin-inline: auto;
         }
+        .manifesto-pillars-grid {
+          grid-template-columns: 1fr;
+        }
+        .about-collaboration {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .about-collaboration-copy {
+          flex: 0 0 auto;
+          width: 100%;
+        }
+        .about-collaboration-modes {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.35rem;
+        }
+        .about-collaboration-mode + .about-collaboration-mode::before {
+          content: none;
+        }
+        .about-collaboration-cta {
+          width: 100%;
+        }
       }
     `,
   ],
 })
 export class AboutComponent {
   private readonly highlightService = inject(SectionHighlightService);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   readonly copy = this.localeService.copy;
@@ -331,6 +644,10 @@ export class AboutComponent {
     const summary = this.profile()?.summary || '';
     const parts = summary.split('\n\n');
     return parts.slice(1).filter((p) => p.trim() !== '');
+  });
+
+  readonly aboutManifesto = computed<ProfileAboutManifesto | null>(() => {
+    return this.profile()?.aboutManifesto ?? null;
   });
 
   readonly topSkills = computed<ProfileSkill[]>(() => {
@@ -391,5 +708,40 @@ export class AboutComponent {
 
   getTopSkills() {
     return this.topSkills();
+  }
+
+  getRomanNumeral(index: number): string {
+    return ROMAN_NUMERALS[index] ?? String(index + 1);
+  }
+
+  getPillarLinkLabel(pillar: ProfileAboutManifestoPillar): string {
+    const customLabel = pillar.ctaLabel?.trim();
+    if (customLabel) return customLabel;
+    const aboutCopy = this.copy().about;
+    switch (pillar.targetSection) {
+      case 'experience':
+        return aboutCopy.pillarLinkFallbackExperience;
+      case 'contact':
+        return aboutCopy.pillarLinkFallbackContact;
+      default:
+        return aboutCopy.pillarLinkFallbackProjects;
+    }
+  }
+
+  getPillarLinkAriaLabel(pillar: ProfileAboutManifestoPillar): string {
+    return `${this.getPillarLinkLabel(pillar)} — ${pillar.title}`;
+  }
+
+  getCollaborationCtaAriaLabel(
+    ctaLabel: string,
+    targetSection: ProfileAboutManifestoTargetSection
+  ): string {
+    const sectionLabel = this.copy().sections[targetSection];
+    return `${ctaLabel} (${this.copy().about.navigateToSectionAriaPrefix}${sectionLabel})`;
+  }
+
+  navigateToSection(event: Event, targetSection: ProfileAboutManifestoTargetSection): void {
+    event.preventDefault();
+    this.keyboardNav.navigateToSectionById(targetSection);
   }
 }
