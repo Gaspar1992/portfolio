@@ -206,6 +206,16 @@
       "skills": ["Front-End Development", "Java", "PHP", "HTML", "Git", "JavaScript", "CSS"]
     }
   ],
+  "educationEnrichments": [
+    {
+      "match": {
+        "school": "Universitat d'Alacant",
+        "startDate": "2012-09-01"
+      },
+      "activities": "C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering",
+      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
+    }
+  ],
   "certificationEnrichments": [
     {
       "match": {
