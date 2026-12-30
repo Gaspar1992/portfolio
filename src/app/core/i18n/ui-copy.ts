@@ -285,6 +285,8 @@ export interface UiCopy {
     downloadCvEn: string;
     downloadCvEs: string;
     cvFolioKicker: string;
+    cvEditionLoadingNotice: string;
+    cvEditionFallbackNotice: string;
     keySkillsHeading: string;
     experienceHighlightsHeading: string;
     verifiedSourceNote: string;

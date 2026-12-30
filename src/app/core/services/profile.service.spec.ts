@@ -488,5 +488,38 @@ describe('ProfileService', () => {
       localeService.setLocale('en');
       TestBed.flushEffects();
     });
+
+    it('should load and cache locale-scoped profiles via loadProfileForLocale without mutating LocaleService or active profile', async () => {
+      const loader = vi.fn((locale: Locale) =>
+        Promise.resolve(locale === 'es' ? esProfile : enProfile)
+      );
+      const { resilientService, localeService } = setupWithLoader(loader);
+
+      expect(localeService.locale()).toBe('en');
+      expect(resilientService.getShellForLocale('es').headline).toContain('Arquitecto Front End');
+      expect(resilientService.getCachedProfileForLocale('es')).toBeNull();
+
+      const loadedEs = await resilientService.loadProfileForLocale('es');
+      expect(loadedEs).toEqual(esProfile);
+      expect(resilientService.getCachedProfileForLocale('es')).toEqual(esProfile);
+      expect(localeService.locale()).toBe('en');
+      expect(resilientService.profile()).toBeNull();
+      expect(resilientService.loadedLocale()).toBeNull();
+
+      // Second call reuses cache without invoking loader again
+      const cachedEs = await resilientService.loadProfileForLocale('es');
+      expect(cachedEs).toEqual(esProfile);
+      expect(loader).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate errors from loadProfileForLocale without mutating global locale error state', async () => {
+      const loader = vi.fn(() => Promise.reject(new Error('ES chunk offline')));
+      const { resilientService, localeService } = setupWithLoader(loader);
+
+      await expect(resilientService.loadProfileForLocale('es')).rejects.toThrow('ES chunk offline');
+      expect(localeService.locale()).toBe('en');
+      expect(resilientService.error()).toBeNull();
+      expect(resilientService.localeSwitchError()).toBeNull();
+    });
   });
 });

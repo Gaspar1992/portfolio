@@ -292,6 +292,9 @@ export const EN_UI_COPY: UiCopy = {
     downloadCvEn: 'Download CV (EN PDF)',
     downloadCvEs: 'Download CV (ES PDF)',
     cvFolioKicker: 'Curriculum Vitae — Folio Edition',
+    cvEditionLoadingNotice: 'Loading edition preview…',
+    cvEditionFallbackNotice:
+      'Full edition details could not be loaded. Showing summary preview — the PDF download remains available.',
     keySkillsHeading: 'Core Competencies',
     experienceHighlightsHeading: 'Recent Credits',
     verifiedSourceNote: 'Compiled strictly from verified portfolio and CV manifest records.',
