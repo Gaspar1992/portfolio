@@ -379,6 +379,7 @@ function scoreSkill(
     .skill-item {
       display: flex;
       min-width: 0;
+      max-width: 100%;
     }
 
     .skill-btn {
@@ -441,6 +442,7 @@ function scoreSkill(
         padding: 0.6rem 1.1rem;
         min-height: auto;
         flex-direction: row;
+        flex-wrap: wrap;
         gap: 0.45rem;
         background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
         box-shadow: inset 0 0 15px color-mix(in srgb, var(--color-gold), transparent 95%);
@@ -549,7 +551,7 @@ function scoreSkill(
       }
 
       .skills-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
         gap: 1.5rem;
         max-width: 1000px;
         margin-inline: auto;
@@ -575,6 +577,8 @@ function scoreSkill(
         letter-spacing: 0.08em;
         color: var(--color-bronze-on-dark);
         margin-block-start: 0.35rem;
+        max-width: 100%;
+        overflow-wrap: anywhere;
         z-index: 1;
       }
     }

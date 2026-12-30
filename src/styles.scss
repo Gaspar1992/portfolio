@@ -300,6 +300,7 @@
     justify-content: center;
     text-align: center;
     overflow: hidden;
+    @include mixins.wrappable-control;
     transition:
       transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
       box-shadow 0.35s ease;
@@ -342,6 +343,7 @@
       letter-spacing: 0.15em;
       color: var(--color-black-soft);
       z-index: 1;
+      @include mixins.wrappable-control;
     }
 
     /* Headliners - Cinema Entrance Style */
