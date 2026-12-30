@@ -24,3 +24,5 @@ export declare function getCareerStartYear(
 export declare function formatLocationDisplay(
   profile: ProfileLocationSource | null | undefined
 ): string;
+export declare const ARCHITECT_TITLE_REGEX: RegExp;
+export declare function isArchitectRoleTitle(title: string | null | undefined): boolean;

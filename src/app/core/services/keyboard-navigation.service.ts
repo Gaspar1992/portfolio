@@ -236,6 +236,7 @@ export class KeyboardNavigationService {
       this.keyboardController?.destroy();
       this.keyboardController = null;
       this.clearPendingNavigation();
+      this.cancelScheduledMutationPass();
       this.clearPendingFocus();
     });
 
@@ -577,8 +578,7 @@ export class KeyboardNavigationService {
     }
   }
 
-  private isSectionPlaceholder(sectionId: string): boolean {
-    const element = this.getSectionElement(sectionId);
+  private isPlaceholderElement(element: HTMLElement | null): boolean {
     if (!element) {
       return false;
     }
@@ -595,6 +595,10 @@ export class KeyboardNavigationService {
       return true;
     }
     return false;
+  }
+
+  private isSectionPlaceholder(sectionId: string): boolean {
+    return this.isPlaceholderElement(this.getSectionElement(sectionId));
   }
 
   private schedulePendingNavigationCleanup(): void {
@@ -664,6 +668,7 @@ export class KeyboardNavigationService {
   }
 
   private clearPendingNavigation(): void {
+    const hadScheduledMutationPass = this.mutationFlushRafId !== null;
     this.cancelScheduledMutationPass();
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
@@ -677,6 +682,15 @@ export class KeyboardNavigationService {
     this.pendingWindowTargetScrollY = null;
     this.pendingWindowLastScrollY = null;
     this.cinemaController?.clearPendingNavigation();
+    if (hadScheduledMutationPass && this.pendingFocusSectionId !== null) {
+      if (this.isDesktopCinema()) {
+        this.syncCinemaSlideInertState();
+      }
+      const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
+      if (pendingFocusEl) {
+        this.tryCompletePendingFocus(pendingFocusEl);
+      }
+    }
   }
 
   private restoreActiveSectionPosition(): void {

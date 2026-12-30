@@ -15,6 +15,7 @@ import {
   computeShellHeroProofMetrics,
   formatLocationDisplay,
   type HeroProofMetric,
+  isArchitectRoleTitle,
   KeyboardNavigationService,
   LocaleService,
   PlaybillDossierService,
@@ -307,20 +308,30 @@ export class HeroComponent implements AfterViewInit {
   prefetchProofTarget(metricId: HeroProofMetric['id']): void {
     const targetSection = metricId === 'featured-productions' ? 'projects' : 'experience';
     this.keyboardNav.requestSectionPrefetch?.(targetSection);
+    this.profileService.requestFullProfile?.();
   }
 
   async activateProofMetric(metricId: HeroProofMetric['id']): Promise<void> {
-    this.prefetchProofTarget(metricId);
-    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const targetSection = metricId === 'featured-productions' ? 'projects' : 'experience';
+    this.keyboardNav.requestSectionPrefetch?.(targetSection);
+
+    const existingProfile = this.profileService.profile?.() ?? null;
+    const profilePromise = existingProfile
+      ? Promise.resolve(existingProfile)
+      : (this.profileService.ensureFullProfileLoaded?.().catch(() => null) ??
+        Promise.resolve(null));
+
+    const [{ SectionHighlightService }, resolvedProfile] = await Promise.all([
+      import('@core/services/section-highlight.service'),
+      profilePromise,
+    ]);
     const highlightService = this.envInjector.get(SectionHighlightService);
+    const profile = resolvedProfile ?? this.profileService.profile?.() ?? null;
 
     if (metricId === 'featured-productions') {
-      const featuredIds =
-        this.profileService
-          .profile?.()
-          ?.projects.filter((project) => project.featured === true)
-          .map((project) => project.id) ?? [];
-      const itemIds = featuredIds.length > 0 ? featuredIds : ['proj-004', 'proj-005', 'proj-006'];
+      const itemIds = (profile?.projects ?? [])
+        .filter((project) => project.featured === true)
+        .map((project) => project.id);
       highlightService.highlightAndNavigate({
         section: 'projects',
         itemIds,
@@ -330,19 +341,18 @@ export class HeroComponent implements AfterViewInit {
     }
 
     if (metricId === 'architect-since') {
+      const itemIds = (profile?.experience ?? [])
+        .filter((exp) => isArchitectRoleTitle(exp.title))
+        .map((exp) => exp.id);
       highlightService.highlightAndNavigate({
         section: 'experience',
-        itemIds: ['exp-001'],
-        focusItemId: 'exp-001',
+        itemIds,
+        focusItemId: itemIds[0],
       });
       return;
     }
 
-    const experienceIds = this.profileService.profile?.()?.experience.map((exp) => exp.id) ?? [];
-    const itemIds =
-      experienceIds.length > 0
-        ? experienceIds
-        : ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006'];
+    const itemIds = (profile?.experience ?? []).map((exp) => exp.id);
     highlightService.highlightAndNavigate({
       section: 'experience',
       itemIds,

@@ -21,7 +21,10 @@ import {
   parseProfileEditorial,
   parseProfileShellBundle,
 } from '../src/app/core/schemas/profile.schema.ts';
-import { parseValidUtcYear } from '../src/app/core/utils/profile-formatting.mjs';
+import {
+  isArchitectRoleTitle,
+  parseValidUtcYear,
+} from '../src/app/core/utils/profile-formatting.mjs';
 import {
   findOrphanedEditorialKeys,
   formatOrphanedEditorialKeys,
@@ -32,7 +35,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const PERSONAL_EMAIL_REGEX = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const ARCHITECT_TITLE_REGEX = /\b(?:architect|arquitect[oa])\b/i;
 
 export const DEFAULT_PROFILE_PATH = join(
   __dirname,
@@ -152,7 +154,7 @@ export function deriveProfileShell(profile) {
   const careerStartYear = experienceYears.length > 0 ? Math.min(...experienceYears) : null;
 
   const architectYears = experience
-    .filter((exp) => typeof exp.title === 'string' && ARCHITECT_TITLE_REGEX.test(exp.title))
+    .filter((exp) => isArchitectRoleTitle(exp.title))
     .map((exp) => parseValidUtcYear(exp.startDate))
     .filter((year) => year !== null);
   const architectSince = architectYears.length > 0 ? Math.min(...architectYears) : null;
