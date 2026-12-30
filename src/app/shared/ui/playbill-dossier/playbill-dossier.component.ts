@@ -15,6 +15,7 @@ import {
   getRoleFocusOptions,
   type RecruiterRoleFocus,
 } from '@core/utils/recruiter-brief';
+import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 import { PlaybillCvCardComponent } from './playbill-cv-card.component';
 import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
@@ -372,8 +373,9 @@ export class PlaybillDossierComponent {
   });
 
   readonly featuredSkills = computed(() => {
+    const locale = this.localeService.locale();
     const skills = this.activeProfile()?.featuredSkills ?? [];
-    return skills.map((s) => s.trim()).filter(Boolean);
+    return skills.map((s) => formatSkillDisplayLabel(s, locale)).filter(Boolean);
   });
 
   readonly featuredProjects = computed(() => {
