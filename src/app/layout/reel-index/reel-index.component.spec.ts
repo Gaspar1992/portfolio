@@ -39,6 +39,7 @@ describe('ReelIndexComponent', () => {
     contactInfo: { email: null, website: null, github: null, twitter: null },
     careerStartYear: 2016,
     architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
     featuredProjectsCount: 3,
   };
 
@@ -321,6 +322,28 @@ describe('ReelIndexComponent', () => {
     expect(
       fixture.nativeElement.querySelector('#reel-index-skills-heading')?.textContent?.trim()
     ).toBe('Repertorio Clave');
+
+    const archBtn = fixture.nativeElement.querySelector(
+      '[data-testid="reel-index-skill-architectural-design"]'
+    ) as HTMLButtonElement;
+    const nxBtn = fixture.nativeElement.querySelector(
+      '[data-testid="reel-index-skill-nx-monorepo"]'
+    ) as HTMLButtonElement;
+    const aiBtn = fixture.nativeElement.querySelector(
+      '[data-testid="reel-index-skill-ai"]'
+    ) as HTMLButtonElement;
+
+    expect(archBtn?.textContent).toContain('Diseño Arquitectónico');
+    expect(archBtn?.textContent).not.toContain('Architectural Design');
+    expect(nxBtn?.textContent).toContain('Monorrepo Nx');
+    expect(nxBtn?.textContent).not.toContain('Nx monorepo');
+    expect(aiBtn?.textContent).toContain('IA');
+
+    archBtn.click();
+    fixture.detectChanges();
+    expect(mockHighlightService.selectSkillAndNavigate).toHaveBeenCalledWith(
+      'Architectural Design'
+    );
   });
 
   it('should restore focus to triggerElement when dismissed via close button', () => {

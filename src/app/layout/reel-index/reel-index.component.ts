@@ -6,7 +6,13 @@ import {
   ProfileService,
 } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
+
+export interface ReelIndexFeaturedSkill {
+  readonly key: string;
+  readonly label: string;
+}
 
 @Component({
   selector: 'app-reel-index',
@@ -19,7 +25,8 @@ export class ReelIndexComponent {
   private readonly profileService = inject(ProfileService);
   private readonly sectionHighlight = inject(SectionHighlightService);
   private readonly modalDialog = viewChild(ModalDialogComponent);
-  readonly copy = inject(LocaleService).copy;
+  private readonly localeService = inject(LocaleService);
+  readonly copy = this.localeService.copy;
 
   readonly triggerElement = input<HTMLElement | null>(null);
 
@@ -35,9 +42,16 @@ export class ReelIndexComponent {
     return projects.filter((project) => project.featured === true);
   });
 
-  readonly featuredSkills = computed<string[]>(() => {
+  readonly featuredSkills = computed<readonly ReelIndexFeaturedSkill[]>(() => {
+    const locale = this.localeService.locale();
     const skills = this.profileService.shell()?.featuredSkills ?? [];
-    return skills.map((skill) => skill.trim()).filter((skill) => skill.length > 0);
+    return skills
+      .map((skill) => skill.trim())
+      .filter((skill) => skill.length > 0)
+      .map((key) => ({
+        key,
+        label: formatSkillDisplayLabel(key, locale),
+      }));
   });
 
   constructor() {

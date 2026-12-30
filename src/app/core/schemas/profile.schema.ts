@@ -230,6 +230,7 @@ export const profileShellSchema = strictObject({
   contactInfo: profileContactInfoSchema,
   careerStartYear: nullable(number().check(int(), nonnegative())),
   architectSince: nullable(number().check(int(), nonnegative())),
+  featuredProjects: array(string()),
   featuredProjectsCount: number().check(int(), nonnegative()),
 });
 

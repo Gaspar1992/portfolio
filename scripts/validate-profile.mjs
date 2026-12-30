@@ -158,7 +158,11 @@ export function deriveProfileShell(profile) {
   const architectSince = architectYears.length > 0 ? Math.min(...architectYears) : null;
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredProjectsCount = projects.filter((proj) => proj.featured === true).length;
+  const featuredProjectItems = projects.filter((proj) => proj.featured === true);
+  const featuredProjects = featuredProjectItems
+    .map((proj) => (typeof proj.name === 'string' ? proj.name.trim() : ''))
+    .filter(Boolean);
+  const featuredProjectsCount = featuredProjectItems.length;
 
   const featuredSkills =
     Array.isArray(profile.featuredSkills) && profile.featuredSkills.length > 0
@@ -181,6 +185,7 @@ export function deriveProfileShell(profile) {
     contactInfo: profile.contactInfo,
     careerStartYear,
     architectSince,
+    featuredProjects,
     featuredProjectsCount,
   };
 }

@@ -455,6 +455,7 @@ describe('validate-profile', () => {
       'architectSince',
       'careerStartYear',
       'contactInfo',
+      'featuredProjects',
       'featuredProjectsCount',
       'featuredSkills',
       'firstName',
@@ -473,8 +474,20 @@ describe('validate-profile', () => {
       expect(bundle[locale].careerStartYear).toBe(2016);
       expect(bundle[locale].architectSince).toBe(2022);
       expect(bundle[locale].featuredProjectsCount).toBe(3);
+      expect(bundle[locale].featuredProjects).toHaveLength(3);
       expect(bundle[locale].featuredSkills.length).toBeGreaterThan(0);
     }
+
+    expect(bundle.en.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Angular & Nx Platform',
+      'AI Systems & MCPs',
+    ]);
+    expect(bundle.es.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Plataforma Angular y Nx',
+      'Sistemas de IA y MCPs',
+    ]);
 
     expect(() =>
       checkGeneratedProfileShell({

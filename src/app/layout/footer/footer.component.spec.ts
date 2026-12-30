@@ -31,6 +31,7 @@ describe('FooterComponent', () => {
     },
     careerStartYear: null,
     architectSince: null,
+    featuredProjects: [],
     featuredProjectsCount: 0,
   };
 

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { LinkedInProfile } from '../schemas/profile.schema';
+import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import {
   buildRecruiterBrief,
   buildRecruiterBriefPreview,
-  CV_MANIFEST_FEATURED_PROJECTS,
   computeHeroProofMetrics,
   getRoleFocusOptions,
 } from './recruiter-brief';
@@ -230,7 +229,7 @@ describe('recruiter-brief utilities', () => {
     });
 
     it('produces identical proof metrics and recruiter brief from ProfileShell without scanning experience or projects', () => {
-      const shell = {
+      const shell: ProfileShell = {
         firstName: baseProfile.firstName,
         lastName: baseProfile.lastName,
         fullName: baseProfile.fullName,
@@ -243,6 +242,7 @@ describe('recruiter-brief utilities', () => {
         contactInfo: baseProfile.contactInfo,
         careerStartYear: 2016,
         architectSince: 2022,
+        featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
         featuredProjectsCount: 3,
       };
 
@@ -256,10 +256,11 @@ describe('recruiter-brief utilities', () => {
       expect(buildRecruiterBrief(shell, 'en')).toBe(buildRecruiterBrief(baseProfile, 'en'));
       expect(buildRecruiterBrief(shell, 'es')).toBe(buildRecruiterBrief(baseProfile, 'es'));
 
-      const emptyShell = {
+      const emptyShell: ProfileShell = {
         ...shell,
         careerStartYear: null,
         architectSince: null,
+        featuredProjects: [],
         featuredProjectsCount: 0,
       };
       expect(computeHeroProofMetrics(emptyShell, refDate, 'en')).toEqual([]);
@@ -314,9 +315,68 @@ describe('recruiter-brief utilities', () => {
       expect(esAiBrief).not.toBe(esFeBrief);
       expect(esAiBrief).toContain('Habilidades clave: IA,');
     });
+
+    it('derives Spanish featured project titles for staff-engineering and ai-mcp-systems from both LinkedInProfile and ProfileShell', () => {
+      const esProfile: LinkedInProfile = {
+        ...baseProfile,
+        headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+        projects: [
+          {
+            ...baseProfile.projects[0],
+            name: 'Proyecto Archivado',
+            featured: false,
+          },
+          {
+            ...baseProfile.projects[1],
+            name: 'Angular-helpers',
+            featured: true,
+          },
+          {
+            ...baseProfile.projects[2],
+            name: 'Plataforma Angular y Nx',
+            featured: true,
+          },
+          {
+            ...baseProfile.projects[3],
+            name: 'Sistemas de IA y MCPs',
+            featured: true,
+          },
+        ],
+      };
+
+      const esShell: ProfileShell = {
+        firstName: esProfile.firstName,
+        lastName: esProfile.lastName,
+        fullName: esProfile.fullName,
+        headline: esProfile.headline,
+        valueProposition: esProfile.valueProposition ?? null,
+        locationDisplay: esProfile.locationDisplay ?? null,
+        location: esProfile.location,
+        linkedInUrl: esProfile.linkedInUrl,
+        featuredSkills: esProfile.featuredSkills ?? [],
+        contactInfo: esProfile.contactInfo,
+        careerStartYear: 2016,
+        architectSince: 2022,
+        featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+        featuredProjectsCount: 3,
+      };
+
+      for (const source of [esProfile, esShell]) {
+        const staffPreview = buildRecruiterBriefPreview(source, 'es', null, 'staff-engineering');
+        expect(staffPreview.focus).toContain(
+          'Destacados: Angular-helpers, Plataforma Angular y Nx, Sistemas de IA y MCPs.'
+        );
+        expect(staffPreview.plainText).not.toContain('Angular & Nx Platform');
+        expect(staffPreview.plainText).not.toContain('AI Systems & MCPs');
+
+        const aiPreview = buildRecruiterBriefPreview(source, 'es', null, 'ai-mcp-systems');
+        expect(aiPreview.focus).toContain('Sistemas IA y MCP (Sistemas de IA y MCPs).');
+        expect(aiPreview.plainText).not.toContain('AI Systems & MCPs');
+      }
+    });
   });
 
-  describe('getRoleFocusOptions & CV_MANIFEST_FEATURED_PROJECTS', () => {
+  describe('getRoleFocusOptions', () => {
     it('returns 3 localized role focus options in EN and ES', () => {
       const enOptions = getRoleFocusOptions('en');
       const esOptions = getRoleFocusOptions('es');
@@ -336,14 +396,6 @@ describe('recruiter-brief utilities', () => {
         'Ingeniería Staff',
         'Sistemas IA y MCP',
       ]);
-    });
-
-    it('exposes verified featured projects from public/cv-manifest.json', () => {
-      expect(CV_MANIFEST_FEATURED_PROJECTS.length).toBeGreaterThanOrEqual(2);
-      for (const project of CV_MANIFEST_FEATURED_PROJECTS) {
-        expect(typeof project).toBe('string');
-        expect(project.trim().length).toBeGreaterThan(0);
-      }
     });
   });
 

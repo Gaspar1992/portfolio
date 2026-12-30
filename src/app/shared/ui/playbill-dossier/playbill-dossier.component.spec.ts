@@ -1,6 +1,12 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LocaleService, PlaybillDossierService, ProfileService, type ProfileShell } from '@core';
+import {
+  type LinkedInProfile,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+  type ProfileShell,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlaybillDossierComponent } from './playbill-dossier.component';
@@ -9,6 +15,8 @@ describe('PlaybillDossierComponent', () => {
   let fixture: ComponentFixture<PlaybillDossierComponent>;
   let playbillService: PlaybillDossierService;
   let localeService: LocaleService;
+  let shellSignal: WritableSignal<ProfileShell>;
+  let profileSignal: WritableSignal<LinkedInProfile | null>;
 
   const mockShell: ProfileShell = {
     firstName: 'Gaspar',
@@ -29,18 +37,22 @@ describe('PlaybillDossierComponent', () => {
     },
     careerStartYear: 2016,
     architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
     featuredProjectsCount: 3,
   };
 
   beforeEach(async () => {
+    shellSignal = signal<ProfileShell>(mockShell);
+    profileSignal = signal<LinkedInProfile | null>(null);
+
     await TestBed.configureTestingModule({
       imports: [PlaybillDossierComponent],
       providers: [
         {
           provide: ProfileService,
           useValue: {
-            shell: signal(mockShell),
-            profile: signal(null),
+            shell: shellSignal,
+            profile: profileSignal,
             ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
           },
         },
@@ -138,7 +150,7 @@ describe('PlaybillDossierComponent', () => {
     expect(fallback?.textContent).toContain('Select and copy');
   });
 
-  it('switches to CV Preview tab, renders featured projects from cv-manifest, and toggles EN/ES PDF edition', () => {
+  it('switches to CV Preview tab, renders featured projects from profile shell, and toggles EN/ES PDF edition', () => {
     const host = fixture.nativeElement as HTMLElement;
     const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
     cvTab?.click();
@@ -164,6 +176,155 @@ describe('PlaybillDossierComponent', () => {
     expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(downloadLink?.textContent).toContain('ES PDF');
+  });
+
+  it('renders Spanish featured projects from shell before hydration and enriches category, description, and localized skill chips after full profile loads', async () => {
+    const spanishShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const spanishProfile: LinkedInProfile = {
+      _meta: { source: 'test', syncedAt: '2026-03-16T21:23:05.107Z', profileId: 'grodriguez1992' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseño de plataformas Angular escalables y flujos asistidos por IA.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      summary: 'Arquitecto Front End.',
+      industry: 'Software',
+      featuredSkills: [
+        'Architectural Design',
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Design Patterns',
+        'AI',
+      ],
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [
+        {
+          id: 'proj-001',
+          name: 'Proyecto Archivado',
+          category: 'Archivo',
+          description: 'No destacado',
+          technologies: [],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: false,
+        },
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          category: 'Código Abierto',
+          description: 'Utilidades de seguridad y rendimiento para Angular.',
+          technologies: ['Angular'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'proj-005',
+          name: 'Plataforma Angular y Nx',
+          category: 'Arquitectura Empresarial',
+          description: 'Monorrepo Nx modular con gobernanza de límites.',
+          technologies: ['Angular', 'Nx monorepo'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'proj-006',
+          name: 'Sistemas de IA y MCPs',
+          category: 'Herramientas de IA',
+          description: 'Servidores MCP y flujos de ingeniería asistidos por IA.',
+          technologies: ['AI', 'MCPs'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+      ],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+    };
+
+    shellSignal.set(spanishShell);
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const briefProjects = host.querySelector('[data-testid="playbill-featured-projects"]');
+    expect(briefProjects?.textContent).toContain('Plataforma Angular y Nx');
+    expect(briefProjects?.textContent).toContain('Sistemas de IA y MCPs');
+    expect(briefProjects?.textContent).not.toContain('Angular & Nx Platform');
+    expect(briefProjects?.textContent).not.toContain('AI Systems & MCPs');
+
+    // Hydrate full profile and switch to CV Preview tab
+    profileSignal.set(spanishProfile);
+    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
+    cvTab?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.featuredProjects()).toEqual([
+      {
+        id: 'proj-004',
+        name: 'Angular-helpers',
+        category: 'Código Abierto',
+        description: 'Utilidades de seguridad y rendimiento para Angular.',
+      },
+      {
+        id: 'proj-005',
+        name: 'Plataforma Angular y Nx',
+        category: 'Arquitectura Empresarial',
+        description: 'Monorrepo Nx modular con gobernanza de límites.',
+      },
+      {
+        id: 'proj-006',
+        name: 'Sistemas de IA y MCPs',
+        category: 'Herramientas de IA',
+        description: 'Servidores MCP y flujos de ingeniería asistidos por IA.',
+      },
+    ]);
+
+    const cvProjectsGrid = host.querySelector('[data-testid="playbill-cv-featured-projects"]');
+    expect(cvProjectsGrid?.textContent).toContain('Plataforma Angular y Nx');
+    expect(cvProjectsGrid?.textContent).toContain('Arquitectura Empresarial');
+    expect(cvProjectsGrid?.textContent).toContain(
+      'Monorrepo Nx modular con gobernanza de límites.'
+    );
+    expect(cvProjectsGrid?.textContent).toContain('Sistemas de IA y MCPs');
+    expect(cvProjectsGrid?.textContent).toContain('Herramientas de IA');
+    expect(cvProjectsGrid?.textContent).not.toContain('Angular & Nx Platform');
+    expect(cvProjectsGrid?.textContent).not.toContain('AI Systems & MCPs');
+
+    const skillChips = Array.from(host.querySelectorAll('.cv-skill-chip')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'Patrones de Diseño',
+      'IA',
+    ]);
   });
 
   it('closes dialog when close button is clicked', () => {

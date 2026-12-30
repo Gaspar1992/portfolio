@@ -8,6 +8,7 @@ export interface PlaybillProofMetric {
 }
 
 export interface PlaybillFeaturedProject {
+  id?: string;
   name: string;
   category: string | null;
   description: string | null;
@@ -68,7 +69,7 @@ export interface PlaybillExperienceHighlight {
         <div class="cv-folio-block">
           <p class="cv-card-section-label deco-kicker deco-kicker--accent">{{ copy().playbill.featuredProjectsHeading }}</p>
           <div class="cv-projects-grid" data-testid="playbill-cv-featured-projects">
-            @for (project of featuredProjects(); track project.name) {
+            @for (project of featuredProjects(); track project.id ?? project.name) {
               <article class="cv-project-tile">
                 <div class="cv-project-tile-header">
                   <span class="cv-featured-diamond" aria-hidden="true">◆</span>

@@ -104,6 +104,11 @@ describe('ProfileService', () => {
     expect(shell.careerStartYear).toBe(2016);
     expect(shell.architectSince).toBe(2022);
     expect(shell.featuredProjectsCount).toBe(3);
+    expect(shell.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Angular & Nx Platform',
+      'AI Systems & MCPs',
+    ]);
     expect(shell.contactInfo.email).toBeNull();
 
     expect(service.profile()).toBeNull();
@@ -121,6 +126,11 @@ describe('ProfileService', () => {
     expect(esShell.careerStartYear).toBe(2016);
     expect(esShell.architectSince).toBe(2022);
     expect(esShell.featuredProjectsCount).toBe(3);
+    expect(esShell.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Plataforma Angular y Nx',
+      'Sistemas de IA y MCPs',
+    ]);
     expect(service.profile()).toBeNull();
 
     localeService.setLocale('en');
