@@ -233,7 +233,7 @@ export interface ArchiveMediaLink {
       font-weight: 600;
       letter-spacing: 0.14em;
       padding-bottom: 0.1rem;
-      border-bottom: 1px solid var(--gold-border);
+      border-bottom: 1px solid var(--border-control-gold);
       white-space: nowrap;
       &:hover, &:focus-visible { border-bottom-color: var(--color-gold); }
     }

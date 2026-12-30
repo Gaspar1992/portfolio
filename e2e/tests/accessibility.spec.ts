@@ -1239,6 +1239,211 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     }
   });
 
+  test('WCAG 2.2 SC 1.4.11: open Playbill modal controls and hovered .keyboard-toggle icon meet contrast in Sepia and Film Noir', async ({
+    page,
+  }) => {
+    const themeExpectations = [
+      {
+        stateName: 'classic-sepia-desktop' as const,
+        borderControlGold: 'rgb(140, 110, 38)',
+        borderControlGoldHighContrast: 'rgb(90, 69, 0)',
+        restingToggleBg: 'rgb(10, 10, 12)',
+        restingToggleIcon: 'rgb(201, 169, 98)',
+        hoverToggleBg: 'rgb(116, 88, 20)',
+        hoverToggleIcon: 'rgb(255, 248, 240)',
+      },
+      {
+        stateName: 'classic-noir-desktop' as const,
+        borderControlGold: 'rgb(155, 132, 76)',
+        borderControlGoldHighContrast: 'rgb(224, 198, 132)',
+        restingToggleBg: 'rgb(10, 10, 12)',
+        restingToggleIcon: 'rgb(231, 210, 158)',
+        hoverToggleBg: 'rgb(201, 169, 98)',
+        hoverToggleIcon: 'rgb(10, 10, 12)',
+      },
+    ];
+
+    const measureRgbContrast = (fgStr: string, bgStr: string): number => {
+      const parse = (value: string) => {
+        const match = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!match) {
+          throw new Error(`Unexpected RGB color string: ${value}`);
+        }
+        return [Number(match[1]), Number(match[2]), Number(match[3])] as const;
+      };
+      const luminance = ([r, g, b]: readonly [number, number, number]) => {
+        const toLinear = (c: number) => {
+          const n = c / 255;
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+      };
+      const l1 = luminance(parse(fgStr));
+      const l2 = luminance(parse(bgStr));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    for (const expected of themeExpectations) {
+      const state = A11Y_STATES.find((s) => s.name === expected.stateName);
+      expect(state).toBeDefined();
+      if (!state) return;
+
+      await applyA11yState(page, state);
+
+      // 1. Verify resting and hovered .keyboard-toggle .toggle-icon contrast
+      const keyboardToggle = page.locator('button.keyboard-toggle');
+      const toggleIcon = keyboardToggle.locator('.toggle-icon');
+      await expect(keyboardToggle).toBeVisible();
+
+      const restingColors = await keyboardToggle.evaluate((btn) => {
+        const icon = btn.querySelector('.toggle-icon');
+        return {
+          bg: window.getComputedStyle(btn).backgroundColor,
+          iconColor: icon ? window.getComputedStyle(icon).color : '',
+        };
+      });
+      expect(restingColors.bg).toBe(expected.restingToggleBg);
+      expect(restingColors.iconColor).toBe(expected.restingToggleIcon);
+      expect(measureRgbContrast(restingColors.iconColor, restingColors.bg)).toBeGreaterThanOrEqual(
+        3.0
+      );
+
+      await keyboardToggle.hover();
+      await expect
+        .poll(() => keyboardToggle.evaluate((btn) => window.getComputedStyle(btn).backgroundColor))
+        .toBe(expected.hoverToggleBg);
+      const hoverIconColor = await toggleIcon.evaluate((el) => window.getComputedStyle(el).color);
+      expect(hoverIconColor).toBe(expected.hoverToggleIcon);
+      expect(measureRgbContrast(hoverIconColor, expected.hoverToggleBg)).toBeGreaterThanOrEqual(
+        3.0
+      );
+
+      // Reset pointer hover before opening Playbill modal
+      await page.mouse.move(0, 0);
+
+      // 2. Open Playbill modal and sweep Recruiter Brief tab controls
+      const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
+      await expect(heroCvLink).toBeVisible();
+      await heroCvLink.click();
+
+      const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
+      await expect(dialog).toBeVisible();
+      await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
+
+      const briefDividerBorders = await dialog.evaluate((root) => ({
+        roleDividers: Array.from(root.querySelectorAll('.playbill-role-btn:not(:first-child)')).map(
+          (el) => window.getComputedStyle(el).borderLeftColor
+        ),
+        editionDividers: Array.from(root.querySelectorAll('.cv-edition-btn:not(:first-child)')).map(
+          (el) => window.getComputedStyle(el).borderLeftColor
+        ),
+      }));
+      expect(briefDividerBorders.roleDividers.length).toBeGreaterThan(0);
+      expect(briefDividerBorders.editionDividers.length).toBeGreaterThan(0);
+      for (const borderColor of [
+        ...briefDividerBorders.roleDividers,
+        ...briefDividerBorders.editionDividers,
+      ]) {
+        expect(borderColor).toBe(expected.borderControlGold);
+      }
+
+      const briefFailures = await evaluateInteractiveControlContrast(page);
+      expect(
+        briefFailures,
+        formatInteractiveContrastFailureDiagnostics(`${state.name} playbill-brief`, briefFailures)
+      ).toEqual([]);
+
+      await page.emulateMedia({ contrast: 'more' });
+      await expect
+        .poll(() =>
+          dialog
+            .locator('.playbill-role-btn:not(:first-child)')
+            .first()
+            .evaluate((el) => window.getComputedStyle(el).borderLeftColor)
+        )
+        .toBe(expected.borderControlGoldHighContrast);
+      const briefHighContrastFailures = await evaluateInteractiveControlContrast(page);
+      expect(
+        briefHighContrastFailures,
+        formatInteractiveContrastFailureDiagnostics(
+          `${state.name} playbill-brief (prefers-contrast: more)`,
+          briefHighContrastFailures
+        )
+      ).toEqual([]);
+      await page.emulateMedia({ contrast: 'no-preference' });
+
+      // 3. Switch to CV Preview tab and sweep its controls as well
+      await page.locator('[data-testid="playbill-tab-cv"]').click();
+      await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+
+      const cvEditionDividers = await dialog.evaluate((root) =>
+        Array.from(root.querySelectorAll('.cv-edition-btn:not(:first-child)')).map(
+          (el) => window.getComputedStyle(el).borderLeftColor
+        )
+      );
+      expect(cvEditionDividers.length).toBeGreaterThan(0);
+      for (const borderColor of cvEditionDividers) {
+        expect(borderColor).toBe(expected.borderControlGold);
+      }
+
+      const cvFailures = await evaluateInteractiveControlContrast(page);
+      expect(
+        cvFailures,
+        formatInteractiveContrastFailureDiagnostics(`${state.name} playbill-cv`, cvFailures)
+      ).toEqual([]);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+    }
+  });
+
+  test('CSS Color 4 color(srgb ...) guard catches low-contrast color-mix() borders and text', async ({
+    page,
+  }) => {
+    const classicSepia = A11Y_STATES.find((s) => s.name === 'classic-sepia-desktop');
+    expect(classicSepia).toBeDefined();
+    if (!classicSepia) return;
+
+    await applyA11yState(page, classicSepia);
+
+    await page.evaluate(() => {
+      const host = document.createElement('div');
+      host.id = 'a11y-color4-srgb-fixture';
+      host.style.backgroundColor = 'rgb(255, 248, 240)';
+      host.style.padding = '16px';
+      host.innerHTML = `
+        <button
+          id="fixture-color-mix-border-fail"
+          type="button"
+          style="background: transparent; border: 0; border-left: 1px solid color-mix(in srgb, #9a7b2d, transparent 62%); padding: 8px 12px;"
+        >Low-contrast Color 4 Divider</button>
+        <button
+          id="fixture-color-mix-border-pass"
+          type="button"
+          style="background: transparent; border: 0; border-left: 1px solid color-mix(in srgb, #8c6e26, transparent 0%); padding: 8px 12px;"
+        >High-contrast Color 4 Divider</button>
+        <p
+          id="fixture-color-mix-text-fail"
+          style="color: color-mix(in srgb, #9a7b2d, transparent 62%); font-size: 16px;"
+        >Low-contrast Color 4 Text</p>
+      `;
+      document.body.appendChild(host);
+    });
+
+    const controlFailures = await evaluateInteractiveControlContrast(page);
+    const fixtureControlFailures = controlFailures.filter((f) =>
+      f.selector.includes('fixture-color-mix-border')
+    );
+    expect(fixtureControlFailures).toHaveLength(1);
+    expect(fixtureControlFailures[0]?.selector).toContain('#fixture-color-mix-border-fail');
+    expect(fixtureControlFailures[0]?.ratio).toBeLessThan(3.0);
+
+    const textFailures = await evaluateIncompleteContrast(page, ['#fixture-color-mix-text-fail']);
+    expect(textFailures).toHaveLength(1);
+    expect(textFailures[0]?.normalizedSelector).toBe('#fixture-color-mix-text-fail');
+    expect(textFailures[0]?.ratio).toBeLessThan(4.5);
+  });
+
   test('WCAG 2.2 SC 2.4.3: clearing Contact inquiry context via keyboard keeps focus on #contact-title', async ({
     page,
   }) => {
