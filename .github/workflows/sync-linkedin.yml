@@ -104,6 +104,16 @@ jobs:
             exit 1
           fi
 
+      - name: Regenerate llms.txt
+        id: llms
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          pnpm run generate:llms
+          if [ ! -s public/llms.txt ]; then
+            echo "::error::Generated llms.txt is missing or empty: public/llms.txt"
+            exit 1
+          fi
+
       - name: Verify profile schema, lint, and unit tests
         id: verify
         if: steps.diff.outputs.changed == 'true'
@@ -142,6 +152,7 @@ jobs:
             public/cv-gaspar-rodriguez.pdf
             public/cv-gaspar-rodriguez-es.pdf
             public/cv-manifest.json
+            public/llms.txt
             public/og-card.png
             public/og-card-manifest.json
             src/index.html
@@ -209,6 +220,7 @@ jobs:
           cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez.pdf public/cv-gaspar-rodriguez.pdf
           cp /tmp/linkedin-sync-outputs/public/cv-gaspar-rodriguez-es.pdf public/cv-gaspar-rodriguez-es.pdf
           cp /tmp/linkedin-sync-outputs/public/cv-manifest.json public/cv-manifest.json
+          cp /tmp/linkedin-sync-outputs/public/llms.txt public/llms.txt
           cp /tmp/linkedin-sync-outputs/public/og-card.png public/og-card.png
           cp /tmp/linkedin-sync-outputs/public/og-card-manifest.json public/og-card-manifest.json
           cp /tmp/linkedin-sync-outputs/src/index.html src/index.html
@@ -229,6 +241,7 @@ jobs:
             public/cv-gaspar-rodriguez.pdf \
             public/cv-gaspar-rodriguez-es.pdf \
             public/cv-manifest.json \
+            public/llms.txt \
             public/og-card.png \
             public/og-card-manifest.json \
             src/index.html \
@@ -261,6 +274,7 @@ jobs:
 
           ### Verification
           - Static metadata sync (\`pnpm run sync:metadata\`) passed
+          - LLM profile context (\`pnpm run generate:llms\`) passed
           - Profile schema (\`pnpm run validate:profile\`) passed
           - Biome lint & format (\`pnpm run check:fix\`) passed
           - HTML lint (\`pnpm run lint:html\`) passed
