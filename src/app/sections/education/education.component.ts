@@ -2,7 +2,10 @@ import { Component, computed, inject } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
-import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
+import {
+  SectionAsyncStateComponent,
+  type SectionAsyncStateMode,
+} from '@shared/ui/section-async-state/section-async-state.component';
 
 @Component({
   selector: 'app-education',
@@ -28,29 +31,16 @@ import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/secti
           </div>
         </div>
         
-        @if (profile() === null && error()) {
-          <app-section-async-state
-            mode="error"
-            [sectionTitle]="copy().education.title"
-            [retrying]="isLoading()"
-            variant="compact"
-            (retry)="retryLoad()"
-          />
-        } @else if (profile() === null && isLoading()) {
-          <app-section-async-state
-            mode="loading"
-            [sectionTitle]="copy().education.title"
-            variant="compact"
-          />
-        } @else if (profile() !== null) {
-          @if (localeSwitchError()) {
-            <app-section-async-state
-              mode="locale-error"
-              [sectionTitle]="copy().education.title"
-              [retrying]="isLoading()"
-              (retry)="retryLoad()"
-            />
-          }
+        <app-section-async-state
+          [mode]="asyncStateMode()"
+          [sectionTitle]="copy().education.title"
+          [retrying]="isLoading()"
+          variant="compact"
+          focusTargetId="education-title"
+          (retry)="retryLoad()"
+        />
+
+        @if (profile() !== null) {
           @if ((profile()?.education?.length ?? 0) === 0) {
             <p class="text-center" role="status" data-testid="education-empty">{{ copy().education.emptyMessage }}</p>
           } @else {
@@ -288,6 +278,12 @@ export class EducationComponent {
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+  readonly asyncStateMode = computed<SectionAsyncStateMode>(() => {
+    if (this.profile() === null && this.error()) return 'error';
+    if (this.profile() === null && this.isLoading()) return 'loading';
+    if (this.profile() !== null && this.localeSwitchError()) return 'locale-error';
+    return 'idle';
+  });
 
   constructor() {
     if (this.profileService.requestFullProfile) {

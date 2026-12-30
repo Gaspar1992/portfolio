@@ -38,7 +38,10 @@ import {
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
-import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
+import {
+  SectionAsyncStateComponent,
+  type SectionAsyncStateMode,
+} from '@shared/ui/section-async-state/section-async-state.component';
 import { ProjectAdrPanelComponent } from './project-adr-panel.component';
 import { ProjectArchiveGridComponent } from './project-archive-grid.component';
 import { ProjectArtifactsDossierComponent } from './project-artifacts-dossier.component';
@@ -91,29 +94,16 @@ type Project = PortfolioProject;
           </div>
         </div>
 
-        @if (profile() === null && error()) {
-          <app-section-async-state
-            mode="error"
-            [sectionTitle]="copy().projects.title"
-            [retrying]="isLoading()"
-            variant="tall"
-            (retry)="retryLoad()"
-          />
-        } @else if (profile() === null && isLoading()) {
-          <app-section-async-state
-            mode="loading"
-            [sectionTitle]="copy().projects.title"
-            variant="tall"
-          />
-        } @else if (profile() !== null) {
-          @if (localeSwitchError()) {
-            <app-section-async-state
-              mode="locale-error"
-              [sectionTitle]="copy().projects.title"
-              [retrying]="isLoading()"
-              (retry)="retryLoad()"
-            />
-          }
+        <app-section-async-state
+          [mode]="asyncStateMode()"
+          [sectionTitle]="copy().projects.title"
+          [retrying]="isLoading()"
+          variant="tall"
+          focusTargetId="projects-title"
+          (retry)="retryLoad()"
+        />
+
+        @if (profile() !== null) {
           @if (sortedProjects().length === 0) {
             <p class="text-center" role="status" data-testid="projects-empty">{{ copy().projects.emptyMessage }}</p>
           } @else {
@@ -615,6 +605,12 @@ export class ProjectsComponent {
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+  readonly asyncStateMode = computed<SectionAsyncStateMode>(() => {
+    if (this.profile() === null && this.error()) return 'error';
+    if (this.profile() === null && this.isLoading()) return 'loading';
+    if (this.profile() !== null && this.localeSwitchError()) return 'locale-error';
+    return 'idle';
+  });
 
   constructor() {
     if (this.profileService.requestFullProfile) {

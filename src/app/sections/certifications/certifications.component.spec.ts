@@ -153,7 +153,9 @@ describe('CertificationsComponent', () => {
     profileService.profile.set(profileNoCerts);
     fixture.detectChanges();
 
-    const emptyState = fixture.nativeElement.querySelector('[role="status"]');
+    const emptyState = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-empty"][role="status"]'
+    );
     expect(emptyState.textContent).toContain('No certifications available');
   });
 

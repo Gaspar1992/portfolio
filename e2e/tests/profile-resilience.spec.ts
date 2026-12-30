@@ -122,6 +122,7 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
     abortEnglish = false;
     await page.keyboard.press('Enter');
 
+    await expect(page.locator('#projects-title')).toBeFocused();
     await expect(projectsErrorCard).toHaveCount(0);
     await expect(page.locator('[data-testid="projects-grid"]')).toBeVisible();
 
@@ -151,13 +152,22 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
     const loadingState = page.locator(
       '[data-testid="projects-section"] [data-testid="section-loading-state"]'
     );
+    const statusRegion = page.locator(
+      '[data-testid="projects-section"] [data-testid="section-status-region"]'
+    );
     await expect(loadingState).toBeVisible();
-    await expect(loadingState).toHaveAttribute('aria-busy', 'true');
+    await expect(loadingState).not.toHaveAttribute('aria-busy');
+    await expect(statusRegion).toHaveAttribute('role', 'status');
+    await expect(statusRegion).toHaveAttribute('aria-live', 'polite');
+    await expect(statusRegion).not.toHaveAttribute('aria-busy');
+    await expect(statusRegion).toContainText(/Loading Featured Productions/i);
     await expect(page.locator('[data-testid="projects-empty"]')).toHaveCount(0);
 
     releaseEnglishChunk();
 
     await expect(loadingState).toHaveCount(0);
+    await expect(statusRegion).toHaveCount(1);
+    await expect(statusRegion).toHaveText('');
     await expect(page.locator('[data-testid="projects-grid"]')).toBeVisible();
   });
 
@@ -192,10 +202,13 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
 
     // Allow Spanish chunk and click Retry
     abortSpanish = false;
-    await page
-      .locator('[data-testid="projects-section"] [data-testid="locale-switch-retry-btn"]')
-      .click();
+    const localeRetryBtn = page.locator(
+      '[data-testid="projects-section"] [data-testid="locale-switch-retry-btn"]'
+    );
+    await localeRetryBtn.focus();
+    await page.keyboard.press('Enter');
 
+    await expect(page.locator('#projects-title')).toBeFocused();
     await expect(localeBanner).toHaveCount(0);
     await expect(page.locator('[data-testid="projects-section"] h2')).toContainText(
       /Proyectos Destacados/i

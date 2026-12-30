@@ -11,7 +11,10 @@ import {
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
-import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
+import {
+  SectionAsyncStateComponent,
+  type SectionAsyncStateMode,
+} from '@shared/ui/section-async-state/section-async-state.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
@@ -44,29 +47,16 @@ const INITIAL_VISIBLE_SKILLS = 5;
           </div>
         </div>
 
-        @if (profile() === null && error()) {
-          <app-section-async-state
-            mode="error"
-            [sectionTitle]="copy().experience.title"
-            [retrying]="isLoading()"
-            variant="tall"
-            (retry)="retryLoad()"
-          />
-        } @else if (profile() === null && isLoading()) {
-          <app-section-async-state
-            mode="loading"
-            [sectionTitle]="copy().experience.title"
-            variant="tall"
-          />
-        } @else {
-          @if (localeSwitchError()) {
-            <app-section-async-state
-              mode="locale-error"
-              [sectionTitle]="copy().experience.title"
-              [retrying]="isLoading()"
-              (retry)="retryLoad()"
-            />
-          }
+        <app-section-async-state
+          [mode]="asyncStateMode()"
+          [sectionTitle]="copy().experience.title"
+          [retrying]="isLoading()"
+          variant="tall"
+          focusTargetId="experience-title"
+          (retry)="retryLoad()"
+        />
+
+        @if (asyncStateMode() !== 'error' && asyncStateMode() !== 'loading') {
         <div class="film-reel" aria-hidden="true">
           <span class="reel-label reel-label--left">KODAK · SAFETY FILM · 5247</span>
           <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
@@ -573,6 +563,12 @@ export class ExperienceComponent {
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+  readonly asyncStateMode = computed<SectionAsyncStateMode>(() => {
+    if (this.profile() === null && this.error()) return 'error';
+    if (this.profile() === null && this.isLoading()) return 'loading';
+    if (this.localeSwitchError()) return 'locale-error';
+    return 'idle';
+  });
 
   private readonly autoExpandedNoteIds = new Set<string>();
   private readonly projectsById = computed<Map<string, ProfileProject>>(() => {
