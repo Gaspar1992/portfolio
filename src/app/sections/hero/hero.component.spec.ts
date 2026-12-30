@@ -105,11 +105,17 @@ describe('HeroComponent', () => {
     const actions = fixture.nativeElement.querySelectorAll('.hero-actions > *');
     expect(actions.length).toBe(2);
 
-    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const cvBtn = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
     const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
-    expect(cvLink).toBeTruthy();
+    expect(cvBtn).toBeTruthy();
     expect(projectsBtn).toBeTruthy();
-    expect(cvLink.textContent).toContain('Download CV');
+    expect(cvBtn.tagName).toBe('BUTTON');
+    expect(cvBtn.getAttribute('type')).toBe('button');
+    expect(cvBtn.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(cvBtn.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(cvBtn.hasAttribute('href')).toBe(false);
+    expect(cvBtn.hasAttribute('download')).toBe(false);
+    expect(cvBtn.textContent).toContain('Preview & Download CV');
     expect(projectsBtn.textContent).toContain('Explore Projects');
     expect(fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]')).toBeNull();
@@ -119,14 +125,14 @@ describe('HeroComponent', () => {
     shellSignal.set(mockShell);
     fixture.detectChanges();
 
-    const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const cvBtn = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
     const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
 
-    expect(cvLink.getAttribute('aria-label')).toBeNull();
+    expect(cvBtn.getAttribute('aria-label')).toBeNull();
     expect(projectsBtn.getAttribute('aria-label')).toBeNull();
 
-    expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(PDF)');
-    expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toBe('Download CV (PDF)');
+    expect(cvBtn.querySelector('.sr-only')).toBeNull();
+    expect(cvBtn.textContent.replace(/\s+/g, ' ').trim()).toBe('Preview & Download CV');
     expect(projectsBtn.textContent.trim()).toBe('Explore Projects');
   });
 

@@ -153,7 +153,7 @@ export const ES_UI_COPY: UiCopy = {
       'Abierto a colaborar en proyectos retadores. Actualmente disponible para nuevas oportunidades en arquitectura e ingeniería frontend.',
     fallbackAvailability: 'Alicante, España · CET · Remoto / Híbrido',
     languagesLabel: 'Idiomas:',
-    downloadCv: 'Descargar CV',
+    downloadCv: 'Ver y descargar CV',
     emailFallback:
       'El correo directo se comparte bajo petición. Envíame un mensaje directo por LinkedIn o explora mi código abierto en GitHub.',
     methodsAriaLabel: 'Métodos de contacto',

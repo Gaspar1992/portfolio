@@ -96,13 +96,15 @@ describe('appConfig initialization', () => {
       'Certificaciones',
       'Contacto',
     ]);
-    expect(host.querySelector('[data-testid="nav-cv-link"]')?.textContent?.trim()).toContain(
-      'Descargar CV'
-    );
+    const navCvBtn = host.querySelector('[data-testid="nav-cv-link"]');
+    expect(navCvBtn?.tagName).toBe('BUTTON');
+    expect(navCvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(navCvBtn?.textContent?.trim()).toBe('Ver y descargar CV');
     expect(host.querySelector('.film-label')?.textContent?.trim()).toBe('PRESENTA');
-    expect(host.querySelector('[data-testid="hero-cv-link"]')?.textContent?.trim()).toContain(
-      'Descargar CV (PDF)'
-    );
+    const heroCvBtn = host.querySelector('[data-testid="hero-cv-link"]');
+    expect(heroCvBtn?.tagName).toBe('BUTTON');
+    expect(heroCvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(heroCvBtn?.textContent?.trim()).toBe('Ver y descargar CV');
     expect(host.querySelector('[data-testid="hero-projects-link"]')?.textContent?.trim()).toContain(
       'Explorar Proyectos'
     );

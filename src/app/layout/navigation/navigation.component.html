@@ -199,28 +199,26 @@
       </div>
     </li>
     <li class="nav-drawer-cv-item">
-      <a
-        href="cv-gaspar-rodriguez.pdf"
-        [attr.href]="cvPath()"
-        download
-        class="nav-link nav-drawer-cv-link deco-btn deco-btn--primary"
-        data-testid="nav-drawer-cv-link"
-        (click)="openPlaybillFromDrawer($event, mobileMenuToggle)"
-        >{{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></a
+      <app-playbill-trigger-button
+        tab="brief"
+        [fallbackTrigger]="mobileMenuToggle"
+        buttonClass="nav-link nav-drawer-cv-link deco-btn deco-btn--primary"
+        testId="nav-drawer-cv-link"
+        (activated)="closeMobileMenu()"
       >
+        {{ copy().nav.downloadCv }}
+      </app-playbill-trigger-button>
     </li>
   </ul>
 
   <!-- Language, CV & View Mode Controls -->
   <app-nav-controls
     [locale]="locale()"
-    [cvPath]="cvPath()"
     [showEffectsToggle]="viewModeService.isDesktopCinema()"
     [effectsPaused]="effectsPaused()"
     [isNoir]="isNoir()"
     [isCinemaMode]="isCinemaMode()"
     (localeSelect)="setLocale($event)"
-    (playbillOpen)="openPlaybill($event)"
     (effectsToggle)="toggleEffects()"
     (themeToggle)="toggleTheme()"
     (viewModeToggle)="toggleViewMode()"

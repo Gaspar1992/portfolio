@@ -11,11 +11,16 @@ test.describe('Playbill Dossier & CV Preview', () => {
   test('opens from Hero, tailors recruiter brief by role focus, and switches to CV Preview with EN/ES editions', async ({
     page,
   }) => {
-    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
-    await expect(heroCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
-    await expect(heroCvLink).toHaveAttribute('download', '');
+    const heroCvBtn = page.locator('[data-testid="hero-cv-link"]');
+    await expect(heroCvBtn).toHaveRole('button');
+    await expect(heroCvBtn).toHaveAttribute('type', 'button');
+    await expect(heroCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(heroCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
+    await expect(heroCvBtn).not.toHaveAttribute('href');
+    await expect(heroCvBtn).not.toHaveAttribute('download');
+    await expect(heroCvBtn).toHaveAccessibleName('Preview & Download CV');
 
-    await heroCvLink.click();
+    await heroCvBtn.click();
 
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
     await expect(dialog).toBeVisible();
@@ -58,15 +63,32 @@ test.describe('Playbill Dossier & CV Preview', () => {
     // Pressing Escape closes dialog and restores focus to Hero CV trigger
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(heroCvLink).toBeFocused();
+    await expect(heroCvBtn).toBeFocused();
+
+    // Pressing Enter or Space on the native button also opens the dialog and restores focus
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(heroCvBtn).toBeFocused();
+
+    await page.keyboard.press('Space');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(heroCvBtn).toBeFocused();
   });
 
   test('opens from Desktop Nav, Contact, and Footer entry points', async ({ page }) => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
     // Desktop Nav
-    const navCvLink = page.locator('[data-testid="nav-cv-link"]');
-    await navCvLink.click();
+    const navCvBtn = page.locator('[data-testid="nav-cv-link"]');
+    await expect(navCvBtn).toHaveRole('button');
+    await expect(navCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(navCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
+    await expect(navCvBtn).not.toHaveAttribute('href');
+    await navCvBtn.click();
     await expect(dialog).toBeVisible();
     await page.locator('[data-testid="playbill-close-btn"]').click();
     await expect(dialog).not.toBeVisible();
@@ -81,14 +103,20 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.locator('#contact').scrollIntoViewIfNeeded();
     const contactPlaybillBtn = page.locator('[data-testid="contact-playbill-btn"]');
     await expect(contactPlaybillBtn).toBeVisible();
+    await expect(contactPlaybillBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(contactPlaybillBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
     await contactPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
-    const contactCvLink = page.locator('[data-testid="contact-cv-download"]');
-    await contactCvLink.click();
+    const contactCvBtn = page.locator('[data-testid="contact-cv-download"]');
+    await expect(contactCvBtn).toHaveRole('button');
+    await expect(contactCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(contactCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
+    await expect(contactCvBtn).not.toHaveAttribute('href');
+    await contactCvBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -98,6 +126,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     const footerPlaybillBtn = page.locator('[data-testid="footer-playbill-btn"]');
     await footerPlaybillBtn.scrollIntoViewIfNeeded();
     await expect(footerPlaybillBtn).toBeVisible();
+    await expect(footerPlaybillBtn).toHaveAttribute('aria-haspopup', 'dialog');
     await footerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -151,11 +180,16 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileToggle = page.locator('.mobile-menu-toggle');
     await mobileToggle.click();
-    const drawerCvLink = page.locator('[data-testid="nav-drawer-cv-link"]');
-    await expect(drawerCvLink).toBeVisible();
-    await drawerCvLink.click();
+    const drawerCvBtn = page.locator('[data-testid="nav-drawer-cv-link"]');
+    await expect(drawerCvBtn).toBeVisible();
+    await expect(drawerCvBtn).toHaveRole('button');
+    await expect(drawerCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(drawerCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
+    await expect(drawerCvBtn).not.toHaveAttribute('href');
+    await drawerCvBtn.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
+    await expect(mobileToggle).toBeFocused();
   });
 });

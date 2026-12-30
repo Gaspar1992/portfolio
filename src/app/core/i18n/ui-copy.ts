@@ -40,7 +40,6 @@ export interface UiCopy {
     switchToEnglishAriaLabel: string;
     switchToSpanishAriaLabel: string;
     downloadCv: string;
-    downloadCvPdfSr: string;
     pauseEffects: string;
     resumeEffects: string;
     noirLabel: string;

@@ -12,8 +12,6 @@ import {
   formatLocationDisplay,
   type HashParamInput,
   LocaleService,
-  PlaybillDossierService,
-  type PlaybillTab,
   ProfileService,
   resolveProjectSlug,
 } from '@core';
@@ -21,11 +19,16 @@ import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
 import { buildMailtoHref, type ContactInquiryTopic } from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ContactInquiryBannerComponent } from './contact-inquiry-banner.component';
 
 @Component({
   selector: 'app-contact',
-  imports: [SectionCopyLinkComponent, ContactInquiryBannerComponent],
+  imports: [
+    SectionCopyLinkComponent,
+    ContactInquiryBannerComponent,
+    PlaybillTriggerButtonComponent,
+  ],
   template: `
     <section
       #contactSection
@@ -122,14 +125,13 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
             }
 
             <div class="contact-recruiter-bar" data-testid="contact-recruiter-bar">
-              <button
-                type="button"
-                class="btn-deco contact-brief-btn"
-                (click)="openPlaybill($event, 'brief')"
-                data-testid="contact-playbill-btn"
+              <app-playbill-trigger-button
+                tab="brief"
+                buttonClass="btn-deco contact-brief-btn"
+                testId="contact-playbill-btn"
               >
                 <span>{{ copy().contact.openPlaybill }}</span>
-              </button>
+              </app-playbill-trigger-button>
               <button
                 type="button"
                 class="btn-deco contact-brief-btn"
@@ -149,13 +151,11 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
 
             <div class="contact-actions-bar" data-testid="contact-actions-bar">
               <div class="contact-cv-wrapper">
-                <a
+                <app-playbill-trigger-button
                   #primaryContactAction
-                  [href]="cvPath()"
-                  download
-                  class="btn-deco btn-gold contact-cv-btn"
-                  data-testid="contact-cv-download"
-                  (click)="openPlaybillFromLink($event, 'cv')"
+                  tab="cv"
+                  buttonClass="btn-deco btn-gold contact-cv-btn"
+                  testId="contact-cv-download"
                 >
                   <svg
                     class="contact-cv-icon"
@@ -172,8 +172,8 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                     <line x1="12" x2="12" y1="18" y2="12"></line>
                     <polyline points="9 15 12 18 15 15"></polyline>
                   </svg>
-                  <span>{{ copy().contact.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
-                </a>
+                  <span>{{ copy().contact.downloadCv }}</span>
+                </app-playbill-trigger-button>
               </div>
 
               <ul
@@ -303,15 +303,6 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
       .contact-recruiter-bar,
       .contact-actions-bar { display: flex; flex-wrap: wrap; }
 
-      .contact-brief-btn,
-      .contact-cv-btn {
-        width: 100%;
-        min-height: var(--touch-target-min);
-        justify-content: center;
-        isolation: isolate;
-        :is(svg, span) { position: relative; z-index: 1; }
-      }
-
       .contact-cv-icon { width: 0.95rem; height: 0.95rem; flex-shrink: 0; }
 
       .contact-meta-strip {
@@ -343,10 +334,8 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
         color: var(--ink-muted);
       }
 
-      .contact-brief-btn { padding: 0.55rem 1rem; font-size: 0.74rem; letter-spacing: 0.14em; }
       .contact-actions-bar { align-items: stretch; gap: 0.6rem; margin-block-start: 0.25rem; }
       .contact-cv-wrapper { flex: 1.15 1 180px; min-width: 0; display: flex; }
-      .contact-cv-btn { gap: 0.45rem; padding: 0.5rem 0.7rem; font-size: 0.7rem; letter-spacing: 0.11em; }
       .contact-methods { flex: 2 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.6rem; }
       .contact-method-item { display: flex; align-items: stretch; gap: 0.4rem; min-width: 0; }
 
@@ -387,12 +376,11 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
-  private readonly playbillService = inject(PlaybillDossierService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');
   private readonly primaryContactAction =
-    viewChild<ElementRef<HTMLAnchorElement>>('primaryContactAction');
+    viewChild<PlaybillTriggerButtonComponent>('primaryContactAction');
   private readonly contactSection = viewChild<ElementRef<HTMLElement>>('contactSection');
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -459,7 +447,6 @@ export class ContactComponent {
   readonly draftCopied = signal(false);
   readonly locationDisplay = computed(() => formatLocationDisplay(this.summarySource()));
   readonly copy = this.localeService.copy;
-  readonly cvPath = this.localeService.cvPath;
   readonly copied = signal(false);
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
@@ -511,21 +498,6 @@ export class ContactComponent {
     this.resetInquiryBriefCopyState();
     this.contactContextService.resetTopic();
     this.announceInquiryBriefStatus(this.copy().contact.draftResetStatus);
-  }
-
-  openPlaybill(event: MouseEvent, tab: PlaybillTab = 'brief'): void {
-    this.playbillService.open({
-      tab,
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
-  }
-
-  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.openPlaybill(event, tab);
   }
 
   clearInquiryContext(): void {

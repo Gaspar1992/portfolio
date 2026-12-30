@@ -1,8 +1,10 @@
 import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 
 @Component({
   selector: 'app-nav-controls',
+  imports: [PlaybillTriggerButtonComponent],
   template: `
     <div class="nav-view-mode">
       <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
@@ -38,16 +40,13 @@ import { type Locale, LocaleService } from '@core';
           ES<span class="sr-only"> — Español</span>
         </button>
       </div>
-      <a
-        href="cv-gaspar-rodriguez.pdf"
-        [attr.href]="cvPath()"
-        download
-        class="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
-        data-testid="nav-cv-link"
-        (click)="playbillOpen.emit($event)"
+      <app-playbill-trigger-button
+        tab="brief"
+        buttonClass="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
+        testId="nav-cv-link"
       >
-        {{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span>
-      </a>
+        {{ copy().nav.downloadCv }}
+      </app-playbill-trigger-button>
       @if (showEffectsToggle()) {
         <button
           class="effects-toggle deco-btn deco-btn--compact"
@@ -104,10 +103,9 @@ import { type Locale, LocaleService } from '@core';
     `
       :host { display: contents; --gt: var(--color-gold-text); }
       .nav-view-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(0.25rem, -0.2rem + 0.7vw, 0.4rem); flex: 0 1 auto; min-width: 0; }
-      .nav-cv-link, .noir-toggle, .view-mode-toggle { overflow-wrap: anywhere; }
+      .noir-toggle, .view-mode-toggle { overflow-wrap: anywhere; }
       .lang-btn { padding: 0.36rem 0.48rem; }
       .lang-sep { color: #9a7b2d99; font-size: 0.6rem; user-select: none; }
-      .nav-cv-link { padding: 0.36rem clamp(0.45rem, -0.05rem + 0.75vw, 0.6rem); font-size: clamp(0.625rem, 0.45rem + 0.2vw, 0.66rem); letter-spacing: clamp(0.07em, -0.03rem + 0.12vw, 0.12em); }
       .effects-toggle, .noir-toggle, .view-mode-toggle { font-size: 0.7rem; }
       .effects-toggle { min-width: 30px; min-height: 30px; padding: 0.25rem 0.45rem; color: var(--gt); background: #9a7b2d1a; }
       .view-mode-toggle { display: none; }
@@ -119,14 +117,13 @@ import { type Locale, LocaleService } from '@core';
       }
 
       @media (max-width: 1023.98px) {
-        .noir-toggle, .nav-lang-switcher, .nav-cv-link { min-height: 44px; }
+        .noir-toggle, .nav-lang-switcher { min-height: 44px; }
         .noir-toggle, .nav-lang-switcher .lang-btn { min-width: 44px; }
         .noir-toggle { padding: 0.5rem 0.85rem; }
-        .nav-cv-link { padding: 0.5rem 0.75rem; }
       }
 
       @media (max-width: 640px) {
-        .nav-lang-switcher, .nav-cv-link { display: none; }
+        .nav-lang-switcher { display: none; }
       }
 
       @media (min-width: 1024px) and (max-width: 1279.98px) {
@@ -139,14 +136,12 @@ import { type Locale, LocaleService } from '@core';
 export class NavControlsComponent {
   readonly copy = inject(LocaleService).copy;
   readonly locale = input.required<Locale>();
-  readonly cvPath = input.required<string>();
   readonly showEffectsToggle = input(false);
   readonly effectsPaused = input(false);
   readonly isNoir = input(false);
   readonly isCinemaMode = input(false);
 
   readonly localeSelect = output<Locale>();
-  readonly playbillOpen = output<MouseEvent>();
   readonly effectsToggle = output<void>();
   readonly themeToggle = output<void>();
   readonly viewModeToggle = output<void>();

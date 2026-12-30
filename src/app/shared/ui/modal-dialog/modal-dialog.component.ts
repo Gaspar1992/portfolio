@@ -246,6 +246,7 @@ export class ModalDialogComponent {
   private readonly localeService = inject(LocaleService);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
   private readonly lockOwner = {};
+  private hasShownModalForCurrentOpen = false;
 
   protected readonly copy = this.localeService.copy;
 
@@ -285,7 +286,9 @@ export class ModalDialogComponent {
         if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
           dialog.showModal();
         }
+        this.hasShownModalForCurrentOpen = true;
       } else {
+        this.hasShownModalForCurrentOpen = false;
         this.scrollLock.release(this.lockOwner);
         if (dialog?.open && typeof dialog.close === 'function') {
           dialog.close();
@@ -303,6 +306,7 @@ export class ModalDialogComponent {
   }
 
   closeImmediately(blurTrigger = false): void {
+    this.hasShownModalForCurrentOpen = false;
     this.scrollLock.release(this.lockOwner);
     const dialog = this.dialogRef()?.nativeElement;
     if (dialog?.open && typeof dialog.close === 'function') {
@@ -327,6 +331,11 @@ export class ModalDialogComponent {
   }
 
   onDialogClose(): void {
+    const dialog = this.dialogRef()?.nativeElement;
+    if (!this.hasShownModalForCurrentOpen || dialog?.open) {
+      return;
+    }
+    this.hasShownModalForCurrentOpen = false;
     if (this.isOpen()) {
       this.requestClose();
     }

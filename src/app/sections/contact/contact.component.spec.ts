@@ -556,9 +556,23 @@ describe('ContactComponent', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
     ).toBeTruthy();
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
-    ).toBeTruthy();
+    const playbillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-playbill-btn"]'
+    ) as HTMLButtonElement | null;
+    const cvBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-cv-download"]'
+    ) as HTMLButtonElement | null;
+
+    expect(playbillBtn?.tagName).toBe('BUTTON');
+    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(playbillBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(cvBtn?.tagName).toBe('BUTTON');
+    expect(cvBtn?.getAttribute('type')).toBe('button');
+    expect(cvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(cvBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(cvBtn?.hasAttribute('href')).toBe(false);
+    expect(cvBtn?.hasAttribute('download')).toBe(false);
+    expect(cvBtn?.textContent?.trim()).toBe('Preview & Download CV');
   });
 
   it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {

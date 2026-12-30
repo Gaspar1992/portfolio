@@ -17,16 +17,16 @@ import {
   type HeroProofMetric,
   KeyboardNavigationService,
   LocaleService,
-  PlaybillDossierService,
   ProfileService,
   UpperCasePipe,
 } from '@core';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 
 import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component';
 
 @Component({
   selector: 'app-hero',
-  imports: [HeroScrollIndicatorComponent, UpperCasePipe],
+  imports: [HeroScrollIndicatorComponent, PlaybillTriggerButtonComponent, UpperCasePipe],
   template: `
     <section
       #heroSection
@@ -114,19 +114,17 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
           }
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
-            <a
-              [href]="cvPath()"
-              download
-              class="btn-deco btn-gold"
-              data-testid="hero-cv-link"
-              (click)="openPlaybill($event)"
+            <app-playbill-trigger-button
+              tab="brief"
+              buttonClass="btn-deco btn-gold hero-cta-btn"
+              testId="hero-cv-link"
             >
-              <span>{{ copy().hero.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
-            </a>
+              <span>{{ copy().hero.downloadCv }}</span>
+            </app-playbill-trigger-button>
             <button
               type="button"
               (click)="navigateToSection('projects')"
-              class="btn-deco"
+              class="btn-deco hero-cta-btn"
               data-testid="hero-projects-link"
             >
               <span>{{ copy().hero.exploreProjects }}</span>
@@ -185,11 +183,8 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
       .hero-actions { display: flex; gap: 1.25rem 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
       @media (prefers-reduced-motion: reduce) { .hero-proof-arrow { transform: none !important; } }
 
-      .btn-deco { min-height: 48px; min-width: min(200px, 100%); line-height: 1.25; }
-
       @media (max-width: 768px) {
         .hero-actions { flex-direction: column; align-items: center; gap: 0.75rem; }
-        .btn-deco { width: 100%; padding: 0.7rem 1.25rem; font-size: 0.78rem; letter-spacing: 0.1em; }
         h1 { font-size: clamp(1.9rem, 6vw, 2.5rem); }
       }
 
@@ -207,7 +202,6 @@ export class HeroComponent implements AfterViewInit {
   private readonly profileService = inject(ProfileService);
   private readonly envInjector = inject(EnvironmentInjector);
   readonly copy = this.localeService.copy;
-  readonly cvPath = this.localeService.cvPath;
   shell = this.profileService.shell;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
@@ -216,7 +210,6 @@ export class HeroComponent implements AfterViewInit {
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
   private keyboardNav = inject(KeyboardNavigationService);
-  private readonly playbillService = inject(PlaybillDossierService);
   private platformId = inject(PLATFORM_ID);
   private destroyRef = inject(DestroyRef);
 
@@ -242,17 +235,6 @@ export class HeroComponent implements AfterViewInit {
 
     observer.observe(sectionEl);
     this.destroyRef.onDestroy(() => observer.disconnect());
-  }
-
-  openPlaybill(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.playbillService.open({
-      tab: 'brief',
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
   }
 
   navigateToSection(sectionId: string): void {

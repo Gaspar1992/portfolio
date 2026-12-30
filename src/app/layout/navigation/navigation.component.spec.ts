@@ -362,20 +362,30 @@ describe('NavigationComponent', () => {
 
     const desktopCv = fixture.nativeElement.querySelector(
       '[data-testid="nav-cv-link"]'
-    ) as HTMLAnchorElement | null;
+    ) as HTMLButtonElement | null;
     expect(desktopCv).toBeTruthy();
-    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
-    expect(desktopCv?.hasAttribute('download')).toBe(true);
+    expect(desktopCv?.tagName).toBe('BUTTON');
+    expect(desktopCv?.getAttribute('type')).toBe('button');
+    expect(desktopCv?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(desktopCv?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(desktopCv?.hasAttribute('href')).toBe(false);
+    expect(desktopCv?.hasAttribute('download')).toBe(false);
+    expect(desktopCv?.textContent?.trim()).toBe('Preview & Download CV');
 
     const drawerCv = fixture.nativeElement.querySelector(
       '[data-testid="nav-drawer-cv-link"]'
-    ) as HTMLAnchorElement | null;
+    ) as HTMLButtonElement | null;
     expect(drawerCv).toBeTruthy();
-    expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
-    expect(drawerCv?.hasAttribute('download')).toBe(true);
+    expect(drawerCv?.tagName).toBe('BUTTON');
+    expect(drawerCv?.getAttribute('type')).toBe('button');
+    expect(drawerCv?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(drawerCv?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(drawerCv?.hasAttribute('href')).toBe(false);
+    expect(drawerCv?.hasAttribute('download')).toBe(false);
+    expect(drawerCv?.textContent?.trim()).toBe('Preview & Download CV');
   });
 
-  it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', async () => {
+  it('should toggle locale between EN and ES and update CV trigger labels and aria-pressed states', async () => {
     const localeService = TestBed.inject(LocaleService);
     const enBtn = fixture.nativeElement.querySelector(
       '[data-testid="lang-switch-en"]'
@@ -385,16 +395,16 @@ describe('NavigationComponent', () => {
     ) as HTMLButtonElement | null;
     const desktopCv = fixture.nativeElement.querySelector(
       '[data-testid="nav-cv-link"]'
-    ) as HTMLAnchorElement | null;
+    ) as HTMLButtonElement | null;
     const drawerCv = fixture.nativeElement.querySelector(
       '[data-testid="nav-drawer-cv-link"]'
-    ) as HTMLAnchorElement | null;
+    ) as HTMLButtonElement | null;
 
     expect(enBtn).toBeTruthy();
     expect(esBtn).toBeTruthy();
     expect(enBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(esBtn?.getAttribute('aria-pressed')).toBe('false');
-    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(desktopCv?.textContent?.trim()).toBe('Preview & Download CV');
 
     esBtn?.click();
     fixture.detectChanges();
@@ -404,9 +414,8 @@ describe('NavigationComponent', () => {
     try {
       expect(enBtn?.getAttribute('aria-pressed')).toBe('false');
       expect(esBtn?.getAttribute('aria-pressed')).toBe('true');
-      expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-      expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
-      expect(desktopCv?.textContent).toContain('Descargar CV');
+      expect(desktopCv?.textContent?.trim()).toBe('Ver y descargar CV');
+      expect(drawerCv?.textContent?.trim()).toBe('Ver y descargar CV');
 
       const effectsBtn = fixture.nativeElement.querySelector(
         '.effects-toggle'
@@ -439,7 +448,7 @@ describe('NavigationComponent', () => {
       enBtn?.click();
       fixture.detectChanges();
     }
-    expect(desktopCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(desktopCv?.textContent?.trim()).toBe('Preview & Download CV');
   });
 
   it('should observe .main-nav height with ResizeObserver and sync --nav-height on document root', () => {

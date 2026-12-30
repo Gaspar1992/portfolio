@@ -20,23 +20,28 @@ test.describe('Portfolio E2E Tests', () => {
     await expect(title).toBeVisible();
     await expect(title).not.toBeEmpty();
 
-    // Verify streamlined hero primary CTAs (Download CV + Explore Projects)
+    // Verify streamlined hero primary CTAs (Preview & Download CV + Explore Projects)
     const heroActions = page.locator('[data-testid="hero-actions"] > *');
     await expect(heroActions).toHaveCount(2);
-    const cvLink = page.locator('[data-testid="hero-cv-link"]');
+    const cvBtn = page.locator('[data-testid="hero-cv-link"]');
     const projectsButton = page.locator('[data-testid="hero-projects-link"]');
-    await expect(cvLink).toBeVisible();
-    await expect(cvLink).toContainText('Download CV');
+    await expect(cvBtn).toBeVisible();
+    await expect(cvBtn).toHaveRole('button');
+    await expect(cvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(cvBtn).toContainText('Preview & Download CV');
     await expect(projectsButton).toBeVisible();
     await expect(projectsButton).toContainText('Explore Projects');
 
-    // Verify top navigation includes Home link first and persistent Download CV link
+    // Verify top navigation includes Home link first and persistent Preview & Download CV button
     const navHomeLink = page.locator('#nav-list a[href="#hero"]');
     await expect(navHomeLink).toBeVisible();
     await expect(navHomeLink).toHaveAttribute('aria-current', 'location');
-    const navCvLink = page.locator('[data-testid="nav-cv-link"]');
-    await expect(navCvLink).toBeVisible();
-    await expect(navCvLink).toHaveAttribute('href', 'cv-gaspar-rodriguez.pdf');
+    const navCvBtn = page.locator('[data-testid="nav-cv-link"]');
+    await expect(navCvBtn).toBeVisible();
+    await expect(navCvBtn).toHaveRole('button');
+    await expect(navCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(navCvBtn).not.toHaveAttribute('href');
+    await expect(navCvBtn).toContainText('Preview & Download CV');
   });
 
   test('should navigate to all sections via anchor links', async ({ page }) => {

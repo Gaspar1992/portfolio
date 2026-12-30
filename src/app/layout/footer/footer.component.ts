@@ -34,6 +34,8 @@ import {
           <button
             type="button"
             class="btn-deco btn-gold footer-action-btn"
+            aria-haspopup="dialog"
+            aria-controls="playbill-dossier-dialog"
             (click)="openPlaybill($event)"
             data-testid="footer-playbill-btn"
           >

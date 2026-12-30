@@ -681,9 +681,14 @@ describe('App', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('[data-testid="the-end-cv-link"]')?.getAttribute('href')).toBe(
-      'cv-gaspar-rodriguez.pdf'
-    );
+    const theEndCvBtn = host.querySelector<HTMLButtonElement>('[data-testid="the-end-cv-link"]');
+    expect(theEndCvBtn?.tagName).toBe('BUTTON');
+    expect(theEndCvBtn?.getAttribute('type')).toBe('button');
+    expect(theEndCvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(theEndCvBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(theEndCvBtn?.hasAttribute('href')).toBe(false);
+    expect(theEndCvBtn?.hasAttribute('download')).toBe(false);
+    expect(theEndCvBtn?.textContent?.trim()).toBe('Preview & Download CV');
     expect(host.querySelector('[data-testid="the-end-linkedin-link"]')?.getAttribute('href')).toBe(
       'https://linkedin.com/in/grodriguez1992'
     );
