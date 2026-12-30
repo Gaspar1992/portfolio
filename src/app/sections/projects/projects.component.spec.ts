@@ -1126,10 +1126,82 @@ describe('ProjectsComponent', () => {
       layerId: 'ai-layer-1',
       nodeIndex: 1,
     });
-    expect(fixture.nativeElement.querySelector('[data-testid="adr-copy-link"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="adr-copy-link"]')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('[data-testid="blueprint-node-copy-link"]')
-    ).toBeTruthy();
+    ).toBeNull();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const projectCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(projectCopyBtn).toBeTruthy();
+    expect(projectCopyBtn?.getAttribute('title')).toBe(
+      'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+      'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+
+    localeService.locale.set('es');
+    fixture.detectChanges();
+    expect(projectCopyBtn?.getAttribute('title')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+
+    projectCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedNodeUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedNodeUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedNodeUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1');
+
+    // Clearing the selected subnode drops node from copied URL and label
+    component.selectNode('proj-ai', null);
+    fixture.detectChanges();
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01'
+    );
+    projectCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    const copiedAdrUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(copiedAdrUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
+
+    // Opening lightbox renders a single context-aware copy button with active node included
+    component.selectNode('proj-ai', { layerId: 'ai-layer-1', nodeIndex: 1 });
+    component.openLightbox(projectWithLayers, null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="lightbox-node-copy-link"]')
+    ).toBeNull();
+    const lightboxCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="lightbox-adr-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(lightboxCopyBtn).toBeTruthy();
+    expect(lightboxCopyBtn?.getAttribute('title')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+    lightboxCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(3);
+    const copiedLightboxUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(copiedLightboxUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedLightboxUrl.hash).toBe(
+      '#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1'
+    );
+    component.closeLightbox(false);
+    localeService.locale.set('en');
+    fixture.detectChanges();
 
     // Selecting layer 2 updates hash state cleanly
     component.selectLayer('proj-ai', 'ai-layer-2');
@@ -1147,6 +1219,40 @@ describe('ProjectsComponent', () => {
     expect(component.getActiveLayer(projectWithLayers)?.id).toBe('ai-layer-1');
     expect(component.getActiveDecision(projectWithLayers)?.code).toBe('ADR-01');
     expect(component.getActiveNode(projectWithLayers)).toBeNull();
+  });
+
+  it('should copy plain #projects/<slug> for static featured projects without an interactive blueprint', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const staticProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-static',
+      slug: 'static-showcase',
+      name: 'Static Showcase',
+      layers: undefined,
+      decisions: undefined,
+    };
+
+    profileService.profile.set({ ...mockProfile, projects: [staticProject] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.buildProjectHashParams(staticProject)).toEqual({});
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).toBeTruthy();
+    expect(copyBtn?.getAttribute('title')).toBe('Copy link to Static Showcase');
+
+    copyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#projects/static-showcase');
   });
 
   it('should expand and highlight archived project when deep-linked via #projects/<archived-slug>', async () => {

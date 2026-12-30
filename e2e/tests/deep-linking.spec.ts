@@ -31,19 +31,24 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
       'SKILLS ANGULAR'
     );
 
-    // Copy link on ADR panel preserves ?lang=es and layer/adr params
-    const adrCopyBtn = projectsSection.locator('[data-testid="adr-copy-link"]');
-    await expect(adrCopyBtn).toBeVisible();
-    await adrCopyBtn.click();
-    const copiedAdrUrl = await page.evaluate(() => navigator.clipboard.readText());
-    const parsedAdrUrl = new URL(copiedAdrUrl);
-    expect(parsedAdrUrl.searchParams.get('lang')).toBe('es');
-    expect(parsedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
+    // Duplicate child copy links are absent in the spotlight
+    await expect(projectsSection.locator('[data-testid="adr-copy-link"]')).toHaveCount(0);
+    await expect(projectsSection.locator('[data-testid="blueprint-node-copy-link"]')).toHaveCount(
+      0
+    );
 
-    // Copy link on subnode card preserves ?lang=es and includes &node=0
-    const nodeCopyBtn = nodeCard.locator('[data-testid="blueprint-node-copy-link"]');
-    await expect(nodeCopyBtn).toBeVisible();
-    await nodeCopyBtn.click();
+    // Consolidated project copy link preserves ?lang=es and layer/adr/node params with exact tooltip
+    const projectCopyBtn = projectsSection.locator('[data-testid="project-copy-link"]');
+    await expect(projectCopyBtn).toBeVisible();
+    await expect(projectCopyBtn).toHaveAttribute(
+      'title',
+      'Copiar enlace a Sistemas de IA y MCPs · ADR-01 · SKILLS ANGULAR'
+    );
+    await expect(projectCopyBtn).toHaveAttribute(
+      'aria-label',
+      'Copiar enlace a Sistemas de IA y MCPs · ADR-01 · SKILLS ANGULAR'
+    );
+    await projectCopyBtn.click();
     const copiedNodeUrl = await page.evaluate(() => navigator.clipboard.readText());
     const parsedNodeUrl = new URL(copiedNodeUrl);
     expect(parsedNodeUrl.searchParams.get('lang')).toBe('es');
@@ -56,6 +61,25 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     });
     await expect(page.locator('app-projects [data-testid="blueprint-node-card"]')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('lang')).toBe('es');
+
+    // Closing the subnode drops &node=0 from project-copy-link URL and tooltip
+    await projectsSection.locator('[data-testid="blueprint-node-close"]').click();
+    await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toHaveCount(0);
+    await expect(projectCopyBtn).toHaveAttribute(
+      'title',
+      'Copiar enlace a Sistemas de IA y MCPs · ADR-01'
+    );
+    await projectCopyBtn.click();
+    const copiedAdrUrl = await page.evaluate(() => navigator.clipboard.readText());
+    const parsedAdrUrl = new URL(copiedAdrUrl);
+    expect(parsedAdrUrl.searchParams.get('lang')).toBe('es');
+    expect(parsedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
+
+    // Re-select subnode 0 before history navigation check
+    await projectsSection
+      .locator('[data-testid="blueprint-subnode"][data-layer-id="ai-layer-1"][data-node-index="0"]')
+      .click();
+    await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toBeVisible();
 
     // Discuss This Architecture pushes history to Contact with params and supports Browser Back/Forward
     await page.locator('app-projects [data-testid="project-discuss-btn"]').click();

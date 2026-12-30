@@ -44,10 +44,6 @@ import type { PortfolioProject } from './project-link-helpers';
               [layers]="modalProject.layers ?? []"
               [activeLayerId]="activeLayer()?.id ?? null"
               [activeNode]="activeNode()"
-              [copySectionId]="'projects/' + getProjectSlug(modalProject)"
-              [copyHashParams]="adrCopyParams()"
-              [copyLabel]="modalProject.name"
-              copyButtonTestId="lightbox-node-copy-link"
               [expandable]="false"
               [expanded]="true"
               (layerSelected)="layerSelected.emit($event)"
@@ -60,7 +56,7 @@ import type { PortfolioProject } from './project-link-helpers';
                 [artifacts]="modalProject.artifacts ?? []"
                 [copySectionId]="'projects/' + getProjectSlug(modalProject)"
                 [copyHashParams]="adrCopyParams()"
-                [copyLabel]="activeDecision() ? modalProject.name + ' · ' + activeDecision()!.code + ' ' + activeDecision()!.title : modalProject.name"
+                [copyLabel]="adrCopyLabel()"
                 copyButtonTestId="lightbox-adr-copy-link"
                 [expanded]="true"
                 panelTestId="diagram-lightbox-adr" />
@@ -169,14 +165,40 @@ export class ProjectLightboxModalComponent {
     return project.preview || this.isInteractive() ? 'diagram-lightbox-caption' : null;
   });
 
+  readonly selectedNode = computed(() => {
+    const layer = this.activeLayer();
+    const selection = this.activeNode();
+    if (!layer || !selection || selection.layerId !== layer.id) return null;
+    const node = layer.nodes?.[selection.nodeIndex];
+    if (!node) return null;
+    return { node, nodeIndex: selection.nodeIndex };
+  });
+
   readonly adrCopyParams = computed<HashParamInput | null>(() => {
     const layer = this.activeLayer();
     const adr = this.activeDecision();
-    if (!layer && !adr) return null;
+    const selected = this.selectedNode();
+    if (!layer && !adr && !selected) return null;
     return {
       layer: layer?.id ?? null,
       adr: adr?.code ?? null,
+      node: selected ? String(selected.nodeIndex) : null,
     };
+  });
+
+  readonly adrCopyLabel = computed<string>(() => {
+    const project = this.project();
+    if (!project) return '';
+    const parts = [project.name];
+    const adr = this.activeDecision();
+    if (adr) {
+      parts.push(adr.code);
+    }
+    const selected = this.selectedNode();
+    if (selected?.node.title) {
+      parts.push(selected.node.title);
+    }
+    return parts.join(' · ');
   });
 
   getProjectSlug(project: PortfolioProject): string {

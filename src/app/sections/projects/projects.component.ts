@@ -156,7 +156,8 @@ type Project = PortfolioProject;
                         @if (project.slug) {
                           <app-section-copy-link
                             [sectionId]="'projects/' + project.slug"
-                            [sectionLabel]="project.name"
+                            [hashParams]="buildProjectHashParams(project)"
+                            [sectionLabel]="getProjectCopyLabel(project)"
                             buttonTestId="project-copy-link" />
                         }
                       </div>
@@ -172,9 +173,6 @@ type Project = PortfolioProject;
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
                           [activeNode]="getActiveNode(project)"
-                          [copySectionId]="'projects/' + getProjectSlug(project)"
-                          [copyHashParams]="getProjectAdrCopyParams(project)"
-                          [copyLabel]="project.name"
                           (layerSelected)="selectLayer(project.id, $event)"
                           (nodeSelected)="selectNode(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
@@ -211,9 +209,6 @@ type Project = PortfolioProject;
                           [decision]="activeAdr"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
-                          [copySectionId]="'projects/' + getProjectSlug(project)"
-                          [copyHashParams]="getProjectAdrCopyParams(project)"
-                          [copyLabel]="project.name + ' · ' + activeAdr.code + ' ' + activeAdr.title"
                           panelTestId="project-adr-panel" />
                       }
 
@@ -585,20 +580,24 @@ export class ProjectsComponent {
     );
   }
 
-  getProjectSlug(project: Project): string {
-    return resolveProjectSlug(project);
+  getProjectCopyLabel(project: Project): string {
+    const parts = [project.name];
+    if (this.hasInteractiveBlueprint(project)) {
+      const adr = this.getActiveDecision(project);
+      if (adr) {
+        parts.push(adr.code);
+      }
+      const activeLayer = this.getActiveLayer(project);
+      const activeNode = this.getActiveNode(project);
+      const selectedNode = activeNode ? activeLayer?.nodes?.[activeNode.nodeIndex] : null;
+      if (selectedNode?.title) {
+        parts.push(selectedNode.title);
+      }
+    }
+    return parts.join(' · ');
   }
 
-  getProjectAdrCopyParams(project: Project): HashParamInput {
-    const layer = this.getActiveLayer(project);
-    const adr = this.getActiveDecision(project);
-    return {
-      layer: layer?.id ?? null,
-      adr: adr?.code ?? null,
-    };
-  }
-
-  private buildProjectHashParams(project: Project): Record<string, string> {
+  buildProjectHashParams(project: Project): Record<string, string> {
     if (!this.hasInteractiveBlueprint(project)) {
       return {};
     }
