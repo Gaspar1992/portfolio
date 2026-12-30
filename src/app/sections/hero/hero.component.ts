@@ -24,6 +24,26 @@ import {
 
 import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component';
 
+export interface ProofMetricLabelParts {
+  leadingText: string;
+  trailingWord: string;
+}
+
+export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
+  const trimmed = label.trim();
+  if (!trimmed) {
+    return { leadingText: '', trailingWord: '' };
+  }
+  const match = /^(.*\S)\s+(\S+)$/.exec(trimmed);
+  if (!match) {
+    return { leadingText: '', trailingWord: trimmed };
+  }
+  return {
+    leadingText: match[1],
+    trailingWord: match[2],
+  };
+}
+
 @Component({
   selector: 'app-hero',
   imports: [HeroScrollIndicatorComponent, UpperCasePipe],
@@ -102,10 +122,12 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
                     (click)="activateProofMetric(metric.id)"
                   >
                     <span class="hero-proof-value">{{ metric.value }}</span>
-                    <span class="hero-proof-label deco-kicker deco-kicker--bronze">
-                      {{ metric.label }}
-                      <span class="hero-proof-arrow" aria-hidden="true">↗</span>
-                    </span>
+                    <span class="hero-proof-label deco-kicker deco-kicker--bronze"
+                      >@if (metric.leadingText) {{{ metric.leadingText }} }<span
+                        class="hero-proof-label-tail"
+                        >{{ metric.trailingWord }}<span class="hero-proof-arrow" aria-hidden="true">↗</span></span
+                      ></span
+                    >
                     <span class="sr-only"> — {{ getProofMetricActionSr(metric.id) }}</span>
                   </button>
                 </li>
@@ -180,7 +202,8 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
 
       .hero-proof-value { font-size: clamp(1.2rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 1.05; letter-spacing: 0.06em; }
       .hero-proof-label { font-size: 0.6rem; letter-spacing: 0.15em; line-height: 1.3; }
-      .hero-proof-arrow { transition: transform 0.15s; }
+      .hero-proof-label-tail { display: inline-flex; align-items: baseline; gap: 0.25em; white-space: nowrap; }
+      .hero-proof-arrow { display: inline-block; transition: transform 0.15s; }
 
       .hero-actions { display: flex; gap: 1.25rem 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
       @media (prefers-reduced-motion: reduce) { .hero-proof-arrow { transform: none !important; } }
@@ -211,7 +234,12 @@ export class HeroComponent implements AfterViewInit {
   shell = this.profileService.shell;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
-    computeShellHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
+    computeShellHeroProofMetrics(this.shell(), new Date(), this.localeService.locale()).map(
+      (metric) => ({
+        ...metric,
+        ...splitProofMetricLabel(metric.label),
+      })
+    )
   );
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
