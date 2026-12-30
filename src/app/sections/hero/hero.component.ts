@@ -182,7 +182,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
       .film-label { font-size: 0.7rem; letter-spacing: 0.5em; }
       .title-accent { color: var(--g); font-weight: 900; }
 
-      .hero-subtitle { font: italic 1.25rem/1.6 var(--font-heading); margin-top: 0.75rem; }
+      .hero-subtitle { font: italic 1.25rem/1.35 var(--font-heading); margin-top: 0.75rem; }
       .hero-value-proposition { margin: 0.65rem auto 0.9rem; font-size: clamp(0.92rem, 1.4vw, 1.1rem); line-height: 1.55; color: var(--ink-muted); }
       .hero-location { font-size: 0.82rem; letter-spacing: 0.2em; color: var(--color-bronze); margin-top: 0.6rem; }
 
