@@ -323,22 +323,22 @@ describe('ReelIndexComponent', () => {
       fixture.nativeElement.querySelector('#reel-index-skills-heading')?.textContent?.trim()
     ).toBe('Repertorio Clave');
 
+    const skillChips = Array.from(
+      fixture.nativeElement.querySelectorAll('.reel-skill-btn') as NodeListOf<HTMLButtonElement>
+    ).map((btn) => btn.childNodes[0]?.textContent?.trim());
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'Patrones de Diseño',
+      'IA',
+    ]);
+
     const archBtn = fixture.nativeElement.querySelector(
       '[data-testid="reel-index-skill-architectural-design"]'
     ) as HTMLButtonElement;
-    const nxBtn = fixture.nativeElement.querySelector(
-      '[data-testid="reel-index-skill-nx-monorepo"]'
-    ) as HTMLButtonElement;
-    const aiBtn = fixture.nativeElement.querySelector(
-      '[data-testid="reel-index-skill-ai"]'
-    ) as HTMLButtonElement;
-
-    expect(archBtn?.textContent).toContain('Diseño Arquitectónico');
-    expect(archBtn?.textContent).not.toContain('Architectural Design');
-    expect(nxBtn?.textContent).toContain('Monorrepo Nx');
-    expect(nxBtn?.textContent).not.toContain('Nx monorepo');
-    expect(aiBtn?.textContent).toContain('IA');
-
+    expect(archBtn).toBeTruthy();
     archBtn.click();
     fixture.detectChanges();
     expect(mockHighlightService.selectSkillAndNavigate).toHaveBeenCalledWith(

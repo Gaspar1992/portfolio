@@ -24,8 +24,8 @@ export class ReelIndexComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly profileService = inject(ProfileService);
   private readonly sectionHighlight = inject(SectionHighlightService);
-  private readonly modalDialog = viewChild(ModalDialogComponent);
   private readonly localeService = inject(LocaleService);
+  private readonly modalDialog = viewChild(ModalDialogComponent);
   readonly copy = this.localeService.copy;
 
   readonly triggerElement = input<HTMLElement | null>(null);
@@ -51,7 +51,8 @@ export class ReelIndexComponent {
       .map((key) => ({
         key,
         label: formatSkillDisplayLabel(key, locale),
-      }));
+      }))
+      .filter((item) => item.label.length > 0);
   });
 
   constructor() {

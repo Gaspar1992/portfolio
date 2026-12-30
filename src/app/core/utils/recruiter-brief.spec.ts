@@ -222,7 +222,7 @@ describe('recruiter-brief utilities', () => {
       expect(brief).toContain(
         'Habilidades clave: Diseño Arquitectónico, Angular, TypeScript, Monorrepo Nx, IA'
       );
-      expect(brief).toContain('Portfolio: https://gaspar1992.github.io/portfolio/?lang=es');
+      expect(brief).toContain('Portafolio: https://gaspar1992.github.io/portfolio/?lang=es');
       expect(brief).toContain(
         'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf'
       );
@@ -416,6 +416,11 @@ describe('recruiter-brief utilities', () => {
       expect(preview.roleFocusLabel).toBe('AI & MCP Systems');
       expect(preview.skills).toContain('AI');
       expect(preview.links.some((l) => l.url === baseProfile.linkedInUrl)).toBe(true);
+      expect(preview.links.find((l) => l.id === 'portfolio')).toEqual({
+        id: 'portfolio',
+        label: 'Portfolio',
+        url: 'https://gaspar1992.github.io/portfolio/',
+      });
       expect(
         preview.links.some(
           (l) => l.url === 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf'
@@ -424,6 +429,13 @@ describe('recruiter-brief utilities', () => {
       expect(preview.plainText).toBe(
         buildRecruiterBrief(baseProfile, 'en', null, 'ai-mcp-systems')
       );
+
+      const esPreview = buildRecruiterBriefPreview(baseProfile, 'es', null, 'ai-mcp-systems');
+      expect(esPreview.links.find((l) => l.id === 'portfolio')).toEqual({
+        id: 'portfolio',
+        label: 'Portafolio',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es',
+      });
     });
 
     it('includes active inquiryContext in both structured preview and plainText', () => {
