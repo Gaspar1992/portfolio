@@ -89,6 +89,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               [mailtoHref]="mailtoHref()"
               [contactEmail]="contactEmail()"
               [linkedInUrl]="linkedInUrl()"
+              [canResetDraft]="canResetDraft()"
               [inquiryBriefCopied]="inquiryBriefCopied()"
               [draftCopied]="draftCopied()"
               (clearContext)="clearInquiryContext()"
@@ -114,163 +115,118 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                   {{ copy().contact.languagesLabel }} {{ formattedLanguages() }}
                 </p>
               }
-            </div>
-
-            @if (!contactEmail() && !inquiryContext()) {
-              <div class="contact-email-fallback-box">
+              @if (!contactEmail() && !inquiryContext()) {
                 <p class="contact-email-fallback" data-testid="contact-email-fallback">
                   {{ copy().contact.emailFallback }}
                 </p>
-              </div>
-            }
-
-            <div class="contact-recruiter-bar" data-testid="contact-recruiter-bar">
-              <button
-                type="button"
-                class="btn-deco contact-brief-btn"
-                (click)="openPlaybill($event, 'brief')"
-                data-testid="contact-playbill-btn"
-              >
-                <span>{{ copy().contact.openPlaybill }}</span>
-              </button>
-              <button
-                type="button"
-                class="btn-deco contact-brief-btn"
-                (click)="copyRecruiterBrief()"
-                data-testid="contact-copy-recruiter-brief"
-              >
-                <span>{{ briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief }}</span>
-              </button>
-              <span
-                class="sr-only"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                data-testid="contact-brief-status"
-              >{{ briefStatusMessage() }}</span>
+              }
             </div>
 
             <div class="contact-actions-bar" data-testid="contact-actions-bar">
-              <div class="contact-cv-wrapper">
-                <a
-                  #primaryContactAction
-                  [href]="cvPath()"
-                  download
-                  class="btn-deco btn-gold contact-cv-btn"
-                  data-testid="contact-cv-download"
-                  (click)="openPlaybillFromLink($event, 'cv')"
-                >
-                  <svg
-                    class="contact-cv-icon"
-                    aria-hidden="true"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.8"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="12" x2="12" y1="18" y2="12"></line>
-                    <polyline points="9 15 12 18 15 15"></polyline>
-                  </svg>
-                  <span>{{ copy().contact.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
-                </a>
-              </div>
-
               <ul
                 class="contact-methods deco-list"
                 [attr.aria-label]="copy().contact.methodsAriaLabel"
                 data-testid="contact-methods"
               >
-              @if (mailtoHref(); as mailto) {
                 <li class="contact-method-item">
-                  <a
-                    [href]="mailto"
-                    class="contact-link deco-btn"
-                    [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
-                    data-testid="contact-email"
-                  >
-                    <span class="contact-icon" aria-hidden="true">@</span>
-                    <span>{{ copy().contact.emailLabel }}</span>
-                  </a>
                   <button
+                    #primaryContactAction
                     type="button"
-                    class="contact-copy-btn deco-btn"
-                    (click)="copyEmail(contactEmail()!)"
-                    [attr.aria-label]="copy().contact.copyEmailAria"
-                    [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
-                    data-testid="contact-copy-email"
+                    class="contact-link deco-btn"
+                    (click)="openPlaybill($event, 'brief')"
+                    data-testid="contact-playbill-btn"
                   >
-                    <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '⎘' }}</span>
+                    <span>{{ copy().contact.openPlaybill }}</span>
                   </button>
-                  <span
-                    class="sr-only"
-                    role="status"
-                    aria-live="polite"
-                    aria-atomic="true"
-                    data-testid="contact-copy-status"
-                  >{{ copyStatusMessage() }}</span>
                 </li>
-              }
 
-              @if (linkedInUrl(); as url) {
-                <li class="contact-method-item">
-                  <a
-                    [href]="url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="contact-link deco-btn"
-                    data-testid="contact-linkedin"
-                  >
-                    <span class="contact-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path
-                          d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
-                        />
-                      </svg>
-                    </span>
-                    <span>LinkedIn<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
-                  </a>
-                </li>
-              }
+                @if (mailtoHref(); as mailto) {
+                  <li class="contact-method-item">
+                    <a
+                      [href]="mailto"
+                      class="contact-link deco-btn"
+                      [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
+                      data-testid="contact-email"
+                    >
+                      <span class="contact-icon" aria-hidden="true">@</span>
+                      <span>{{ copy().contact.emailLabel }}</span>
+                    </a>
+                    <button
+                      type="button"
+                      class="contact-copy-btn deco-btn"
+                      (click)="copyEmail(contactEmail()!)"
+                      [attr.aria-label]="copy().contact.copyEmailAria"
+                      [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
+                      data-testid="contact-copy-email"
+                    >
+                      <span class="contact-icon" aria-hidden="true">{{ copied() ? '✓' : '⎘' }}</span>
+                    </button>
+                    <span
+                      class="sr-only"
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
+                      data-testid="contact-copy-status"
+                    >{{ copyStatusMessage() }}</span>
+                  </li>
+                }
 
-              @if (githubUrl(); as github) {
-                <li class="contact-method-item">
-                  <a
-                    [href]="github"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="contact-link deco-btn"
-                    data-testid="contact-github"
-                  >
-                    <span class="contact-icon" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="18"
-                        height="18"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path
-                          d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
-                        />
-                      </svg>
-                    </span>
-                    <span>GitHub<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
-                  </a>
-                </li>
-              }
-            </ul>
+                @if (mailtoHref() && linkedInUrl()) {
+                  <li class="contact-method-item">
+                    <a
+                      [href]="linkedInUrl()!"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="contact-link deco-btn"
+                      data-testid="contact-linkedin"
+                    >
+                      <span class="contact-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="currentColor"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
+                          />
+                        </svg>
+                      </span>
+                      <span>LinkedIn<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
+                    </a>
+                  </li>
+                }
+
+                @if (githubUrl(); as github) {
+                  <li class="contact-method-item">
+                    <a
+                      [href]="github"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="contact-link deco-btn"
+                      data-testid="contact-github"
+                    >
+                      <span class="contact-icon" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill="currentColor"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
+                          />
+                        </svg>
+                      </span>
+                      <span>GitHub<span class="sr-only">{{ copy().contact.profileSr }}</span></span>
+                    </a>
+                  </li>
+                }
+              </ul>
             </div>
           </div>
         </div>
@@ -302,86 +258,52 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
         &.is-active { border-color: var(--accent-gold-strong); background: var(--accent-gold-soft); color: var(--surface-inverse); }
       }
 
-      .contact-meta-strip,
-      .contact-recruiter-bar,
-      .contact-actions-bar { display: flex; flex-wrap: wrap; }
-
-      .contact-brief-btn,
-      .contact-cv-btn {
-        width: 100%;
-        min-height: var(--touch-target-min);
-        justify-content: center;
-        isolation: isolate;
-        :is(svg, span) { position: relative; z-index: 1; }
-      }
-
-      .contact-cv-icon { width: 0.95rem; height: 0.95rem; flex-shrink: 0; }
-
       .contact-meta-strip {
-        margin-block: 0.65rem 0.85rem;
-        padding-block: 0.45rem;
-        border-block: 1px solid var(--gl);
+        margin-block: 0.6rem 0.7rem;
+        padding-block: 0.3rem 0.55rem;
+        border-block-end: 1px solid var(--gl);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         text-align: center;
-        align-items: baseline;
-        justify-content: center;
-        gap: 0.2rem 0.6rem;
+        gap: 0.15rem;
       }
 
       .contact-availability,
-      .contact-languages { margin-block-end: 0; line-height: 1.35; }
+      .contact-languages,
+      .contact-email-fallback { margin-block-end: 0; line-height: 1.35; }
       .contact-availability { font-size: 0.8rem; font-weight: 600; color: var(--ink-primary); }
       .contact-languages { font-size: 0.76rem; color: var(--ink-muted); }
+      .contact-email-fallback { margin-block-start: 0.15rem; font-size: 0.76rem; font-style: italic; color: var(--ink-muted); }
 
-      .contact-email-fallback-box { margin-block-end: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
-      .contact-recruiter-bar { margin-block-end: 0.85rem; justify-content: center; align-items: center; gap: 0.65rem 0.85rem; }
-
-      .contact-email-fallback {
-        margin-block: 0;
-        padding: 0.55rem 0.85rem;
-        border: 1px dashed var(--bc);
-        background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
-        text-align: center;
-        font-size: 0.82rem;
-        line-height: 1.4;
-        color: var(--ink-muted);
-      }
-
-      .contact-brief-btn { padding: 0.55rem 1rem; font-size: 0.74rem; letter-spacing: 0.14em; }
-      .contact-actions-bar { align-items: stretch; gap: 0.6rem; margin-block-start: 0.25rem; }
-      .contact-cv-wrapper { flex: 1.15 1 180px; min-width: 0; display: flex; }
-      .contact-cv-btn { gap: 0.45rem; padding: 0.5rem 0.7rem; font-size: 0.7rem; letter-spacing: 0.11em; }
-      .contact-methods { flex: 2 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.6rem; }
+      .contact-actions-bar { margin-block-start: 0.25rem; }
+      .contact-methods { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.65rem; }
       .contact-method-item { display: flex; align-items: stretch; gap: 0.4rem; min-width: 0; }
 
       .contact-link,
       .contact-copy-btn {
+        min-height: var(--touch-target-min);
         border-color: var(--bc);
-        &:hover { border-color: var(--g); background: var(--color-cream-light); color: var(--color-text); }
+        &:is(:hover, :focus-visible) { border-color: var(--g); background: var(--color-cream-light); color: var(--color-text); }
       }
 
       .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
       .contact-copy-btn { min-width: var(--touch-target-min); color: var(--color-gold-text); padding: 0 0.65rem; }
 
       .contact-icon {
-        width: 28px;
+        width: 24px;
         aspect-ratio: 1;
         display: grid;
         place-items: center;
         background: var(--color-black);
         color: var(--g);
-        font: 600 0.78rem var(--font-display);
+        font: 600 0.76rem var(--font-display);
         flex-shrink: 0;
-        svg { width: 15px; height: 15px; }
-      }
-
-      @media (max-width: 720px) {
-        .contact-meta-strip { flex-direction: column; align-items: center; gap: 0.2rem; }
+        svg { width: 14px; height: 14px; }
       }
 
       @container section-container (max-width: 720px) {
         .contact-topic-chips, .contact-methods { grid-template-columns: 1fr; }
-        .contact-actions-bar { flex-direction: column; }
-        .contact-cv-wrapper, .contact-methods { flex: 1 1 auto; width: 100%; }
       }
     `,
   ],
@@ -395,12 +317,10 @@ export class ContactComponent {
   private readonly profileService = inject(ProfileService);
   private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');
   private readonly primaryContactAction =
-    viewChild<ElementRef<HTMLAnchorElement>>('primaryContactAction');
+    viewChild<ElementRef<HTMLElement>>('primaryContactAction');
   private readonly contactSection = viewChild<ElementRef<HTMLElement>>('contactSection');
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private inquiryBriefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private previousInquiryKey: string | null = null;
@@ -448,6 +368,9 @@ export class ContactComponent {
     return `${this.copy().contact.inquiryKicker}: ${ctx.projectName}${adrPart}`;
   });
   readonly selectedTopic = this.contactContextService.topic;
+  readonly canResetDraft = computed(
+    () => !this.inquiryContext() && this.selectedTopic() !== DEFAULT_CONTACT_TOPIC
+  );
   readonly contactCopyHashParams = computed<HashParamInput | null>(() => {
     if (this.inquiryContext()) {
       return null;
@@ -469,10 +392,7 @@ export class ContactComponent {
   readonly draftCopied = signal(false);
   readonly locationDisplay = computed(() => formatLocationDisplay(this.summarySource()));
   readonly copy = this.localeService.copy;
-  readonly cvPath = this.localeService.cvPath;
   readonly copied = signal(false);
-  readonly briefCopied = signal(false);
-  readonly briefStatusMessage = signal('');
   readonly inquiryBriefCopied = signal(false);
   readonly inquiryBriefStatusMessage = signal('');
   readonly formattedLanguages = computed(() => {
@@ -496,7 +416,6 @@ export class ContactComponent {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearCopyTimers();
-      this.clearBriefTimers();
       this.clearInquiryBriefTimers();
     });
 
@@ -517,9 +436,11 @@ export class ContactComponent {
   }
 
   resetDraft(): void {
+    if (!this.canResetDraft()) return;
     this.previousInquiryKey = null;
     this.resetInquiryBriefCopyState();
     this.contactContextService.resetTopic();
+    this.focusAfterClearingInquiryContext();
     this.announceInquiryBriefStatus(this.copy().contact.draftResetStatus);
   }
 
@@ -528,14 +449,6 @@ export class ContactComponent {
       tab,
       trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
     });
-  }
-
-  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.openPlaybill(event, tab);
   }
 
   clearInquiryContext(): void {
@@ -670,22 +583,6 @@ export class ContactComponent {
     }
   }
 
-  async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(
-      this.summarySource(),
-      undefined,
-      this.inquiryContext()
-    );
-    if (this.isDestroyed) return;
-
-    this.briefCopied.set(copied);
-    this.announceBriefStatus(
-      copied
-        ? this.copy().contact.recruiterBriefCopiedStatus
-        : this.copy().contact.recruiterBriefCopyErrorStatus
-    );
-  }
-
   async copyEmail(email: string): Promise<void> {
     if (!email) return;
 
@@ -736,37 +633,6 @@ export class ContactComponent {
     if (this.copyResetTimeoutId !== null) {
       clearTimeout(this.copyResetTimeoutId);
       this.copyResetTimeoutId = null;
-    }
-  }
-
-  private announceBriefStatus(message: string): void {
-    this.clearBriefTimers();
-
-    if (this.briefStatusMessage() === message) {
-      this.briefStatusMessage.set('');
-      this.briefAnnounceTimeoutId = setTimeout(() => {
-        this.briefAnnounceTimeoutId = null;
-        this.briefStatusMessage.set(message);
-      }, 0);
-    } else {
-      this.briefStatusMessage.set(message);
-    }
-
-    this.briefResetTimeoutId = setTimeout(() => {
-      this.briefResetTimeoutId = null;
-      this.briefCopied.set(false);
-      this.briefStatusMessage.set('');
-    }, 2000);
-  }
-
-  private clearBriefTimers(): void {
-    if (this.briefAnnounceTimeoutId !== null) {
-      clearTimeout(this.briefAnnounceTimeoutId);
-      this.briefAnnounceTimeoutId = null;
-    }
-    if (this.briefResetTimeoutId !== null) {
-      clearTimeout(this.briefResetTimeoutId);
-      this.briefResetTimeoutId = null;
     }
   }
 }

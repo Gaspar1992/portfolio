@@ -292,12 +292,13 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       /linkedin\.com/
     );
     await expect(page.locator('[data-testid="contact-copy-brief"]')).toBeVisible();
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toBeVisible();
 
-    // Clear Context returns to general contact mode and keeps Copy Recruiter Brief visible
+    // Clear Context returns to general contact mode, keeps Recruiter Playbill visible, and hides Reset
     await page.locator('[data-testid="contact-clear-context"]').click();
     await expect(inquiryBanner).toHaveCount(0);
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
   });
 
   test('should keep blueprint live status mounted, restore focus on subnode close, and pause connector animations across modes and mobile', async ({

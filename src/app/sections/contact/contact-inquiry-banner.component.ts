@@ -121,14 +121,16 @@ export interface ContactDraftView {
       >
         <div class="inquiry-banner-header">
           <span class="inquiry-kicker deco-kicker deco-kicker--accent">{{ copy().contact.draftKicker }}</span>
-          <button
-            type="button"
-            class="inquiry-clear-btn deco-btn"
-            (click)="resetDraft.emit()"
-            data-testid="contact-reset-draft"
-          >
-            {{ copy().contact.resetDraft }}
-          </button>
+          @if (canResetDraft()) {
+            <button
+              type="button"
+              class="inquiry-clear-btn deco-btn"
+              (click)="resetDraft.emit()"
+              data-testid="contact-reset-draft"
+            >
+              {{ copy().contact.resetDraft }}
+            </button>
+          }
         </div>
         <p class="draft-subject" data-testid="contact-draft-subject">
           <strong>{{ copy().contact.draftSubjectLabel }}</strong>
@@ -271,6 +273,7 @@ export class ContactInquiryBannerComponent {
   readonly mailtoHref = input<string | null>(null);
   readonly contactEmail = input<string | null>(null);
   readonly linkedInUrl = input<string | null>(null);
+  readonly canResetDraft = input<boolean>(false);
   readonly inquiryBriefCopied = input<boolean>(false);
   readonly draftCopied = input<boolean>(false);
 

@@ -245,29 +245,36 @@ test.describe('Profile Chunk Loading, Failure Recovery & Shell Resilience', () =
     await page.keyboard.press('8');
     await expect(page.locator('app-contact')).toBeVisible();
 
-    await expect(page.locator('[data-testid="contact-linkedin"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-draft-primary-action"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-draft-primary-action"]')).toHaveAttribute(
+      'href',
+      /linkedin\.com/
+    );
+    await expect(page.locator('[data-testid="contact-linkedin"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toBeVisible();
     await expect(page.locator('[data-testid="contact-github"]')).toBeVisible();
     await expect(page.locator('[data-testid="contact-availability"]')).toContainText(
       /Alicante, Spain/i
     );
 
-    const copyBriefBtn = page.locator('[data-testid="contact-copy-recruiter-brief"]');
-    await expect(copyBriefBtn).toBeVisible();
-    await copyBriefBtn.click();
+    const copyDraftBtn = page.locator('[data-testid="contact-copy-draft"]');
+    await expect(copyDraftBtn).toBeVisible();
+    await copyDraftBtn.click();
 
-    await expect(copyBriefBtn).toContainText(/Brief Copied|Copied/i);
+    await expect(copyDraftBtn).toContainText(/Draft Copied|Copied/i);
     const copiedEn = await page.evaluate(
       () => (window as unknown as { __copiedTexts: string[] }).__copiedTexts[0] ?? ''
     );
-    expect(copiedEn).toContain('Gaspar Rodríguez Valero');
+    expect(copiedEn).toContain('Architecture Advisory Inquiry');
 
     // Switch to Spanish while Spanish chunk is also aborted: Contact remains functional via shell()
     await page.locator('[data-testid="lang-switch-es"] >> visible=true').click();
     await expect(page.locator('[data-testid="contact-availability"]')).toContainText(/España/i);
-    await expect(page.locator('[data-testid="contact-linkedin"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-draft-primary-action"]')).toBeVisible();
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toBeVisible();
     await expect(page.locator('[data-testid="contact-github"]')).toBeVisible();
 
-    await copyBriefBtn.click();
+    await copyDraftBtn.click();
     const copiedCount = await page.evaluate(
       () => (window as unknown as { __copiedTexts: string[] }).__copiedTexts.length
     );
