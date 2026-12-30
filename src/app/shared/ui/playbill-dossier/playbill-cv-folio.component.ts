@@ -271,7 +271,7 @@ export interface PlaybillExperienceHighlight {
         min-height: 44px;
         min-width: 44px;
         padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--pb-line);
+        border-left: 1px solid var(--border-control-gold);
 
         &:first-child { border-left: 0; }
       }
