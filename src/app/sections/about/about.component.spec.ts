@@ -375,7 +375,8 @@ describe('AboutComponent', () => {
 
   it('should use localized Spanish aria labels and fallback copy when locale is es', async () => {
     const localeService = TestBed.inject(LocaleService);
-    await localeService.setLocale('es');
+    localeService.setLocale('es');
+    await localeService.loadCopy();
 
     profileService.profile.set({
       ...mockProfile,
@@ -411,6 +412,6 @@ describe('AboutComponent', () => {
     expect(collaboration?.getAttribute('aria-label')).toBe('Modelo de colaboración');
     expect(link?.textContent).toContain('Explorar Proyectos');
 
-    await localeService.setLocale('en');
+    localeService.setLocale('en');
   });
 });
