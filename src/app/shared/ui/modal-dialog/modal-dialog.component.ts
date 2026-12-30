@@ -302,6 +302,25 @@ export class ModalDialogComponent {
     this.closed.emit();
   }
 
+  closeImmediately(blurTrigger = false): void {
+    this.scrollLock.release(this.lockOwner);
+    const dialog = this.dialogRef()?.nativeElement;
+    if (dialog?.open && typeof dialog.close === 'function') {
+      dialog.close();
+    }
+
+    if (blurTrigger) {
+      const trigger = this.triggerElement();
+      if (
+        trigger &&
+        trigger.ownerDocument.activeElement === trigger &&
+        typeof trigger.blur === 'function'
+      ) {
+        trigger.blur();
+      }
+    }
+  }
+
   onDialogCancel(event: Event): void {
     event.preventDefault();
     this.requestClose();

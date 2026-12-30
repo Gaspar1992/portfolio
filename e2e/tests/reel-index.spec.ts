@@ -62,6 +62,8 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
     await expect(page.locator('app-projects')).toBeVisible();
     await expect(page.locator('#project-panel-proj-005')).toBeVisible();
+    await expect(page.locator('#project-panel-proj-005')).toBeFocused();
+    await expect(trigger).not.toBeFocused();
 
     // Reopen via K and select skill "Architectural Design"
     await page.keyboard.press('k');
@@ -70,6 +72,19 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('.screen-indicator')).toContainText(/REEL 05 \/ 09.*SKILLS/i);
     await expect(page.locator('app-skills')).toBeVisible();
+    await expect(page.locator('#skill-evidence-panel')).toBeVisible();
+    await expect(page.locator('#skill-evidence-panel')).toBeFocused();
+    await expect(trigger).not.toBeFocused();
+
+    // Reopen via trigger click and select a reel ("About")
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-testid="reel-index-reel-about"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.screen-indicator')).toContainText(/REEL 02 \/ 09.*ABOUT/i);
+    await expect(page.locator('app-about')).toBeVisible();
+    await expect(page.locator('app-about h2').first()).toBeFocused();
+    await expect(trigger).not.toBeFocused();
   });
 
   test('disables K when singleKeyShortcutsEnabled is false while keeping .screen-indicator button operational', async ({
@@ -94,6 +109,15 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     await dialog.locator('[data-testid="reel-index-reel-contact"]').click();
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('.screen-indicator')).toContainText(/REEL 08 \/ 09.*CONTACT/i);
+    await expect(trigger).not.toBeFocused();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const active = document.activeElement;
+          return Boolean(active?.closest('#contact, app-contact'));
+        })
+      )
+      .toBe(true);
   });
 
   test('navigates and highlights target sections when activating Hero proof strip metrics', async ({
