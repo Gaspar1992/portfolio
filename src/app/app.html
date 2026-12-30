@@ -159,7 +159,7 @@
         <!-- About -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
@@ -184,7 +184,7 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('experience'))
         {
         <app-experience class="cinema-slide"></app-experience>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
@@ -208,7 +208,7 @@
         <!-- Projects -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide"></app-projects>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
@@ -232,7 +232,7 @@
         <!-- Skills -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
@@ -257,7 +257,7 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('education'))
         {
         <app-education class="cinema-slide"></app-education>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
@@ -282,7 +282,7 @@
         @defer (on viewport( { threshold: 0.1 }); prefetch when
         shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{
@@ -312,7 +312,7 @@
         <!-- Contact -->
         @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
-        } @loading (minimum 150ms) {
+        } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
           [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
