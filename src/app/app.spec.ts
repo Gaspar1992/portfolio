@@ -915,7 +915,7 @@ describe('App', () => {
       mcpFixture.detectChanges();
 
       await vi.waitFor(() => {
-        expect(registerTool).toHaveBeenCalledTimes(5);
+        expect(registerTool).toHaveBeenCalledTimes(6);
       });
 
       mcpFixture.destroy();
