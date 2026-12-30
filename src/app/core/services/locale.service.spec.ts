@@ -313,4 +313,54 @@ describe('LocaleService', () => {
     expect(replaceStateSpy).toHaveBeenCalled();
     replaceStateSpy.mockRestore();
   });
+
+  it('loads Spanish copy via loadCopyForLocale without mutating global locale, document.lang, URL, or localStorage', async () => {
+    const spanishFixture: UiCopy = {
+      ...EN_UI_COPY,
+      playbill: {
+        ...EN_UI_COPY.playbill,
+        cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+      },
+    };
+    const loaderSpy = vi.fn<() => Promise<UiCopy>>().mockResolvedValue(spanishFixture);
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: SPANISH_UI_COPY_LOADER, useValue: loaderSpy }],
+    });
+    const service = TestBed.inject(LocaleService);
+    TestBed.flushEffects();
+
+    expect(service.locale()).toBe('en');
+    expect(service.getCachedCopyForLocale('en')).toBe(EN_UI_COPY);
+    expect(service.getCachedCopyForLocale('es')).toBeNull();
+
+    const loadedEs = await service.loadCopyForLocale('es');
+    expect(loadedEs.playbill.cvFolioKicker).toBe('Curriculum Vitae — Edición Folio');
+    expect(service.getCopyForLocale('es').playbill.cvFolioKicker).toBe(
+      'Curriculum Vitae — Edición Folio'
+    );
+    expect(service.getCopyForLocale('en')).toBe(EN_UI_COPY);
+
+    // Global locale state remains completely untouched
+    expect(service.locale()).toBe('en');
+    expect(service.copy()).toBe(EN_UI_COPY);
+    expect(TestBed.inject(DOCUMENT).documentElement.lang).toBe('en');
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('lang')).toBeNull();
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects loadCopyForLocale("es") when Spanish chunk fails while keeping fallback copy readable', async () => {
+    const loaderSpy = vi.fn<() => Promise<UiCopy>>().mockRejectedValue(new Error('ChunkLoadError'));
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: SPANISH_UI_COPY_LOADER, useValue: loaderSpy }],
+    });
+    const service = TestBed.inject(LocaleService);
+    TestBed.flushEffects();
+
+    await expect(service.loadCopyForLocale('es')).rejects.toThrow('ChunkLoadError');
+    expect(service.locale()).toBe('en');
+    expect(service.getCopyForLocale('es').hero.presents).toBe('PRESENTA');
+  });
 });

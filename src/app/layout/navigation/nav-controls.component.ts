@@ -1,45 +1,25 @@
 import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
+import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/locale-toggle-group.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 
 @Component({
   selector: 'app-nav-controls',
-  imports: [PlaybillTriggerButtonComponent],
+  imports: [LocaleToggleGroupComponent, PlaybillTriggerButtonComponent],
   template: `
     <div class="nav-view-mode">
-      <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
-      <div
-        class="lang-switcher nav-lang-switcher deco-segmented"
-        role="group"
-        [attr.aria-label]="copy().nav.languageSwitcherAriaLabel"
-        data-testid="lang-switcher"
-      >
-        <button
-          type="button"
-          class="lang-btn deco-segmented-btn"
-          [class.is-active]="locale() === 'en'"
-          [attr.aria-pressed]="locale() === 'en'"
-          [attr.title]="copy().nav.switchToEnglishAriaLabel"
-          [attr.lang]="locale() === 'es' ? 'en' : null"
-          (click)="localeSelect.emit('en')"
-          data-testid="lang-switch-en"
-        >
-          EN<span class="sr-only"> — English</span>
-        </button>
-        <span class="lang-sep" aria-hidden="true">|</span>
-        <button
-          type="button"
-          class="lang-btn deco-segmented-btn"
-          [class.is-active]="locale() === 'es'"
-          [attr.aria-pressed]="locale() === 'es'"
-          [attr.title]="copy().nav.switchToSpanishAriaLabel"
-          [attr.lang]="locale() === 'en' ? 'es' : null"
-          (click)="localeSelect.emit('es')"
-          data-testid="lang-switch-es"
-        >
-          ES<span class="sr-only"> — Español</span>
-        </button>
-      </div>
+      <app-locale-toggle-group
+        variant="nav"
+        [showSeparator]="true"
+        [selectedLocale]="locale()"
+        [groupAriaLabel]="copy().nav.languageSwitcherAriaLabel"
+        [enTitle]="copy().nav.switchToEnglishAriaLabel"
+        [esTitle]="copy().nav.switchToSpanishAriaLabel"
+        groupTestId="lang-switcher"
+        enTestId="lang-switch-en"
+        esTestId="lang-switch-es"
+        (localeSelect)="localeSelect.emit($event)"
+      />
       <app-playbill-trigger-button
         tab="brief"
         buttonClass="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
@@ -103,9 +83,8 @@ import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-butt
     `
       :host { display: contents; --gt: var(--color-gold-text); }
       .nav-view-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(0.25rem, -0.2rem + 0.7vw, 0.4rem); flex: 0 1 auto; min-width: 0; }
-      .noir-toggle, .view-mode-toggle { overflow-wrap: anywhere; }
-      .lang-btn { padding: 0.36rem 0.48rem; }
-      .lang-sep { color: #9a7b2d99; font-size: 0.6rem; user-select: none; }
+      .nav-cv-link, .noir-toggle, .view-mode-toggle { overflow-wrap: anywhere; }
+      .nav-cv-link { padding: 0.36rem clamp(0.45rem, -0.05rem + 0.75vw, 0.6rem); font-size: clamp(0.625rem, 0.45rem + 0.2vw, 0.66rem); letter-spacing: clamp(0.07em, -0.03rem + 0.12vw, 0.12em); }
       .effects-toggle, .noir-toggle, .view-mode-toggle { font-size: 0.7rem; }
       .effects-toggle { min-width: 30px; min-height: 30px; padding: 0.25rem 0.45rem; color: var(--gt); background: #9a7b2d1a; }
       .view-mode-toggle { display: none; }
@@ -117,13 +96,13 @@ import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-butt
       }
 
       @media (max-width: 1023.98px) {
-        .noir-toggle, .nav-lang-switcher { min-height: 44px; }
-        .noir-toggle, .nav-lang-switcher .lang-btn { min-width: 44px; }
-        .noir-toggle { padding: 0.5rem 0.85rem; }
+        .noir-toggle, .nav-cv-link { min-height: 44px; }
+        .noir-toggle { min-width: 44px; padding: 0.5rem 0.85rem; }
+        .nav-cv-link { padding: 0.5rem 0.75rem; }
       }
 
       @media (max-width: 640px) {
-        .nav-lang-switcher { display: none; }
+        .nav-cv-link { display: none; }
       }
 
       @media (min-width: 1024px) and (max-width: 1279.98px) {

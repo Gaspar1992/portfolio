@@ -6,10 +6,11 @@ import {
   ProfileService,
   UpperCasePipe,
 } from '@core';
+import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
 
 @Component({
   selector: 'app-footer',
-  imports: [UpperCasePipe],
+  imports: [ProductionCreditsComponent, UpperCasePipe],
   template: `
     <footer class="footer-section" data-testid="footer">
       <div class="container">
@@ -54,6 +55,7 @@ import {
 
         <div class="footer-credits">
           <p>{{ copy().footer.credits }}</p>
+          <app-production-credits class="footer-production-credits"></app-production-credits>
           <p class="footer-film" data-testid="footer-end">{{ copy().footer.theEnd }}</p>
         </div>
       </div>
@@ -147,6 +149,10 @@ import {
         color: var(--color-text-muted);
         font-style: italic;
         font-size: 0.9rem;
+      }
+
+      .footer-production-credits {
+        margin-block: 1.5rem 1.75rem;
       }
 
       .footer-film {

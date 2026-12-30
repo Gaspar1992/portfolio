@@ -99,3 +99,15 @@ export function formatLocationDisplay(profile) {
 
   return parts.join(', ');
 }
+
+export const ARCHITECT_TITLE_REGEX = /\b(?:architect|arquitect[oa])\b/i;
+
+/**
+ * Returns true when a role title matches an architect role in English or Spanish.
+ *
+ * @param {string | null | undefined} title
+ * @returns {boolean}
+ */
+export function isArchitectRoleTitle(title) {
+  return typeof title === 'string' && ARCHITECT_TITLE_REGEX.test(title);
+}

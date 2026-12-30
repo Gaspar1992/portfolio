@@ -165,7 +165,7 @@ describe('ContactComponent', () => {
     expect(copyBtn.getAttribute('aria-label')).toBe('Copy email address');
   });
 
-  it('should display explicit direct-contact fallback notice when email is null and hide it when email is present', () => {
+  it('should display concise direct-contact fallback notice inside meta strip when email is null and hide it when email is present', () => {
     const profileNoEmail = {
       ...mockProfile,
       contactInfo: { ...mockProfile.contactInfo, email: null },
@@ -173,11 +173,12 @@ describe('ContactComponent', () => {
     profileService.profile.set(profileNoEmail);
     fixture.detectChanges();
 
-    const fallback = fixture.nativeElement.querySelector('[data-testid="contact-email-fallback"]');
+    const fallback = fixture.nativeElement.querySelector(
+      '.contact-meta-strip [data-testid="contact-email-fallback"]'
+    );
     expect(fallback).toBeTruthy();
-    expect(fallback.textContent).toContain('direct message on LinkedIn');
-    expect(fallback.textContent).toContain('GitHub');
-    expect(fallback.textContent).not.toContain('via LinkedIn or GitHub');
+    expect(fallback.textContent.trim()).toBe('Direct email is shared upon request.');
+    expect(fixture.nativeElement.querySelector('.contact-email-fallback-box')).toBeNull();
 
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
@@ -412,13 +413,7 @@ describe('ContactComponent', () => {
     );
   });
 
-  it('should render Copy Recruiter Brief button and announce status when email is null', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
-
+  it('should consolidate lower controls into Recruiter Playbill and GitHub without duplicate LinkedIn or Download CV when email is null', () => {
     const profileNoEmail = {
       ...mockProfile,
       contactInfo: { ...mockProfile.contactInfo, email: null },
@@ -426,27 +421,19 @@ describe('ContactComponent', () => {
     profileService.profile.set(profileNoEmail);
     fixture.detectChanges();
 
-    const copyBriefBtn = fixture.nativeElement.querySelector(
-      '[data-testid="contact-copy-recruiter-brief"]'
-    ) as HTMLButtonElement;
-    const briefStatus = fixture.nativeElement.querySelector(
-      '[data-testid="contact-brief-status"]'
-    ) as HTMLElement;
-
-    expect(copyBriefBtn).toBeTruthy();
-    expect(briefStatus).toBeTruthy();
-    expect(briefStatus.getAttribute('aria-live')).toBe('polite');
-
-    await component.copyRecruiterBrief();
-    fixture.detectChanges();
-
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain('John Doe');
-    expect(copyBriefBtn.textContent?.trim()).toBe('Brief Copied');
-    expect(briefStatus.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
+    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-github"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-linkedin"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-cv-download"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+    ).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-recruiter-bar"]')).toBeNull();
   });
 
-  it('should render direct LinkedIn action alongside Copy Architecture Brief, hide fallback box when inquiryContext is active, and copy unified brief', async () => {
+  it('should render direct LinkedIn action alongside Copy Architecture Brief, hide fallback note when inquiryContext is active, and copy unified brief', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -509,10 +496,10 @@ describe('ContactComponent', () => {
     const copyInquiryBtn = fixture.nativeElement.querySelector(
       '[data-testid="contact-copy-brief"]'
     ) as HTMLButtonElement;
-    const fallbackBox = fixture.nativeElement.querySelector('.contact-email-fallback-box');
-    const recruiterBriefBtn = fixture.nativeElement.querySelector(
-      '[data-testid="contact-copy-recruiter-brief"]'
+    const fallbackNote = fixture.nativeElement.querySelector(
+      '[data-testid="contact-email-fallback"]'
     );
+    const playbillBtn = fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]');
     const statusRegion = fixture.nativeElement.querySelector(
       '[data-testid="contact-brief-copy-status"]'
     ) as HTMLElement;
@@ -523,8 +510,8 @@ describe('ContactComponent', () => {
     expect(directAction.getAttribute('rel')).toBe('noopener noreferrer');
     expect(directAction.textContent?.trim()).toBe('Copy Message & Open LinkedIn');
     expect(copyInquiryBtn).toBeTruthy();
-    expect(fallbackBox).toBeNull();
-    expect(recruiterBriefBtn).toBeTruthy();
+    expect(fallbackNote).toBeNull();
+    expect(playbillBtn).toBeTruthy();
 
     await component.copyInquiryBrief();
     fixture.detectChanges();
@@ -536,7 +523,7 @@ describe('ContactComponent', () => {
     expect(copiedText).toContain('ADR-02');
     expect(statusRegion.textContent?.trim()).toBe('Architecture brief copied to clipboard');
 
-    // Clear Context hides inquiry banner, keeps Copy Recruiter Brief visible, and announces status
+    // Clear Context hides inquiry banner, keeps Recruiter Playbill visible, keeps Reset hidden, and announces status
     component.clearInquiryContext();
     fixture.detectChanges();
 
@@ -544,35 +531,22 @@ describe('ContactComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="contact-inquiry-context"]')
     ).toBeNull();
     expect(
-      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
     ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-reset-draft"]')).toBeNull();
     expect(statusRegion.textContent?.trim()).toBe('Architecture inquiry context cleared');
   });
 
-  it('should keep Copy Recruiter Brief and Recruiter Playbill accessible when email is configured', () => {
+  it('should keep Recruiter Playbill, Email, LinkedIn, and GitHub accessible when email is configured', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
     expect(
-      fixture.nativeElement.querySelector('[data-testid="contact-copy-recruiter-brief"]')
+      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
     ).toBeTruthy();
-    const playbillBtn = fixture.nativeElement.querySelector(
-      '[data-testid="contact-playbill-btn"]'
-    ) as HTMLButtonElement | null;
-    const cvBtn = fixture.nativeElement.querySelector(
-      '[data-testid="contact-cv-download"]'
-    ) as HTMLButtonElement | null;
-
-    expect(playbillBtn?.tagName).toBe('BUTTON');
-    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(playbillBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
-    expect(cvBtn?.tagName).toBe('BUTTON');
-    expect(cvBtn?.getAttribute('type')).toBe('button');
-    expect(cvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(cvBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
-    expect(cvBtn?.hasAttribute('href')).toBe(false);
-    expect(cvBtn?.hasAttribute('download')).toBe(false);
-    expect(cvBtn?.textContent?.trim()).toBe('Preview & Download CV');
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-email"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-linkedin"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-github"]')).toBeTruthy();
   });
 
   it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {
@@ -820,7 +794,7 @@ describe('ContactComponent', () => {
     expect(contactSection.contains(document.activeElement)).toBe(true);
   });
 
-  it('should render LinkedIn, GitHub, accurate location, and working Recruiter Brief copy from shell() while profile() is null', async () => {
+  it('should render LinkedIn primary action, GitHub, Recruiter Playbill, and accurate location from shell() while profile() is null', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -845,6 +819,7 @@ describe('ContactComponent', () => {
       },
       careerStartYear: 2016,
       architectSince: 2022,
+      featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
       featuredProjectsCount: 3,
     };
 
@@ -867,29 +842,37 @@ describe('ContactComponent', () => {
     const shellFixture = TestBed.createComponent(ContactComponent);
     shellFixture.detectChanges();
 
-    const linkedInLink = shellFixture.nativeElement.querySelector(
-      '[data-testid="contact-linkedin"]'
+    const primaryAction = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
     ) as HTMLAnchorElement | null;
+    const duplicateLinkedIn = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-linkedin"]'
+    );
     const githubLink = shellFixture.nativeElement.querySelector(
       '[data-testid="contact-github"]'
     ) as HTMLAnchorElement | null;
+    const playbillBtn = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-playbill-btn"]'
+    ) as HTMLButtonElement | null;
     const availability = shellFixture.nativeElement.querySelector(
       '[data-testid="contact-availability"]'
     ) as HTMLElement | null;
 
-    expect(linkedInLink?.getAttribute('href')).toBe('https://www.linkedin.com/in/grodriguez1992/');
+    expect(primaryAction?.getAttribute('href')).toBe('https://www.linkedin.com/in/grodriguez1992/');
+    expect(duplicateLinkedIn).toBeNull();
     expect(githubLink?.getAttribute('href')).toBe('https://github.com/Gaspar1992');
+    expect(playbillBtn).toBeTruthy();
     expect(availability?.textContent?.trim()).toBe('Madrid, Spain · Remote (EU)');
 
-    await shellFixture.componentInstance.copyRecruiterBrief();
+    await shellFixture.componentInstance.copyActiveDraft();
     shellFixture.detectChanges();
 
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain('Gaspar Rodríguez Valero');
-    expect(shellFixture.componentInstance.briefCopied()).toBe(true);
+    expect(writeText.mock.calls[0][0]).toContain('Architecture Advisory Inquiry');
+    expect(shellFixture.componentInstance.draftCopied()).toBe(true);
   });
 
-  it('should render three topic chips with aria-pressed and update bilingual correspondence draft on click and reset', async () => {
+  it('should guard Reset when default topic is untouched, reveal Reset on non-default topic, and restore default in EN and ES', async () => {
     const localeService = TestBed.inject(LocaleService);
     const profileNoEmail = {
       ...mockProfile,
@@ -911,12 +894,27 @@ describe('ContactComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="contact-draft-subject"]') as HTMLElement;
     const bodyEl = () =>
       fixture.nativeElement.querySelector('[data-testid="contact-draft-body"]') as HTMLElement;
+    const resetBtn = () =>
+      fixture.nativeElement.querySelector(
+        '[data-testid="contact-reset-draft"]'
+      ) as HTMLButtonElement | null;
+    const statusRegion = () =>
+      fixture.nativeElement.querySelector(
+        '[data-testid="contact-brief-copy-status"]'
+      ) as HTMLElement;
 
     expect(advisoryChip.tagName).toBe('BUTTON');
     expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
     expect(roleChip.getAttribute('aria-pressed')).toBe('false');
     expect(aiChip.getAttribute('aria-pressed')).toBe('false');
     expect(subjectEl().textContent).toContain('Architecture Advisory Inquiry');
+    expect(component.canResetDraft()).toBe(false);
+    expect(resetBtn()).toBeNull();
+
+    // Direct call in default state is a no-op
+    component.resetDraft();
+    fixture.detectChanges();
+    expect(statusRegion().textContent?.trim()).toBe('');
 
     roleChip.click();
     fixture.detectChanges();
@@ -924,25 +922,31 @@ describe('ContactComponent', () => {
     expect(roleChip.getAttribute('aria-pressed')).toBe('true');
     expect(subjectEl().textContent).toContain('Staff / Principal Role Inquiry');
     expect(bodyEl().textContent).toContain('Staff or Principal Frontend Engineering');
+    expect(component.canResetDraft()).toBe(true);
+    expect(resetBtn()).toBeTruthy();
 
     aiChip.click();
     fixture.detectChanges();
     expect(aiChip.getAttribute('aria-pressed')).toBe('true');
     expect(subjectEl().textContent).toContain('AI & MCP Systems Inquiry');
+    expect(resetBtn()).toBeTruthy();
 
     localeService.setLocale('es');
     await localeService.loadCopy();
     fixture.detectChanges();
     expect(aiChip.textContent?.trim()).toBe('Sistemas de IA y MCP');
     expect(subjectEl().textContent).toContain('Consulta sobre sistemas de IA y MCP');
+    expect(resetBtn()).toBeTruthy();
 
-    const resetBtn = fixture.nativeElement.querySelector(
-      '[data-testid="contact-reset-draft"]'
-    ) as HTMLButtonElement;
-    resetBtn.click();
+    resetBtn()?.click();
     fixture.detectChanges();
     expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
     expect(subjectEl().textContent).toContain('Consulta sobre consultoría de arquitectura');
+    expect(statusRegion().textContent?.trim()).toBe(
+      'Borrador reiniciado a Consultoría de Arquitectura'
+    );
+    expect(component.canResetDraft()).toBe(false);
+    expect(resetBtn()).toBeNull();
 
     localeService.setLocale('en');
   });
@@ -1068,5 +1072,131 @@ describe('ContactComponent', () => {
     const copiedUrl = new URL(writeText.mock.calls[0][0] as string);
     expect(copiedUrl.searchParams.get('lang')).toBe('es');
     expect(copiedUrl.hash).toBe('#contact?project=ai-systems-mcps&layer=ai-layer-2&adr=ADR-02');
+  });
+
+  it('should render draft primary action from shell() LinkedIn or email with aria-label while profile() is null', async () => {
+    const baseShell = {
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect',
+      valueProposition: 'Frontend Architecture at Scale',
+      locationDisplay: 'Madrid, Spain · Remote (EU)',
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+      linkedInUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+      featuredSkills: ['Angular', 'TypeScript'],
+      contactInfo: {
+        email: null as string | null,
+        website: null,
+        github: 'https://github.com/Gaspar1992',
+        twitter: null,
+      },
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+    };
+
+    const shellSignal = signal(baseShell);
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ContactComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal<LinkedInProfile | null>(null),
+            shell: shellSignal,
+            localeSwitchError: signal<Error | null>(null),
+            requestFullProfile: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const shellFixture = TestBed.createComponent(ContactComponent);
+    shellFixture.detectChanges();
+
+    // Shell-only LinkedIn CTA renders while profile() is null
+    const linkedInCta = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
+    ) as HTMLAnchorElement | null;
+    expect(linkedInCta).toBeTruthy();
+    expect(linkedInCta?.getAttribute('href')).toBe('https://www.linkedin.com/in/grodriguez1992/');
+    expect(linkedInCta?.textContent?.trim()).toBe('Copy Message & Open LinkedIn');
+
+    // Shell-only email CTA renders with mailto href and accessible aria-label while profile() is null
+    shellSignal.set({
+      ...baseShell,
+      contactInfo: { ...baseShell.contactInfo, email: 'shell@example.com' },
+    });
+    shellFixture.detectChanges();
+
+    const emailCta = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
+    ) as HTMLAnchorElement | null;
+    expect(emailCta).toBeTruthy();
+    expect(emailCta?.getAttribute('href')).toMatch(
+      /^mailto:shell@example\.com\?subject=.+&body=.+/
+    );
+    expect(emailCta?.getAttribute('aria-label')).toBe('Send email to shell@example.com');
+  });
+
+  it('should include active non-default topic in heading copy-link URL and omit it for advisory or active project inquiry', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const localeService = TestBed.inject(LocaleService);
+    const contactContextService = TestBed.inject(ContactContextService);
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
+    fixture.detectChanges();
+
+    const headingCopyBtn = fixture.nativeElement.querySelector(
+      '.section-heading-row [data-testid="section-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(headingCopyBtn).toBeTruthy();
+
+    // Default advisory topic -> plain #contact
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#contact');
+
+    // Non-default topic + Spanish locale -> ?lang=es#contact?topic=ai
+    localeService.locale.set('es');
+    component.selectTopic('ai');
+    fixture.detectChanges();
+
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    const aiUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(aiUrl.searchParams.get('lang')).toBe('es');
+    expect(aiUrl.hash).toBe('#contact?topic=ai');
+
+    // Active project inquiry -> heading copy link omits topic param
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    const projectUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(projectUrl.hash).toBe('#contact');
   });
 });

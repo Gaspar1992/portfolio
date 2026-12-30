@@ -1,4 +1,3 @@
-import cvManifest from '../../../../public/cv-manifest.json';
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
@@ -8,6 +7,7 @@ import {
   type HeroProofMetric,
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
+import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
@@ -46,10 +46,6 @@ export interface RecruiterBriefPreview {
   inquiry: RecruiterBriefInquiryPreview | null;
   plainText: string;
 }
-
-export const CV_MANIFEST_FEATURED_PROJECTS: readonly string[] = Object.freeze(
-  Array.isArray(cvManifest.featuredProjects) ? [...cvManifest.featuredProjects] : []
-);
 
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
@@ -119,6 +115,7 @@ const BRIEF_LABELS: Record<
     focus: string;
     keySkills: string;
     website: string;
+    portfolio: string;
     portfolioUrl: string;
     cvUrl: string;
     inquiryContext: string;
@@ -137,6 +134,7 @@ const BRIEF_LABELS: Record<
     focus: 'Focus',
     keySkills: 'Key Skills',
     website: 'Website',
+    portfolio: 'Portfolio',
     portfolioUrl: PORTFOLIO_URL_EN,
     cvUrl: CV_URL_EN,
     inquiryContext: 'Architecture Inquiry',
@@ -160,6 +158,7 @@ const BRIEF_LABELS: Record<
     focus: 'Enfoque',
     keySkills: 'Habilidades clave',
     website: 'Web',
+    portfolio: 'Portafolio',
     portfolioUrl: PORTFOLIO_URL_ES,
     cvUrl: CV_URL_ES,
     inquiryContext: 'Consulta de Arquitectura',
@@ -228,9 +227,7 @@ export function computeHeroProofMetrics(
   }
 
   const architectYears = experience
-    .filter(
-      (exp) => typeof exp.title === 'string' && /\b(?:architect|arquitect[oa])\b/i.test(exp.title)
-    )
+    .filter((exp) => isArchitectRoleTitle(exp.title))
     .map((exp) => parseStartYear(exp.startDate))
     .filter((year): year is number => year !== null);
 
@@ -358,6 +355,19 @@ function resolveRoleHeadline(
     : `${fullName} — ${roleLabel}`;
 }
 
+function resolveFeaturedProjectNames(profile: ProfileSummarySource): string[] {
+  if ('projects' in profile && Array.isArray(profile.projects)) {
+    return profile.projects
+      .filter((project) => project.featured === true)
+      .map((project) => project.name.trim())
+      .filter((name) => name.length > 0);
+  }
+  if ('featuredProjects' in profile && Array.isArray(profile.featuredProjects)) {
+    return profile.featuredProjects.map((name) => name.trim()).filter((name) => name.length > 0);
+  }
+  return [];
+}
+
 function resolveRoleFocusSummary(
   profile: ProfileSummarySource,
   baseSummary: string | undefined,
@@ -369,14 +379,16 @@ function resolveRoleFocusSummary(
     return baseSummary ?? null;
   }
 
+  const featuredProjects = resolveFeaturedProjectNames(profile);
+
   if (roleFocus === 'staff-engineering') {
     const metrics = computeHeroProofMetrics(profile, new Date(), locale);
     const years = metrics.find((m) => m.id === 'experience-years')?.value ?? null;
     const architectSince = metrics.find((m) => m.id === 'architect-since')?.value ?? null;
     const trackLine = labels.staffTrackSummary(years, architectSince);
     const featuredLine =
-      CV_MANIFEST_FEATURED_PROJECTS.length > 0
-        ? `${labels.featuredPrefix}: ${CV_MANIFEST_FEATURED_PROJECTS.join(', ')}.`
+      featuredProjects.length > 0
+        ? `${labels.featuredPrefix}: ${featuredProjects.join(', ')}.`
         : '';
     const parts = [trackLine ? `${trackLine}.` : '', baseSummary ?? '', featuredLine].filter(
       Boolean
@@ -385,8 +397,7 @@ function resolveRoleFocusSummary(
   }
 
   // ai-mcp-systems
-  const aiProject =
-    CV_MANIFEST_FEATURED_PROJECTS.find((name) => /\b(ai|mcp)\b/i.test(name)) ?? null;
+  const aiProject = featuredProjects.find((name) => /\b(?:ai|ia|mcps?)\b/i.test(name)) ?? null;
   const aiTrack = labels.aiTrackSummary(aiProject);
   const parts = [`${aiTrack}.`, baseSummary ?? ''].filter(Boolean);
   return parts.join(' ').trim() || null;
@@ -472,7 +483,7 @@ export function buildRecruiterBriefPreview(
     if (profile.contactInfo?.website && isSafeHttpUrl(profile.contactInfo.website)) {
       links.push({ id: 'website', label: labels.website, url: profile.contactInfo.website });
     }
-    links.push({ id: 'portfolio', label: 'Portfolio', url: labels.portfolioUrl });
+    links.push({ id: 'portfolio', label: labels.portfolio, url: labels.portfolioUrl });
     links.push({ id: 'cv', label: 'CV (PDF)', url: labels.cvUrl });
 
     for (const link of links) {

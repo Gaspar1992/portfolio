@@ -64,6 +64,7 @@ describe('App', () => {
     contactInfo: { email: null, website: null, github: null, twitter: null },
     careerStartYear: 2016,
     architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
     featuredProjectsCount: 3,
   };
 
@@ -435,7 +436,7 @@ describe('App', () => {
 
     expect(triggerBtn).toBeTruthy();
     expect(triggerBtn?.getAttribute('type')).toBe('button');
-    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
     expect(triggerBtn?.getAttribute('role')).toBeNull();
     expect(triggerBtn?.querySelector('.screen-indicator-kbd')?.textContent?.trim()).toBe('K');
@@ -450,6 +451,7 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
     fixture.detectChanges();
@@ -635,6 +637,73 @@ describe('App', () => {
     expect(appStyles).toContain('--section-deferred-min-height');
     expect(appStyles).not.toMatch(/\.section-loading[^{]*\{[^}]*min-height:\s*55vh/);
     expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
+  });
+
+  it('should render Reel Index @loading and @error fallbacks only when isReelIndexOpen() is true and wire Reload and Close actions', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockKeyboardNavService.isReelIndexOpen.set(false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
+    const reelIndexDefer = deferBlocks[0];
+    expect(reelIndexDefer).toBeTruthy();
+
+    // While closed, @loading must not render an overlay
+    await reelIndexDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+
+    // When opened while in @loading, renders an accessible status notice
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const loadingBackdrop = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-defer-loading"]'
+    );
+    const loadingCard = loadingBackdrop?.querySelector<HTMLElement>('[role="status"]');
+    expect(loadingBackdrop).toBeTruthy();
+    expect(loadingCard).toBeTruthy();
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.textContent).toContain('Preparing the Film Program & Reel Index…');
+
+    // While closed, @error must not render an overlay
+    mockKeyboardNavService.isReelIndexOpen.set(false);
+    fixture.detectChanges();
+    await reelIndexDefer.render(DeferBlockState.Error);
+    expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+
+    // When opened while in @error, renders an alert card with Reload and Close actions
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
+    const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
+    const reloadBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-reload"]'
+    );
+    const closeBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-close"]'
+    );
+
+    expect(errorBackdrop).toBeTruthy();
+    expect(errorCard).toBeTruthy();
+    expect(errorCard?.textContent).toContain('Unable to open Reel Index');
+    expect(reloadBtn).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+
+    reloadBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+
+    closeBtn?.click();
+    fixture.detectChanges();
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
@@ -827,7 +896,7 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
     expect(toggleBtn).toBeTruthy();
-    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Show keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(false);
@@ -838,6 +907,7 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(true);
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Hide keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(true);
   });
@@ -913,7 +983,7 @@ describe('App', () => {
       mcpFixture.detectChanges();
 
       await vi.waitFor(() => {
-        expect(registerTool).toHaveBeenCalledTimes(5);
+        expect(registerTool).toHaveBeenCalledTimes(6);
       });
 
       mcpFixture.destroy();
@@ -999,6 +1069,9 @@ describe('App deferred keyboard shortcuts trigger', () => {
   };
 
   beforeEach(async () => {
+    mockProfileService.shell.set(null);
+    mockProfileService.profile.set(null);
+    mockProfileService.ensureFullProfileLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
@@ -1026,6 +1099,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     const host = fixture.nativeElement as HTMLElement;
     const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
     expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(host.querySelector('app-keyboard-shortcuts')).toBeNull();
     expect(host.querySelector('#keyboard-panel')).toBeNull();
 
@@ -1035,6 +1109,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
     expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#keyboard-panel');
     const closeBtn = host.querySelector<HTMLButtonElement>('#keyboard-panel .close-btn');
@@ -1051,6 +1126,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
     expect(toggleBtn?.classList.contains('hidden')).toBe(false);
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(document.activeElement).toBe(toggleBtn);
   });
 
@@ -1071,6 +1147,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     const host = fixture.nativeElement as HTMLElement;
     const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
     expect(triggerBtn).toBeTruthy();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(host.querySelector('app-reel-index')).toBeNull();
     expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
@@ -1081,6 +1158,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     fixture.detectChanges();
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
@@ -1097,6 +1175,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(document.activeElement).toBe(triggerBtn);
   });
 
@@ -1116,5 +1195,51 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(dialogEl).toBeTruthy();
     expect(closeBtn).toBeTruthy();
     expect(document.activeElement).toBe(closeBtn);
+  });
+
+  it('should hydrate all 7 deferred sections and request full profile on beforeprint, then reset on afterprint', async () => {
+    mockProfileService.shell.set({
+      firstName: 'Test',
+      lastName: 'User',
+      fullName: 'Test User',
+      headline: 'Front End Architect',
+      valueProposition: null,
+      locationDisplay: 'Madrid, Spain',
+      linkedInUrl: null,
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+      featuredSkills: ['Angular'],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+      featuredProjects: [],
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.section-placeholder').length).toBe(7);
+
+    window.dispatchEvent(new Event('beforeprint'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
+    expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
+    expect(host.querySelector('app-about')).toBeTruthy();
+    expect(host.querySelector('app-experience')).toBeTruthy();
+    expect(host.querySelector('app-projects')).toBeTruthy();
+    expect(host.querySelector('app-skills')).toBeTruthy();
+    expect(host.querySelector('app-education')).toBeTruthy();
+    expect(host.querySelector('app-certifications')).toBeTruthy();
+    expect(host.querySelector('app-contact')).toBeTruthy();
+
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(
+      (fixture.componentInstance as unknown as { isPrinting: () => boolean }).isPrinting()
+    ).toBe(false);
   });
 });

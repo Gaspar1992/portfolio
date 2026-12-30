@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, ProfileService, type ProfileShell } from '@core';
+import { KeyboardNavigationService, LocaleService, ProfileService, type ProfileShell } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FooterComponent } from './footer.component';
 
@@ -31,6 +31,7 @@ describe('FooterComponent', () => {
     },
     careerStartYear: null,
     architectSince: null,
+    featuredProjects: [],
     featuredProjectsCount: 0,
   };
 
@@ -172,5 +173,68 @@ describe('FooterComponent', () => {
     const footerYear = fixture.nativeElement.querySelector('.footer-year') as HTMLElement;
     expect(footerYear.textContent?.trim()).toBe('Est. 2017');
     expect(footerYear.querySelector('.footer-divider')).toBeNull();
+  });
+
+  it('should render Production Credits colophon collapsed initially with repository and llms.txt links', () => {
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const details = host.querySelector<HTMLDetailsElement>('[data-testid="production-credits"]');
+    const summary = host.querySelector<HTMLElement>('[data-testid="production-credits-summary"]');
+    expect(details).toBeTruthy();
+    expect(details?.open).toBe(false);
+    expect(summary?.textContent).toContain('Production Credits');
+
+    summary?.click();
+    fixture.detectChanges();
+    expect(details?.open).toBe(true);
+
+    const panel = host.querySelector<HTMLElement>('[data-testid="production-credits-panel"]');
+    expect(panel?.textContent).toContain('Angular 22 Zoneless · Auto CSP');
+    expect(panel?.textContent).toContain('Sepia & Film Noir · 19 light-dark() Tokens');
+    expect(panel?.textContent).toContain('WCAG AA · Playwright & axe-core');
+    expect(panel?.textContent).toContain('llms.txt · 5 WebMCP Tools');
+
+    const repoLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="production-credits-repo-link"]'
+    );
+    expect(repoLink?.getAttribute('href')).toBe('https://github.com/Gaspar1992/portfolio');
+    expect(repoLink?.getAttribute('target')).toBe('_blank');
+    expect(repoLink?.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const llmsLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="production-credits-llms-link"]'
+    );
+    expect(llmsLink?.getAttribute('href')).toBe('llms.txt');
+    expect(llmsLink?.getAttribute('target')).toBe('_blank');
+    expect(llmsLink?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('should localize Production Credits copy when switching between EN and ES', () => {
+    const localeService = TestBed.inject(LocaleService);
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector<HTMLElement>('[data-testid="production-credits-summary"]');
+    const panel = host.querySelector<HTMLElement>('[data-testid="production-credits-panel"]');
+
+    expect(summary?.textContent).toContain('Production Credits');
+    expect(panel?.textContent).toContain('View Source (Gaspar1992/portfolio)');
+    expect(panel?.textContent).toContain('Agent Manifest (llms.txt)');
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    expect(summary?.textContent).toContain('Créditos de Producción');
+    expect(panel?.textContent).toContain('Sepia y Film Noir · 19 tokens light-dark()');
+    expect(panel?.textContent).toContain('WCAG AA · Playwright y axe-core');
+    expect(panel?.textContent).toContain('llms.txt · 5 herramientas WebMCP');
+    expect(panel?.textContent).toContain('Ver código fuente (Gaspar1992/portfolio)');
+    expect(panel?.textContent).toContain('Manifiesto de Agentes (llms.txt)');
+
+    localeService.setLocale('en');
+    fixture.detectChanges();
   });
 });

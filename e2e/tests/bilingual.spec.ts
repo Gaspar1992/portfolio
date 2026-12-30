@@ -20,15 +20,13 @@ test.describe('Bilingual EN/ES Support', () => {
       'false'
     );
     await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog'
+      'href',
+      'cv-gaspar-rodriguez.pdf'
     );
-    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveText('Preview & Download CV');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog'
+      'href',
+      'cv-gaspar-rodriguez.pdf'
     );
-    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveText('Preview & Download CV');
     await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText('2022');
 
     // Switch to Spanish via click
@@ -46,16 +44,20 @@ test.describe('Bilingual EN/ES Support', () => {
 
     // Hero and nav copy localized to Spanish
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
-    await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Ver y descargar CV');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Descargar CV');
     await expect(page.locator('[data-testid="hero-cv-link"]')).not.toContainText('(ES)');
-    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toContainText('(PDF)');
-    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toHaveAttribute('href');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
     await expect(page.locator('[data-testid="hero-projects-link"]')).toContainText(
       'Explorar Proyectos'
     );
-    await expect(page.locator('[data-testid="nav-cv-link"]')).toContainText('Ver y descargar CV');
-    await expect(page.locator('[data-testid="nav-cv-link"]')).not.toContainText('(PDF)');
-    await expect(page.locator('[data-testid="nav-cv-link"]')).not.toHaveAttribute('href');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toContainText('Descargar CV');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
     await expect(page.locator('#nav-list a[href="#about"]')).toContainText('Sobre mí');
 
     // Hero proof strip keeps all 3 metrics in Spanish (matching EN year 2022)
@@ -142,33 +144,34 @@ test.describe('Bilingual EN/ES Support', () => {
       'Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)'
     );
 
-    // Scroll to Contact and verify consistent Spanish CV download and brief buttons
+    // Scroll to Contact and verify consolidated Spanish controls and guarded Reset
     const contactAnchor = page.locator('#contact');
     await contactAnchor.evaluate((el) =>
       el.scrollIntoView({ behavior: 'instant', block: 'start' })
     );
-    await expect(page.locator('[data-testid="contact-cv-download"]')).toContainText(
-      'Ver y descargar CV'
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toContainText(
+      'Dossier Playbill'
     );
-    await expect(page.locator('[data-testid="contact-cv-download"]')).not.toContainText('(ES)');
-    await expect(page.locator('[data-testid="contact-cv-download"]')).not.toContainText('(PDF)');
-    await expect(page.locator('[data-testid="contact-cv-download"]')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog'
+    await expect(page.locator('[data-testid="contact-email-fallback"]')).toContainText(
+      'El correo directo se comparte bajo petición.'
     );
-    await expect(page.locator('[data-testid="contact-cv-download"]')).not.toHaveAttribute('href');
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toContainText(
-      'Copiar resumen para selección'
-    );
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).not.toContainText(
-      'recruiter'
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
+    await page.locator('[data-testid="contact-topic-role"]').click();
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toBeVisible();
+    await page.locator('[data-testid="contact-reset-draft"]').click();
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="contact-draft-subject"]')).toContainText(
+      'Consulta sobre consultoría de arquitectura'
     );
 
     // Reload and verify Spanish preference persists via localStorage
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
-    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveText('Ver y descargar CV');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
+    );
 
     // Keyboard activation back to EN
     const enBtn = page.locator('[data-testid="lang-switch-en"]');
@@ -176,7 +179,10 @@ test.describe('Bilingual EN/ES Support', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('.film-label')).toHaveText('PRESENTS');
-    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveText('Preview & Download CV');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).toHaveAttribute(
+      'href',
+      'cv-gaspar-rodriguez.pdf'
+    );
   });
 
   test('respects ?lang=es query parameter on initial load', async ({ page, context }) => {
@@ -192,10 +198,9 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText(
       'Arquitecto desde'
     );
-    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveText('Ver y descargar CV');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog'
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
     );
     await expect(page.locator('[data-testid="footer"]')).toContainText('España');
     await expect(page).toHaveTitle(/Arquitecto Front End/);
@@ -219,12 +224,9 @@ test.describe('Bilingual EN/ES Support', () => {
       'aria-label',
       'Cerrar menú de navegación'
     );
-    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toHaveText(
-      'Ver y descargar CV'
-    );
     await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toHaveAttribute(
-      'aria-haspopup',
-      'dialog'
+      'href',
+      'cv-gaspar-rodriguez-es.pdf'
     );
   });
 
@@ -481,7 +483,7 @@ test.describe('Bilingual EN/ES Support', () => {
     expect(firstPaintSnapshot?.filmLabel).toBe('PRESENTA');
     expect(firstPaintSnapshot?.heroBadge).toContain('MCMXXVI');
     expect(firstPaintSnapshot?.heroBadge).toContain('PRESENTA');
-    expect(firstPaintSnapshot?.heroCvText).toBe('Ver y descargar CV');
+    expect(firstPaintSnapshot?.heroCvText).toContain('Descargar CV (PDF)');
     expect(firstPaintSnapshot?.heroProjectsText).toContain('Explorar Proyectos');
     expect(settledNavLabels).toEqual(expectedSpanishNav);
     expect(Math.abs(initialRenderedWidth - settledTotalWidth)).toBeLessThan(0.5);
@@ -507,5 +509,49 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('.film-label')).toHaveText('PRESENTS');
     await expect(page.locator('#nav-list a[href="#about"]')).toHaveText('About');
     expect(spanishChunkRequests).toBe(0);
+  });
+
+  test('localizes Production Credits colophon across EN and ES in Classic footer and Cinema #the-end', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    // In Cinema Mode (default on desktop), navigate to #the-end
+    const chapterButtons = page.locator('.screen-chapter-btn');
+    await chapterButtons.last().click();
+    await expect(page.locator('#the-end')).toBeVisible();
+
+    const cinemaSummary = page.locator('#the-end [data-testid="production-credits-summary"]');
+    const cinemaPanel = page.locator('#the-end [data-testid="production-credits-panel"]');
+    await expect(cinemaSummary).toContainText('Production Credits');
+    await cinemaSummary.click();
+    await expect(cinemaPanel).toBeVisible();
+    await expect(cinemaPanel).toContainText('View Source (Gaspar1992/portfolio)');
+    await expect(cinemaPanel).toContainText('Agent Manifest (llms.txt)');
+
+    // Switch to Spanish
+    await page.locator('[data-testid="lang-switch-es"]').click();
+    await expect(cinemaSummary).toContainText('Créditos de Producción');
+    await expect(cinemaPanel).toContainText('Ver código fuente (Gaspar1992/portfolio)');
+    await expect(cinemaPanel).toContainText('Manifiesto de Agentes (llms.txt)');
+
+    // Switch to Classic Mode and check Footer colophon in Spanish and then English
+    await page.locator('.view-mode-toggle').click();
+    const footerSummary = page.locator(
+      '[data-testid="footer"] [data-testid="production-credits-summary"]'
+    );
+    const footerPanel = page.locator(
+      '[data-testid="footer"] [data-testid="production-credits-panel"]'
+    );
+    await footerSummary.scrollIntoViewIfNeeded();
+    await expect(footerSummary).toContainText('Créditos de Producción');
+    await footerSummary.click();
+    await expect(footerPanel).toBeVisible();
+    await expect(footerPanel).toContainText('Sepia y Film Noir · 19 tokens light-dark()');
+
+    await page.locator('[data-testid="lang-switch-en"]').click();
+    await expect(footerSummary).toContainText('Production Credits');
+    await expect(footerPanel).toContainText('Sepia & Film Noir · 19 light-dark() Tokens');
   });
 });

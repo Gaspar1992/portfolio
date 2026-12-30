@@ -1,10 +1,8 @@
 import { Component, inject, input, output } from '@angular/core';
-import { type HashParamInput, LocaleService, type ProfileProjectBlueprintNode } from '@core';
-import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
 
 @Component({
   selector: 'app-blueprint-node-card',
-  imports: [SectionCopyLinkComponent],
   template: `
     <div
       class="blueprint-node-card"
@@ -18,13 +16,6 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
           }
         </p>
         <div class="blueprint-node-actions">
-          @if (copySectionId(); as sectionId) {
-            <app-section-copy-link
-              [sectionId]="sectionId"
-              [hashParams]="copyHashParams()"
-              [sectionLabel]="copyLabel()"
-              [buttonTestId]="copyButtonTestId()" />
-          }
           <button
             type="button"
             class="blueprint-node-close"
@@ -150,9 +141,5 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
 export class BlueprintNodeCardComponent {
   readonly copy = inject(LocaleService).copy;
   readonly node = input.required<ProfileProjectBlueprintNode>();
-  readonly copySectionId = input<string | null>(null);
-  readonly copyHashParams = input<HashParamInput | null>(null);
-  readonly copyLabel = input<string>('');
-  readonly copyButtonTestId = input<string>('blueprint-node-copy-link');
   readonly closed = output<void>();
 }

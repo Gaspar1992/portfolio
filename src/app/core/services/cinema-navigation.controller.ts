@@ -20,6 +20,7 @@ export interface CinemaNavigationHost {
   getPendingNavSectionId(): string | null;
   resolvePendingTargetElement(sectionElement: HTMLElement): HTMLElement | null;
   clearPendingNavigation(): void;
+  extendPendingNavigation?(): void;
   realignPendingNavigation(): void;
 }
 
@@ -290,10 +291,17 @@ export function createCinemaNavigationController(
     const intersectingSlides = new Set<HTMLElement>();
     if (!isPendingNavigation) {
       for (const [sectionId, entry] of host.intersectionEntries) {
-        if (
-          !entry.isIntersecting ||
-          (entry.intersectionRatio ?? 0) < CINEMA_INTERACTIVE_INTERSECTION_RATIO
-        ) {
+        const rootBounds = entry.rootBounds;
+        const rect = entry.boundingClientRect;
+        const viewportCoverage =
+          rootBounds && rootBounds.height > 0 && rect && rect.height > rootBounds.height
+            ? Math.max(
+                0,
+                Math.min(rect.bottom, rootBounds.bottom) - Math.max(rect.top, rootBounds.top)
+              ) / rootBounds.height
+            : 0;
+        const effectiveRatio = Math.max(entry.intersectionRatio ?? 0, viewportCoverage);
+        if (!entry.isIntersecting || effectiveRatio < CINEMA_INTERACTIVE_INTERSECTION_RATIO) {
           continue;
         }
         const sectionEl = host.getSectionElement(sectionId) ?? (entry.target as HTMLElement | null);
@@ -443,6 +451,14 @@ export function createCinemaNavigationController(
     ) {
       host.clearPendingNavigation();
       return;
+    }
+
+    if (
+      pendingNavBehavior === 'smooth' &&
+      currentScrollTop !== pendingNavLastScrollTop &&
+      Math.abs(currentScrollTop - currentTargetScrollTop) > SCROLL_SHIFT_TOLERANCE
+    ) {
+      host.extendPendingNavigation?.();
     }
 
     pendingNavLastScrollTop = currentScrollTop;

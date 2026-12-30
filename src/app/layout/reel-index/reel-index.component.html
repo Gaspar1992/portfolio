@@ -60,7 +60,26 @@
           {{ copy().reelIndex.featuredProductionsHeading }}
         </h4>
 
-        @if (featuredProjects().length > 0) {
+        @if (featuredProjects().length > 0) { @if (localeSwitchError()) {
+        <div class="reel-index-locale-banner" role="alert" data-testid="reel-index-locale-error">
+          <p class="reel-index-locale-text">
+            {{ copy().sectionState.localeSwitchBannerTitle }}
+          </p>
+          <button
+            type="button"
+            class="btn-deco btn-gold reel-index-locale-retry"
+            [disabled]="isProfileLoading()"
+            (click)="retryLoad()"
+            data-testid="reel-index-locale-retry"
+          >
+            {{
+              isProfileLoading()
+                ? copy().sectionState.retryingButton
+                : copy().sectionState.localeSwitchRetryButton
+            }}
+          </button>
+        </div>
+        }
         <ul class="reel-productions-list deco-list" data-testid="reel-index-productions-list">
           @for (project of featuredProjects(); track project.id) {
           <li>
@@ -81,8 +100,37 @@
           </li>
           }
         </ul>
+        } @else if (profile() === null && profileError()) {
+        <div class="reel-index-error-card" role="alert" data-testid="reel-index-productions-error">
+          <p class="reel-index-error-title">{{ copy().reelIndex.productionsErrorTitle }}</p>
+          <p class="reel-index-error-desc">{{ copy().reelIndex.productionsErrorDescription }}</p>
+          <button
+            type="button"
+            class="btn-deco btn-gold reel-index-retry-btn"
+            [disabled]="isProfileLoading()"
+            (click)="retryLoad()"
+            data-testid="reel-index-productions-retry"
+          >
+            {{
+              isProfileLoading()
+                ? copy().sectionState.retryingButton
+                : copy().sectionState.retryButton
+            }}
+          </button>
+        </div>
+        } @else if (profile() !== null && featuredProjects().length === 0) {
+        <p class="reel-index-empty" role="status" data-testid="reel-index-productions-empty">
+          {{ copy().reelIndex.emptyProductions }}
+        </p>
         } @else {
-        <p class="reel-index-loading">{{ copy().reelIndex.loadingProductions }}</p>
+        <p
+          class="reel-index-loading"
+          role="status"
+          aria-live="polite"
+          data-testid="reel-index-productions-loading"
+        >
+          {{ copy().reelIndex.loadingProductions }}
+        </p>
         }
       </section>
 
@@ -96,17 +144,17 @@
         </h4>
 
         <ul class="reel-skills-list deco-list" data-testid="reel-index-skills-list">
-          @for (skill of featuredSkills(); track skill) {
+          @for (skill of featuredSkills(); track skill.key) {
           <li>
             <button
               type="button"
               class="reel-skill-btn deco-btn deco-btn--chip"
-              [attr.data-testid]="'reel-index-skill-' + skill.toLowerCase().replaceAll(' ', '-')"
+              [attr.data-testid]="'reel-index-skill-' + skill.key.toLowerCase().replaceAll(' ', '-')"
               (mouseenter)="prefetchSection('skills')"
               (focus)="prefetchSection('skills')"
-              (click)="selectSkill(skill)"
+              (click)="selectSkill(skill.key)"
             >
-              {{ skill }}
+              {{ skill.label }}
               <span class="sr-only">{{ copy().reelIndex.openSkillSrSuffix }}</span>
             </button>
           </li>

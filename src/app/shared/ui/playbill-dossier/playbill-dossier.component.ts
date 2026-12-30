@@ -1,20 +1,22 @@
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import {
+  type LinkedInProfile,
   type Locale,
   LocaleService,
   PlaybillDossierService,
   type PlaybillTab,
   ProfileService,
+  type UiCopy,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
 import {
-  CV_MANIFEST_FEATURED_PROJECTS,
   computeHeroProofMetrics,
   getCvPathForLocale,
   getRoleFocusOptions,
   type RecruiterRoleFocus,
 } from '@core/utils/recruiter-brief';
+import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 import { PlaybillCvCardComponent } from './playbill-cv-card.component';
 import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
@@ -58,7 +60,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
             [class.is-active]="activeTab() === 'brief'"
             [attr.aria-selected]="activeTab() === 'brief'"
             [attr.tabindex]="activeTab() === 'brief' ? 0 : -1"
-            aria-controls="playbill-panel-brief"
+            [attr.aria-controls]="activeTab() === 'brief' ? 'playbill-panel-brief' : null"
             data-testid="playbill-tab-brief"
             (click)="selectTab('brief')"
           >
@@ -72,7 +74,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
             [class.is-active]="activeTab() === 'cv'"
             [attr.aria-selected]="activeTab() === 'cv'"
             [attr.tabindex]="activeTab() === 'cv' ? 0 : -1"
-            aria-controls="playbill-panel-cv"
+            [attr.aria-controls]="activeTab() === 'cv' ? 'playbill-panel-cv' : null"
             data-testid="playbill-tab-cv"
             (click)="selectTab('cv')"
           >
@@ -150,7 +152,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
                     }
 
                     @if (briefPreview().links.length > 0) {
-                      <div
+                      <nav
                         class="brief-links"
                         [attr.aria-label]="copy().playbill.linksAriaLabel"
                       >
@@ -167,7 +169,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
                             <span class="brief-link-sep" aria-hidden="true">·</span>
                           }
                         }
-                      </div>
+                      </nav>
                     }
 
                     @if (briefPreview().inquiry; as inquiry) {
@@ -280,17 +282,20 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
             data-testid="playbill-panel-cv"
           >
             <app-playbill-cv-folio
-              [fullName]="activeProfile()?.fullName"
-              [headline]="activeProfile()?.headline"
-              [location]="briefPreview().location"
-              [executiveSummary]="executiveSummary()"
-              [proofMetrics]="proofMetrics()"
-              [featuredSkills]="featuredSkills()"
-              [featuredProjects]="featuredProjects()"
-              [recentExperience]="recentExperience()"
+              [folioCopy]="cvEditionCopy()"
+              [fullName]="cvEditionProfile()?.fullName"
+              [headline]="cvEditionProfile()?.headline"
+              [location]="cvEditionLocation()"
+              [executiveSummary]="cvEditionExecutiveSummary()"
+              [proofMetrics]="cvEditionProofMetrics()"
+              [featuredSkills]="cvEditionFeaturedSkills()"
+              [featuredProjects]="cvEditionFeaturedProjects()"
+              [recentExperience]="cvEditionRecentExperience()"
               [cvEdition]="cvEdition()"
               [selectedCvPath]="selectedCvPath()"
               [selectedDownloadLabel]="selectedDownloadLabel()"
+              [isLoading]="cvEditionLoading()"
+              [hasLoadError]="cvEditionError()"
               (editionSelected)="setCvEdition($event)"
             />
           </div>
@@ -310,6 +315,7 @@ export class PlaybillDossierComponent {
 
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
+  private cvEditionLoadToken = 0;
   private isDestroyed = false;
 
   readonly copy = this.localeService.copy;
@@ -318,6 +324,10 @@ export class PlaybillDossierComponent {
   readonly inquiryContext = this.contactContextService.context;
 
   readonly cvEdition = signal<Locale>(this.localeService.locale());
+  private readonly cvEditionFullProfiles = signal<Partial<Record<Locale, LinkedInProfile>>>({});
+  private readonly cvEditionUiCopies = signal<Partial<Record<Locale, UiCopy>>>({});
+  readonly cvEditionLoading = signal(false);
+  readonly cvEditionError = signal(false);
   readonly briefCopied = signal(false);
   readonly inquiryCopied = signal(false);
   readonly copyFailed = signal(false);
@@ -372,15 +382,140 @@ export class PlaybillDossierComponent {
   });
 
   readonly featuredSkills = computed(() => {
+    const locale = this.localeService.locale();
     const skills = this.activeProfile()?.featuredSkills ?? [];
-    return skills.map((s) => s.trim()).filter(Boolean);
+    return skills
+      .map((skill) => formatSkillDisplayLabel(skill, locale))
+      .filter((skill) => skill.length > 0);
   });
 
   readonly featuredProjects = computed(() => {
     const fullProfile = this.profileService.profile();
-    const profileProjects = fullProfile?.projects ?? [];
+    if (fullProfile) {
+      return (fullProfile.projects ?? [])
+        .filter((project) => project.featured === true)
+        .map((project) => ({
+          id: project.id,
+          name: project.name.trim(),
+          category: project.category?.trim() || null,
+          description: project.description?.trim() || null,
+        }))
+        .filter((project) => project.name.length > 0);
+    }
 
-    return CV_MANIFEST_FEATURED_PROJECTS.map((manifestName) => {
+    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    return shellProjects
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0)
+      .map((name, index) => ({
+        id: `shell-featured-${index}`,
+        name,
+        category: null,
+        description: null,
+      }));
+  });
+
+  readonly recentExperience = computed(() => {
+    const fullProfile = this.profileService.profile();
+    const experience = fullProfile?.experience ?? [];
+    const presentLabel = this.copy().dateRange.present;
+
+    return experience.slice(0, 2).map((role) => {
+      const startYear = role.startDate ? new Date(role.startDate).getUTCFullYear() : null;
+      const endYear = role.endDate ? new Date(role.endDate).getUTCFullYear() : null;
+      const startText = startYear && !Number.isNaN(startYear) ? String(startYear) : '';
+      const endText = role.isCurrent
+        ? presentLabel
+        : endYear && !Number.isNaN(endYear)
+          ? String(endYear)
+          : presentLabel;
+      return {
+        id: role.id,
+        title: role.title,
+        company: role.company,
+        period: startText ? `${startText} — ${endText}` : endText,
+        summary: role.summary?.trim() || null,
+      };
+    });
+  });
+
+  readonly cvEditionFullProfile = computed<LinkedInProfile | null>(() => {
+    const edition = this.cvEdition();
+    const localLoaded = this.cvEditionFullProfiles()[edition];
+    if (localLoaded) {
+      return localLoaded;
+    }
+    const serviceCached = this.profileService.getCachedProfileForLocale?.(edition);
+    if (serviceCached) {
+      return serviceCached;
+    }
+    return edition === this.localeService.locale() ? this.profileService.profile() : null;
+  });
+
+  readonly cvEditionProfile = computed(() => {
+    const full = this.cvEditionFullProfile();
+    if (full) {
+      return full;
+    }
+    const edition = this.cvEdition();
+    return this.profileService.getShellForLocale?.(edition) ?? this.profileService.shell();
+  });
+
+  readonly cvEditionCopy = computed<UiCopy>(() => {
+    const edition = this.cvEdition();
+    const localLoaded = this.cvEditionUiCopies()[edition];
+    if (localLoaded) {
+      return localLoaded;
+    }
+    return this.localeService.getCopyForLocale?.(edition) ?? this.copy();
+  });
+
+  readonly cvEditionLocation = computed<string | null>(() => {
+    const profile = this.cvEditionProfile();
+    if (!profile) return null;
+    if ('locationDisplay' in profile && profile.locationDisplay?.trim()) {
+      return profile.locationDisplay.trim();
+    }
+    const loc = profile.location;
+    if (!loc) return null;
+    const parts = [loc.city?.trim(), loc.country?.trim()].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : null;
+  });
+
+  readonly cvEditionProofMetrics = computed(() =>
+    computeHeroProofMetrics(this.cvEditionProfile(), new Date(), this.cvEdition())
+  );
+
+  readonly cvEditionExecutiveSummary = computed(() => {
+    const profile = this.cvEditionProfile();
+    if (!profile) return '';
+    if ('summary' in profile && profile.summary?.trim()) {
+      return profile.summary.trim();
+    }
+    return profile.valueProposition?.trim() ?? '';
+  });
+
+  readonly cvEditionFeaturedSkills = computed(() => {
+    const edition = this.cvEdition();
+    const skills = this.cvEditionProfile()?.featuredSkills ?? [];
+    return skills.map((s) => formatSkillDisplayLabel(s, edition)).filter(Boolean);
+  });
+
+  readonly cvEditionFeaturedProjects = computed(() => {
+    const fullProfile = this.cvEditionFullProfile();
+    const profileProjects = fullProfile?.projects ?? [];
+    const featuredFromProfile = profileProjects.filter((item) => item.featured === true);
+
+    if (featuredFromProfile.length > 0) {
+      return featuredFromProfile.map((item) => ({
+        name: item.name.trim(),
+        category: item.category?.trim() ?? null,
+        description: item.description?.trim() ?? null,
+      }));
+    }
+
+    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    return shellProjects.map((manifestName) => {
       const matched = profileProjects.find(
         (item) => item.name.trim().toLowerCase() === manifestName.toLowerCase()
       );
@@ -392,10 +527,10 @@ export class PlaybillDossierComponent {
     });
   });
 
-  readonly recentExperience = computed(() => {
-    const fullProfile = this.profileService.profile();
+  readonly cvEditionRecentExperience = computed(() => {
+    const fullProfile = this.cvEditionFullProfile();
     const experience = fullProfile?.experience ?? [];
-    const presentLabel = this.copy().dateRange.present;
+    const presentLabel = this.cvEditionCopy().dateRange.present;
 
     return experience.slice(0, 2).map((role) => {
       const startYear = role.startDate ? new Date(role.startDate).getUTCFullYear() : null;
@@ -436,6 +571,18 @@ export class PlaybillDossierComponent {
           void this.profileService.ensureFullProfileLoaded?.().catch(() => {
             // Shell data remains available if full profile chunk fails
           });
+        });
+      }
+    });
+
+    effect(() => {
+      const isOpen = this.playbillService.isOpen();
+      const tab = this.activeTab();
+      const edition = this.cvEdition();
+
+      if (isOpen && tab === 'cv') {
+        untracked(() => {
+          void this.loadCvEditionData(edition);
         });
       }
     });
@@ -515,6 +662,77 @@ export class PlaybillDossierComponent {
         ? this.copy().contact.architectureBriefCopiedStatus
         : this.copy().playbill.copyFallbackNotice
     );
+  }
+
+  private async loadCvEditionData(edition: Locale): Promise<void> {
+    const token = ++this.cvEditionLoadToken;
+
+    const cachedProfile =
+      this.cvEditionFullProfiles()[edition] ??
+      this.profileService.getCachedProfileForLocale?.(edition) ??
+      (edition === this.localeService.locale() ? this.profileService.profile() : null);
+
+    const cachedCopy =
+      this.cvEditionUiCopies()[edition] ??
+      this.localeService.getCachedCopyForLocale?.(edition) ??
+      null;
+
+    if (cachedProfile && !this.cvEditionFullProfiles()[edition]) {
+      this.cvEditionFullProfiles.update((current) => ({ ...current, [edition]: cachedProfile }));
+    }
+    if (cachedCopy && !this.cvEditionUiCopies()[edition]) {
+      this.cvEditionUiCopies.update((current) => ({ ...current, [edition]: cachedCopy }));
+    }
+
+    const needsProfile =
+      !cachedProfile && typeof this.profileService.loadProfileForLocale === 'function';
+    const needsCopy = !cachedCopy && typeof this.localeService.loadCopyForLocale === 'function';
+
+    if (!needsProfile && !needsCopy) {
+      this.cvEditionLoading.set(false);
+      this.cvEditionError.set(false);
+      return;
+    }
+
+    this.cvEditionLoading.set(true);
+    this.cvEditionError.set(false);
+
+    const profileTask: Promise<LinkedInProfile | null> = needsProfile
+      ? this.profileService.loadProfileForLocale(edition)
+      : Promise.resolve(cachedProfile);
+
+    const copyTask: Promise<UiCopy | null> = needsCopy
+      ? this.localeService.loadCopyForLocale(edition)
+      : Promise.resolve(cachedCopy);
+
+    const [profileResult, copyResult] = await Promise.allSettled([profileTask, copyTask]);
+
+    if (this.isDestroyed || token !== this.cvEditionLoadToken) {
+      return;
+    }
+
+    let failed = false;
+
+    if (profileResult.status === 'fulfilled' && profileResult.value) {
+      this.cvEditionFullProfiles.update((current) => ({
+        ...current,
+        [edition]: profileResult.value as LinkedInProfile,
+      }));
+    } else if (profileResult.status === 'rejected') {
+      failed = true;
+    }
+
+    if (copyResult.status === 'fulfilled' && copyResult.value) {
+      this.cvEditionUiCopies.update((current) => ({
+        ...current,
+        [edition]: copyResult.value as UiCopy,
+      }));
+    } else if (copyResult.status === 'rejected') {
+      failed = true;
+    }
+
+    this.cvEditionLoading.set(false);
+    this.cvEditionError.set(failed);
   }
 
   private focusTabButton(tab: PlaybillTab): void {

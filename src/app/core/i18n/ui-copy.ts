@@ -76,6 +76,12 @@ export interface UiCopy {
     bioAriaLabel: string;
     topSkillsAriaLabel: string;
     skillEvidenceAriaSuffix: string;
+    manifestoAriaLabel: string;
+    collaborationAriaLabel: string;
+    pillarLinkFallbackProjects: string;
+    pillarLinkFallbackExperience: string;
+    pillarLinkFallbackContact: string;
+    navigateToSectionAriaPrefix: string;
   };
   experience: {
     title: string;
@@ -193,6 +199,10 @@ export interface UiCopy {
     academicRecord: string;
     courseworkLabel: string;
     gradeSrLabel: string;
+    relatedProjectsHeading: string;
+    relatedProjectsAriaLabel: string;
+    openRelatedProjectAriaPrefix: string;
+    openRelatedProjectAriaSuffix: string;
   };
   certifications: {
     title: string;
@@ -259,6 +269,20 @@ export interface UiCopy {
     rewindReel: string;
     rewindReelSr: string;
     openPlaybill: string;
+    productionCredits: {
+      toggleLabel: string;
+      runtimeLabel: string;
+      runtimeValue: string;
+      themingLabel: string;
+      themingValue: string;
+      qualityLabel: string;
+      qualityValue: string;
+      agentLabel: string;
+      agentValue: string;
+      sourceLinkLabel: string;
+      llmsLinkLabel: string;
+      externalLinkSr: string;
+    };
   };
   playbill: {
     kicker: string;
@@ -284,6 +308,8 @@ export interface UiCopy {
     downloadCvEn: string;
     downloadCvEs: string;
     cvFolioKicker: string;
+    cvEditionLoadingNotice: string;
+    cvEditionFallbackNotice: string;
     keySkillsHeading: string;
     experienceHighlightsHeading: string;
     verifiedSourceNote: string;
@@ -343,6 +369,13 @@ export interface UiCopy {
     featuredProductionsHeading: string;
     keyRepertoireHeading: string;
     loadingProductions: string;
+    emptyProductions: string;
+    productionsErrorTitle: string;
+    productionsErrorDescription: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
+    dialogErrorDescription: string;
+    closeDialogButton: string;
     openProductionSrSuffix: string;
     openSkillSrSuffix: string;
   };

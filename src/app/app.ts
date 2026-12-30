@@ -20,6 +20,7 @@ import {
   type LinkedInProfile,
   LocaleService,
   PlaybillDossierService,
+  PrintLifecycleService,
   ProfileService,
   type ProfileShell,
   UpperCasePipe,
@@ -38,6 +39,7 @@ import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
+import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -73,6 +75,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     KeyboardShortcutsComponent,
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
+    ProductionCreditsComponent,
     ReelIndexComponent,
     NavigationComponent,
     NgTemplateOutlet,
@@ -134,6 +137,8 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   protected readonly playbillService = inject(PlaybillDossierService);
+  private readonly printLifecycle = inject(PrintLifecycleService);
+  protected readonly isPrinting = this.printLifecycle.isPrinting;
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -165,13 +170,15 @@ export class App {
       effect(() => {
         if (this.prefetchedSections().size > 0) {
           untracked(() => {
-            if (this.profileService.requestFullProfile) {
-              this.profileService.requestFullProfile();
-            } else {
-              void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-                // Deferred sections or explicit loadProfile() can retry later
-              });
-            }
+            this.requestFullProfileForHydration();
+          });
+        }
+      });
+
+      effect(() => {
+        if (this.isPrinting()) {
+          untracked(() => {
+            this.requestFullProfileForHydration();
           });
         }
       });
@@ -212,6 +219,10 @@ export class App {
     this.keyboardNav.toggleReelIndex?.();
   }
 
+  closeReelIndex(): void {
+    this.keyboardNav.closeReelIndex?.();
+  }
+
   prefetchReelIndexData(): void {
     void this.profileService.ensureFullProfileLoaded?.().catch(() => {
       // Deferred sections or dialog open can retry later
@@ -243,6 +254,16 @@ export class App {
         ? this.copy().contact.recruiterBriefCopiedStatus
         : this.copy().contact.recruiterBriefCopyErrorStatus
     );
+  }
+
+  private requestFullProfileForHydration(): void {
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+        // Deferred sections or explicit loadProfile() can retry later
+      });
+    }
   }
 
   private hasModelContextSupport(): boolean {

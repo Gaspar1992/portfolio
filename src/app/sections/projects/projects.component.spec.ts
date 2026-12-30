@@ -1126,10 +1126,82 @@ describe('ProjectsComponent', () => {
       layerId: 'ai-layer-1',
       nodeIndex: 1,
     });
-    expect(fixture.nativeElement.querySelector('[data-testid="adr-copy-link"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="adr-copy-link"]')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('[data-testid="blueprint-node-copy-link"]')
-    ).toBeTruthy();
+    ).toBeNull();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const projectCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(projectCopyBtn).toBeTruthy();
+    expect(projectCopyBtn?.getAttribute('title')).toBe(
+      'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+      'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+
+    localeService.locale.set('es');
+    fixture.detectChanges();
+    expect(projectCopyBtn?.getAttribute('title')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+
+    projectCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedNodeUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedNodeUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedNodeUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1');
+
+    // Clearing the selected subnode drops node from copied URL and label
+    component.selectNode('proj-ai', null);
+    fixture.detectChanges();
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01'
+    );
+    projectCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    const copiedAdrUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(copiedAdrUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
+
+    // Opening lightbox renders a single context-aware copy button with active node included
+    component.selectNode('proj-ai', { layerId: 'ai-layer-1', nodeIndex: 1 });
+    component.openLightbox(projectWithLayers, null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="lightbox-node-copy-link"]')
+    ).toBeNull();
+    const lightboxCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="lightbox-adr-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(lightboxCopyBtn).toBeTruthy();
+    expect(lightboxCopyBtn?.getAttribute('title')).toBe(
+      'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
+    );
+    lightboxCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(3);
+    const copiedLightboxUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(copiedLightboxUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedLightboxUrl.hash).toBe(
+      '#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1'
+    );
+    component.closeLightbox(false);
+    localeService.locale.set('en');
+    fixture.detectChanges();
 
     // Selecting layer 2 updates hash state cleanly
     component.selectLayer('proj-ai', 'ai-layer-2');
@@ -1147,6 +1219,40 @@ describe('ProjectsComponent', () => {
     expect(component.getActiveLayer(projectWithLayers)?.id).toBe('ai-layer-1');
     expect(component.getActiveDecision(projectWithLayers)?.code).toBe('ADR-01');
     expect(component.getActiveNode(projectWithLayers)).toBeNull();
+  });
+
+  it('should copy plain #projects/<slug> for static featured projects without an interactive blueprint', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const staticProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-static',
+      slug: 'static-showcase',
+      name: 'Static Showcase',
+      layers: undefined,
+      decisions: undefined,
+    };
+
+    profileService.profile.set({ ...mockProfile, projects: [staticProject] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.buildProjectHashParams(staticProject)).toEqual({});
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).toBeTruthy();
+    expect(copyBtn?.getAttribute('title')).toBe('Copy link to Static Showcase');
+
+    copyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#projects/static-showcase');
   });
 
   it('should expand and highlight archived project when deep-linked via #projects/<archived-slug>', async () => {
@@ -1172,5 +1278,228 @@ describe('ProjectsComponent', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="archive-project-copy-link"]')
     ).toBeTruthy();
+  });
+
+  it('should render all featured projects, static tech tags, and expanded archive during print and restore state after print', async () => {
+    profileService.profile.set({
+      ...mockProfile,
+      skills: [
+        { name: 'Angular', expert: true },
+        { name: 'TypeScript', expert: true },
+      ],
+    });
+    fixture.detectChanges();
+
+    // Initially tab 1 is selected and archive is collapsed
+    component.selectTab(1);
+    fixture.detectChanges();
+    expect(component.activeTabIndex()).toBe(1);
+    expect(component.archiveExpanded()).toBe(false);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="project-card"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+
+    // Enter print mode via input binding
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const printedCards = fixture.nativeElement.querySelectorAll('[data-testid="project-card"]');
+    expect(printedCards.length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.project-skill-btn').length).toBe(0);
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="project-static-tag"]').length
+    ).toBe(10);
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="archive-project-card"]').length
+    ).toBe(1);
+    // Underlying archiveExpanded state remains unmutated
+    expect(component.archiveExpanded()).toBe(false);
+
+    // Exit print mode
+    fixture.componentRef.setInput('isPrinting', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.activeTabIndex()).toBe(1);
+    expect(component.archiveExpanded()).toBe(false);
+    const restoredCards = fixture.nativeElement.querySelectorAll(
+      '[role="tabpanel"][data-testid="project-card"]'
+    );
+    expect(restoredCards.length).toBe(1);
+    expect(restoredCards[0].querySelector('h3').textContent).toContain('Task Management App');
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+  });
+
+  it('should select featured project and hydrate blueprint params from legacy #projects?project=<slug>', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const secondProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-ai',
+      name: 'AI Systems & MCPs',
+      slug: 'ai-systems-mcps',
+      featured: true,
+      startDate: '2024-01-01',
+      blueprintVariant: 'agentic-mcp',
+      layers: [
+        {
+          id: 'ai-layer-1',
+          order: 1,
+          code: '01',
+          title: 'Skills',
+          subtitle: 'Skills summary',
+          decisionId: 'adr-1',
+          nodes: [
+            { title: 'Node A', detail: 'Detail A' },
+            { title: 'Node B', detail: 'Detail B' },
+          ],
+        },
+      ],
+      decisions: [
+        {
+          id: 'adr-1',
+          layerId: 'ai-layer-1',
+          code: 'ADR-01',
+          title: 'Skills Decision',
+          context: 'Ctx',
+          decision: 'Dec',
+          tradeoff: 'Trade',
+          alternatives: [],
+          evidence: 'Ev',
+        },
+      ],
+    };
+    const firstProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-first',
+      name: 'Angular-helpers',
+      slug: 'angular-helpers',
+      featured: true,
+      startDate: '2025-01-01',
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [firstProject, secondProject],
+    });
+    keyboardNav.setSectionHashState(
+      'projects',
+      null,
+      { project: 'ai-systems-mcps', layer: 'ai-layer-1', adr: 'ADR-01', node: '1' },
+      'replace'
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(1);
+    expect(component.activeFeaturedProject()?.id).toBe('proj-ai');
+    expect(component.getActiveLayer(secondProject)?.id).toBe('ai-layer-1');
+    expect(component.getActiveDecision(secondProject)?.code).toBe('ADR-01');
+    expect(component.getActiveNode(secondProject)).toEqual({
+      layerId: 'ai-layer-1',
+      nodeIndex: 1,
+    });
+  });
+
+  it('should prefer subPath over params.project when both are present in #projects hash', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const firstProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-first',
+      name: 'Angular-helpers',
+      slug: 'angular-helpers',
+      featured: true,
+      startDate: '2025-01-01',
+    };
+    const secondProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-second',
+      name: 'Angular & Nx Platform',
+      slug: 'angular-nx-platform',
+      featured: true,
+      startDate: '2024-06-01',
+    };
+    const thirdProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-third',
+      name: 'AI Systems & MCPs',
+      slug: 'ai-systems-mcps',
+      featured: true,
+      startDate: '2024-01-01',
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [firstProject, secondProject, thirdProject],
+    });
+    keyboardNav.setSectionHashState(
+      'projects',
+      'angular-nx-platform',
+      { project: 'ai-systems-mcps' },
+      'replace'
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(1);
+    expect(component.activeFeaturedProject()?.id).toBe('proj-second');
+  });
+
+  it('should expand and highlight archived project from legacy #projects?project=<archived-slug>', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const archivedProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-001',
+      name: 'Tradams - RetroGame',
+      featured: false,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [mockProfile.projects[0], archivedProject],
+    });
+    keyboardNav.setSectionHashState('projects', null, { project: 'tradams-retrogame' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.archiveExpanded()).toBe(true);
+    expect(component.isHighlighted('proj-001')).toBe(true);
+  });
+
+  it('should ignore empty or unknown params.project without changing default tab or expanding archive', async () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const archivedProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-001',
+      name: 'Tradams - RetroGame',
+      featured: false,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [mockProfile.projects[0], archivedProject],
+    });
+
+    keyboardNav.setSectionHashState('projects', null, { project: '   ' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(0);
+    expect(component.archiveExpanded()).toBe(false);
+
+    keyboardNav.setSectionHashState('projects', null, { project: 'unknown-slug' }, 'replace');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.selectedTabIndex()).toBe(0);
+    expect(component.archiveExpanded()).toBe(false);
+    expect(component.isHighlighted('proj-001')).toBe(false);
   });
 });

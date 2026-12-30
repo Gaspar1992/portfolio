@@ -20,13 +20,18 @@ import {
   OverlayFocusDirective,
   ViewModeService,
 } from '@core';
+import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/locale-toggle-group.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
-
 import { NavControlsComponent } from './nav-controls.component';
 
 @Component({
   selector: 'app-navigation',
-  imports: [NavControlsComponent, OverlayFocusDirective, PlaybillTriggerButtonComponent],
+  imports: [
+    LocaleToggleGroupComponent,
+    NavControlsComponent,
+    OverlayFocusDirective,
+    PlaybillTriggerButtonComponent,
+  ],
   templateUrl: './navigation.component.html',
   styleUrl: './navigation.component.scss',
 })

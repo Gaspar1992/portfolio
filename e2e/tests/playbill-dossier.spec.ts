@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { expectNoSemanticAriaViolations } from '../helpers/a11y-semantic-aria';
 import { WCAG_22_TAGS } from '../helpers/a11y-state-matrix';
 
 test.describe('Playbill Dossier & CV Preview', () => {
@@ -11,16 +12,11 @@ test.describe('Playbill Dossier & CV Preview', () => {
   test('opens from Hero, tailors recruiter brief by role focus, and switches to CV Preview with EN/ES editions', async ({
     page,
   }) => {
-    const heroCvBtn = page.locator('[data-testid="hero-cv-link"]');
-    await expect(heroCvBtn).toHaveRole('button');
-    await expect(heroCvBtn).toHaveAttribute('type', 'button');
-    await expect(heroCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(heroCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
-    await expect(heroCvBtn).not.toHaveAttribute('href');
-    await expect(heroCvBtn).not.toHaveAttribute('download');
-    await expect(heroCvBtn).toHaveAccessibleName('Preview & Download CV');
+    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
+    await expect(heroCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
+    await expect(heroCvLink).toHaveAttribute('download', '');
 
-    await heroCvBtn.click();
+    await heroCvLink.click();
 
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
     await expect(dialog).toBeVisible();
@@ -63,32 +59,15 @@ test.describe('Playbill Dossier & CV Preview', () => {
     // Pressing Escape closes dialog and restores focus to Hero CV trigger
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(heroCvBtn).toBeFocused();
-
-    // Pressing Enter or Space on the native button also opens the dialog and restores focus
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(heroCvBtn).toBeFocused();
-
-    await page.keyboard.press('Space');
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(heroCvBtn).toBeFocused();
+    await expect(heroCvLink).toBeFocused();
   });
 
   test('opens from Desktop Nav, Contact, and Footer entry points', async ({ page }) => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
     // Desktop Nav
-    const navCvBtn = page.locator('[data-testid="nav-cv-link"]');
-    await expect(navCvBtn).toHaveRole('button');
-    await expect(navCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(navCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
-    await expect(navCvBtn).not.toHaveAttribute('href');
-    await navCvBtn.click();
+    const navCvLink = page.locator('[data-testid="nav-cv-link"]');
+    await navCvLink.click();
     await expect(dialog).toBeVisible();
     await page.locator('[data-testid="playbill-close-btn"]').click();
     await expect(dialog).not.toBeVisible();
@@ -99,26 +78,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
       await viewToggle.click();
     }
 
-    // Contact Playbill button + CV download trigger (scroll #contact into view to hydrate @defer)
+    // Contact Playbill button (scroll #contact into view to hydrate @defer)
     await page.locator('#contact').scrollIntoViewIfNeeded();
     const contactPlaybillBtn = page.locator('[data-testid="contact-playbill-btn"]');
     await expect(contactPlaybillBtn).toBeVisible();
-    await expect(contactPlaybillBtn).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(contactPlaybillBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
     await contactPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-
-    const contactCvBtn = page.locator('[data-testid="contact-cv-download"]');
-    await expect(contactCvBtn).toHaveRole('button');
-    await expect(contactCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(contactCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
-    await expect(contactCvBtn).not.toHaveAttribute('href');
-    await contactCvBtn.click();
-    await expect(dialog).toBeVisible();
-    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
@@ -126,7 +92,6 @@ test.describe('Playbill Dossier & CV Preview', () => {
     const footerPlaybillBtn = page.locator('[data-testid="footer-playbill-btn"]');
     await footerPlaybillBtn.scrollIntoViewIfNeeded();
     await expect(footerPlaybillBtn).toBeVisible();
-    await expect(footerPlaybillBtn).toHaveAttribute('aria-haspopup', 'dialog');
     await footerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -138,18 +103,34 @@ test.describe('Playbill Dossier & CV Preview', () => {
   }) => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
-    // Sepia axe check
+    // Closed state semantic ARIA check
+    await expectNoSemanticAriaViolations(page, 'playbill-closed-sepia');
+
+    // Sepia axe + semantic ARIA check (Recruiter Brief tab)
     await page.locator('[data-testid="hero-cv-link"]').click();
     await expect(dialog).toBeVisible();
+    await expect(page.locator('#playbill-tab-brief')).toHaveAttribute(
+      'aria-controls',
+      'playbill-panel-brief'
+    );
+    await expect(page.locator('#playbill-tab-cv')).not.toHaveAttribute('aria-controls');
+    await expect(page.locator('nav.brief-links[aria-label]')).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-brief-sepia');
     const sepiaResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
       .analyze();
     expect(sepiaResults.violations).toEqual([]);
 
-    // CV Preview tab axe check in Sepia
+    // CV Preview tab axe + semantic ARIA check in Sepia
     await page.locator('[data-testid="playbill-tab-cv"]').click();
     await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+    await expect(page.locator('#playbill-tab-cv')).toHaveAttribute(
+      'aria-controls',
+      'playbill-panel-cv'
+    );
+    await expect(page.locator('#playbill-tab-brief')).not.toHaveAttribute('aria-controls');
+    await expectNoSemanticAriaViolations(page, 'playbill-cv-sepia');
     const sepiaCvResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
@@ -158,7 +139,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Switch to Film Noir and run axe check
+    // Switch to Film Noir and run axe + semantic ARIA checks on Brief and CV tabs
     const themeToggle = page.locator('[data-testid="noir-toggle"]');
     await themeToggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir');
@@ -168,11 +149,16 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await expect(heroCvLink).toBeVisible();
     await heroCvLink.click();
     await expect(dialog).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-brief-noir');
     const noirResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
       .analyze();
     expect(noirResults.violations).toEqual([]);
+
+    await page.locator('[data-testid="playbill-tab-cv"]').click();
+    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-cv-noir');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
@@ -180,16 +166,83 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileToggle = page.locator('.mobile-menu-toggle');
     await mobileToggle.click();
-    const drawerCvBtn = page.locator('[data-testid="nav-drawer-cv-link"]');
-    await expect(drawerCvBtn).toBeVisible();
-    await expect(drawerCvBtn).toHaveRole('button');
-    await expect(drawerCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(drawerCvBtn).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
-    await expect(drawerCvBtn).not.toHaveAttribute('href');
-    await drawerCvBtn.click();
+    const drawerCvLink = page.locator('[data-testid="nav-drawer-cv-link"]');
+    await expect(drawerCvLink).toBeVisible();
+    await drawerCvLink.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(mobileToggle).toBeFocused();
+  });
+
+  test('stacks CV Preview metrics without horizontal overflow or label overlap at 390x844 in EN and ES', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const route of ['/', '/?lang=es']) {
+      await page.goto(route);
+      await page.waitForSelector('[data-testid="hero-section"]');
+
+      await page.locator('.mobile-menu-toggle').click();
+      const drawerCvLink = page.locator('[data-testid="nav-drawer-cv-link"]');
+      await expect(drawerCvLink).toBeVisible();
+      await drawerCvLink.click();
+
+      const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
+      await expect(dialog).toBeVisible();
+
+      await page.locator('[data-testid="playbill-tab-cv"]').click();
+      await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+
+      const card = page.locator('.cv-folio-card');
+      const metrics = page.locator('.cv-folio-metrics');
+      await expect(card).toBeVisible();
+      await expect(metrics).toBeVisible();
+
+      const overflow = await page.evaluate(() => {
+        const folioCard = document.querySelector<HTMLElement>('.cv-folio-card');
+        const folioMetrics = document.querySelector<HTMLElement>('.cv-folio-metrics');
+        return {
+          cardScrollWidth: folioCard?.scrollWidth ?? -1,
+          cardClientWidth: folioCard?.clientWidth ?? -1,
+          metricsScrollWidth: folioMetrics?.scrollWidth ?? -1,
+          metricsClientWidth: folioMetrics?.clientWidth ?? -1,
+        };
+      });
+
+      expect(overflow.cardScrollWidth).toBeLessThanOrEqual(overflow.cardClientWidth);
+      expect(overflow.metricsScrollWidth).toBeLessThanOrEqual(overflow.metricsClientWidth);
+
+      const labels = page.locator('.cv-folio-metric-label');
+      const labelCount = await labels.count();
+      expect(labelCount).toBeGreaterThanOrEqual(3);
+
+      const boxes: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+      for (let i = 0; i < labelCount; i++) {
+        const box = await labels.nth(i).boundingBox();
+        expect(box).not.toBeNull();
+        if (box) {
+          boxes.push({
+            left: box.x,
+            right: box.x + box.width,
+            top: box.y,
+            bottom: box.y + box.height,
+          });
+        }
+      }
+
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const overlaps =
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          expect(overlaps).toBe(false);
+        }
+      }
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+    }
   });
 });

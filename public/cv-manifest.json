@@ -1,7 +1,7 @@
 {
   "output": "public/cv-gaspar-rodriguez.pdf",
-  "contentHash": "929e338204997025d9f19e79a2c0dcd29c1c8147c3909ac24834b84946b714d2",
+  "contentHash": "8cb0898edfdc5a0fac1376458954d01c6a5aff0732cb071e637c20e09a2ae6b1",
   "featuredProjects": ["Angular-helpers", "Angular & Nx Platform", "AI Systems & MCPs"],
   "outputEs": "public/cv-gaspar-rodriguez-es.pdf",
-  "contentHashEs": "65d41395e23808b9f0757b55db97f9abf034c9051ce32244a630be078169c8e6"
+  "contentHashEs": "0676ab14424f4153d8487a8dc5ffe583c62dfb03a592bee1cd19af8d7fb53fa8"
 }

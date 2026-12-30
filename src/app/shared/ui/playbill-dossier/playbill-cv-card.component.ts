@@ -1,12 +1,15 @@
 import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
+import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
 export interface PlaybillFeaturedProject {
+  id?: string;
   name: string;
 }
 
 @Component({
   selector: 'app-playbill-cv-card',
+  imports: [LocaleToggleGroupComponent],
   template: `
     <aside class="playbill-cv-aside" data-testid="playbill-cv-card">
       <div class="playbill-cv-card-inner">
@@ -23,7 +26,7 @@ export interface PlaybillFeaturedProject {
               {{ copy().playbill.featuredProjectsHeading }}
             </p>
             <ul class="cv-featured-list deco-list" data-testid="playbill-featured-projects">
-              @for (project of featuredProjects(); track project.name) {
+              @for (project of featuredProjects(); track project.id ?? project.name) {
                 <li class="cv-featured-item">
                   <span class="cv-featured-diamond" aria-hidden="true">◆</span>
                   <span>{{ project.name }}</span>
@@ -36,33 +39,14 @@ export interface PlaybillFeaturedProject {
         <div class="cv-card-footer">
           <div class="cv-edition-row">
             <span class="cv-edition-label deco-kicker deco-kicker--bronze">{{ copy().playbill.editionLabel }}</span>
-            <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-            <div
-              class="cv-edition-group deco-segmented"
-              role="group"
-              [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-            >
-              <button
-                type="button"
-                class="cv-edition-btn deco-segmented-btn"
-                [class.is-active]="cvEdition() === 'en'"
-                [attr.aria-pressed]="cvEdition() === 'en'"
-                data-testid="playbill-cv-edition-en"
-                (click)="editionChange.emit('en')"
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                class="cv-edition-btn deco-segmented-btn"
-                [class.is-active]="cvEdition() === 'es'"
-                [attr.aria-pressed]="cvEdition() === 'es'"
-                data-testid="playbill-cv-edition-es"
-                (click)="editionChange.emit('es')"
-              >
-                ES
-              </button>
-            </div>
+            <app-locale-toggle-group
+              variant="edition"
+              [selectedLocale]="cvEdition()"
+              [groupAriaLabel]="copy().playbill.editionGroupAriaLabel"
+              enTestId="playbill-cv-edition-en"
+              esTestId="playbill-cv-edition-es"
+              (localeSelect)="editionChange.emit($event)"
+            />
           </div>
 
           <a
@@ -163,20 +147,6 @@ export interface PlaybillFeaturedProject {
         align-items: center;
         justify-content: space-between;
         gap: 0.75rem;
-      }
-
-      .cv-edition-group {
-        flex-wrap: wrap;
-      }
-
-      .cv-edition-btn {
-        min-width: 44px;
-        min-height: 44px;
-        padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--l);
-        &:first-child {
-          border-left: 0;
-        }
       }
 
       .playbill-download-btn {

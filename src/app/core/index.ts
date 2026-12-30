@@ -5,6 +5,7 @@ export type * from './schemas/profile.schema';
 export * from './services/keyboard-navigation.service';
 export * from './services/locale.service';
 export * from './services/playbill-dossier.service';
+export * from './services/print-lifecycle.service';
 export * from './services/profile.service';
 export * from './services/view-mode.service';
 export * from './utils/hash-navigation';
