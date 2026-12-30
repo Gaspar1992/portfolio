@@ -89,7 +89,7 @@
           type="button"
           class="screen-indicator"
           [attr.aria-expanded]="isReelIndexOpen()"
-          aria-controls="reel-index-dialog"
+          [attr.aria-controls]="isReelIndexOpen() ? 'reel-index-dialog' : null"
           data-testid="reel-index-trigger"
           (mouseenter)="prefetchReelIndexData()"
           (focus)="prefetchReelIndexData()"
@@ -488,7 +488,7 @@
         ? copy().keyboardShortcuts.hideAriaLabel
         : copy().keyboardShortcuts.showAriaLabel
     "
-    aria-controls="keyboard-panel"
+    [attr.aria-controls]="isKeyboardPanelOpen() ? 'keyboard-panel' : null"
     [attr.aria-expanded]="isKeyboardPanelOpen()"
   >
     <span class="toggle-icon" aria-hidden="true">⌘</span>

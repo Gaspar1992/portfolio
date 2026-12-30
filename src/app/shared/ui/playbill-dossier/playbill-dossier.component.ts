@@ -60,7 +60,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
             [class.is-active]="activeTab() === 'brief'"
             [attr.aria-selected]="activeTab() === 'brief'"
             [attr.tabindex]="activeTab() === 'brief' ? 0 : -1"
-            aria-controls="playbill-panel-brief"
+            [attr.aria-controls]="activeTab() === 'brief' ? 'playbill-panel-brief' : null"
             data-testid="playbill-tab-brief"
             (click)="selectTab('brief')"
           >
@@ -74,7 +74,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
             [class.is-active]="activeTab() === 'cv'"
             [attr.aria-selected]="activeTab() === 'cv'"
             [attr.tabindex]="activeTab() === 'cv' ? 0 : -1"
-            aria-controls="playbill-panel-cv"
+            [attr.aria-controls]="activeTab() === 'cv' ? 'playbill-panel-cv' : null"
             data-testid="playbill-tab-cv"
             (click)="selectTab('cv')"
           >
@@ -152,7 +152,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
                     }
 
                     @if (briefPreview().links.length > 0) {
-                      <div
+                      <nav
                         class="brief-links"
                         [attr.aria-label]="copy().playbill.linksAriaLabel"
                       >
@@ -169,7 +169,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
                             <span class="brief-link-sep" aria-hidden="true">·</span>
                           }
                         }
-                      </div>
+                      </nav>
                     }
 
                     @if (briefPreview().inquiry; as inquiry) {

@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService, type UiCopy } from '@core';
+import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
 export interface PlaybillProofMetric {
   id: string;
@@ -24,37 +25,19 @@ export interface PlaybillExperienceHighlight {
 
 @Component({
   selector: 'app-playbill-cv-folio',
+  imports: [LocaleToggleGroupComponent],
   template: `
     <div class="cv-sticky-action-bar" data-testid="playbill-cv-sticky-bar">
       <div class="cv-edition-control">
         <span class="cv-edition-label deco-kicker deco-kicker--bronze">{{ copy().playbill.editionLabel }}</span>
-        <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-        <div
-          class="cv-edition-group deco-segmented"
-          role="group"
-          [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-        >
-          <button
-            type="button"
-            class="cv-edition-btn deco-segmented-btn"
-            [class.is-active]="cvEdition() === 'en'"
-            [attr.aria-pressed]="cvEdition() === 'en'"
-            data-testid="playbill-cv-tab-edition-en"
-            (click)="editionSelected.emit('en')"
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            class="cv-edition-btn deco-segmented-btn"
-            [class.is-active]="cvEdition() === 'es'"
-            [attr.aria-pressed]="cvEdition() === 'es'"
-            data-testid="playbill-cv-tab-edition-es"
-            (click)="editionSelected.emit('es')"
-          >
-            ES
-          </button>
-        </div>
+        <app-locale-toggle-group
+          variant="edition"
+          [selectedLocale]="cvEdition()"
+          [groupAriaLabel]="copy().playbill.editionGroupAriaLabel"
+          enTestId="playbill-cv-tab-edition-en"
+          esTestId="playbill-cv-tab-edition-es"
+          (localeSelect)="editionSelected.emit($event)"
+        />
       </div>
 
       <a
@@ -324,16 +307,6 @@ export interface PlaybillExperienceHighlight {
 
       .cv-folio-footer { padding-top: 0.85rem; border-top: 1px solid var(--pb-line); }
       .cv-folio-note { margin: 0; font-size: 0.8rem; color: var(--ink-muted); }
-      .cv-edition-group { flex-wrap: wrap; }
-
-      .cv-edition-btn {
-        min-height: 44px;
-        min-width: 44px;
-        padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--border-control-gold);
-
-        &:first-child { border-left: 0; }
-      }
 
       .playbill-primary-btn {
         min-height: 44px;

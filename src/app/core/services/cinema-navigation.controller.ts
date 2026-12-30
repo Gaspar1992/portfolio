@@ -20,6 +20,7 @@ export interface CinemaNavigationHost {
   getPendingNavSectionId(): string | null;
   resolvePendingTargetElement(sectionElement: HTMLElement): HTMLElement | null;
   clearPendingNavigation(): void;
+  extendPendingNavigation?(): void;
   realignPendingNavigation(): void;
 }
 
@@ -450,6 +451,14 @@ export function createCinemaNavigationController(
     ) {
       host.clearPendingNavigation();
       return;
+    }
+
+    if (
+      pendingNavBehavior === 'smooth' &&
+      currentScrollTop !== pendingNavLastScrollTop &&
+      Math.abs(currentScrollTop - currentTargetScrollTop) > SCROLL_SHIFT_TOLERANCE
+    ) {
+      host.extendPendingNavigation?.();
     }
 
     pendingNavLastScrollTop = currentScrollTop;

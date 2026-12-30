@@ -4,6 +4,7 @@ import {
   filterBaselineAxeViolations,
   filterBaselineContrastFailures,
 } from '../helpers/a11y-baseline';
+import { expectNoSemanticAriaViolations } from '../helpers/a11y-semantic-aria';
 import {
   A11Y_STATES,
   type AxeViolationNodeDiagnostic,
@@ -235,6 +236,8 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
         unexpectedContrastFailures,
         formatContrastFailureDiagnostics(state.name, unexpectedContrastFailures)
       ).toEqual([]);
+
+      await expectNoSemanticAriaViolations(page, state.name);
     });
   }
 
@@ -596,6 +599,22 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
 
     const toggleBtn = page.locator('button.keyboard-toggle');
     await expect(toggleBtn).toBeVisible();
+    await expect(toggleBtn).not.toHaveAttribute('aria-controls');
+
+    const reelIndexTrigger = page.locator('button.screen-indicator');
+    await expect(reelIndexTrigger).toBeVisible();
+    await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
+    await expectNoSemanticAriaViolations(page, 'deferred-dialogs-closed');
+
+    // Open Reel Index dialog and verify conditional aria-controls mounts cleanly
+    await reelIndexTrigger.click();
+    const reelIndexDialog = page.locator('#reel-index-dialog');
+    await expect(reelIndexDialog).toBeVisible();
+    await expect(reelIndexTrigger).toHaveAttribute('aria-controls', 'reel-index-dialog');
+    await expectNoSemanticAriaViolations(page, 'reel-index-open');
+    await page.keyboard.press('Escape');
+    await expect(reelIndexDialog).not.toBeVisible();
+    await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
 
     const screenHint = page.locator('.screen-hint');
     await expect(screenHint).toContainText('KEYS 1-9 • K • ?');
@@ -604,6 +623,8 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await toggleBtn.click();
     const panel = page.locator('#keyboard-panel');
     await expect(panel).toBeVisible();
+    await expect(toggleBtn).toHaveAttribute('aria-controls', 'keyboard-panel');
+    await expectNoSemanticAriaViolations(page, 'keyboard-panel-open');
 
     const switchBtn = panel.locator('button.shortcuts-switch');
     await expect(switchBtn).toHaveAttribute('aria-pressed', 'true');
