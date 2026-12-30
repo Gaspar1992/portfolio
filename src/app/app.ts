@@ -20,7 +20,6 @@ import {
   type LinkedInProfile,
   LocaleService,
   PlaybillDossierService,
-  type PlaybillTab,
   PrintLifecycleService,
   ProfileService,
   type ProfileShell,
@@ -39,6 +38,7 @@ import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
@@ -74,6 +74,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
     PlaybillDossierComponent,
+    PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
     ReelIndexComponent,
     NavigationComponent,
@@ -230,17 +231,6 @@ export class App {
 
   rewindToStart(): void {
     this.keyboardNav.navigateToSection(0);
-  }
-
-  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.playbillService.open({
-      tab,
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
   }
 
   protected toggleKeyboardPanel(): void {

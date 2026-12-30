@@ -133,6 +133,8 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                     #primaryContactAction
                     type="button"
                     class="contact-link deco-btn"
+                    aria-haspopup="dialog"
+                    aria-controls="playbill-dossier-dialog"
                     (click)="openPlaybill($event, 'brief')"
                     data-testid="contact-playbill-btn"
                   >

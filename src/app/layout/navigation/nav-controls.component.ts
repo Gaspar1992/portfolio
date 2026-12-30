@@ -1,10 +1,11 @@
 import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
 import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/locale-toggle-group.component';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 
 @Component({
   selector: 'app-nav-controls',
-  imports: [LocaleToggleGroupComponent],
+  imports: [LocaleToggleGroupComponent, PlaybillTriggerButtonComponent],
   template: `
     <div class="nav-view-mode">
       <app-locale-toggle-group
@@ -19,16 +20,13 @@ import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/local
         esTestId="lang-switch-es"
         (localeSelect)="localeSelect.emit($event)"
       />
-      <a
-        href="cv-gaspar-rodriguez.pdf"
-        [attr.href]="cvPath()"
-        download
-        class="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
-        data-testid="nav-cv-link"
-        (click)="playbillOpen.emit($event)"
+      <app-playbill-trigger-button
+        tab="brief"
+        buttonClass="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
+        testId="nav-cv-link"
       >
-        {{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span>
-      </a>
+        {{ copy().nav.downloadCv }}
+      </app-playbill-trigger-button>
       @if (showEffectsToggle()) {
         <button
           class="effects-toggle deco-btn deco-btn--compact"
@@ -117,14 +115,12 @@ import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/local
 export class NavControlsComponent {
   readonly copy = inject(LocaleService).copy;
   readonly locale = input.required<Locale>();
-  readonly cvPath = input.required<string>();
   readonly showEffectsToggle = input(false);
   readonly effectsPaused = input(false);
   readonly isNoir = input(false);
   readonly isCinemaMode = input(false);
 
   readonly localeSelect = output<Locale>();
-  readonly playbillOpen = output<MouseEvent>();
   readonly effectsToggle = output<void>();
   readonly themeToggle = output<void>();
   readonly viewModeToggle = output<void>();

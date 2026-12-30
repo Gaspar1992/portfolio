@@ -110,7 +110,7 @@ describe('LocaleService', () => {
 
     expect(loaderSpy).toHaveBeenCalledTimes(1);
     expect(service.copy().hero.presents).toBe('PRESENTA');
-    expect(service.copy().nav.downloadCv).toBe('Descargar CV');
+    expect(service.copy().nav.downloadCv).toBe('Ver y descargar CV');
     expect(service.copy().about.title).toBe(EN_UI_COPY.about.title);
 
     resolveSpanish(spanishFixture);

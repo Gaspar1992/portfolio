@@ -358,18 +358,13 @@
             }
             <p class="the-end-credits">{{ copy().app.endCredits }}</p>
             <div class="the-end-actions" data-testid="the-end-actions">
-              <a
-                href="{{ localeService.cvPath() }}"
-                download
-                class="btn-deco btn-gold the-end-cta"
-                data-testid="the-end-cv-link"
-                (click)="openPlaybillFromLink($event, 'cv')"
+              <app-playbill-trigger-button
+                tab="cv"
+                buttonClass="btn-deco btn-gold the-end-cta"
+                testId="the-end-cv-link"
               >
-                <span
-                  >{{ copy().nav.downloadCv
-                  }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span
-                >
-              </a>
+                <span>{{ copy().nav.downloadCv }}</span>
+              </app-playbill-trigger-button>
               @if (shell()?.linkedInUrl; as linkedInUrl) {
               <a
                 href="{{ linkedInUrl }}"
