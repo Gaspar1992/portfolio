@@ -250,4 +250,95 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       await expect(dialog).toBeVisible();
     });
   }
+
+  for (const mode of ['standard', 'cinema'] as const) {
+    test(`should hydrate all 7 deferred sections, render all 6 projects, hide audited controls on beforeprint without scrolling, and restore on afterprint (${mode})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.addInitScript((selectedMode) => {
+        window.localStorage.setItem('portfolio_view_mode', selectedMode);
+        window.localStorage.setItem('portfolio_theme', 'sepia');
+      }, mode);
+
+      await page.goto('/');
+      await expect(page.locator('app-hero')).toBeVisible();
+
+      // Confirm initial load keeps deferred sections lazy before printing/scrolling
+      const initialPlaceholders = await page.locator('.section-placeholder').count();
+      expect(initialPlaceholders).toBeGreaterThan(0);
+
+      // Emulate print media and dispatch beforeprint without scrolling
+      await page.emulateMedia({ media: 'print' });
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('beforeprint'));
+      });
+
+      // 1. All 7 deferred sections hydrate and 0 .section-placeholder nodes remain
+      const deferredSelectors = [
+        'app-about',
+        'app-experience',
+        'app-projects',
+        'app-skills',
+        'app-education',
+        'app-certifications',
+        'app-contact',
+      ] as const;
+
+      for (const selector of deferredSelectors) {
+        await expect(page.locator(selector)).toBeAttached({ timeout: 10_000 });
+      }
+      await expect(page.locator('.section-placeholder')).toHaveCount(0);
+
+      // 2. Projects renders all 3 featured projects + 3 archived Systems Foundations Vault productions = 6 total
+      await expect(page.locator('[data-testid="project-card"]')).toHaveCount(3);
+      await expect(page.locator('app-project-archive-grid')).toBeAttached();
+      await expect(page.locator('[data-testid="archive-project-card"]')).toHaveCount(3);
+
+      // 3. None of the audited interactive controls are visible in @media print
+      const auditedHiddenSelectors = [
+        '.reel-tablist',
+        '.project-links',
+        '.project-skill-btn',
+        '.contact-topic-chips',
+        '.contact-inquiry-banner',
+        '.contact-recruiter-bar',
+        '.contact-actions-bar',
+        '.footer-actions',
+        '.disclosure-toggle',
+        '.tag-deco--toggle',
+        '.tag-arrow',
+      ] as const;
+
+      const visibleInteractiveControls = await page.evaluate((selectors) => {
+        const visible: Array<{ selector: string; display: string }> = [];
+        for (const selector of selectors) {
+          for (const el of Array.from(document.querySelectorAll(selector))) {
+            const style = window.getComputedStyle(el);
+            if (style.display !== 'none') {
+              visible.push({ selector, display: style.display });
+            }
+          }
+        }
+        return visible;
+      }, auditedHiddenSelectors);
+
+      expect(visibleInteractiveControls).toEqual([]);
+
+      // 4. Static technology tags remain visible in Projects
+      const staticProjectTagsCount = await page
+        .locator('[data-testid="project-static-tag"]')
+        .count();
+      expect(staticProjectTagsCount).toBeGreaterThan(0);
+
+      // 5. After emitting afterprint and returning to screen media, Projects restores single tabpanel and collapsed archive
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('afterprint'));
+      });
+      await page.emulateMedia({ media: 'screen' });
+
+      await expect(page.locator('[role="tabpanel"][data-testid="project-card"]')).toHaveCount(1);
+      await expect(page.locator('app-project-archive-grid')).toHaveCount(0);
+    });
+  }
 });

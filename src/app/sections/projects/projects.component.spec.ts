@@ -1173,4 +1173,57 @@ describe('ProjectsComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="archive-project-copy-link"]')
     ).toBeTruthy();
   });
+
+  it('should render all featured projects, static tech tags, and expanded archive during print and restore state after print', async () => {
+    profileService.profile.set({
+      ...mockProfile,
+      skills: [
+        { name: 'Angular', expert: true },
+        { name: 'TypeScript', expert: true },
+      ],
+    });
+    fixture.detectChanges();
+
+    // Initially tab 1 is selected and archive is collapsed
+    component.selectTab(1);
+    fixture.detectChanges();
+    expect(component.activeTabIndex()).toBe(1);
+    expect(component.archiveExpanded()).toBe(false);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="project-card"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+
+    // Enter print mode via input binding
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const printedCards = fixture.nativeElement.querySelectorAll('[data-testid="project-card"]');
+    expect(printedCards.length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.project-skill-btn').length).toBe(0);
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="project-static-tag"]').length
+    ).toBe(10);
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="archive-project-card"]').length
+    ).toBe(1);
+    // Underlying archiveExpanded state remains unmutated
+    expect(component.archiveExpanded()).toBe(false);
+
+    // Exit print mode
+    fixture.componentRef.setInput('isPrinting', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.activeTabIndex()).toBe(1);
+    expect(component.archiveExpanded()).toBe(false);
+    const restoredCards = fixture.nativeElement.querySelectorAll(
+      '[role="tabpanel"][data-testid="project-card"]'
+    );
+    expect(restoredCards.length).toBe(1);
+    expect(restoredCards[0].querySelector('h3').textContent).toContain('Task Management App');
+    expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
+  });
 });
