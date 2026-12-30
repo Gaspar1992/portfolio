@@ -157,6 +157,8 @@ export class KeyboardNavigationService {
   private pendingFocusPlaceholderElement: HTMLElement | null = null;
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
+  private mutationFlushRafId: number | null = null;
+  private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
@@ -305,6 +307,7 @@ export class KeyboardNavigationService {
         if (breakpointRestoreRafId !== null && typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
+        this.cancelScheduledMutationPass();
         this.activeCinemaObserverRoot = null;
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
@@ -570,10 +573,16 @@ export class KeyboardNavigationService {
     if (!element) {
       return false;
     }
-    if (element.classList?.contains('section-placeholder')) {
+    if (
+      element.classList?.contains('section-placeholder') ||
+      element.classList?.contains('section-loading')
+    ) {
       return true;
     }
-    if (typeof element.closest === 'function' && element.closest('.section-placeholder')) {
+    if (
+      typeof element.closest === 'function' &&
+      element.closest('.section-placeholder, .section-loading')
+    ) {
       return true;
     }
     return false;
@@ -635,7 +644,18 @@ export class KeyboardNavigationService {
     this.schedulePendingNavigationCleanup();
   }
 
+  private cancelScheduledMutationPass(): void {
+    if (this.mutationFlushRafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.mutationFlushRafId);
+      }
+      this.mutationFlushRafId = null;
+    }
+    this.pendingMutationRecords.length = 0;
+  }
+
   private clearPendingNavigation(): void {
+    this.cancelScheduledMutationPass();
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
       this.pendingNavTimerId = null;
@@ -855,20 +875,39 @@ export class KeyboardNavigationService {
 
     this.observeAvailableSections(observer);
 
+    const flushMutationPass = () => {
+      this.mutationFlushRafId = null;
+      const batchedRecords = this.pendingMutationRecords.splice(0);
+      if (this.destroyed) {
+        return;
+      }
+      this.observeAvailableSections(observer);
+      if (this.pendingNavSectionId !== null) {
+        this.realignPendingNavigation();
+      } else if (this.isDesktopCinema()) {
+        this.cinemaController?.handleActiveSectionMutation(batchedRecords);
+      }
+      if (this.isDesktopCinema()) {
+        this.scheduleActiveSlideOverflowUpdate();
+      }
+    };
+
     const mutationRoot =
       this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body;
     const mutationObserver =
       typeof MutationObserver !== 'undefined' && mutationRoot
         ? new MutationObserver((records) => {
-            this.observeAvailableSections(observer);
-            if (this.pendingNavSectionId !== null) {
-              this.realignPendingNavigation();
-            } else if (this.isDesktopCinema()) {
-              this.cinemaController?.handleActiveSectionMutation(records);
+            if (records.length > 0) {
+              this.pendingMutationRecords.push(...records);
             }
-            if (this.isDesktopCinema()) {
-              this.scheduleActiveSlideOverflowUpdate();
+            if (typeof requestAnimationFrame !== 'function') {
+              flushMutationPass();
+              return;
             }
+            if (this.mutationFlushRafId !== null) {
+              return;
+            }
+            this.mutationFlushRafId = requestAnimationFrame(flushMutationPass);
           })
         : null;
 

@@ -495,6 +495,76 @@ describe('App', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(expectedSections.length);
   });
 
+  it('should render accessible @loading states and keep deferred placeholder/loading/error min-height rules aligned', async () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+
+    const expectedSections = [
+      { id: 'about', label: 'About', testId: 'about-section', loadingTestId: 'about-loading' },
+      {
+        id: 'experience',
+        label: 'Experience',
+        testId: 'experience-section',
+        loadingTestId: 'experience-loading',
+      },
+      {
+        id: 'projects',
+        label: 'Projects',
+        testId: 'projects-section',
+        loadingTestId: 'projects-loading',
+      },
+      { id: 'skills', label: 'Skills', testId: 'skills-section', loadingTestId: 'skills-loading' },
+      {
+        id: 'education',
+        label: 'Education',
+        testId: 'education-section',
+        loadingTestId: 'education-loading',
+      },
+      {
+        id: 'certifications',
+        label: 'Certifications',
+        testId: 'certifications-section',
+        loadingTestId: 'certifications-loading',
+      },
+      {
+        id: 'contact',
+        label: 'Contact',
+        testId: 'contact-section',
+        loadingTestId: 'contact-loading',
+      },
+    ];
+
+    for (let i = 0; i < expectedSections.length; i++) {
+      await deferBlocks[i].render(DeferBlockState.Loading);
+    }
+
+    for (const expected of expectedSections) {
+      const section = host.querySelector<HTMLElement>(`section#${expected.id}.section-loading`);
+      expect(section).toBeTruthy();
+      expect(section?.getAttribute('aria-label')).toBe(expected.label);
+      expect(section?.getAttribute('aria-busy')).toBe('true');
+      expect(section?.getAttribute('data-testid')).toBe(expected.testId);
+
+      const card = section?.querySelector<HTMLElement>(`[data-testid="${expected.loadingTestId}"]`);
+      expect(card).toBeTruthy();
+      expect(card?.getAttribute('role')).toBe('status');
+      expect(card?.getAttribute('aria-live')).toBe('polite');
+    }
+
+    const appStyles = Array.from(document.head.querySelectorAll('style'))
+      .map((styleEl) => styleEl.textContent ?? '')
+      .join('\n');
+    expect(appStyles).toMatch(
+      /:where\([^)]*\.section-placeholder[^)]*\.section-loading[^)]*\.section-error[^)]*\)/
+    );
+    expect(appStyles).toContain('--section-deferred-min-height');
+    expect(appStyles).not.toMatch(/\.section-loading[^{]*\{[^}]*min-height:\s*55vh/);
+    expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
+  });
+
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
