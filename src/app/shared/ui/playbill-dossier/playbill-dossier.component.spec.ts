@@ -363,4 +363,195 @@ describe('PlaybillDossierComponent', () => {
 
     expect(playbillService.isOpen()).toBe(false);
   });
+
+  it('places edition switch and download CTA in the sticky top bar above .cv-folio-card and keeps .cv-folio-footer clean', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const stickyBar = host.querySelector('[data-testid="playbill-cv-sticky-bar"]');
+    const folioCard = host.querySelector('.cv-folio-card');
+    const folioFooter = host.querySelector('.cv-folio-footer');
+
+    expect(stickyBar).toBeTruthy();
+    expect(folioCard).toBeTruthy();
+    expect(folioFooter).toBeTruthy();
+
+    // Sticky bar appears before .cv-folio-card in DOM order
+    expect(
+      stickyBar && folioCard
+        ? Boolean(stickyBar.compareDocumentPosition(folioCard) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : false
+    ).toBe(true);
+
+    // Controls live inside the sticky top bar, not inside .cv-folio-footer
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-edition-en"]')).toBeTruthy();
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-edition-es"]')).toBeTruthy();
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-download"]')).toBeTruthy();
+
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-edition-en"]')).toBeNull();
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-edition-es"]')).toBeNull();
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-download"]')).toBeNull();
+    expect(folioFooter?.textContent).toContain('Compiled strictly from verified portfolio');
+  });
+
+  it('renders Spanish CV folio headings, summary, metrics, skills, projects, and experience when toggling ES without mutating site locale', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseñando plataformas Angular escalables y monorrepos Nx.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+    };
+
+    const mockEsProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Resumen ejecutivo en español para el folio del CV.',
+      featuredSkills: ['Architectural Design', 'Angular', 'AI'],
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-es-1',
+          title: 'Arquitecto Front End',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'España · Remoto',
+          employmentType: 'Jornada completa',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Liderando plataformas Angular.',
+          summary: 'Liderando plataformas Angular empresariales.',
+          skills: ['Angular'],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          category: 'GitHub · Código Abierto',
+          description: 'Monorepo de librerías auxiliares de Angular.',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-005',
+          name: 'Plataforma Angular y Nx',
+          category: 'Monorrepo Nx · Escala de Plataforma',
+          description: 'Plataforma Angular multi-aplicación.',
+          url: null,
+          technologies: ['Angular', 'Nx'],
+          startDate: '2023-01-01',
+          endDate: null,
+          featured: true,
+        },
+      ],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi.fn((loc: string) =>
+      Promise.resolve(loc === 'es' ? mockEsProfile : null)
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+      expect(host.querySelector('.cv-folio-kicker')?.textContent).toContain('Edición Folio');
+      expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+        'Resumen ejecutivo en español'
+      );
+    });
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    expect(folioCard?.getAttribute('lang')).toBe('es');
+    expect(folioCard?.textContent).toContain('Arquitecto Front End · Angular y Sistemas de IA');
+    expect(folioCard?.textContent).toContain('Resumen ejecutivo en español para el folio del CV.');
+    expect(folioCard?.textContent).toContain('Competencias clave');
+    expect(folioCard?.textContent).toContain('Diseño Arquitectónico');
+    expect(folioCard?.textContent).toContain('Plataforma Angular y Nx');
+    expect(folioCard?.textContent).toContain('Trayectoria reciente');
+    expect(folioCard?.textContent).toContain('Actualidad');
+
+    const downloadLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-cv-tab-download"]'
+    );
+    expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+
+    // Closing the modal leaves global site locale and document lang untouched
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-close-btn"]')?.click();
+    fixture.detectChanges();
+    expect(localeService.locale()).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('shows graceful fallback notice and keeps PDF download usable when alternate locale chunk rejects', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español disponible sin red.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi
+      .fn()
+      .mockRejectedValue(new Error('Network offline'));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
+    expect(fallbackNotice?.textContent).toContain('PDF download remains available');
+
+    // Shell summary in Spanish is still shown and PDF download remains active
+    expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+      'Resumen shell en español disponible sin red.'
+    );
+    const downloadLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-cv-tab-download"]'
+    );
+    expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(localeService.locale()).toBe('en');
+  });
 });

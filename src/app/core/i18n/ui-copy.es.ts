@@ -226,6 +226,9 @@ export const ES_UI_COPY: UiCopy = {
     downloadCvEn: 'Descargar CV (PDF EN)',
     downloadCvEs: 'Descargar CV (PDF ES)',
     cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+    cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
+    cvEditionFallbackNotice:
+      'No se pudieron cargar los detalles completos de esta edición. Se muestra el resumen — la descarga del PDF sigue disponible.',
     keySkillsHeading: 'Competencias clave',
     experienceHighlightsHeading: 'Trayectoria reciente',
     verifiedSourceNote:
