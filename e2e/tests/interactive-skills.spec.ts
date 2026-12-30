@@ -150,7 +150,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       { width: 768, height: 1024 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto('/#certifications');
+      await page.goto('/');
 
       // Ensure all deferred sections render by scrolling through the page
       for (const id of [
