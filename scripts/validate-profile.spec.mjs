@@ -565,4 +565,36 @@ describe('validate-profile', () => {
     }
     expect(() => validateEditorialFile(writeTempEditorial(legacyEditorial))).not.toThrow();
   });
+
+  it('validates aboutManifesto in EN and ES profiles, rejects invalid sections/keys, and keeps profile shell untouched', () => {
+    for (const editorialPath of [DEFAULT_EDITORIAL_PATH, DEFAULT_EDITORIAL_ES_PATH]) {
+      const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
+      expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
+      expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.collaboration.modes.length).toBeGreaterThanOrEqual(3);
+      expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
+
+      const shell = deriveProfileShell(merged);
+      expect('aboutManifesto' in shell).toBe(false);
+    }
+
+    // Backward compatibility: omitting aboutManifesto still passes validation
+    const withoutManifesto = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    delete withoutManifesto.aboutManifesto;
+    expect(() => validateEditorialFile(writeTempEditorial(withoutManifesto))).not.toThrow();
+
+    // Rejects invalid targetSection
+    const badSection = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badSection.aboutManifesto.pillars[0].targetSection = 'nonexistent';
+    expect(() => validateEditorialFile(writeTempEditorial(badSection))).toThrow(
+      /aboutManifesto\.pillars\.0\.targetSection/
+    );
+
+    // Rejects unknown keys in aboutManifesto
+    const badKey = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badKey.aboutManifesto.unexpectedKey = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badKey))).toThrow(
+      /aboutManifesto|Unrecognized key/i
+    );
+  });
 });

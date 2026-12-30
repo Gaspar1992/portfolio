@@ -77,6 +77,12 @@ export interface UiCopy {
     bioAriaLabel: string;
     topSkillsAriaLabel: string;
     skillEvidenceAriaSuffix: string;
+    manifestoAriaLabel: string;
+    collaborationAriaLabel: string;
+    pillarLinkFallbackProjects: string;
+    pillarLinkFallbackExperience: string;
+    pillarLinkFallbackContact: string;
+    navigateToSectionAriaPrefix: string;
   };
   experience: {
     title: string;

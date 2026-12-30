@@ -4,6 +4,7 @@ import {
   boolean,
   int,
   iso,
+  literal,
   minLength,
   nonnegative,
   nullable,
@@ -191,6 +192,31 @@ export const profileHonorSchema = strictObject({
   description: string(),
 });
 
+const aboutManifestoTargetSectionSchema = union([
+  literal('projects'),
+  literal('experience'),
+  literal('contact'),
+]);
+
+export const profileAboutManifestoPillarSchema = strictObject({
+  title: nonEmptyString,
+  summary: nonEmptyString,
+  targetSection: aboutManifestoTargetSectionSchema,
+  ctaLabel: optional(nonEmptyString),
+});
+
+export const profileAboutManifestoCollaborationSchema = strictObject({
+  heading: nonEmptyString,
+  modes: array(nonEmptyString).check(minLength(1)),
+  ctaLabel: nonEmptyString,
+  targetSection: aboutManifestoTargetSectionSchema,
+});
+
+export const profileAboutManifestoSchema = strictObject({
+  pillars: array(profileAboutManifestoPillarSchema).check(minLength(1)),
+  collaboration: profileAboutManifestoCollaborationSchema,
+});
+
 export const linkedInProfileSchema = strictObject({
   _meta: profileMetaSchema,
   firstName: string(),
@@ -206,6 +232,7 @@ export const linkedInProfileSchema = strictObject({
   profilePictureUrl: nullable(safeAssetOrHttpUrlSchema),
   location: profileLocationSchema,
   summary: nullable(string()),
+  aboutManifesto: optional(nullable(profileAboutManifestoSchema)),
   industry: nullable(string()),
   experience: array(profileExperienceSchema),
   education: array(profileEducationSchema),
@@ -338,6 +365,7 @@ export const profileEditorialSchema = strictObject({
   location: optional(profileLocationSchema),
   featuredSkills: optional(array(string())),
   summary: optional(nullable(string())),
+  aboutManifesto: optional(nullable(profileAboutManifestoSchema)),
   contactInfo: optional(profileEditorialContactInfoSchema),
   languages: optional(array(profileLanguageSchema)),
   languageEnrichments: optional(array(languageEnrichmentSchema)),
@@ -365,6 +393,12 @@ export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
 export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
 export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
+export type ProfileAboutManifestoTargetSection = 'projects' | 'experience' | 'contact';
+export type ProfileAboutManifestoPillar = ZodInfer<typeof profileAboutManifestoPillarSchema>;
+export type ProfileAboutManifestoCollaboration = ZodInfer<
+  typeof profileAboutManifestoCollaborationSchema
+>;
+export type ProfileAboutManifesto = ZodInfer<typeof profileAboutManifestoSchema>;
 export type LinkedInProfile = ZodInfer<typeof linkedInProfileSchema>;
 export type ProfileShell = ZodInfer<typeof profileShellSchema>;
 export type ProfileShellBundle = ZodInfer<typeof profileShellBundleSchema>;

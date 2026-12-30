@@ -85,6 +85,7 @@ export interface ProfileEditorialOverrides {
   location?: Partial<LinkedInProfile['location']>;
   featuredSkills?: string[];
   summary?: string | null;
+  aboutManifesto?: LinkedInProfile['aboutManifesto'];
   contactInfo?: {
     email?: string | null;
     website?: string | null;
