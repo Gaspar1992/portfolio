@@ -41,7 +41,7 @@ export interface SkillEvidence {
               buttonTestId="skill-evidence-copy-link" />
             <button
               type="button"
-              class="evidence-close-btn"
+              class="evidence-close-btn deco-btn deco-btn--compact"
               [attr.aria-label]="copy().skillEvidence.closeAriaLabel"
               (click)="panelClose.emit()"
               data-testid="evidence-close-btn">
@@ -52,13 +52,13 @@ export interface SkillEvidence {
 
         @if (evidence().experiences.length > 0) {
           <div class="evidence-subsection" data-testid="evidence-experience-group">
-            <p class="evidence-subsection-label">{{ copy().skillEvidence.experienceHeading }} ({{ evidence().experiences.length }})</p>
-            <ul class="evidence-list" role="list">
+            <p class="evidence-subsection-label deco-kicker deco-kicker--bronze">{{ copy().skillEvidence.experienceHeading }} ({{ evidence().experiences.length }})</p>
+            <ul class="evidence-list deco-list" role="list">
               @for (exp of evidence().experiences; track exp.id) {
                 <li class="evidence-list-item">
                   <button
                     type="button"
-                    class="evidence-entry-btn"
+                    class="evidence-entry-btn deco-row-btn"
                     (click)="experienceSelect.emit(exp.id)"
                     data-testid="evidence-experience-item">
                     <span class="evidence-entry-main">
@@ -84,13 +84,13 @@ export interface SkillEvidence {
 
         @if (evidence().projects.length > 0) {
           <div class="evidence-subsection" data-testid="evidence-projects-group">
-            <p class="evidence-subsection-label">{{ copy().skillEvidence.projectsHeading }} ({{ evidence().projects.length }})</p>
-            <ul class="evidence-list" role="list">
+            <p class="evidence-subsection-label deco-kicker deco-kicker--bronze">{{ copy().skillEvidence.projectsHeading }} ({{ evidence().projects.length }})</p>
+            <ul class="evidence-list deco-list" role="list">
               @for (project of evidence().projects; track project.id) {
                 <li class="evidence-list-item">
                   <button
                     type="button"
-                    class="evidence-entry-btn"
+                    class="evidence-entry-btn deco-row-btn"
                     (click)="projectSelect.emit(project.id)"
                     data-testid="evidence-project-item">
                     <span class="evidence-entry-main">
@@ -132,11 +132,6 @@ export interface SkillEvidence {
         border: 1.5px solid var(--accent-gold);
         box-shadow: var(--shadow-md);
         animation: evidencePanelReveal 0.22s ease-out;
-
-        &:focus-visible {
-          outline: 2px solid var(--accent-gold-strong);
-          outline-offset: 3px;
-        }
       }
 
       .evidence-panel-inner {
@@ -173,29 +168,13 @@ export interface SkillEvidence {
       }
 
       .evidence-close-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
         width: 1.85rem;
         height: 1.85rem;
+        padding: 0;
         flex-shrink: 0;
-        border: 1px solid var(--border-control-gold);
-        background: transparent;
         color: var(--ink-secondary);
         font-size: 1.15rem;
         line-height: 1;
-        cursor: pointer;
-        transition:
-          background-color var(--transition-fast),
-          color var(--transition-fast),
-          border-color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-          border-color: var(--accent-gold-strong);
-        }
       }
 
       .evidence-subsection {
@@ -205,19 +184,11 @@ export interface SkillEvidence {
       }
 
       .evidence-subsection-label {
-        margin: 0;
-        font-family: var(--font-display);
         font-size: 0.72rem;
-        font-weight: 600;
         letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--ink-bronze);
       }
 
       .evidence-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
         border-block: 1px solid color-mix(in srgb, var(--accent-gold), transparent 65%);
       }
 
@@ -226,44 +197,21 @@ export interface SkillEvidence {
       }
 
       .evidence-entry-btn {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
         padding: 0.65rem 0.45rem;
-        border: 0;
-        background: transparent;
-        color: var(--ink-primary);
-        font-family: var(--font-body);
         font-size: 0.92rem;
         line-height: 1.5;
-        text-align: left;
-        cursor: pointer;
-        transition: background-color var(--transition-fast), color var(--transition-fast);
 
         &:hover,
         &:focus-visible {
           background: color-mix(in srgb, var(--accent-gold), transparent 88%);
         }
 
-        strong {
-          font-weight: 600;
-        }
-
-        em {
-          font-style: italic;
-        }
+        strong { font-weight: 600; }
+        em { font-style: italic; }
       }
 
-      .evidence-entry-main {
-        min-width: 0;
-      }
-
-      .evidence-entry-meta {
-        color: var(--ink-muted);
-        margin-inline-start: 0.25rem;
-      }
+      .evidence-entry-main { min-width: 0; }
+      .evidence-entry-meta { color: var(--ink-muted); margin-inline-start: 0.25rem; }
 
       .evidence-entry-arrow {
         flex-shrink: 0;
@@ -280,16 +228,14 @@ export interface SkillEvidence {
 
       .evidence-jump-btn {
         border: 0;
+        border-block-end: 1px solid transparent;
         background: transparent;
         padding: 0.25rem 0.15rem;
-        font-family: var(--font-display);
-        font-size: 0.72rem;
-        font-weight: 600;
+        font: 600 0.72rem var(--font-display);
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--ink-accent);
         cursor: pointer;
-        border-block-end: 1px solid transparent;
         transition: border-color var(--transition-fast), color var(--transition-fast);
 
         &:hover,
@@ -306,14 +252,8 @@ export interface SkillEvidence {
       }
 
       @keyframes evidencePanelReveal {
-        from {
-          opacity: 0;
-          transform: translateY(-6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(-6px); }
+        to { opacity: 1; transform: translateY(0); }
       }
 
       @media (max-width: 1024px), (pointer: coarse) {
@@ -324,9 +264,7 @@ export interface SkillEvidence {
           height: var(--touch-target-min, 44px);
         }
 
-        .evidence-entry-btn {
-          min-height: var(--touch-target-min, 44px);
-        }
+        .evidence-entry-btn { min-height: var(--touch-target-min, 44px); }
 
         .evidence-jump-btn {
           display: inline-flex;
@@ -339,14 +277,7 @@ export interface SkillEvidence {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .evidence-panel,
-        .evidence-close-btn,
-        .evidence-entry-btn,
-        .evidence-jump-btn {
-          animation: none;
-          transition: none;
-          transform: none;
-        }
+        .evidence-panel { animation: none; }
       }
     `,
   ],

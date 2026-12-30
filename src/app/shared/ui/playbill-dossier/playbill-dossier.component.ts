@@ -14,10 +14,12 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
+import { PlaybillCvCardComponent } from './playbill-cv-card.component';
+import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
 
 @Component({
   selector: 'app-playbill-dossier',
-  imports: [ModalDialogComponent],
+  imports: [ModalDialogComponent, PlaybillCvCardComponent, PlaybillCvFolioComponent],
   template: `
     <app-modal-dialog
       class="playbill-modal-host"
@@ -34,10 +36,10 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
       (closed)="close()"
     >
       <div class="playbill-inner-frame">
-        <span class="playbill-corner playbill-corner--tl" aria-hidden="true"></span>
-        <span class="playbill-corner playbill-corner--tr" aria-hidden="true"></span>
-        <span class="playbill-corner playbill-corner--bl" aria-hidden="true"></span>
-        <span class="playbill-corner playbill-corner--br" aria-hidden="true"></span>
+        <span class="playbill-corner deco-corner-bracket deco-corner-bracket--tl" aria-hidden="true"></span>
+        <span class="playbill-corner deco-corner-bracket deco-corner-bracket--tr" aria-hidden="true"></span>
+        <span class="playbill-corner deco-corner-bracket deco-corner-bracket--bl" aria-hidden="true"></span>
+        <span class="playbill-corner deco-corner-bracket deco-corner-bracket--br" aria-hidden="true"></span>
 
         <!-- Navigation Tabs -->
         <div
@@ -87,17 +89,17 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
           >
             <!-- Role Focus Selector Bar -->
             <div class="playbill-role-bar">
-              <span class="playbill-role-heading">{{ copy().playbill.roleFocusHeading }}</span>
+              <span class="playbill-role-heading deco-kicker deco-kicker--bronze">{{ copy().playbill.roleFocusHeading }}</span>
               <!-- biome-ignore lint/a11y/useSemanticElements: Preserves Art Deco segmented control while exposing an accessible group -->
               <div
-                class="playbill-role-group"
+                class="playbill-role-group deco-segmented"
                 role="group"
                 [attr.aria-label]="copy().playbill.roleFocusGroupAriaLabel"
               >
                 @for (option of roleOptions(); track option.id) {
                   <button
                     type="button"
-                    class="playbill-role-btn"
+                    class="playbill-role-btn deco-segmented-btn"
                     [class.is-active]="roleFocus() === option.id"
                     [attr.aria-pressed]="roleFocus() === option.id"
                     [attr.data-testid]="'playbill-role-' + option.id"
@@ -168,7 +170,7 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 
                     @if (briefPreview().inquiry; as inquiry) {
                       <div class="brief-inquiry-block" data-testid="playbill-inquiry-block">
-                        <p class="brief-inquiry-kicker">{{ copy().playbill.activeInquiryHeading }}</p>
+                        <p class="brief-inquiry-kicker deco-kicker deco-kicker--accent">{{ copy().playbill.activeInquiryHeading }}</p>
                         <p class="brief-inquiry-line brief-inquiry-heading">{{ inquiry.heading }}</p>
                         @if (inquiry.layer) {
                           <p class="brief-inquiry-line">{{ inquiry.layer }}</p>
@@ -187,7 +189,7 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
                 <div class="playbill-copy-actions">
                   <button
                     type="button"
-                    class="playbill-primary-btn"
+                    class="playbill-primary-btn deco-btn deco-btn--primary"
                     data-testid="playbill-copy-brief-btn"
                     (click)="copyBrief()"
                   >
@@ -217,7 +219,7 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
                   @if (inquiryContext()) {
                     <button
                       type="button"
-                      class="playbill-secondary-btn"
+                      class="playbill-secondary-btn deco-btn"
                       data-testid="playbill-copy-inquiry-btn"
                       (click)="copyInquiryOnly()"
                     >
@@ -254,74 +256,14 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
               </div>
 
               <!-- Right Column: Curriculum Vitae Executive Card -->
-              <aside class="playbill-cv-aside" data-testid="playbill-cv-card">
-                <div class="playbill-cv-card-inner">
-                  <div>
-                    <h4 class="cv-card-heading">{{ copy().playbill.cvCardHeading }}</h4>
-                    @if (careerSummaryLine()) {
-                      <p class="cv-card-metrics" data-testid="playbill-cv-metrics">
-                        {{ careerSummaryLine() }}
-                      </p>
-                    }
-
-                    @if (featuredProjects().length > 0) {
-                      <p class="cv-card-section-label">
-                        {{ copy().playbill.featuredProjectsHeading }}
-                      </p>
-                      <ul class="cv-featured-list" data-testid="playbill-featured-projects">
-                        @for (project of featuredProjects(); track project.name) {
-                          <li class="cv-featured-item">
-                            <span class="cv-featured-diamond" aria-hidden="true">◆</span>
-                            <span>{{ project.name }}</span>
-                          </li>
-                        }
-                      </ul>
-                    }
-                  </div>
-
-                  <div class="cv-card-footer">
-                    <div class="cv-edition-row">
-                      <span class="cv-edition-label">{{ copy().playbill.editionLabel }}</span>
-                      <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-                      <div
-                        class="cv-edition-group"
-                        role="group"
-                        [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-                      >
-                        <button
-                          type="button"
-                          class="cv-edition-btn"
-                          [class.is-active]="cvEdition() === 'en'"
-                          [attr.aria-pressed]="cvEdition() === 'en'"
-                          data-testid="playbill-cv-edition-en"
-                          (click)="setCvEdition('en')"
-                        >
-                          EN
-                        </button>
-                        <button
-                          type="button"
-                          class="cv-edition-btn"
-                          [class.is-active]="cvEdition() === 'es'"
-                          [attr.aria-pressed]="cvEdition() === 'es'"
-                          data-testid="playbill-cv-edition-es"
-                          (click)="setCvEdition('es')"
-                        >
-                          ES
-                        </button>
-                      </div>
-                    </div>
-
-                    <a
-                      [href]="selectedCvPath()"
-                      download
-                      class="playbill-download-btn"
-                      data-testid="playbill-download-cv"
-                    >
-                      {{ selectedDownloadLabel() }}
-                    </a>
-                  </div>
-                </div>
-              </aside>
+              <app-playbill-cv-card
+                [careerSummaryLine]="careerSummaryLine()"
+                [featuredProjects]="featuredProjects()"
+                [cvEdition]="cvEdition()"
+                [selectedCvPath]="selectedCvPath()"
+                [selectedDownloadLabel]="selectedDownloadLabel()"
+                (editionChange)="setCvEdition($event)"
+              />
             </div>
           </div>
         }
@@ -335,130 +277,20 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
             aria-labelledby="playbill-tab-cv"
             data-testid="playbill-panel-cv"
           >
-            <div class="cv-folio-card">
-              <header class="cv-folio-header">
-                <div>
-                  <p class="cv-folio-kicker">{{ copy().playbill.cvFolioKicker }}</p>
-                  <h4 class="cv-folio-name">{{ activeProfile()?.fullName }}</h4>
-                  @if (activeProfile()?.headline) {
-                    <p class="cv-folio-headline">{{ activeProfile()?.headline }}</p>
-                  }
-                </div>
-                @if (briefPreview().location) {
-                  <span class="cv-folio-location">{{ briefPreview().location }}</span>
-                }
-              </header>
-
-              @if (executiveSummary()) {
-                <p class="cv-folio-summary">{{ executiveSummary() }}</p>
-              }
-
-              @if (proofMetrics().length > 0) {
-                <ul class="cv-folio-metrics">
-                  @for (metric of proofMetrics(); track metric.id) {
-                    <li class="cv-folio-metric">
-                      <span class="cv-folio-metric-value">{{ metric.value }}</span>
-                      <span class="cv-folio-metric-label">{{ metric.label }}</span>
-                    </li>
-                  }
-                </ul>
-              }
-
-              @if (featuredSkills().length > 0) {
-                <div class="cv-folio-block">
-                  <p class="cv-card-section-label">{{ copy().playbill.keySkillsHeading }}</p>
-                  <ul class="cv-skills-list">
-                    @for (skill of featuredSkills(); track skill) {
-                      <li class="cv-skill-chip">{{ skill }}</li>
-                    }
-                  </ul>
-                </div>
-              }
-
-              @if (featuredProjects().length > 0) {
-                <div class="cv-folio-block">
-                  <p class="cv-card-section-label">{{ copy().playbill.featuredProjectsHeading }}</p>
-                  <div class="cv-projects-grid" data-testid="playbill-cv-featured-projects">
-                    @for (project of featuredProjects(); track project.name) {
-                      <article class="cv-project-tile">
-                        <div class="cv-project-tile-header">
-                          <span class="cv-featured-diamond" aria-hidden="true">◆</span>
-                          <h5 class="cv-project-tile-title">{{ project.name }}</h5>
-                        </div>
-                        @if (project.category) {
-                          <p class="cv-project-tile-meta">{{ project.category }}</p>
-                        }
-                        @if (project.description) {
-                          <p class="cv-project-tile-desc">{{ project.description }}</p>
-                        }
-                      </article>
-                    }
-                  </div>
-                </div>
-              }
-
-              @if (recentExperience().length > 0) {
-                <div class="cv-folio-block">
-                  <p class="cv-card-section-label">
-                    {{ copy().playbill.experienceHighlightsHeading }}
-                  </p>
-                  <div class="cv-experience-grid">
-                    @for (role of recentExperience(); track role.id) {
-                      <article class="cv-experience-tile">
-                        <p class="cv-experience-period">{{ role.period }}</p>
-                        <h5 class="cv-experience-title">{{ role.title }}</h5>
-                        <p class="cv-experience-company">{{ role.company }}</p>
-                        @if (role.summary) {
-                          <p class="cv-experience-summary">{{ role.summary }}</p>
-                        }
-                      </article>
-                    }
-                  </div>
-                </div>
-              }
-
-              <footer class="cv-folio-footer">
-                <p class="cv-folio-note">{{ copy().playbill.verifiedSourceNote }}</p>
-                <div class="cv-folio-actions">
-                  <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-                  <div
-                    class="cv-edition-group"
-                    role="group"
-                    [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-                  >
-                    <button
-                      type="button"
-                      class="cv-edition-btn"
-                      [class.is-active]="cvEdition() === 'en'"
-                      [attr.aria-pressed]="cvEdition() === 'en'"
-                      data-testid="playbill-cv-tab-edition-en"
-                      (click)="setCvEdition('en')"
-                    >
-                      EN
-                    </button>
-                    <button
-                      type="button"
-                      class="cv-edition-btn"
-                      [class.is-active]="cvEdition() === 'es'"
-                      [attr.aria-pressed]="cvEdition() === 'es'"
-                      data-testid="playbill-cv-tab-edition-es"
-                      (click)="setCvEdition('es')"
-                    >
-                      ES
-                    </button>
-                  </div>
-
-                  <a
-                    [href]="selectedCvPath()"
-                    download
-                    class="playbill-primary-btn playbill-download-link"
-                    data-testid="playbill-cv-tab-download"
-                  >
-                    {{ selectedDownloadLabel() }}
-                  </a>
-                </div>
-              </footer>
-            </div>
+            <app-playbill-cv-folio
+              [fullName]="activeProfile()?.fullName"
+              [headline]="activeProfile()?.headline"
+              [location]="briefPreview().location"
+              [executiveSummary]="executiveSummary()"
+              [proofMetrics]="proofMetrics()"
+              [featuredSkills]="featuredSkills()"
+              [featuredProjects]="featuredProjects()"
+              [recentExperience]="recentExperience()"
+              [cvEdition]="cvEdition()"
+              [selectedCvPath]="selectedCvPath()"
+              [selectedDownloadLabel]="selectedDownloadLabel()"
+              (editionSelected)="setCvEdition($event)"
+            />
           </div>
         }
       </div>

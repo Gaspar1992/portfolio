@@ -12,6 +12,7 @@ import {
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
+import { ExperienceRelatedProjectsComponent } from './experience-related-projects.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
@@ -20,6 +21,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
   imports: [
     DateRangePipe,
     DisclosurePanelComponent,
+    ExperienceRelatedProjectsComponent,
     SectionAsyncStateComponent,
     SectionCopyLinkComponent,
   ],
@@ -111,7 +113,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
                   @if (getHighlights(exp); as highlights) {
                     @if (highlights.length > 0) {
-                      <ul class="timeline-achievements" role="list" [attr.aria-label]="copy().experience.achievementsAriaLabel">
+                      <ul class="timeline-achievements deco-list" role="list" [attr.aria-label]="copy().experience.achievementsAriaLabel">
                         @for (achievement of highlights; track achievement) {
                           <li>{{ achievement }}</li>
                         }
@@ -133,13 +135,13 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       <div class="directors-cut-rows">
                         @if (exp.scope) {
                           <p class="directors-cut-row" data-testid="experience-scope">
-                            <span class="directors-cut-label">{{ copy().experience.scopeLabel }}</span>
+                            <span class="directors-cut-label deco-kicker deco-kicker--accent">{{ copy().experience.scopeLabel }}</span>
                             <span>{{ exp.scope }}</span>
                           </p>
                         }
                         @if (exp.impact) {
                           <p class="directors-cut-row" data-testid="experience-impact">
-                            <span class="directors-cut-label">{{ copy().experience.impactLabel }}</span>
+                            <span class="directors-cut-label deco-kicker deco-kicker--accent">{{ copy().experience.impactLabel }}</span>
                             <span>{{ exp.impact }}</span>
                           </p>
                         }
@@ -149,43 +151,15 @@ const INITIAL_VISIBLE_SKILLS = 5;
 
                   @if (getRelatedProjects(exp); as relatedProjects) {
                     @if (relatedProjects.length > 0) {
-                      <div class="related-productions" data-testid="experience-related-projects">
-                        <span class="related-productions-label">
-                          {{
-                            relatedProjects.length === 1
-                              ? copy().experience.relatedProductionSingular
-                              : copy().experience.relatedProductionsLabel
-                          }}
-                        </span>
-                        <ul
-                          class="related-productions-list"
-                          role="list"
-                          [attr.aria-label]="copy().experience.relatedProductionsAriaLabel">
-                          @for (project of relatedProjects; track project.id) {
-                            <li class="related-production-item">
-                              <button
-                                type="button"
-                                class="related-production-chip"
-                                [attr.aria-label]="
-                                  copy().experience.openRelatedProjectAriaPrefix +
-                                  project.name +
-                                  copy().experience.openRelatedProjectAriaSuffix
-                                "
-                                (click)="openRelatedProject(project)"
-                                data-testid="experience-related-project-chip">
-                                <span>{{ project.name }}</span>
-                                <span class="chip-arrow" aria-hidden="true">→</span>
-                              </button>
-                            </li>
-                          }
-                        </ul>
-                      </div>
+                      <app-experience-related-projects
+                        [projects]="relatedProjects"
+                        (projectSelect)="openRelatedProject($event)" />
                     }
                   }
 
                   @if (exp.skills.length > 0) {
                     <ul
-                      class="timeline-tags"
+                      class="timeline-tags deco-list"
                       [id]="'exp-skills-' + exp.id"
                       role="list"
                       [attr.aria-label]="copy().experience.technologiesAriaLabel">
@@ -193,7 +167,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                         <li class="timeline-tag-item">
                           <button
                             type="button"
-                            class="tag-deco experience-skill-btn"
+                            class="tag-deco experience-skill-btn deco-skill-btn"
                             [class.is-skill-match]="isMatchingSkill(exp.id, skill)"
                             [attr.aria-label]="
                               copy().experience.viewSkillEvidenceAriaPrefix +
@@ -245,322 +219,64 @@ const INITIAL_VISIBLE_SKILLS = 5;
   `,
   styles: [
     `
-    .timeline-list-item {
-      margin-block-end: 1.5rem;
-      &:last-child { margin-block-end: 0; }
-    }
+    :host { --g: var(--color-gold); --ag: var(--accent-gold); --ags: var(--accent-gold-strong); }
+
+    .timeline-list-item { margin-bottom: 1.5rem; &:last-child { margin-bottom: 0; } }
 
     .reel-frame {
-      position: relative;
-      transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+      position: relative; transition: transform var(--transition-normal), box-shadow var(--transition-normal);
       &:hover { transform: scale(1.01); }
-
-      &.is-highlighted {
-        outline: 3px solid var(--accent-gold);
-        outline-offset: 4px;
-        box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
-      }
-    }
-
-    .tag-deco.is-skill-match {
-      background: var(--accent-gold-fill);
-      color: var(--ink-on-accent);
-      border-color: var(--accent-gold-strong);
+      &.is-highlighted { outline: 3px solid var(--ag); outline-offset: 4px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ag), transparent 72%); }
+      &.is-current .frame-card { border-left: 3px solid var(--ags); }
     }
 
     @media (prefers-reduced-motion: no-preference) {
       @supports ((animation-timeline: view()) and (animation-range: entry)) {
-        .reel-frame {
-          animation: filmReveal linear both;
-          animation-timeline: view();
-          animation-range: entry 5% cover 25%;
-        }
+        .reel-frame { animation: filmReveal linear both; animation-timeline: view(); animation-range: entry 5% cover 25%; }
       }
     }
 
-    @keyframes filmReveal {
-      0% { opacity: 0; transform: translateY(24px) scale(0.96); }
-      40% { opacity: 0.85; }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
+    @keyframes filmReveal { from { opacity: 0; transform: translateY(24px) scale(0.96); } 40% { opacity: 0.85; } to { opacity: 1; transform: none; } }
 
     .frame-slate {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.35rem 0.8rem;
+      display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0.8rem;
       background: linear-gradient(135deg, var(--color-black) 50%, var(--color-cream) 50%) 0 0 / 0.6rem 0.6rem;
-      border: 2px solid var(--color-gold);
-      border-block-end: none;
-      font: 0.7rem/1.2 var(--font-display);
-      letter-spacing: 0.2em;
-      color: var(--color-on-dark);
-      text-shadow: 1px 1px 0 var(--color-black);
+      border: 2px solid var(--g); border-bottom: 0; font: 0.7rem/1.2 var(--font-display); letter-spacing: 0.2em; color: var(--color-on-dark); text-shadow: 1px 1px 0 var(--color-black);
     }
 
-    .slate-take, .slate-scene {
-      background: rgba(13, 13, 13, 0.85);
-      padding: 0.1rem 0.5rem;
-      border: 1px solid var(--color-gold-light);
-    }
+    .slate-take, .slate-scene { background: #0d0d0dd9; padding: 0.1rem 0.5rem; border: 1px solid var(--color-gold-light); }
 
     .frame-card {
-      position: relative;
-      border: 2px solid var(--color-gold);
-      border-block-start: none;
-      background: var(--color-cream);
-      padding: 1.5rem;
-      box-shadow: inset 0 0 0 4px var(--color-cream-dark), inset 0 0 0 5px var(--color-gold);
-
-      &::before, &::after {
-        content: '';
-        position: absolute;
-        inset: auto;
-        inset-block-start: 50%;
-        width: 0.7rem;
-        height: 0.7rem;
-        aspect-ratio: 1;
-        background: var(--color-gold);
-        border: 2px solid var(--color-black);
-        transform: translateY(-50%) rotate(45deg);
-      }
-
-      &::before { inset-inline-start: -1.2rem; }
-      &::after { inset-inline-end: -1.2rem; }
+      position: relative; border: 2px solid var(--g); border-top: 0; background: var(--color-cream); padding: 1.5rem;
+      box-shadow: inset 0 0 0 4px var(--color-cream-dark), inset 0 0 0 5px var(--g);
+      &::before, &::after { content: ''; position: absolute; top: 50%; width: 0.7rem; height: 0.7rem; background: var(--g); border: 2px solid var(--color-black); transform: translateY(-50%) rotate(45deg); }
+      &::before { left: -1.2rem; }
+      &::after { right: -1.2rem; }
     }
 
-    .timeline-header {
-      margin-block-end: 1rem;
-      padding-block-end: 0.75rem;
-      border-block-end: 1px dashed var(--color-gold-dark);
-      h3 { margin-block-end: 0.25rem; }
-    }
+    .timeline-header { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px dashed var(--color-gold-dark); }
+    .timeline-header h3 { margin-bottom: 0.25rem; }
+    .timeline-company, .timeline-date { display: block; font-family: var(--font-display); }
+    .timeline-company { font-size: 0.9rem; color: var(--color-gold-text); letter-spacing: 0.1em; }
+    .timeline-date { font-size: 0.8rem; color: var(--color-bronze); margin-top: 0.25rem; }
 
-    .timeline-company, .timeline-date {
-      display: block;
-      font-family: var(--font-display);
-    }
+    .timeline-achievements, .directors-cut-disclosure { margin: 1rem 0; }
+    .timeline-achievements li { position: relative; padding-left: 1.5rem; margin-bottom: 0.5rem; font-size: 0.95rem; &::before { content: '▸'; position: absolute; left: 0; color: var(--g); } }
 
-    .timeline-company {
-      font-size: 0.9rem;
-      color: var(--color-gold-text);
-      letter-spacing: 0.1em;
-    }
+    .directors-cut-rows { display: grid; gap: 0.45rem; }
+    .directors-cut-row { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--color-text); }
+    .directors-cut-label { font-size: 0.7rem; line-height: 1; letter-spacing: 0.16em; margin-right: 0.5rem; }
 
-    .timeline-date {
-      font-size: 0.8rem;
-      color: var(--color-bronze);
-      margin-block-start: 0.25rem;
-    }
-
-    .timeline-achievements {
-      list-style: none;
-      margin-block: 1rem;
-      padding: 0;
-
-      li {
-        position: relative;
-        padding-inline-start: 1.5rem;
-        margin-block-end: 0.5rem;
-        font-size: 0.95rem;
-
-        &::before {
-          content: '▸';
-          position: absolute;
-          inset-inline-start: 0;
-          color: var(--color-gold);
-        }
-      }
-    }
-
-    .directors-cut-disclosure {
-      margin-block: 1rem;
-    }
-
-    .directors-cut-rows {
-      display: grid;
-      gap: 0.45rem;
-    }
-
-    .directors-cut-row {
-      margin: 0;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      color: var(--color-text);
-    }
-
-    .directors-cut-label {
-      font: 600 0.7rem / 1 var(--font-display);
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--color-gold-text);
-      margin-inline-end: 0.5rem;
-    }
-
-    .timeline-tags {
-      list-style: none;
-      margin: 1rem 0 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .slate-left {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-    }
-
-    .slate-headliner-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.14rem 0.55rem;
-      background: var(--accent-gold-fill);
-      color: var(--ink-on-accent);
-      border: 1px solid var(--accent-gold-strong);
-      font-family: var(--font-display);
-      font-size: 0.56rem;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      line-height: 1.25;
-    }
-
-    .reel-frame.is-current .frame-card {
-      border-inline-start: 3px solid var(--accent-gold-strong);
-    }
-
-    .related-productions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.55rem 0.75rem;
-      margin-block-start: 0.9rem;
-      padding-block-start: 0.75rem;
-      border-block-start: 1px dashed color-mix(in srgb, var(--accent-gold), transparent 55%);
-    }
-
-    .related-productions-label {
-      font-family: var(--font-display);
-      font-size: 0.62rem;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--color-gold-text);
-    }
-
-    .related-productions-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-    }
-
-    .related-production-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      min-height: 44px;
-      padding: 0.4rem 0.75rem;
-      background: color-mix(in srgb, var(--accent-gold), transparent 90%);
-      color: var(--color-text);
-      border: 1px solid var(--accent-gold-strong);
-      font-family: var(--font-display);
-      font-size: 0.64rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition:
-        background-color var(--transition-fast),
-        color var(--transition-fast),
-        border-color var(--transition-fast);
-
-      &:hover,
-      &:focus-visible {
-        background: var(--accent-gold-fill);
-        color: var(--ink-on-accent);
-        border-color: var(--accent-gold-strong);
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--accent-gold-strong);
-        outline-offset: 2px;
-      }
-
-      &:hover .chip-arrow,
-      &:focus-visible .chip-arrow {
-        transform: translateX(2px);
-      }
-    }
-
-    .chip-arrow,
-    .tag-arrow {
-      font-size: 0.72rem;
-      line-height: 1;
-      transition:
-        transform var(--transition-fast),
-        opacity var(--transition-fast);
-    }
-
-    .timeline-tag-item {
-      display: inline-flex;
-    }
-
-    .experience-skill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      cursor: pointer;
-      appearance: none;
-
-      &:hover,
-      &:focus-visible {
-        background: var(--accent-gold-fill);
-        color: var(--ink-on-accent);
-        border-color: var(--accent-gold-strong);
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--accent-gold-strong);
-        outline-offset: 2px;
-      }
-
-      &:hover .tag-arrow,
-      &:focus-visible .tag-arrow {
-        transform: translateX(2px);
-        opacity: 1;
-      }
-    }
-
-    .experience-skill-btn .tag-arrow {
-      opacity: 0.72;
-    }
+    .timeline-tags { display: flex; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
+    .slate-left, .slate-headliner-badge, .timeline-tag-item { display: inline-flex; align-items: center; }
+    .slate-left { flex-wrap: wrap; gap: 0.65rem; }
+    .slate-headliner-badge { padding: 0.14rem 0.55rem; background: var(--accent-gold-fill); color: var(--ink-on-accent); border: 1px solid var(--ags); font: 700 0.56rem/1.25 var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; }
 
     @container section-container (max-width: 720px) {
-      .frame-card {
-        padding: 1rem;
-        &::before, &::after { display: none; }
-      }
-
-      .related-productions {
-        flex-direction: column;
-        align-items: flex-start;
-      }
+      .frame-card { padding: 1rem; &::before, &::after { display: none; } }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .reel-frame, .reel-frame:hover {
-        transform: none;
-        transition: none;
-        animation: none;
-        opacity: 1;
-      }
-    }
+    @media (prefers-reduced-motion: reduce) { .reel-frame { transform: none !important; animation: none; opacity: 1; } }
     `,
   ],
 })

@@ -47,6 +47,7 @@ import {
   type BlueprintVariant,
   ProjectBlueprintComponent,
 } from './project-blueprint.component';
+import { ProjectDiagramTriggerComponent } from './project-diagram-trigger.component';
 import { ProjectLightboxModalComponent } from './project-lightbox-modal.component';
 import {
   getProjectPlatformHost,
@@ -66,6 +67,7 @@ type Project = PortfolioProject;
     ProjectArchiveGridComponent,
     ProjectArtifactsDossierComponent,
     ProjectBlueprintComponent,
+    ProjectDiagramTriggerComponent,
     ProjectLightboxModalComponent,
     SectionAsyncStateComponent,
     SectionCopyLinkComponent,
@@ -192,37 +194,14 @@ type Project = PortfolioProject;
                           [artifacts]="project.artifacts ?? []" />
                       </div>
                     } @else if (project.preview) {
-                      <div class="spotlight-media" data-testid="project-preview">
-                        <button
-                          type="button"
-                          class="diagram-trigger"
-                          aria-haspopup="dialog"
-                          [attr.aria-label]="copy().projects.inspectDiagramAriaPrefix + project.name"
-                          (click)="openLightbox(project, $event.currentTarget)"
-                          data-testid="inspect-diagram-btn">
-                          <img
-                            [src]="getPreviewSrc(project.preview)"
-                            [alt]="project.preview.alt"
-                            [attr.width]="project.preview.width"
-                            [attr.height]="project.preview.height"
-                            loading="lazy"
-                            decoding="async"
-                            class="spotlight-diagram"
-                            [class.diagram-auto-noir]="!project.preview.srcNoir" />
-                          <span class="inspect-diagram-chip" aria-hidden="true">
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="1.8"
-                              class="inspect-icon">
-                              <circle cx="11" cy="11" r="7" />
-                              <path d="M20 20l-3.5-3.5" />
-                            </svg>
-                            <span>{{ copy().projects.inspectDiagram }}</span>
-                          </span>
-                        </button>
-                      </div>
+                      <app-project-diagram-trigger
+                        [src]="getPreviewSrc(project.preview)"
+                        [alt]="project.preview.alt"
+                        [width]="project.preview.width"
+                        [height]="project.preview.height"
+                        [ariaLabel]="copy().projects.inspectDiagramAriaPrefix + project.name"
+                        [autoNoir]="!project.preview.srcNoir"
+                        (inspect)="openLightbox(project, $event)" />
                     }
 
                     <div class="spotlight-content">
@@ -249,13 +228,13 @@ type Project = PortfolioProject;
                       }
 
                       @if (project.technologies.length > 0) {
-                        <ul class="project-tags" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
+                        <ul class="project-tags deco-list" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
                             @if (resolveProjectSkillTarget(project, tech); as targetSkill) {
                               <li class="project-tag-item">
                                 <button
                                   type="button"
-                                  class="tag-deco project-skill-btn"
+                                  class="tag-deco project-skill-btn deco-skill-btn"
                                   [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
                                   [attr.aria-label]="getTechAriaLabel(tech, targetSkill)"
                                   (click)="selectTechnologySkill(targetSkill)"
@@ -370,174 +349,50 @@ type Project = PortfolioProject;
   `,
   styles: [
     `
-    :host {
-      --gb: color-mix(in srgb, var(--color-gold), transparent 35%);
-      --gl: color-mix(in srgb, var(--color-gold), transparent 60%);
-      --cb: var(--border-control-gold);
-    }
+    :host { --g: var(--color-gold); --gb: color-mix(in srgb, var(--g), transparent 35%); --cb: var(--border-control-gold); --cl: var(--color-cream-light); }
 
-    .projects-marquee, .project-card {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .project-playbill, .project-title-row, .project-tags, .project-links {
-      display: flex;
-      flex-wrap: wrap;
-    }
+    .projects-marquee, .project-card, .spotlight-content, .spotlight-media--blueprint, .project-header, .project-narrative { display: flex; flex-direction: column; }
+    .project-playbill, .project-title-row, .project-tags, .project-links { display: flex; flex-wrap: wrap; align-items: center; }
+    .project-header, .project-narrative, .project-tags { margin-bottom: 1.25rem; }
 
     .projects-marquee { gap: 1.1rem; }
-
-    .reel-tablist {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      border: 1px solid var(--cb);
-      background: var(--color-cream-light);
-    }
-
-    .reel-tab, .project-playbill, .playbill-platform, .inspect-diagram-chip, .project-type,
-    .narrative-label {
-      font-family: var(--font-display);
-      text-transform: uppercase;
-    }
+    .reel-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--cb); }
+    .reel-tablist, .reel-tab, .playbill-platform { background: var(--cl); }
+    .reel-tab, .project-playbill, .playbill-platform, .project-type, .narrative-label { font-family: var(--font-display); text-transform: uppercase; }
+    .reel-tab, .project-narrative p, .project-description { color: var(--ink-primary); }
 
     .reel-tab {
-      appearance: none; border: 0; border-bottom: 2px solid transparent;
-      background: var(--color-cream-light); color: var(--ink-primary);
-      padding: 0.85rem 0.75rem; font-size: 0.68rem; font-weight: 600; line-height: 1.35; letter-spacing: 0.14em; text-align: center; cursor: pointer;
-      transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+      appearance: none; border: 0; border-bottom: 2px solid transparent; padding: 0.85rem 0.75rem;
+      font: 600 0.68rem/1.35 var(--font-display); letter-spacing: 0.14em; text-align: center; cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
       &:hover { background: var(--surface-subtle); }
-      &.active { background: var(--surface-inverse); color: var(--color-on-dark); border-bottom-color: var(--color-gold); }
+      &.active { background: var(--surface-inverse); color: var(--color-on-dark); border-bottom-color: var(--g); }
     }
 
     .reel-tab + .reel-tab { border-left: 1px solid var(--cb); }
-
-    .project-playbill {
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding-bottom: 0.75rem;
-      margin-bottom: 1.5rem;
-      border-bottom: 1px solid var(--gl);
-      font-size: 0.72rem;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: 0.2em;
-    }
-
+    .project-playbill { justify-content: space-between; gap: 0.75rem; padding-bottom: 0.75rem; margin-bottom: 1.5rem; border-bottom: 1px solid color-mix(in srgb, var(--g), transparent 60%); font-size: 0.72rem; font-weight: 700; line-height: 1; letter-spacing: 0.2em; }
     .playbill-number, .playbill-platform, .narrative-label { color: var(--color-gold-text); }
-
-    .playbill-platform {
-      border: 1px solid var(--gb);
-      background: var(--color-cream-light);
-      padding: 0.25rem 0.65rem;
-      font-size: 0.64rem;
-      font-weight: 500;
-      letter-spacing: 0.16em;
-    }
+    .playbill-platform { border: 1px solid var(--gb); padding: 0.25rem 0.65rem; font-size: 0.64rem; letter-spacing: 0.16em; }
 
     .spotlight-body { display: grid; grid-template: 'header' 'details' / 1fr; gap: 0 2rem; align-items: start; }
     .spotlight-body.has-preview { grid-template: 'media header' auto 'media details' 1fr / minmax(240px, 5fr) minmax(0, 7fr); }
     .spotlight-media { grid-area: media; }
-    .spotlight-content { display: flex; flex-direction: column; min-width: 0; grid-area: details; }
+    .spotlight-content { min-width: 0; grid-area: details; }
+    .spotlight-media--blueprint { gap: 0.9rem; position: sticky; top: calc(var(--nav-height) + 1rem); align-self: start; }
 
-    .spotlight-media:not(.spotlight-media--blueprint) {
-      border: 1px solid var(--gb);
-      padding: 0.5rem;
-      background: var(--surface-subtle);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .spotlight-media--blueprint {
-      display: flex;
-      flex-direction: column;
-      gap: 0.9rem;
-      position: sticky;
-      top: calc(var(--nav-height) + 1rem);
-      align-self: start;
-    }
-
-    .project-title-row { align-items: center; gap: 0.65rem; }
-
+    .project-title-row { gap: 0.65rem; }
     .spotlight-adr { margin-bottom: 1.1rem; }
 
-    .diagram-trigger {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.55rem;
-      width: 100%;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--ink-primary);
-      cursor: zoom-in;
-      &:is(:hover, :focus-visible) .inspect-diagram-chip {
-        background: var(--surface-inverse);
-        color: var(--color-on-dark);
-      }
-    }
-
-    .spotlight-diagram { display: block; width: 100%; height: auto; }
-
-    .inspect-diagram-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.35rem 0.7rem;
-      border: 1px solid var(--color-gold);
-      background: var(--color-cream-light);
-      color: var(--ink-primary);
-      font-size: 0.62rem;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      transition: background-color var(--transition-fast), color var(--transition-fast);
-    }
-
-    .inspect-icon { width: 0.8rem; height: 0.8rem; flex-shrink: 0; }
-
-    .project-header {
-      grid-area: header;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      margin-bottom: 1.25rem;
-      gap: 0.55rem;
-    }
-
+    .project-header { grid-area: header; min-width: 0; align-items: flex-start; gap: 0.55rem; }
     .project-header h3 { margin-bottom: 0; font-size: clamp(1.35rem, 2.4vw, 1.85rem); letter-spacing: 0.14em; }
+    .project-type { font-size: 0.68rem; letter-spacing: 0.18em; padding: 0.25rem 0.7rem; background: var(--color-black); color: var(--color-on-dark); border: 1px solid transparent; }
 
-    .project-type {
-      font-size: 0.68rem;
-      letter-spacing: 0.18em;
-      padding: 0.25rem 0.7rem;
-      background: var(--color-black);
-      color: var(--color-on-dark);
-      border: 1px solid transparent;
-    }
-
-    .project-narrative { display: flex; flex-direction: column; gap: 0.9rem; }
-    .project-narrative { margin-bottom: 1.25rem; }
-    .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; color: var(--ink-primary); }
+    .project-narrative { gap: 0.9rem; }
+    .project-narrative p, .project-description { margin-bottom: 0; line-height: 1.65; }
     .narrative-label { font-size: 0.78rem; letter-spacing: 0.12em; }
-
-    .project-tags { list-style: none; padding: 0; }
-    .project-tags { align-items: center; margin: 0 0 1.25rem; gap: 0.45rem; }
+    .project-tags { gap: 0.45rem; }
     .project-tag-item { display: inline-flex; }
-    .project-skill-btn {
-      display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; appearance: none;
-      &:is(:hover, :focus-visible) { background: var(--accent-gold-fill); color: var(--ink-on-accent); border-color: var(--accent-gold-strong); }
-      &:focus-visible { outline: 2px solid var(--accent-gold-strong); outline-offset: 2px; }
-      &:is(:hover, :focus-visible) .tag-arrow { transform: translateX(2px); opacity: 1; }
-      .tag-arrow { font-size: 0.72rem; line-height: 1; opacity: 0.72; transition: transform var(--transition-fast), opacity var(--transition-fast); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .project-skill-btn, .project-skill-btn .tag-arrow { transform: none; transition: none; }
-    }
-    .project-links { gap: 0.75rem; }
-    .project-links { align-items: center; margin-top: 0.25rem; }
-
+    .project-links { gap: 0.75rem; margin-top: 0.25rem; }
     .projects-archive-disclosure { margin-top: 1.5rem; }
 
     @container section-container (max-width: 640px) {
@@ -546,7 +401,7 @@ type Project = PortfolioProject;
       .reel-tab { text-align: left; }
       .reel-tab + .reel-tab { border-left: 0; border-top: 1px solid var(--cb); }
       .spotlight-media { max-width: 420px; margin: 0 auto 1.5rem; }
-      .spotlight-media--blueprint { position: static; top: auto; max-width: 100%; }
+      .spotlight-media--blueprint { position: static; max-width: 100%; }
     }
   `,
   ],

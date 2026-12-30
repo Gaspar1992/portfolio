@@ -1,0 +1,219 @@
+// Shared Art Deco UI primitives in @layer components.
+// Unlayered component styles override these cleanly without !important,
+// and @layer focus wins over @layer components for keyboard outlines.
+
+@layer components {
+  /* Four-corner bracket ornaments (Playbill frame, Hero camera focus) */
+  .deco-corner-bracket {
+    position: absolute;
+    width: var(--cb-size, 10px);
+    height: var(--cb-size, 10px);
+    pointer-events: none;
+    border: 0 solid var(--cb-color, var(--accent-gold));
+
+    &--tl,
+    &--tr {
+      top: var(--cb-offset, 4px);
+      border-top-width: var(--cb-bw, 2px);
+    }
+
+    &--bl,
+    &--br {
+      bottom: var(--cb-offset, 4px);
+      border-bottom-width: var(--cb-bw, 2px);
+    }
+
+    &--tl,
+    &--bl {
+      left: var(--cb-offset, 4px);
+      border-left-width: var(--cb-bw, 2px);
+    }
+
+    &--tr,
+    &--br {
+      right: var(--cb-offset, 4px);
+      border-right-width: var(--cb-bw, 2px);
+    }
+  }
+
+  /* Four-corner diamond ornaments (Async state frames) */
+  .deco-corner-diamond {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: var(--accent-gold);
+    transform: rotate(45deg);
+    pointer-events: none;
+
+    &--tl,
+    &--tr {
+      top: -4px;
+    }
+
+    &--bl,
+    &--br {
+      bottom: -4px;
+    }
+
+    &--tl,
+    &--bl {
+      left: -4px;
+    }
+
+    &--tr,
+    &--br {
+      right: -4px;
+    }
+  }
+
+  /* Segmented gold toggle groups (Navigation locale switcher, Playbill role/edition selectors) */
+  .deco-segmented {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-control-gold);
+    background: var(--surface-elevated);
+    font-family: var(--font-display);
+  }
+
+  .deco-segmented-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-primary);
+    font: 600 0.68rem var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast);
+
+    &:is(:hover, :focus-visible) {
+      color: var(--ink-accent);
+    }
+
+    &.is-active {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+    }
+  }
+
+  /* Uppercase display kickers & micro-labels */
+  .deco-kicker {
+    margin: 0;
+    font: 600 0.65rem var(--font-display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+
+    &--accent {
+      color: var(--ink-accent);
+    }
+
+    &--bronze {
+      color: var(--ink-bronze);
+    }
+  }
+
+  /* Gold-bordered action buttons & chips */
+  .deco-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: var(--touch-target-min, 44px);
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--border-control-gold);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-primary);
+    font: 600 0.68rem var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--accent-gold-fill);
+      border-color: var(--accent-gold-strong);
+      color: var(--ink-on-accent);
+    }
+
+    &--primary {
+      border-color: var(--accent-gold-strong);
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+
+      &:is(:hover, :focus-visible) {
+        background: var(--accent-gold-strong);
+      }
+    }
+
+    &--compact {
+      min-height: 0;
+      padding: 0.36rem 0.65rem;
+    }
+
+    &--chip {
+      background: var(--surface-elevated);
+    }
+  }
+
+  /* Interactive skill tag button (Experience & Projects) */
+  .deco-skill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    appearance: none;
+
+    &:is(:hover, :focus-visible) {
+      background: var(--accent-gold-fill);
+      color: var(--ink-on-accent);
+      border-color: var(--accent-gold-strong);
+
+      .tag-arrow {
+        transform: translateX(2px);
+        opacity: 1;
+      }
+    }
+
+    .tag-arrow {
+      font-size: 0.72rem;
+      line-height: 1;
+      opacity: 0.72;
+      transition:
+        transform var(--transition-fast),
+        opacity var(--transition-fast);
+    }
+  }
+
+  /* List reset utility */
+  .deco-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Full-width interactive row button (Reel Index & Skill Evidence Panel) */
+  .deco-row-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-primary);
+    font-family: var(--font-body);
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast),
+      border-color var(--transition-fast);
+  }
+}
