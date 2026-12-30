@@ -799,6 +799,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
+    isReelIndexOpen: signal(false),
     singleKeyShortcutsEnabled: signal(true),
     activeSlideOverflowTop: signal(false),
     activeSlideOverflowBottom: signal(false),
@@ -808,11 +809,22 @@ describe('App deferred keyboard shortcuts trigger', () => {
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
     requestSectionPrefetch: vi.fn(),
+    toggleReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.update((open) => !open);
+    }),
+    closeReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.set(false);
+    }),
   };
 
   beforeEach(async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
+    mockKeyboardNavService.isReelIndexOpen.set(false);
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
+    mockKeyboardNavService.toggleReelIndex.mockClear();
+    mockKeyboardNavService.closeReelIndex.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -872,5 +884,56 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
     expect(host.querySelector('#keyboard-panel')).toBeTruthy();
+  });
+
+  it('should keep <app-reel-index> unmounted in Desktop Cinema Mode while isReelIndexOpen() is false and mount on trigger click with focus restoration', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    expect(triggerBtn).toBeTruthy();
+    expect(host.querySelector('app-reel-index')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
+
+    // Clicking the trigger flips isReelIndexOpen() to true and triggers @defer
+    triggerBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('app-reel-index')).toBeTruthy();
+    const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
+    expect(dialogEl).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Closing the modal restores focus to the #reelIndexTrigger button
+    closeBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(triggerBtn);
+  });
+
+  it('should mount <app-reel-index> when isReelIndexOpen() becomes true via keyboard shortcut', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-reel-index')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
+
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-reel-index')).toBeTruthy();
+    const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
+    expect(dialogEl).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
   });
 });

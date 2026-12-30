@@ -412,7 +412,7 @@
         </section>
         } }
       </div>
-      @if (isDesktopCinema()) { @defer (when isReelIndexOpen(); on idle) {
+      @if (isDesktopCinema()) { @defer (when isReelIndexOpen()) {
       <app-reel-index [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
       }
       <div
