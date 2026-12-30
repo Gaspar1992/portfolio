@@ -14,6 +14,12 @@ export const ES_UI_COPY: UiCopy = {
     bioAriaLabel: 'Biografía',
     topSkillsAriaLabel: 'Habilidades principales',
     skillEvidenceAriaSuffix: ' — Ver evidencia en Habilidades Técnicas',
+    manifestoAriaLabel: 'Pilares del manifiesto arquitectónico',
+    collaborationAriaLabel: 'Modelo de colaboración',
+    pillarLinkFallbackProjects: 'Explorar Proyectos',
+    pillarLinkFallbackExperience: 'Ver Experiencia',
+    pillarLinkFallbackContact: 'Iniciar Conversación',
+    navigateToSectionAriaPrefix: 'Ir a ',
   },
   experience: {
     title: 'Experiencia Profesional',
@@ -133,6 +139,10 @@ export const ES_UI_COPY: UiCopy = {
     academicRecord: 'Expediente Académico',
     courseworkLabel: 'Materias y Actividades:',
     gradeSrLabel: 'Calificación: ',
+    relatedProjectsHeading: 'Archivo Universitario',
+    relatedProjectsAriaLabel: 'Proyectos universitarios relacionados',
+    openRelatedProjectAriaPrefix: 'Abrir ',
+    openRelatedProjectAriaSuffix: ' en Proyectos Destacados',
   },
   certifications: {
     title: 'Certificaciones',
@@ -154,8 +164,7 @@ export const ES_UI_COPY: UiCopy = {
     fallbackAvailability: 'Alicante, España · CET · Remoto / Híbrido',
     languagesLabel: 'Idiomas:',
     downloadCv: 'Descargar CV',
-    emailFallback:
-      'El correo directo se comparte bajo petición. Envíame un mensaje directo por LinkedIn o explora mi código abierto en GitHub.',
+    emailFallback: 'El correo directo se comparte bajo petición.',
     methodsAriaLabel: 'Métodos de contacto',
     emailLabel: 'Correo',
     sendEmailAriaPrefix: 'Enviar correo a ',

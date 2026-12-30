@@ -1,5 +1,11 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { LocaleService, type ProfileExperience, type ProfileProject, ProfileService } from '@core';
+import {
+  LocaleService,
+  PrintLifecycleService,
+  type ProfileExperience,
+  type ProfileProject,
+  ProfileService,
+} from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import {
@@ -120,7 +126,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       containerTestId="experience-notes"
                       toggleTestId="experience-notes-toggle"
                       panelTestId="experience-notes-panel"
-                      [expanded]="isNotesExpanded(exp.id)"
+                      [expanded]="isNotesExpanded(exp.id) || isPrinting()"
                       (expandedChange)="setNotesExpanded(exp.id, $event)">
                       <div class="directors-cut-rows">
                         @if (exp.scope) {
@@ -274,6 +280,8 @@ export class ExperienceComponent {
   private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
+  private readonly printLifecycle = inject(PrintLifecycleService);
+  readonly isPrinting = this.printLifecycle.isPrinting;
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
@@ -471,7 +479,9 @@ export class ExperienceComponent {
 
   getVisibleSkills(exp: ProfileExperience): string[] {
     const sorted = this.getSortedSkills(exp.skills);
-    return this.isExpanded(exp.id) ? sorted : sorted.slice(0, INITIAL_VISIBLE_SKILLS);
+    return this.isExpanded(exp.id) || this.isPrinting()
+      ? sorted
+      : sorted.slice(0, INITIAL_VISIBLE_SKILLS);
   }
 
   getHiddenSkillsCount(exp: ProfileExperience): number {

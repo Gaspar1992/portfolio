@@ -908,7 +908,7 @@ describe('App', () => {
       mcpFixture.detectChanges();
 
       await vi.waitFor(() => {
-        expect(registerTool).toHaveBeenCalledTimes(5);
+        expect(registerTool).toHaveBeenCalledTimes(6);
       });
 
       mcpFixture.destroy();
@@ -994,6 +994,9 @@ describe('App deferred keyboard shortcuts trigger', () => {
   };
 
   beforeEach(async () => {
+    mockProfileService.shell.set(null);
+    mockProfileService.profile.set(null);
+    mockProfileService.ensureFullProfileLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
@@ -1111,5 +1114,50 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(dialogEl).toBeTruthy();
     expect(closeBtn).toBeTruthy();
     expect(document.activeElement).toBe(closeBtn);
+  });
+
+  it('should hydrate all 7 deferred sections and request full profile on beforeprint, then reset on afterprint', async () => {
+    mockProfileService.shell.set({
+      firstName: 'Test',
+      lastName: 'User',
+      fullName: 'Test User',
+      headline: 'Front End Architect',
+      valueProposition: null,
+      locationDisplay: 'Madrid, Spain',
+      linkedInUrl: null,
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+      featuredSkills: ['Angular'],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.section-placeholder').length).toBe(7);
+
+    window.dispatchEvent(new Event('beforeprint'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
+    expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
+    expect(host.querySelector('app-about')).toBeTruthy();
+    expect(host.querySelector('app-experience')).toBeTruthy();
+    expect(host.querySelector('app-projects')).toBeTruthy();
+    expect(host.querySelector('app-skills')).toBeTruthy();
+    expect(host.querySelector('app-education')).toBeTruthy();
+    expect(host.querySelector('app-certifications')).toBeTruthy();
+    expect(host.querySelector('app-contact')).toBeTruthy();
+
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(
+      (fixture.componentInstance as unknown as { isPrinting: () => boolean }).isPrinting()
+    ).toBe(false);
   });
 });

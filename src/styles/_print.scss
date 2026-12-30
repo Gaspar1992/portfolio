@@ -1,18 +1,33 @@
 // ==============================================================================
-// PRINT STYLES — Multi-page output for Classic and Cinema modes
+// PRINT STYLES — Art Deco Editorial Dossier for Classic and Cinema modes
 // ==============================================================================
 
 @media print {
   @page {
-    margin: 1.5cm;
+    margin: 1.4cm 1.5cm;
   }
 
   :root,
   [data-theme="noir"] {
     color-scheme: light !important;
     --surface-page: #ffffff;
+    --surface-subtle: #f5f5f5;
+    --surface-elevated: #ffffff;
     --surface-card: #ffffff;
+    --surface-inverse: #111111;
     --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #444444;
+    --ink-accent: #111111;
+    --ink-bronze: #333333;
+    --ink-on-accent: #111111;
+    --accent-gold: #222222;
+    --accent-gold-fill: #ffffff;
+    --accent-gold-strong: #111111;
+    --accent-gold-soft: #555555;
+    --border-control: #444444;
+    --border-control-gold: #222222;
+    --border-control-gold-strong: #111111;
   }
 
   html,
@@ -21,6 +36,8 @@
     overflow: visible !important;
     background: #ffffff !important;
     color: #111111 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   *,
@@ -49,6 +66,7 @@
     outline: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    color: #111111 !important;
   }
 
   app-hero .hero-section,
@@ -60,7 +78,16 @@
   }
 
   :is(:root, [data-theme="noir"])
-    :is(.project-type, .skill-marquee.headliner, .slate-headliner-badge, .related-production-chip) {
+    :is(
+      .project-type,
+      .skill-marquee.headliner,
+      .slate-headliner-badge,
+      .related-production-chip,
+      .archive-era-badge,
+      .archive-tag,
+      .adr-layer-badge,
+      .playbill-platform
+    ) {
     background: #ffffff !important;
     color: #111111 !important;
     border-color: #111111 !important;
@@ -72,6 +99,7 @@
     color: #111111 !important;
   }
 
+  // Hide screen-only chrome, overlays, modals, and audited interactive controls
   .cinema-screen-frame::before,
   .cinema-screen-frame::after,
   .film-grain,
@@ -93,25 +121,176 @@
   .art-deco-modal::backdrop,
   .scroll-indicator,
   .hero-actions,
-  .inspect-diagram-chip {
+  .inspect-diagram-chip,
+  .reel-tablist,
+  .project-links,
+  .project-skill-btn,
+  .contact-topic-chips,
+  .contact-inquiry-banner,
+  .contact-recruiter-bar,
+  .contact-actions-bar,
+  .footer-actions,
+  .disclosure-toggle,
+  .tag-deco--toggle,
+  .tag-arrow,
+  .film-strip-separator {
     display: none !important;
   }
 
+  // Editorial Art Deco section layout & typography
   .section-transition {
-    padding: 1.25rem 0 !important;
+    padding: 1rem 0 !important;
+    min-height: auto !important;
+    background: #ffffff !important;
+    color: #111111 !important;
   }
 
+  .section-heading-row {
+    justify-content: center !important;
+    border-bottom: 2px double #111111;
+    padding-bottom: 0.35rem;
+    margin-bottom: 0.85rem;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: #111111 !important;
+    text-shadow: none !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p,
+  li,
+  dt,
+  dd,
+  blockquote,
+  time {
+    color: #111111 !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .divider-deco {
+    margin-bottom: 0.85rem !important;
+  }
+
+  .divider-deco::before,
+  .divider-deco::after {
+    background: #111111 !important;
+  }
+
+  // Monochrome Art Deco cards and frames
+  .card-deco,
+  .frame-card,
+  .project-card,
+  .adr-panel,
+  .disclosure-panel,
+  .contact-card,
+  .archive-item,
+  .diploma,
+  .cert-item {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #222222 !important;
+    box-shadow: none !important;
+  }
+
+  .frame-slate {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #111111 !important;
+    text-shadow: none !important;
+  }
+
+  .slate-take,
+  .slate-scene {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border-color: #111111 !important;
+  }
+
+  .frame-card::before,
+  .frame-card::after {
+    display: none !important;
+  }
+
+  .disclosure-panel {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .disclosure-content {
+    padding: 0.5rem 0 0 !important;
+  }
+
+  // Projects dossier layout: sequential featured projects + archive vault
+  .projects-marquee {
+    gap: 1.25rem !important;
+  }
+
+  .spotlight-body.has-preview {
+    grid-template: "header" auto "details" auto "media" auto / 1fr !important;
+    gap: 0.85rem !important;
+  }
+
+  .spotlight-media--blueprint {
+    position: static !important;
+    top: auto !important;
+  }
+
+  .projects-archive-print-heading {
+    display: block !important;
+    margin: 0 0 0.75rem !important;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid #111111;
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #111111 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .archive-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.85rem !important;
+  }
+
+  .archive-list-item + .archive-list-item {
+    border-left: 1px solid #444444 !important;
+    padding-left: 0.85rem !important;
+  }
+
+  // Static editorial technology tags without interactive chrome
+  .tag-deco,
+  .experience-skill-btn,
+  .archive-tag {
+    appearance: none !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 1px solid #333333 !important;
+    box-shadow: none !important;
+    cursor: default !important;
+    font-weight: 600 !important;
+  }
+
+  // Clean page break boundaries
   .reel-frame,
   .diploma,
   .project-card,
   .cert-item,
-  .archive-item {
+  .archive-item,
+  .adr-panel,
+  .contact-card,
+  .footer-section {
     break-inside: avoid;
     page-break-inside: avoid;
-  }
-
-  h2,
-  h3 {
-    break-after: avoid;
   }
 }

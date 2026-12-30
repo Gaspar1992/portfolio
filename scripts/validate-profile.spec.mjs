@@ -87,6 +87,12 @@ describe('validate-profile', () => {
     const mergedEs = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
     expect(mergedEs.education[0].degree).toBe('Máster Universitario');
     expect(mergedEs.education[1].degree).toBe('Grado Universitario');
+    expect(mergedEs.education[1].activities).toBeTruthy();
+    expect(mergedEs.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+
+    const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    expect(mergedEn.education[1].activities).toBeTruthy();
+    expect(mergedEn.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
     expect(mergedEs.languages).toEqual([
       { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
       { language: 'Catalán', proficiency: 'Competencia básica profesional' },
@@ -558,5 +564,37 @@ describe('validate-profile', () => {
       }
     }
     expect(() => validateEditorialFile(writeTempEditorial(legacyEditorial))).not.toThrow();
+  });
+
+  it('validates aboutManifesto in EN and ES profiles, rejects invalid sections/keys, and keeps profile shell untouched', () => {
+    for (const editorialPath of [DEFAULT_EDITORIAL_PATH, DEFAULT_EDITORIAL_ES_PATH]) {
+      const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
+      expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
+      expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.collaboration.modes.length).toBeGreaterThanOrEqual(3);
+      expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
+
+      const shell = deriveProfileShell(merged);
+      expect('aboutManifesto' in shell).toBe(false);
+    }
+
+    // Backward compatibility: omitting aboutManifesto still passes validation
+    const withoutManifesto = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    delete withoutManifesto.aboutManifesto;
+    expect(() => validateEditorialFile(writeTempEditorial(withoutManifesto))).not.toThrow();
+
+    // Rejects invalid targetSection
+    const badSection = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badSection.aboutManifesto.pillars[0].targetSection = 'nonexistent';
+    expect(() => validateEditorialFile(writeTempEditorial(badSection))).toThrow(
+      /aboutManifesto\.pillars\.0\.targetSection/
+    );
+
+    // Rejects unknown keys in aboutManifesto
+    const badKey = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badKey.aboutManifesto.unexpectedKey = 'drift';
+    expect(() => validateEditorialFile(writeTempEditorial(badKey))).toThrow(
+      /aboutManifesto|Unrecognized key/i
+    );
   });
 });

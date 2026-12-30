@@ -527,6 +527,16 @@ function mergeEducation(syncedEducation, educationEnrichments) {
       merged.grade =
         typeof enrichment.grade === 'string' ? enrichment.grade.trim() || null : enrichment.grade;
     }
+    const baseRelatedProjectIds = Array.isArray(cloned.relatedProjectIds)
+      ? cloned.relatedProjectIds
+      : [];
+    const mergedRelatedProjectIds = mergeUniqueStrings(
+      baseRelatedProjectIds,
+      enrichment.relatedProjectIds
+    );
+    if (mergedRelatedProjectIds.length > 0) {
+      merged.relatedProjectIds = mergedRelatedProjectIds;
+    }
     return merged;
   });
 }
@@ -681,6 +691,37 @@ export function mergeProfileData(synced, editorial = {}) {
         }
       : base.location;
 
+  const cloneAboutManifesto = (manifesto) => {
+    if (!manifesto || typeof manifesto !== 'object') {
+      return undefined;
+    }
+    return {
+      pillars: Array.isArray(manifesto.pillars)
+        ? manifesto.pillars.map((pillar) => ({ ...pillar }))
+        : [],
+      collaboration:
+        manifesto.collaboration && typeof manifesto.collaboration === 'object'
+          ? {
+              ...manifesto.collaboration,
+              modes: Array.isArray(manifesto.collaboration.modes)
+                ? [...manifesto.collaboration.modes]
+                : [],
+            }
+          : manifesto.collaboration,
+    };
+  };
+
+  const mergedAboutManifesto =
+    overrides.aboutManifesto !== undefined
+      ? overrides.aboutManifesto === null
+        ? null
+        : cloneAboutManifesto(overrides.aboutManifesto)
+      : base.aboutManifesto !== undefined
+        ? base.aboutManifesto === null
+          ? null
+          : cloneAboutManifesto(base.aboutManifesto)
+        : undefined;
+
   return {
     ...base,
     email: resolvedEmail,
@@ -704,6 +745,7 @@ export function mergeProfileData(synced, editorial = {}) {
       typeof overrides.summary === 'string' && overrides.summary.trim().length > 0
         ? overrides.summary
         : (base.summary ?? null),
+    ...(mergedAboutManifesto !== undefined ? { aboutManifesto: mergedAboutManifesto } : {}),
     experience: mergeExperience(base.experience, overrides.experienceEnrichments),
     education: mergeEducation(base.education, overrides.educationEnrichments),
     skills: mergedSkills,

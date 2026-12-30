@@ -221,8 +221,9 @@ export interface PlaybillExperienceHighlight {
         text-align: center;
       }
 
-      .cv-folio-metric { gap: 0.2rem; }
+      .cv-folio-metric { gap: 0.2rem; min-width: 0; }
       .cv-folio-metric-value { font: 700 1.15rem var(--font-display); color: var(--ink-accent); }
+      .cv-folio-metric-label { overflow-wrap: break-word; line-height: 1.4; }
       .cv-folio-block { gap: 0.85rem; }
       .cv-skills-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
@@ -284,9 +285,15 @@ export interface PlaybillExperienceHighlight {
       }
 
       @media (max-width: 768px) {
+        .cv-folio-metrics,
         .cv-projects-grid,
         .cv-experience-grid {
           grid-template-columns: 1fr;
+        }
+
+        .cv-folio-metric + .cv-folio-metric {
+          padding-top: 0.65rem;
+          border-top: 1px solid var(--pb-line-soft);
         }
       }
     `,

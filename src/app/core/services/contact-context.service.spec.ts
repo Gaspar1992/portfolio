@@ -309,4 +309,127 @@ describe('ContactContextService', () => {
     TestBed.flushEffects();
     expect(service.context()).toBeNull();
   });
+
+  it('hydrates valid topic params from #contact hash even before profile loads and falls back safely for invalid topics', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    profileSignal.set(null);
+
+    keyboardNav.setSectionHashState('contact', null, { topic: 'ai' }, 'replace');
+    TestBed.flushEffects();
+    expect(service.topic()).toBe('ai');
+    expect(service.draft().source).toBe('topic');
+    expect(service.draft().subject).toBe('AI & MCP Systems Inquiry');
+
+    keyboardNav.setSectionHashState('contact', null, { topic: 'role' }, 'replace');
+    TestBed.flushEffects();
+    expect(service.topic()).toBe('role');
+    expect(service.draft().subject).toBe('Staff / Principal Role Inquiry');
+
+    keyboardNav.setSectionHashState('contact', null, { topic: 'unknown' }, 'replace');
+    TestBed.flushEffects();
+    expect(service.topic()).toBe('advisory');
+    expect(service.draft().subject).toBe('Architecture Advisory Inquiry');
+
+    // Removing the topic param resets a hash-hydrated topic back to default
+    keyboardNav.setSectionHashState('contact', null, { topic: 'ai' }, 'replace');
+    TestBed.flushEffects();
+    expect(service.topic()).toBe('ai');
+    keyboardNav.setSectionHashState('contact', null, null, 'replace');
+    TestBed.flushEffects();
+    expect(service.topic()).toBe('advisory');
+  });
+
+  it('keeps project higher priority than topic when both appear, and falls back to topic if project does not match', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'angular-helpers', adr: 'ADR-01', topic: 'ai' },
+      'replace'
+    );
+    TestBed.flushEffects();
+
+    expect(service.context()?.projectId).toBe('proj-004');
+    expect(service.draft().source).toBe('project');
+
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'unknown-slug', topic: 'role' },
+      'replace'
+    );
+    TestBed.flushEffects();
+
+    expect(service.context()).toBeNull();
+    expect(service.topic()).toBe('role');
+    expect(service.draft().source).toBe('topic');
+  });
+
+  it('clears stale project/layer/adr params on selectTopic and resetTopic while on #contact without resurrecting project on locale switch', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'angular-helpers', layer: 'ah-layer-1', adr: 'ADR-01' },
+      'replace'
+    );
+    TestBed.flushEffects();
+    expect(service.context()?.projectId).toBe('proj-004');
+
+    // Switching to a non-default topic replaces hash with #contact?topic=ai
+    service.selectTopic('ai');
+    TestBed.flushEffects();
+    expect(service.selection()).toBeNull();
+    expect(service.context()).toBeNull();
+    expect(service.topic()).toBe('ai');
+    expect(keyboardNav.activeHashParams()).toEqual({ topic: 'ai' });
+    expect(window.location.hash).toBe('#contact?topic=ai');
+
+    // Locale and profile update must NOT resurrect the dismissed project inquiry
+    localeService.locale.set('es');
+    profileSignal.set(spanishProfile);
+    TestBed.flushEffects();
+    expect(service.context()).toBeNull();
+    expect(service.topic()).toBe('ai');
+    expect(service.draft().subject).toBe('Consulta sobre sistemas de IA y MCP');
+
+    // Selecting default advisory topic strips topic param back to #contact
+    service.selectTopic('advisory');
+    TestBed.flushEffects();
+    expect(keyboardNav.activeHashParams()).toEqual({});
+    expect(window.location.hash).toBe('#contact');
+
+    // Resetting draft from a project inquiry also strips stale params back to #contact
+    keyboardNav.setSectionHashState(
+      'contact',
+      null,
+      { project: 'angular-helpers', adr: 'ADR-01' },
+      'replace'
+    );
+    TestBed.flushEffects();
+    expect(service.context()?.projectId).toBe('proj-004');
+
+    service.resetTopic();
+    TestBed.flushEffects();
+    expect(service.selection()).toBeNull();
+    expect(service.topic()).toBe('advisory');
+    expect(keyboardNav.activeHashParams()).toEqual({});
+    expect(window.location.hash).toBe('#contact');
+  });
+
+  it('does not overwrite non-contact section hashes when selectTopic or resetTopic runs outside #contact', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    keyboardNav.setSectionHashState('projects', 'angular-helpers', null, 'replace');
+    TestBed.flushEffects();
+
+    service.selectTopic('ai');
+    expect(service.topic()).toBe('ai');
+    expect(keyboardNav.activeHashSection()).toBe('projects');
+    expect(window.location.hash).toBe('#projects/angular-helpers');
+
+    service.resetTopic();
+    expect(service.topic()).toBe('advisory');
+    expect(keyboardNav.activeHashSection()).toBe('projects');
+    expect(window.location.hash).toBe('#projects/angular-helpers');
+  });
 });
