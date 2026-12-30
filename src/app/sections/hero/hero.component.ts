@@ -193,6 +193,7 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
         .film-badge, .hero-title, .divider-deco { margin-bottom: 0.75rem; }
         .divider-deco { margin-top: 0.75rem; }
         .divider-icon { width: 30px; }
+        .hero-proof-label { letter-spacing: 0.1em; }
       }
     `,
   ],
