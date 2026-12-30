@@ -1,5 +1,5 @@
-import { Component, inject, input, output } from '@angular/core';
-import { type Locale, LocaleService } from '@core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { type Locale, LocaleService, type UiCopy } from '@core';
 
 export interface PlaybillProofMetric {
   id: string;
@@ -8,6 +8,7 @@ export interface PlaybillProofMetric {
 }
 
 export interface PlaybillFeaturedProject {
+  id?: string;
   name: string;
   category: string | null;
   description: string | null;
@@ -24,10 +25,72 @@ export interface PlaybillExperienceHighlight {
 @Component({
   selector: 'app-playbill-cv-folio',
   template: `
-    <div class="cv-folio-card">
+    <div class="cv-sticky-action-bar" data-testid="playbill-cv-sticky-bar">
+      <div class="cv-edition-control">
+        <span class="cv-edition-label deco-kicker deco-kicker--bronze">{{ copy().playbill.editionLabel }}</span>
+        <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
+        <div
+          class="cv-edition-group deco-segmented"
+          role="group"
+          [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
+        >
+          <button
+            type="button"
+            class="cv-edition-btn deco-segmented-btn"
+            [class.is-active]="cvEdition() === 'en'"
+            [attr.aria-pressed]="cvEdition() === 'en'"
+            data-testid="playbill-cv-tab-edition-en"
+            (click)="editionSelected.emit('en')"
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            class="cv-edition-btn deco-segmented-btn"
+            [class.is-active]="cvEdition() === 'es'"
+            [attr.aria-pressed]="cvEdition() === 'es'"
+            data-testid="playbill-cv-tab-edition-es"
+            (click)="editionSelected.emit('es')"
+          >
+            ES
+          </button>
+        </div>
+      </div>
+
+      <a
+        [href]="selectedCvPath()"
+        download
+        class="playbill-primary-btn playbill-download-link deco-btn deco-btn--primary"
+        data-testid="playbill-cv-tab-download"
+      >
+        {{ selectedDownloadLabel() }}
+      </a>
+    </div>
+
+    <div class="cv-folio-card" [attr.lang]="cvEdition()">
+      @if (isLoading()) {
+        <p
+          class="cv-folio-status cv-folio-status--loading"
+          role="status"
+          aria-live="polite"
+          data-testid="playbill-cv-edition-loading"
+        >
+          {{ copy().playbill.cvEditionLoadingNotice }}
+        </p>
+      } @else if (hasLoadError()) {
+        <p
+          class="cv-folio-status cv-folio-status--fallback"
+          role="status"
+          aria-live="polite"
+          data-testid="playbill-cv-edition-fallback"
+        >
+          {{ copy().playbill.cvEditionFallbackNotice }}
+        </p>
+      }
+
       <header class="cv-folio-header">
         <div>
-          <p class="cv-folio-kicker deco-kicker deco-kicker--accent">{{ copy().playbill.cvFolioKicker }}</p>
+          <p class="cv-folio-kicker deco-kicker deco-kicker--accent">{{ resolvedFolioCopy().playbill.cvFolioKicker }}</p>
           <h4 class="cv-folio-name">{{ fullName() }}</h4>
           @if (headline()) {
             <p class="cv-folio-headline">{{ headline() }}</p>
@@ -55,7 +118,7 @@ export interface PlaybillExperienceHighlight {
 
       @if (featuredSkills().length > 0) {
         <div class="cv-folio-block">
-          <p class="cv-card-section-label deco-kicker deco-kicker--accent">{{ copy().playbill.keySkillsHeading }}</p>
+          <p class="cv-card-section-label deco-kicker deco-kicker--accent">{{ resolvedFolioCopy().playbill.keySkillsHeading }}</p>
           <ul class="cv-skills-list deco-list">
             @for (skill of featuredSkills(); track skill) {
               <li class="cv-skill-chip">{{ skill }}</li>
@@ -66,9 +129,9 @@ export interface PlaybillExperienceHighlight {
 
       @if (featuredProjects().length > 0) {
         <div class="cv-folio-block">
-          <p class="cv-card-section-label deco-kicker deco-kicker--accent">{{ copy().playbill.featuredProjectsHeading }}</p>
+          <p class="cv-card-section-label deco-kicker deco-kicker--accent">{{ resolvedFolioCopy().playbill.featuredProjectsHeading }}</p>
           <div class="cv-projects-grid" data-testid="playbill-cv-featured-projects">
-            @for (project of featuredProjects(); track project.name) {
+            @for (project of featuredProjects(); track project.id ?? project.name) {
               <article class="cv-project-tile">
                 <div class="cv-project-tile-header">
                   <span class="cv-featured-diamond" aria-hidden="true">◆</span>
@@ -89,7 +152,7 @@ export interface PlaybillExperienceHighlight {
       @if (recentExperience().length > 0) {
         <div class="cv-folio-block">
           <p class="cv-card-section-label deco-kicker deco-kicker--accent">
-            {{ copy().playbill.experienceHighlightsHeading }}
+            {{ resolvedFolioCopy().playbill.experienceHighlightsHeading }}
           </p>
           <div class="cv-experience-grid">
             @for (role of recentExperience(); track role.id) {
@@ -107,45 +170,7 @@ export interface PlaybillExperienceHighlight {
       }
 
       <footer class="cv-folio-footer">
-        <p class="cv-folio-note">{{ copy().playbill.verifiedSourceNote }}</p>
-        <div class="cv-folio-actions">
-          <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-          <div
-            class="cv-edition-group deco-segmented"
-            role="group"
-            [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-          >
-            <button
-              type="button"
-              class="cv-edition-btn deco-segmented-btn"
-              [class.is-active]="cvEdition() === 'en'"
-              [attr.aria-pressed]="cvEdition() === 'en'"
-              data-testid="playbill-cv-tab-edition-en"
-              (click)="editionSelected.emit('en')"
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              class="cv-edition-btn deco-segmented-btn"
-              [class.is-active]="cvEdition() === 'es'"
-              [attr.aria-pressed]="cvEdition() === 'es'"
-              data-testid="playbill-cv-tab-edition-es"
-              (click)="editionSelected.emit('es')"
-            >
-              ES
-            </button>
-          </div>
-
-          <a
-            [href]="selectedCvPath()"
-            download
-            class="playbill-primary-btn playbill-download-link deco-btn deco-btn--primary"
-            data-testid="playbill-cv-tab-download"
-          >
-            {{ selectedDownloadLabel() }}
-          </a>
-        </div>
+        <p class="cv-folio-note">{{ resolvedFolioCopy().playbill.verifiedSourceNote }}</p>
       </footer>
     </div>
   `,
@@ -157,6 +182,27 @@ export interface PlaybillExperienceHighlight {
         display: block;
       }
 
+      .cv-sticky-action-bar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.65rem 0.85rem;
+        padding: 0.55rem 0.15rem;
+        background: color-mix(in srgb, var(--surface-card), transparent 4%);
+        backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--pb-line);
+      }
+
+      .cv-edition-control {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
       .cv-folio-card,
       .cv-folio-block,
       .cv-folio-metric,
@@ -166,24 +212,36 @@ export interface PlaybillExperienceHighlight {
       }
 
       .cv-folio-header,
-      .cv-folio-footer,
-      .cv-folio-actions {
+      .cv-folio-footer {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: space-between;
         gap: 0.75rem;
       }
 
-      .cv-folio-header,
-      .cv-folio-footer {
-        justify-content: space-between;
-      }
-
       .cv-folio-card {
+        margin-top: 0.75rem;
         border: 1px solid var(--pb-line);
         background: var(--surface-elevated);
         padding: 1.15rem;
         gap: 1rem;
+      }
+
+      .cv-folio-status {
+        margin: 0;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--pb-line);
+        background: var(--surface-card);
+        font-size: 0.78rem;
+        line-height: 1.45;
+        color: var(--ink-muted);
+      }
+
+      .cv-folio-status--fallback {
+        border-color: var(--color-warning);
+        background: color-mix(in srgb, var(--color-warning), transparent 88%);
+        color: var(--ink-primary);
       }
 
       .cv-folio-header {
@@ -272,13 +330,14 @@ export interface PlaybillExperienceHighlight {
         min-height: 44px;
         min-width: 44px;
         padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--pb-line);
+        border-left: 1px solid var(--border-control-gold);
 
         &:first-child { border-left: 0; }
       }
 
       .playbill-primary-btn {
-        padding: 0.6rem 1rem;
+        min-height: 44px;
+        padding: 0.55rem 0.95rem;
         font-size: 0.72rem;
         letter-spacing: 0.13em;
         border-color: var(--border-control-gold-strong);
@@ -296,6 +355,29 @@ export interface PlaybillExperienceHighlight {
           border-top: 1px solid var(--pb-line-soft);
         }
       }
+
+      @media (max-width: 640px) {
+        .cv-sticky-action-bar {
+          padding: 0.4rem 0.1rem;
+          gap: 0.45rem 0.6rem;
+        }
+
+        .cv-edition-control {
+          gap: 0.45rem;
+        }
+
+        .playbill-primary-btn {
+          padding: 0.5rem 0.75rem;
+          font-size: 0.68rem;
+          letter-spacing: 0.11em;
+        }
+
+        .cv-folio-card {
+          margin-top: 0.55rem;
+          padding: 0.9rem;
+          gap: 0.8rem;
+        }
+      }
     `,
   ],
 })
@@ -303,6 +385,7 @@ export class PlaybillCvFolioComponent {
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
 
+  readonly folioCopy = input<UiCopy | null>(null);
   readonly fullName = input<string | undefined>(undefined);
   readonly headline = input<string | null | undefined>(undefined);
   readonly location = input<string | null | undefined>(undefined);
@@ -314,6 +397,10 @@ export class PlaybillCvFolioComponent {
   readonly cvEdition = input.required<Locale>();
   readonly selectedCvPath = input.required<string>();
   readonly selectedDownloadLabel = input.required<string>();
+  readonly isLoading = input<boolean>(false);
+  readonly hasLoadError = input<boolean>(false);
+
+  readonly resolvedFolioCopy = computed(() => this.folioCopy() ?? this.copy());
 
   readonly editionSelected = output<Locale>();
 }

@@ -38,6 +38,7 @@ describe('SectionCopyLinkComponent', () => {
 
     expect(button).toBeTruthy();
     expect(button?.getAttribute('aria-label')).toBe('Copy link to Technical Repertoire');
+    expect(button?.getAttribute('title')).toBe('Copy link to Technical Repertoire');
     expect(status?.getAttribute('aria-live')).toBe('polite');
   });
 
@@ -75,6 +76,11 @@ describe('SectionCopyLinkComponent', () => {
     expect(copiedUrl).toMatch(/#skills$/);
     expect(component.copyState()).toBe('copied');
     expect(component.statusMessage()).toBe('Link to Technical Repertoire copied to clipboard');
+
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="section-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(button?.getAttribute('title')).toBe('Link copied!');
 
     const badge = fixture.nativeElement.querySelector(
       '[data-testid="section-copy-link-feedback"]'
@@ -191,6 +197,15 @@ describe('SectionCopyLinkComponent', () => {
     });
     fixture.componentRef.setInput('sectionLabel', 'AI Systems & MCPs · ADR-01');
     fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="section-copy-link"]'
+    ) as HTMLButtonElement | null;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(button?.getAttribute('title')).toBe('Copiar enlace a AI Systems & MCPs · ADR-01');
+      expect(button?.getAttribute('aria-label')).toBe('Copiar enlace a AI Systems & MCPs · ADR-01');
+    });
 
     await component.copySectionLink();
     fixture.detectChanges();

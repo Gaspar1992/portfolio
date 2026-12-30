@@ -2,6 +2,7 @@ import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
 
 export interface PlaybillFeaturedProject {
+  id?: string;
   name: string;
 }
 
@@ -23,7 +24,7 @@ export interface PlaybillFeaturedProject {
               {{ copy().playbill.featuredProjectsHeading }}
             </p>
             <ul class="cv-featured-list deco-list" data-testid="playbill-featured-projects">
-              @for (project of featuredProjects(); track project.name) {
+              @for (project of featuredProjects(); track project.id ?? project.name) {
                 <li class="cv-featured-item">
                   <span class="cv-featured-diamond" aria-hidden="true">◆</span>
                   <span>{{ project.name }}</span>
@@ -173,7 +174,7 @@ export interface PlaybillFeaturedProject {
         min-width: 44px;
         min-height: 44px;
         padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--l);
+        border-left: 1px solid var(--border-control-gold);
         &:first-child {
           border-left: 0;
         }

@@ -187,6 +187,11 @@
   gap: 0.75rem;
 }
 
+.toggle-icon {
+  font-size: 1.15rem;
+  color: var(--color-gold-light);
+}
+
 .keyboard-toggle {
   position: fixed;
   top: 50%;
@@ -206,8 +211,12 @@
   justify-content: center;
 
   &:hover {
-    background: var(--color-gold);
+    background: var(--accent-gold-fill);
     transform: translateY(-50%) scale(1.05);
+
+    .toggle-icon {
+      color: var(--ink-on-accent);
+    }
   }
 
   &:focus-visible {
@@ -218,11 +227,6 @@
   &.hidden {
     display: none;
   }
-}
-
-.toggle-icon {
-  font-size: 1.15rem;
-  color: var(--color-gold-light);
 }
 
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {

@@ -157,7 +157,8 @@
         <!-- Sections -->
         @if (shell()) {
         <!-- About -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('about')) {
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -181,8 +182,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('experience'))
-        {
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('experience')) {
         <app-experience class="cinema-slide"></app-experience>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -206,8 +207,9 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('projects')) {
-        <app-projects class="cinema-slide"></app-projects>
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('projects')) {
+        <app-projects class="cinema-slide" [isPrinting]="isPrinting()"></app-projects>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="sectionLoading"
@@ -230,7 +232,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('skills')) {
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -254,8 +257,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('education'))
-        {
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('education')) {
         <app-education class="cinema-slide"></app-education>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -279,7 +282,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
         shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
         } @loading (after 150ms; minimum 150ms) {
@@ -310,7 +313,8 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
-        @defer (on viewport( { threshold: 0.1 }); prefetch when shouldPrefetchSection('contact')) {
+        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -398,6 +402,7 @@
                 >
               </button>
             </div>
+            <app-production-credits class="the-end-production-credits"></app-production-credits>
             <span
               class="sr-only"
               role="status"

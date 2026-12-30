@@ -8,7 +8,39 @@
     "country": "España",
     "countryCode": "ES"
   },
-  "summary": "Arquitecto Front End liderando plataformas Angular escalables, arquitecturas de monorrepo Nx y patrones de diseño limpios desde 2022. Especializado en arquitectura frontend empresarial, mentoría de equipos y flujos de ingeniería asistidos por IA mediante skills personalizadas, servidores MCP y subagentes.",
+  "summary": "La arquitectura es la forma en que los equipos siguen avanzando rápido cuando la complejidad crece.\n\nCon más de una década construyendo aplicaciones web empresariales, transformo ecosistemas frontend complejos en bases de código modulares y observables con contratos de dominio claros. Combino oficio de ingeniería clásico con puertas de calidad automatizadas y prácticas asistidas por IA para que los equipos entreguen con velocidad, accesibilidad y claridad duradera.",
+  "aboutManifesto": {
+    "pillars": [
+      {
+        "title": "Fronteras Modulares",
+        "summary": "Contratos estrictos entre librerías Nx y capas de dominio desacopladas.",
+        "targetSection": "projects",
+        "ctaLabel": "Explorar Proyectos"
+      },
+      {
+        "title": "Calidad Determinista",
+        "summary": "Puertas automatizadas de WCAG AA, análisis estático y verificación en navegador.",
+        "targetSection": "experience",
+        "ctaLabel": "Ver Experiencia"
+      },
+      {
+        "title": "Oficio Asistido por IA",
+        "summary": "Skills versionadas, herramientas MCP acotadas y subagentes de revisión.",
+        "targetSection": "projects",
+        "ctaLabel": "Ver Flujos de IA"
+      }
+    ],
+    "collaboration": {
+      "heading": "Modelo de Colaboración",
+      "modes": [
+        "Asesoría Staff y Arquitectura",
+        "Remoto CET · Asíncrono primero",
+        "Mentoría y Revisión de Equipos"
+      ],
+      "ctaLabel": "Iniciar Conversación",
+      "targetSection": "contact"
+    }
+  },
   "featuredSkills": [
     "Architectural Design",
     "Angular",
@@ -268,7 +300,9 @@
         "startDate": "2012-09-01"
       },
       "degree": "Grado Universitario",
-      "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación"
+      "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación",
+      "activities": "Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software",
+      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
     }
   ],
   "certificationEnrichments": [

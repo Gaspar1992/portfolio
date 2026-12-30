@@ -742,7 +742,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.contactInfo.email).toBeNull();
       expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
       expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
-      expect(merged.summary).toContain('Front End Architect leading scalable Angular platforms');
+      expect(merged.summary).toContain('Architecture is how teams keep moving fast');
+      expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
+      expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
       expect(merged.locationDisplay).toContain('CET');
       expect(merged.experience.length).toBe(6);
       for (const exp of merged.experience) {
@@ -790,6 +793,51 @@ describe('profile-merge and profile-sanitizer', () => {
         "Universitat d'Alacant"
       );
       expect(merged.projects.find((p) => p.name === 'Tradams - RetroGame')?.images?.length).toBe(1);
+      expect(merged.education[1].activities).toBe(
+        'C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering'
+      );
+      expect(merged.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+
+      const mergedEs = mergeProfileData(
+        syncedProfileData as LinkedInProfile,
+        editorialEsProfileData as ProfileEditorialOverrides
+      );
+      expect(mergedEs.education[1].activities).toBe(
+        'Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software'
+      );
+      expect(mergedEs.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    });
+
+    it('merges and deduplicates relatedProjectIds in educationEnrichments', () => {
+      const syncedWithEdu: LinkedInProfile = {
+        ...(syncedProfileData as LinkedInProfile),
+        education: [
+          {
+            id: 'edu-002',
+            school: "Universitat d'Alacant",
+            degree: 'Degree',
+            fieldOfStudy: 'Multimedia Engineering',
+            startDate: '2012-09-01',
+            endDate: '2018-06-01',
+            grade: null,
+            activities: null,
+            relatedProjectIds: ['proj-001'],
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithEdu, {
+        educationEnrichments: [
+          {
+            match: { school: "Universitat d'Alacant", startDate: '2012-09-01' },
+            activities: 'C++ & OpenGL',
+            relatedProjectIds: ['proj-001', 'proj-002', 'proj-003'],
+          },
+        ],
+      });
+
+      expect(merged.education[0].activities).toBe('C++ & OpenGL');
+      expect(merged.education[0].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
     });
   });
 });

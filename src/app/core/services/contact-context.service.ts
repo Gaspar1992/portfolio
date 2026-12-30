@@ -5,6 +5,7 @@ import {
   resolveProjectLayer,
 } from '../utils/architecture-brief';
 import {
+  CONTACT_INQUIRY_TOPICS,
   type ContactCorrespondenceDraft,
   type ContactInquiryTopic,
   composeCorrespondenceDraft,
@@ -43,6 +44,7 @@ export class ContactContextService {
   private readonly localeService = inject(LocaleService);
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private hydratedFromHash = false;
+  private hydratedTopicFromHash = false;
 
   readonly selection = signal<ContactInquirySelection | null>(null);
   readonly topic = signal<ContactInquiryTopic>(DEFAULT_CONTACT_TOPIC);
@@ -67,6 +69,7 @@ export class ContactContextService {
             }
           });
         }
+        this.hydrateTopicFromParams(params);
         return;
       }
 
@@ -90,6 +93,7 @@ export class ContactContextService {
             }
           });
         }
+        this.hydrateTopicFromParams(params);
         return;
       }
 
@@ -202,13 +206,50 @@ export class ContactContextService {
 
   selectTopic(topic: ContactInquiryTopic): void {
     this.hydratedFromHash = false;
+    this.hydratedTopicFromHash = false;
     this.selection.set(null);
     this.topic.set(topic);
+    if (this.keyboardNav.activeHashSection?.() === 'contact') {
+      const nextParams = topic === DEFAULT_CONTACT_TOPIC ? null : { topic };
+      this.keyboardNav.setSectionHashState?.('contact', null, nextParams, 'replace');
+    }
   }
 
   resetTopic(): void {
     this.hydratedFromHash = false;
+    this.hydratedTopicFromHash = false;
     this.selection.set(null);
     this.topic.set(DEFAULT_CONTACT_TOPIC);
+    if (this.keyboardNav.activeHashSection?.() === 'contact') {
+      this.keyboardNav.setSectionHashState?.('contact', null, null, 'replace');
+    }
+  }
+
+  private hydrateTopicFromParams(params: Record<string, string>): void {
+    const topicParam = params['topic']?.trim().toLowerCase() || null;
+    if (!topicParam) {
+      if (this.hydratedTopicFromHash) {
+        this.hydratedTopicFromHash = false;
+        untracked(() => {
+          if (this.topic() !== DEFAULT_CONTACT_TOPIC) {
+            this.topic.set(DEFAULT_CONTACT_TOPIC);
+          }
+        });
+      }
+      return;
+    }
+
+    const nextTopic: ContactInquiryTopic = CONTACT_INQUIRY_TOPICS.includes(
+      topicParam as ContactInquiryTopic
+    )
+      ? (topicParam as ContactInquiryTopic)
+      : DEFAULT_CONTACT_TOPIC;
+
+    this.hydratedTopicFromHash = true;
+    untracked(() => {
+      if (this.topic() !== nextTopic) {
+        this.topic.set(nextTopic);
+      }
+    });
   }
 }

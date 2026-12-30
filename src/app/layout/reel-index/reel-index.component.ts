@@ -18,6 +18,11 @@ import { SectionHighlightService } from '@core/services/section-highlight.servic
 import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 
+export interface ReelIndexFeaturedSkill {
+  readonly key: string;
+  readonly label: string;
+}
+
 @Component({
   selector: 'app-reel-index',
   imports: [ModalDialogComponent],
@@ -51,13 +56,16 @@ export class ReelIndexComponent {
     return projects.filter((project) => project.featured === true);
   });
 
-  readonly featuredSkills = computed<Array<{ raw: string; label: string }>>(() => {
+  readonly featuredSkills = computed<readonly ReelIndexFeaturedSkill[]>(() => {
     const locale = this.localeService.locale();
     const skills = this.profileService.shell()?.featuredSkills ?? [];
     return skills
       .map((skill) => skill.trim())
       .filter((skill) => skill.length > 0)
-      .map((raw) => ({ raw, label: formatSkillDisplayLabel(raw, locale) }))
+      .map((key) => ({
+        key,
+        label: formatSkillDisplayLabel(key, locale),
+      }))
       .filter((item) => item.label.length > 0);
   });
 

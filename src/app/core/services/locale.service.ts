@@ -132,7 +132,35 @@ export class LocaleService {
     return EN_UI_COPY;
   }
 
-  private requestSpanishCopy(): Promise<UiCopy> {
+  getCopyForLocale(locale: Locale): UiCopy {
+    if (locale === 'es') {
+      return (
+        this.spanishCopy() ??
+        (this.spanishCopyLoader === loadSpanishUiCopy ? cachedSpanishUiCopy : null) ??
+        ES_UI_SHELL_FALLBACK
+      );
+    }
+    return EN_UI_COPY;
+  }
+
+  getCachedCopyForLocale(locale: Locale): UiCopy | null {
+    if (locale === 'en') {
+      return EN_UI_COPY;
+    }
+    return (
+      this.spanishCopy() ??
+      (this.spanishCopyLoader === loadSpanishUiCopy ? cachedSpanishUiCopy : null)
+    );
+  }
+
+  async loadCopyForLocale(locale: Locale): Promise<UiCopy> {
+    if (locale === 'en') {
+      return EN_UI_COPY;
+    }
+    return this.loadRawSpanishCopy();
+  }
+
+  private loadRawSpanishCopy(): Promise<UiCopy> {
     const existing = this.spanishCopy();
     if (existing) {
       return Promise.resolve(existing);
@@ -144,20 +172,23 @@ export class LocaleService {
     if (!this.inFlightSpanishCopy) {
       this.inFlightSpanishCopy = this.spanishCopyLoader()
         .then((spanishUiCopy) => {
-          if (this.locale() === 'es') {
-            this.spanishCopy.set(spanishUiCopy);
-          }
-          return this.copy();
-        })
-        .catch(() => {
-          // Keep Spanish shell chrome with English deferred-section fallback if the dynamic chunk fails
-          return this.copy();
+          this.spanishCopy.set(spanishUiCopy);
+          return spanishUiCopy;
         })
         .finally(() => {
           this.inFlightSpanishCopy = null;
         });
     }
     return this.inFlightSpanishCopy;
+  }
+
+  private requestSpanishCopy(): Promise<UiCopy> {
+    return this.loadRawSpanishCopy()
+      .then(() => this.copy())
+      .catch(() => {
+        // Keep Spanish shell chrome with English deferred-section fallback if the dynamic chunk fails
+        return this.copy();
+      });
   }
 
   private detectInitialLocale(): Locale {
