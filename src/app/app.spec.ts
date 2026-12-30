@@ -456,6 +456,78 @@ describe('App', () => {
     expect(triggerBtn?.querySelector('.screen-indicator-kbd')).toBeNull();
   });
 
+  it('should render accessible @loading states for all seven deferred sections', async () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+
+    const expectedSections = [
+      { id: 'about', label: 'About', testId: 'about-section', loadingTestId: 'about-loading' },
+      {
+        id: 'experience',
+        label: 'Experience',
+        testId: 'experience-section',
+        loadingTestId: 'experience-loading',
+      },
+      {
+        id: 'projects',
+        label: 'Projects',
+        testId: 'projects-section',
+        loadingTestId: 'projects-loading',
+      },
+      { id: 'skills', label: 'Skills', testId: 'skills-section', loadingTestId: 'skills-loading' },
+      {
+        id: 'education',
+        label: 'Education',
+        testId: 'education-section',
+        loadingTestId: 'education-loading',
+      },
+      {
+        id: 'certifications',
+        label: 'Certifications',
+        testId: 'certifications-section',
+        loadingTestId: 'certifications-loading',
+      },
+      {
+        id: 'contact',
+        label: 'Contact',
+        testId: 'contact-section',
+        loadingTestId: 'contact-loading',
+      },
+    ];
+
+    for (let i = 0; i < expectedSections.length; i++) {
+      await deferBlocks[i].render(DeferBlockState.Loading);
+    }
+
+    for (const expected of expectedSections) {
+      const section = host.querySelector<HTMLElement>(`section#${expected.id}`);
+      expect(section).toBeTruthy();
+      expect(section?.classList.contains('section-loading')).toBe(true);
+      expect(section?.getAttribute('aria-label')).toBe(expected.label);
+      expect(section?.getAttribute('aria-busy')).toBe('true');
+      expect(section?.getAttribute('data-testid')).toBe(expected.testId);
+
+      const loadingCard = section?.querySelector<HTMLElement>(
+        `[data-testid="${expected.loadingTestId}"]`
+      );
+      expect(loadingCard).toBeTruthy();
+      expect(loadingCard?.getAttribute('role')).toBe('status');
+      expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+      expect(loadingCard?.querySelector('.section-loading-kicker')?.textContent?.trim()).toBe(
+        expected.label
+      );
+      expect(loadingCard?.querySelector('.section-loading-caption')?.textContent?.trim()).toBe(
+        'Retrieving archival portfolio details…'
+      );
+      expect(loadingCard?.querySelector('.sr-only')?.textContent?.trim()).toBe(
+        `Loading ${expected.label}`
+      );
+    }
+  });
+
   it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
