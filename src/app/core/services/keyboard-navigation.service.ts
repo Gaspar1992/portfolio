@@ -251,8 +251,10 @@ export class KeyboardNavigationService {
             this.isReelIndexOpen.set(false);
           }
         });
-        return;
       }
+    });
+
+    effect(() => {
       const currentIndex = this.currentSectionIndex();
       if (currentIndex <= 0) return;
       const nextSectionId = this.sectionIds()[currentIndex + 1];

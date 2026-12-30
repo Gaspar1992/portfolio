@@ -2454,15 +2454,27 @@ describe('KeyboardNavigationService', () => {
     expect(service.shouldPrefetchSection('skills')).toBe(false);
   });
 
-  it('should not prefetch the next section in Classic Mode when navigating away from Hero', () => {
+  it('should prefetch only the immediate next section in Classic Mode after leaving Hero', () => {
     viewModeService.mode.set('standard');
     flushRenderAndEffects();
 
-    service.navigateToSection(1); // about
+    // Staying on Hero (index 0) must not prefetch About
+    expect(service.currentSectionIndex()).toBe(0);
+    expect(service.prefetchedSections().size).toBe(0);
+
+    // Navigating to About (index 1) prefetches About and only the immediate next section (Experience)
+    service.navigateToSection(1);
     flushRenderAndEffects();
 
-    expect(Array.from(service.prefetchedSections())).toEqual(['about']);
-    expect(service.shouldPrefetchSection('experience')).toBe(false);
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience']);
+    expect(service.shouldPrefetchSection('projects')).toBe(false);
+
+    // Stepping to Experience (index 2) prefetches only the next section (Projects)
+    service.navigateToSection(2);
+    flushRenderAndEffects();
+
+    expect(Array.from(service.prefetchedSections())).toEqual(['about', 'experience', 'projects']);
+    expect(service.shouldPrefetchSection('skills')).toBe(false);
   });
 
   it('should immediately mark a valid initial URL hash target section for prefetching', () => {
