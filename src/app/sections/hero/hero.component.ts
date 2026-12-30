@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  computeHeroProofMetrics,
+  computeShellHeroProofMetrics,
   formatLocationDisplay,
   type HeroProofMetric,
   KeyboardNavigationService,
@@ -585,7 +585,7 @@ export class HeroComponent implements AfterViewInit {
   shell = this.profileService.shell;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
-    computeHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
+    computeShellHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
   );
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');

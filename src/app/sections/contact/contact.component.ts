@@ -15,10 +15,10 @@ import {
   PlaybillDossierService,
   type PlaybillTab,
   ProfileService,
-  RecruiterBriefService,
   resolveProjectSlug,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
+import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
 import { buildMailtoHref, type ContactInquiryTopic } from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 

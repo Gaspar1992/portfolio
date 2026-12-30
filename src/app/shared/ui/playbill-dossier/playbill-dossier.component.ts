@@ -1,18 +1,20 @@
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import {
-  CV_MANIFEST_FEATURED_PROJECTS,
-  computeHeroProofMetrics,
-  getCvPathForLocale,
-  getRoleFocusOptions,
   type Locale,
   LocaleService,
   PlaybillDossierService,
   type PlaybillTab,
   ProfileService,
-  RecruiterBriefService,
-  type RecruiterRoleFocus,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
+import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
+import {
+  CV_MANIFEST_FEATURED_PROJECTS,
+  computeHeroProofMetrics,
+  getCvPathForLocale,
+  getRoleFocusOptions,
+  type RecruiterRoleFocus,
+} from '@core/utils/recruiter-brief';
 import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 
 @Component({

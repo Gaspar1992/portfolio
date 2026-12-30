@@ -25,9 +25,16 @@ export const DEFERRED_ONLY_MODULES = Object.freeze([
   'src/app/shared/ui/modal-scroll-lock.service.ts',
   'src/app/core/services/section-highlight.service.ts',
   'src/app/core/services/contact-context.service.ts',
+  'src/app/core/services/recruiter-brief.service.ts',
+  'src/app/core/services/web-mcp.service.ts',
   'src/app/core/pipes/date-range.pipe.ts',
   'src/app/core/utils/architecture-brief.ts',
+  'src/app/core/utils/contact-correspondence.ts',
   'src/app/core/utils/profile-curation.mjs',
+  'src/app/core/utils/recruiter-brief.ts',
+  'src/app/core/utils/skill-display-labels.mjs',
+  'src/app/core/utils/url-validation.mjs',
+  'public/cv-manifest.json',
 ]);
 
 const MAIN_CHUNK_FILENAME_PATTERN = /^(?:.*\/)?main(?:-[^/]+)?\.js$/;
