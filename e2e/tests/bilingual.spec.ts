@@ -334,14 +334,23 @@ test.describe('Bilingual EN/ES Support', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     let spanishChunkRequests = 0;
+    let resolveSpanishChunk!: () => void;
+    const spanishChunkFulfilled = new Promise<void>((resolve) => {
+      resolveSpanishChunk = resolve;
+    });
     await page.route('**/*.js', async (route) => {
       const response = await route.fetch();
       const body = await response.text();
-      if (body.includes('Explorar Proyectos')) {
+      // Match deferred-only ASCII copy from ui-copy.es.ts (not static ES_UI_SHELL_COPY in main.js)
+      const isLazySpanishChunk = body.includes('Hablar sobre esta Arquitectura');
+      if (isLazySpanishChunk) {
         spanishChunkRequests += 1;
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
       await route.fulfill({ response, body });
+      if (isLazySpanishChunk) {
+        resolveSpanishChunk();
+      }
     });
 
     await page.addInitScript(() => {
@@ -422,8 +431,9 @@ test.describe('Bilingual EN/ES Support', () => {
       return navLinks.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
     });
 
-    // Wait after initial render to confirm no delayed copy-swap layout shift occurs
-    await page.waitForTimeout(300);
+    // Wait for the delayed lazy Spanish chunk to hydrate and confirm no copy-swap layout shift occurs
+    await spanishChunkFulfilled;
+    await page.waitForTimeout(100);
 
     const { firstPaintSnapshot, everSawEnglishNav, settledNavLabels, settledTotalWidth } =
       await page.evaluate(() => {
@@ -484,7 +494,8 @@ test.describe('Bilingual EN/ES Support', () => {
     await page.route('**/*.js', async (route) => {
       const response = await route.fetch();
       const body = await response.text();
-      if (body.includes('Explorar Proyectos')) {
+      // Match deferred-only ASCII copy from ui-copy.es.ts (not static ES_UI_SHELL_COPY in main.js)
+      if (body.includes('Hablar sobre esta Arquitectura')) {
         spanishChunkRequests += 1;
       }
       await route.fulfill({ response, body });

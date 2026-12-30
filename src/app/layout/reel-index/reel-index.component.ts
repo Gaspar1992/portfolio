@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import {
   KeyboardNavigationService,
   LocaleService,
@@ -18,6 +18,7 @@ export class ReelIndexComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly profileService = inject(ProfileService);
   private readonly sectionHighlight = inject(SectionHighlightService);
+  private readonly modalDialog = viewChild(ModalDialogComponent);
   readonly copy = inject(LocaleService).copy;
 
   readonly triggerElement = input<HTMLElement | null>(null);
@@ -63,26 +64,33 @@ export class ReelIndexComponent {
     this.keyboardNav.closeReelIndex?.();
   }
 
-  selectReel(index: number): void {
+  private closeForNavigation(navigate: () => void): void {
     this.restoreFocusOnClose.set(false);
     this.keyboardNav.closeReelIndex?.();
-    this.keyboardNav.navigateToSection(index);
+    this.modalDialog()?.closeImmediately(true);
+    navigate();
+  }
+
+  selectReel(index: number): void {
+    this.closeForNavigation(() => {
+      this.keyboardNav.navigateToSection(index);
+    });
   }
 
   selectProject(project: ProfileProject): void {
-    this.restoreFocusOnClose.set(false);
-    this.keyboardNav.closeReelIndex?.();
-    this.sectionHighlight.highlightAndNavigate({
-      section: 'projects',
-      itemIds: [project.id],
-      focusItemId: project.id,
-      subPath: project.slug ?? undefined,
+    this.closeForNavigation(() => {
+      this.sectionHighlight.highlightAndNavigate({
+        section: 'projects',
+        itemIds: [project.id],
+        focusItemId: project.id,
+        subPath: project.slug ?? undefined,
+      });
     });
   }
 
   selectSkill(skillName: string): void {
-    this.restoreFocusOnClose.set(false);
-    this.keyboardNav.closeReelIndex?.();
-    this.sectionHighlight.selectSkillAndNavigate(skillName);
+    this.closeForNavigation(() => {
+      this.sectionHighlight.selectSkillAndNavigate(skillName);
+    });
   }
 }

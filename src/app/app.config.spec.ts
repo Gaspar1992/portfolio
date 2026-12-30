@@ -50,7 +50,7 @@ describe('appConfig initialization', () => {
     vi.restoreAllMocks();
   });
 
-  it('awaits Spanish UI copy before app initialization completes on ?lang=es and paints Spanish chrome on first render', async () => {
+  it('completes app initialization without blocking on SPANISH_UI_COPY_LOADER on ?lang=es, paints Spanish shell chrome immediately, and hydrates full Spanish copy in the background', async () => {
     setUrlSearch('?lang=es');
 
     let resolveSpanish!: (copy: UiCopy) => void;
@@ -69,19 +69,18 @@ describe('appConfig initialization', () => {
     }).compileComponents();
 
     const initStatus = TestBed.inject(ApplicationInitStatus);
-
-    expect(initStatus.done).toBe(false);
-    expect(loaderSpy).toHaveBeenCalledTimes(1);
-
-    resolveSpanish(ES_UI_COPY);
     await initStatus.donePromise;
 
     expect(initStatus.done).toBe(true);
-    expect(loaderSpy).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(LocaleService).copy().hero.presents).toBe('PRESENTA');
+    expect(loaderSpy).not.toHaveBeenCalled();
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+
+    const localeService = TestBed.inject(LocaleService);
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+    expect(localeService.copy().hero.presents).toBe('PRESENTA');
+    expect(localeService.copy().about.title).toBe('The Artist');
 
     const host = fixture.nativeElement as HTMLElement;
     const navLabels = Array.from(host.querySelectorAll('#nav-list a[href^="#"]')).map((el) =>
@@ -107,6 +106,17 @@ describe('appConfig initialization', () => {
     expect(host.querySelector('[data-testid="hero-projects-link"]')?.textContent?.trim()).toContain(
       'Explorar Proyectos'
     );
+    expect(host.querySelector('.keyboard-toggle')?.getAttribute('aria-label')).toBe(
+      'Mostrar atajos de teclado'
+    );
+
+    resolveSpanish(ES_UI_COPY);
+    await deferredSpanish;
+    await Promise.resolve();
+
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+    expect(localeService.copy().about.title).toBe('Sobre Mí');
+    expect(localeService.copy().projects.title).toBe('Proyectos Destacados');
   });
 
   it('completes English startup without calling SPANISH_UI_COPY_LOADER', async () => {
@@ -135,7 +145,7 @@ describe('appConfig initialization', () => {
     expect(host.querySelector('#nav-list a[href="#about"]')?.textContent?.trim()).toBe('About');
   });
 
-  it('resolves app initialization cleanly with English fallback when SPANISH_UI_COPY_LOADER rejects', async () => {
+  it('keeps Spanish shell chrome with English deferred-section fallback when SPANISH_UI_COPY_LOADER rejects', async () => {
     setUrlSearch('?lang=es');
     const loaderSpy = vi.fn<() => Promise<UiCopy>>().mockRejectedValue(new Error('ChunkLoadError'));
 
@@ -150,15 +160,20 @@ describe('appConfig initialization', () => {
 
     const initStatus = TestBed.inject(ApplicationInitStatus);
     await expect(initStatus.donePromise).resolves.toBeUndefined();
-
     expect(initStatus.done).toBe(true);
-    expect(loaderSpy).toHaveBeenCalledTimes(1);
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
+    const localeService = TestBed.inject(LocaleService);
+    await localeService.loadCopy();
+    fixture.detectChanges();
+
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.film-label')?.textContent?.trim()).toBe('PRESENTS');
-    expect(host.querySelector('#nav-list a[href="#about"]')?.textContent?.trim()).toBe('About');
+    expect(host.querySelector('.film-label')?.textContent?.trim()).toBe('PRESENTA');
+    expect(host.querySelector('#nav-list a[href="#about"]')?.textContent?.trim()).toBe('Sobre mí');
+    expect(localeService.copy().about.title).toBe('The Artist');
   });
 });

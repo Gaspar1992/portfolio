@@ -8,26 +8,14 @@
   100% {
     transform: translate3d(0, 0, 0);
   }
-  12.5% {
-    transform: translate3d(-1%, -1%, 0);
-  }
   25% {
     transform: translate3d(1%, 1%, 0);
-  }
-  37.5% {
-    transform: translate3d(-1%, 1%, 0);
   }
   50% {
     transform: translate3d(1%, -1%, 0);
   }
-  62.5% {
-    transform: translate3d(-1%, 0, 0);
-  }
   75% {
     transform: translate3d(1%, 0, 0);
-  }
-  87.5% {
-    transform: translate3d(0, 1%, 0);
   }
 }
 
@@ -100,7 +88,6 @@
 @media (prefers-reduced-motion: reduce) {
   html,
   .snap-container,
-  .film-container.snap-container,
   .cinema-screen-viewport {
     scroll-behavior: auto;
   }
@@ -123,17 +110,16 @@
 }
 
 // Pausar efectos ambientales persistentes (WCAG 2.2.2)
-[data-effects-paused="true"].film-container {
-  .film-grain,
-  .cinema-beam,
-  .cinema-beam .cinema-beam-dust::before,
-  .cinema-beam-dust::before,
-  .cinema-screen-header .screen-indicator::before,
-  .recording-symbol,
-  .bp-connector.is-flow-active,
-  .bp-connector--dashed.is-flow-active {
-    animation-play-state: paused;
-  }
+[data-effects-paused="true"].film-container
+  :is(
+    .film-grain,
+    .cinema-beam,
+    .cinema-beam-dust::before,
+    .cinema-screen-header .screen-indicator::before,
+    .recording-symbol,
+    .bp-connector.is-flow-active
+  ) {
+  animation-play-state: paused;
 }
 
 // View Transitions entre Modo Cine y Modo Clásico

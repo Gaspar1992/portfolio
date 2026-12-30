@@ -6,6 +6,7 @@ import {
   KEYBOARD_CONTROLLER_LOADER,
   KeyboardNavigationService,
 } from './keyboard-navigation.service';
+import { LocaleService } from './locale.service';
 import { ViewModeService } from './view-mode.service';
 
 interface MockIntersectionObserverInstance {
@@ -436,6 +437,140 @@ describe('KeyboardNavigationService', () => {
     expect(narrowObserver.disconnect).toHaveBeenCalledTimes(1);
     const desktopObserver = observerInstances[observerInstances.length - 1];
     expect(desktopObserver.options?.root).toBe(viewport);
+  });
+
+  it('should update localized section labels without recreating DOM observers or canceling pending navigation', async () => {
+    const mutationObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        mutationObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSection = document.createElement('section');
+    heroSection.id = 'hero';
+    heroSection.scrollIntoView = vi.fn();
+    const projectsSection = document.createElement('section');
+    projectsSection.id = 'projects';
+    projectsSection.scrollIntoView = vi.fn();
+    viewport.appendChild(heroSection);
+    viewport.appendChild(projectsSection);
+    document.body.appendChild(viewport);
+
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('en');
+
+    // Desktop Cinema Mode
+    viewModeService.mode.set('cinema');
+    flushRenderAndEffects();
+
+    expect(service.sections().length).toBe(9);
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[8].label).toBe('The End');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+
+    const cinemaIntersectionObserver = observerInstances[0];
+    const cinemaMutationObserver = mutationObservers[0];
+    const cinemaResizeObserver = resizeObservers[0];
+
+    // Switch EN -> ES in Desktop Cinema Mode
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    TestBed.flushEffects();
+
+    expect(service.sections().length).toBe(9);
+    expect(service.sections()[0].label).toBe('Inicio');
+    expect(service.sections()[8].label).toBe('Fin');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+    expect(cinemaIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaMutationObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaResizeObserver.disconnect).not.toHaveBeenCalled();
+
+    // Start an in-flight pending navigation and switch ES -> EN
+    service.navigateToSection(3);
+    expect(service.currentSectionIndex()).toBe(3);
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
+
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[8].label).toBe('The End');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+    expect(cinemaIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaMutationObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaResizeObserver.disconnect).not.toHaveBeenCalled();
+
+    // Pending navigation must remain active so intersection callback does not overwrite index
+    cinemaIntersectionObserver.callback(
+      [createEntry(heroSection, { intersectionRatio: 1, top: 0, height: 900 })],
+      cinemaIntersectionObserver as unknown as IntersectionObserver
+    );
+    expect(service.currentSectionIndex()).toBe(3);
+
+    // Switch to Standard Mode -> observers rebind once for mode switch
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(cinemaIntersectionObserver.disconnect).toHaveBeenCalledTimes(1);
+    expect(cinemaMutationObserver.disconnect).toHaveBeenCalledTimes(1);
+    expect(cinemaResizeObserver.disconnect).toHaveBeenCalledTimes(1);
+
+    const standardIntersectionObserver = observerInstances[1];
+    const standardMutationObserver = mutationObservers[1];
+
+    // Switch EN -> ES and ES -> EN in Standard Mode
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    TestBed.flushEffects();
+
+    expect(service.sections().length).toBe(8);
+    expect(service.sections()[0].label).toBe('Inicio');
+    expect(service.sections()[7].label).toBe('Contacto');
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(standardIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(standardMutationObserver.disconnect).not.toHaveBeenCalled();
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
+
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[7].label).toBe('Contact');
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(standardIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(standardMutationObserver.disconnect).not.toHaveBeenCalled();
   });
 
   it('should update active section from IntersectionObserver entries with zero getBoundingClientRect calls', () => {

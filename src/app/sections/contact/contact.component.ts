@@ -21,10 +21,11 @@ import {
 import { ContactContextService } from '@core/services/contact-context.service';
 import { buildMailtoHref, type ContactInquiryTopic } from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { ContactInquiryBannerComponent } from './contact-inquiry-banner.component';
 
 @Component({
   selector: 'app-contact',
-  imports: [SectionCopyLinkComponent],
+  imports: [SectionCopyLinkComponent, ContactInquiryBannerComponent],
   template: `
     <section
       #contactSection
@@ -64,7 +65,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               @for (item of topicChips(); track item.id) {
                 <button
                   type="button"
-                  class="contact-topic-chip"
+                  class="contact-topic-chip deco-btn deco-btn--chip"
                   [class.is-active]="!inquiryContext() && selectedTopic() === item.id"
                   [attr.aria-pressed]="!inquiryContext() && selectedTopic() === item.id"
                   [attr.data-testid]="'contact-topic-' + item.id"
@@ -75,187 +76,24 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               }
             </div>
 
-            @if (inquiryContext(); as ctx) {
-              <div
-                class="contact-inquiry-banner"
-                tabindex="-1"
-                data-testid="contact-inquiry-context"
-              >
-                <div class="inquiry-banner-header">
-                  <span class="inquiry-kicker">{{ copy().contact.inquiryKicker }}</span>
-                  <div class="inquiry-banner-actions">
-                    <app-section-copy-link
-                      sectionId="contact"
-                      [hashParams]="inquiryCopyHashParams()"
-                      [sectionLabel]="inquiryCopyLabel()"
-                      buttonTestId="contact-inquiry-copy-link" />
-                    <button
-                      type="button"
-                      class="inquiry-clear-btn"
-                      (click)="clearInquiryContext()"
-                      data-testid="contact-clear-context"
-                    >
-                      {{ copy().contact.clearContext }}
-                    </button>
-                  </div>
-                </div>
-                <h3 class="inquiry-topic" data-testid="contact-inquiry-topic">
-                  {{ ctx.projectName }}
-                  @if (ctx.adrCode && ctx.adrTitle) {
-                    <span class="inquiry-adr-ref">· {{ ctx.adrCode }}: {{ ctx.adrTitle }}</span>
-                  }
-                </h3>
-                <p class="draft-subject" data-testid="contact-draft-subject">
-                  <strong>{{ copy().contact.draftSubjectLabel }}</strong>
-                  {{ correspondenceDraft().subject }}
-                </p>
-                <p class="inquiry-brief-preview" data-testid="contact-inquiry-brief">
-                  {{ ctx.briefText }}
-                </p>
-                <div class="inquiry-actions">
-                  @if (mailtoHref(); as mailto) {
-                    <a
-                      [href]="mailto"
-                      class="btn-deco btn-gold inquiry-direct-btn"
-                      [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
-                      data-testid="contact-inquiry-direct-action"
-                    >
-                      <svg
-                        class="inquiry-action-icon"
-                        viewBox="0 0 24 24"
-                        width="16"
-                        height="16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <rect x="3" y="5" width="18" height="14" rx="1"></rect>
-                        <path d="M3 7l9 6 9-6"></path>
-                      </svg>
-                      <span>{{ copy().contact.emailAboutArchitecture }}</span>
-                    </a>
-                  } @else if (linkedInUrl(); as url) {
-                    <a
-                      [href]="url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      (click)="copyDraftForLinkedIn()"
-                      class="btn-deco btn-gold inquiry-direct-btn"
-                      data-testid="contact-inquiry-direct-action"
-                    >
-                      <svg
-                        class="inquiry-action-icon"
-                        viewBox="0 0 24 24"
-                        width="16"
-                        height="16"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path
-                          d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
-                        />
-                      </svg>
-                      <span>{{ copy().contact.copyMessageAndOpenLinkedIn }}</span>
-                    </a>
-                  }
-                  <button
-                    type="button"
-                    class="btn-deco inquiry-copy-btn"
-                    (click)="copyInquiryBrief()"
-                    data-testid="contact-copy-brief"
-                  >
-                    <span>{{ inquiryBriefCopied() ? copy().contact.architectureBriefCopied : copy().contact.copyArchitectureBrief }}</span>
-                  </button>
-                </div>
-              </div>
-            } @else {
-              <div
-                class="contact-inquiry-banner contact-draft-box"
-                data-testid="contact-correspondence-draft"
-              >
-                <div class="inquiry-banner-header">
-                  <span class="inquiry-kicker">{{ copy().contact.draftKicker }}</span>
-                  <button
-                    type="button"
-                    class="inquiry-clear-btn"
-                    (click)="resetDraft()"
-                    data-testid="contact-reset-draft"
-                  >
-                    {{ copy().contact.resetDraft }}
-                  </button>
-                </div>
-                <p class="draft-subject" data-testid="contact-draft-subject">
-                  <strong>{{ copy().contact.draftSubjectLabel }}</strong>
-                  {{ correspondenceDraft().subject }}
-                </p>
-                <p class="draft-body" data-testid="contact-draft-body">
-                  {{ correspondenceDraft().body }}
-                </p>
-                <div class="inquiry-actions">
-                  @if (mailtoHref(); as mailto) {
-                    <a
-                      [href]="mailto"
-                      class="btn-deco btn-gold inquiry-direct-btn"
-                      [attr.aria-label]="
-                        copy().contact.sendEmailAriaPrefix + profile()?.contactInfo?.email
-                      "
-                      data-testid="contact-draft-primary-action"
-                    >
-                      <svg
-                        class="inquiry-action-icon"
-                        viewBox="0 0 24 24"
-                        width="16"
-                        height="16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.9"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <rect x="3" y="5" width="18" height="14" rx="1"></rect>
-                        <path d="M3 7l9 6 9-6"></path>
-                      </svg>
-                      <span>{{ copy().contact.emailAboutArchitecture }}</span>
-                    </a>
-                  } @else if (profile()?.linkedInUrl) {
-                    <a
-                      [href]="profile()?.linkedInUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      (click)="copyDraftForLinkedIn()"
-                      class="btn-deco btn-gold inquiry-direct-btn"
-                      data-testid="contact-draft-primary-action"
-                    >
-                      <svg
-                        class="inquiry-action-icon"
-                        viewBox="0 0 24 24"
-                        width="16"
-                        height="16"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <path
-                          d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.5 8h4V23h-4V8zm7.5 0h3.8v2.05h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V23h-4v-7.9c0-1.88-.03-4.3-2.62-4.3-2.62 0-3.02 2.05-3.02 4.16V23h-4V8z"
-                        />
-                      </svg>
-                      <span>{{ copy().contact.copyMessageAndOpenLinkedIn }}</span>
-                    </a>
-                  }
-                  <button
-                    type="button"
-                    class="btn-deco inquiry-copy-btn"
-                    (click)="copyActiveDraft()"
-                    data-testid="contact-copy-draft"
-                  >
-                    <span>{{ draftCopied() ? copy().contact.draftCopied : copy().contact.copyDraft }}</span>
-                  </button>
-                </div>
-              </div>
-            }
+            <app-contact-inquiry-banner
+              [inquiryContext]="inquiryContext()"
+              [inquiryCopyHashParams]="inquiryCopyHashParams()"
+              [inquiryCopyLabel]="inquiryCopyLabel()"
+              [correspondenceDraft]="correspondenceDraft()"
+              [mailtoHref]="mailtoHref()"
+              [contactEmail]="contactEmail()"
+              [profileEmail]="profile()?.contactInfo?.email"
+              [linkedInUrl]="linkedInUrl()"
+              [profileLinkedInUrl]="profile()?.linkedInUrl"
+              [inquiryBriefCopied]="inquiryBriefCopied()"
+              [draftCopied]="draftCopied()"
+              (clearContext)="clearInquiryContext()"
+              (resetDraft)="resetDraft()"
+              (copyDraftForLinkedIn)="copyDraftForLinkedIn()"
+              (copyInquiryBrief)="copyInquiryBrief()"
+              (copyActiveDraft)="copyActiveDraft()"
+            />
             <span
               class="sr-only"
               role="status"
@@ -339,7 +177,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               </div>
 
               <ul
-                class="contact-methods"
+                class="contact-methods deco-list"
                 [attr.aria-label]="copy().contact.methodsAriaLabel"
                 data-testid="contact-methods"
               >
@@ -347,7 +185,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 <li class="contact-method-item">
                   <a
                     [href]="mailto"
-                    class="contact-link"
+                    class="contact-link deco-btn"
                     [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
                     data-testid="contact-email"
                   >
@@ -356,7 +194,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                   </a>
                   <button
                     type="button"
-                    class="contact-copy-btn"
+                    class="contact-copy-btn deco-btn"
                     (click)="copyEmail(contactEmail()!)"
                     [attr.aria-label]="copy().contact.copyEmailAria"
                     [attr.title]="copied() ? copy().contact.copiedTitle : copy().contact.copyEmailTitle"
@@ -380,7 +218,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                     [href]="url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="contact-link"
+                    class="contact-link deco-btn"
                     data-testid="contact-linkedin"
                   >
                     <span class="contact-icon" aria-hidden="true">
@@ -408,7 +246,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                     [href]="github"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="contact-link"
+                    class="contact-link deco-btn"
                     data-testid="contact-github"
                   >
                     <span class="contact-icon" aria-hidden="true">
@@ -438,237 +276,66 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
   `,
   styles: [
     `
-      .contact-section {
-        padding-block: clamp(1.5rem, 3.5vh, 2.75rem);
+      :host {
+        --g: var(--color-gold);
+        --bc: var(--border-control);
+        --gl: color-mix(in srgb, var(--color-gold), transparent 55%);
       }
 
-      .contact-shell {
-        max-width: 720px;
-        margin-inline: auto;
-        position: relative;
-      }
+      .contact-section { padding-block: clamp(1.5rem, 3.5vh, 2.75rem); }
+      .contact-shell { max-width: 720px; margin-inline: auto; position: relative; }
+      .contact-card { padding: clamp(1.1rem, 2.5vw, 1.65rem) clamp(1.15rem, 3vw, 2rem); }
+      .contact-divider { margin-block: 0.4rem 0.85rem; }
 
-      .contact-card {
-        padding: clamp(1.1rem, 2.5vw, 1.65rem) clamp(1.15rem, 3vw, 2rem);
-      }
-
-      .contact-divider {
-        margin-block: 0.4rem 0.85rem;
-      }
-
-      .contact-topic-chips {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.65rem;
-        margin-block-end: 0.85rem;
-      }
+      .contact-topic-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; margin-block-end: 0.85rem; }
 
       .contact-topic-chip {
-        min-height: var(--touch-target-min);
         padding: 0.55rem 0.65rem;
-        border: 1px solid var(--border-control);
-        background: var(--surface-elevated);
-        color: var(--ink-primary);
-        font-family: var(--font-display);
-        font-size: 0.68rem;
-        font-weight: 600;
-        letter-spacing: 0.12em;
+        border-color: var(--bc);
         line-height: 1.3;
-        text-transform: uppercase;
         text-align: center;
-        cursor: pointer;
-        transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
 
-        &:hover,
-        &:focus-visible {
-          border-color: var(--accent-gold-strong);
-          color: var(--ink-accent);
-        }
-
-        &.is-active {
-          border-color: var(--accent-gold-strong);
-          background: var(--accent-gold-soft);
-          color: var(--surface-inverse);
-        }
+        &:is(:hover, :focus-visible) { border-color: var(--accent-gold-strong); background: var(--surface-elevated); color: var(--ink-accent); }
+        &.is-active { border-color: var(--accent-gold-strong); background: var(--accent-gold-soft); color: var(--surface-inverse); }
       }
 
-      .contact-inquiry-banner {
-        margin-block-end: 0.85rem;
-        padding: 0.75rem 0.95rem;
-        border: 1px solid var(--color-gold);
-        background: var(--surface-elevated);
-      }
+      .contact-meta-strip,
+      .contact-recruiter-bar,
+      .contact-actions-bar { display: flex; flex-wrap: wrap; }
 
-      .draft-subject {
-        margin: 0 0 0.35rem;
-        font-size: 0.88rem;
-        line-height: 1.4;
-        color: var(--ink-primary);
-      }
-
-      .draft-body {
-        margin: 0 0 0.75rem;
-        font-size: 0.86rem;
-        line-height: 1.5;
-        color: var(--ink-secondary);
-      }
-
-      .inquiry-banner-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        padding-bottom: 0.35rem;
-        margin-bottom: 0.45rem;
-        border-bottom: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
-      }
-
-      .inquiry-kicker {
-        font-family: var(--font-display);
-        font-size: 0.64rem;
-        font-weight: 700;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--ink-accent);
-      }
-
-      .inquiry-banner-actions {
-        display: inline-flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-
-      .inquiry-clear-btn {
-        min-height: 45px;
-        border: 1px solid var(--border-control);
-        background: transparent;
-        color: var(--ink-primary);
-        padding: 0.35rem 0.75rem;
-        font-family: var(--font-display);
-        font-size: 0.62rem;
-        font-weight: 600;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          border-color: var(--accent-gold-strong);
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-        }
-      }
-
-      .inquiry-topic {
-        margin: 0 0 0.35rem;
-        font-family: var(--font-display);
-        font-size: 0.82rem;
-        font-weight: 700;
-        letter-spacing: 0.11em;
-        line-height: 1.35;
-        text-transform: uppercase;
-        color: var(--ink-primary);
-      }
-
-      .inquiry-adr-ref {
-        font-weight: 600;
-        color: var(--ink-accent);
-      }
-
-      .inquiry-brief-preview {
-        margin: 0 0 0.7rem;
-        font-size: 0.86rem;
-        line-height: 1.42;
-        color: var(--ink-secondary);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-
-      .inquiry-actions {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 0.6rem;
-      }
-
-      .inquiry-direct-btn,
-      .inquiry-copy-btn {
+      .contact-brief-btn,
+      .contact-cv-btn {
         width: 100%;
         min-height: var(--touch-target-min);
         justify-content: center;
-        gap: 0.5rem;
-        font-size: 0.7rem;
-        letter-spacing: 0.13em;
-        padding: 0.55rem 0.85rem;
         isolation: isolate;
-
-        svg,
-        span {
-          position: relative;
-          z-index: 1;
-        }
+        :is(svg, span) { position: relative; z-index: 1; }
       }
 
-      .inquiry-action-icon {
-        width: 0.95rem;
-        height: 0.95rem;
-        flex-shrink: 0;
-      }
+      .contact-cv-icon { width: 0.95rem; height: 0.95rem; flex-shrink: 0; }
 
       .contact-meta-strip {
         margin-block: 0.65rem 0.85rem;
         padding-block: 0.45rem;
-        border-block: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+        border-block: 1px solid var(--gl);
         text-align: center;
-        display: flex;
-        flex-wrap: wrap;
         align-items: baseline;
         justify-content: center;
         gap: 0.2rem 0.6rem;
       }
 
       .contact-availability,
-      .contact-languages {
-        margin-block-end: 0;
-        line-height: 1.35;
-      }
+      .contact-languages { margin-block-end: 0; line-height: 1.35; }
+      .contact-availability { font-size: 0.8rem; font-weight: 600; color: var(--ink-primary); }
+      .contact-languages { font-size: 0.76rem; color: var(--ink-muted); }
 
-      .contact-availability {
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--ink-primary);
-      }
-
-      .contact-languages {
-        font-size: 0.76rem;
-        color: var(--ink-muted);
-      }
-
-      .contact-email-fallback-box {
-        margin-block: 0 0.75rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-      }
-
-      .contact-recruiter-bar {
-        margin-block: 0 0.85rem;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        align-items: center;
-        gap: 0.65rem 0.85rem;
-      }
+      .contact-email-fallback-box { margin-block-end: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+      .contact-recruiter-bar { margin-block-end: 0.85rem; justify-content: center; align-items: center; gap: 0.65rem 0.85rem; }
 
       .contact-email-fallback {
         margin-block: 0;
         padding: 0.55rem 0.85rem;
-        border: 1px dashed var(--border-control);
+        border: 1px dashed var(--bc);
         background: color-mix(in srgb, var(--color-cream-light), transparent 35%);
         text-align: center;
         font-size: 0.82rem;
@@ -676,184 +343,42 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         color: var(--ink-muted);
       }
 
-      .contact-brief-btn {
-        width: 100%;
-        min-height: var(--touch-target-min);
-        padding: 0.55rem 1rem;
-        font-size: 0.74rem;
-        letter-spacing: 0.14em;
-        justify-content: center;
-        isolation: isolate;
+      .contact-brief-btn { padding: 0.55rem 1rem; font-size: 0.74rem; letter-spacing: 0.14em; }
+      .contact-actions-bar { align-items: stretch; gap: 0.6rem; margin-block-start: 0.25rem; }
+      .contact-cv-wrapper { flex: 1.15 1 180px; min-width: 0; display: flex; }
+      .contact-cv-btn { gap: 0.45rem; padding: 0.5rem 0.7rem; font-size: 0.7rem; letter-spacing: 0.11em; }
+      .contact-methods { flex: 2 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.6rem; }
+      .contact-method-item { display: flex; align-items: stretch; gap: 0.4rem; min-width: 0; }
 
-        span {
-          position: relative;
-          z-index: 1;
-        }
-      }
-
-      .contact-actions-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: stretch;
-        gap: 0.6rem;
-        margin-block-start: 0.25rem;
-      }
-
-      .contact-cv-wrapper {
-        flex: 1.15 1 180px;
-        min-width: 0;
-        margin-block-end: 0;
-        display: flex;
-      }
-
-      .contact-cv-btn {
-        width: 100%;
-        min-height: var(--touch-target-min);
-        gap: 0.45rem;
-        padding: 0.5rem 0.7rem;
-        font-size: 0.7rem;
-        letter-spacing: 0.11em;
-        justify-content: center;
-        isolation: isolate;
-
-        svg,
-        span {
-          position: relative;
-          z-index: 1;
-        }
-      }
-
-      .contact-cv-icon {
-        width: 0.95rem;
-        height: 0.95rem;
-        flex-shrink: 0;
-      }
-
-      .contact-methods {
-        flex: 2 1 320px;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-        gap: 0.6rem;
-        margin-block-start: 0;
-        list-style: none;
-        padding: 0;
-      }
-
-      .contact-method-item {
-        display: flex;
-        align-items: stretch;
-        gap: 0.4rem;
-        min-width: 0;
-      }
-
-      .contact-link {
-        flex: 1;
-        min-height: var(--touch-target-min);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.6rem;
-        padding: 0.45rem 0.75rem;
-        border: 1px solid var(--border-control);
-        text-decoration: none;
-        color: var(--color-text);
-        font-family: var(--font-display);
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        border-block-end: 1px solid var(--border-control);
-        transition: border-color 0.25s ease, background-color 0.25s ease;
-
-        &:hover {
-          border-color: var(--color-gold);
-          background: var(--color-cream-light);
-        }
-      }
-
+      .contact-link,
       .contact-copy-btn {
-        min-width: var(--touch-target-min);
-        min-height: var(--touch-target-min);
-        background: transparent;
-        border: 1px solid var(--border-control);
-        color: var(--color-gold-text);
-        cursor: pointer;
-        padding: 0 0.65rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: border-color 0.25s ease, background-color 0.25s ease;
-
-        &:hover {
-          border-color: var(--color-gold);
-          background: var(--color-cream-light);
-        }
+        border-color: var(--bc);
+        &:hover { border-color: var(--g); background: var(--color-cream-light); color: var(--color-text); }
       }
+
+      .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
+      .contact-copy-btn { min-width: var(--touch-target-min); color: var(--color-gold-text); padding: 0 0.65rem; }
 
       .contact-icon {
         width: 28px;
-        aspect-ratio: 1/1;
+        aspect-ratio: 1;
         display: grid;
         place-items: center;
         background: var(--color-black);
-        color: var(--color-gold);
-        font-family: var(--font-display);
-        font-size: 0.78rem;
-        font-weight: 600;
+        color: var(--g);
+        font: 600 0.78rem var(--font-display);
         flex-shrink: 0;
-
-        svg {
-          width: 15px;
-          height: 15px;
-        }
+        svg { width: 15px; height: 15px; }
       }
 
       @media (max-width: 720px) {
-        .contact-topic-chips,
-        .inquiry-actions {
-          grid-template-columns: 1fr;
-        }
-
-        .contact-meta-strip {
-          flex-direction: column;
-          align-items: center;
-          gap: 0.2rem;
-        }
-
-        .contact-actions-bar {
-          flex-direction: column;
-        }
-
-        .contact-cv-wrapper,
-        .contact-methods {
-          flex: 1 1 auto;
-          width: 100%;
-        }
-
-        .contact-methods {
-          grid-template-columns: 1fr;
-        }
+        .contact-meta-strip { flex-direction: column; align-items: center; gap: 0.2rem; }
       }
 
       @container section-container (max-width: 720px) {
-        .contact-topic-chips,
-        .inquiry-actions {
-          grid-template-columns: 1fr;
-        }
-
-        .contact-actions-bar {
-          flex-direction: column;
-        }
-
-        .contact-cv-wrapper,
-        .contact-methods {
-          flex: 1 1 auto;
-          width: 100%;
-        }
-
-        .contact-methods {
-          grid-template-columns: 1fr;
-        }
+        .contact-topic-chips, .contact-methods { grid-template-columns: 1fr; }
+        .contact-actions-bar { flex-direction: column; }
+        .contact-cv-wrapper, .contact-methods { flex: 1 1 auto; width: 100%; }
       }
     `,
   ],

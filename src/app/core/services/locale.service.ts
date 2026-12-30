@@ -10,8 +10,26 @@ import {
 } from '@angular/core';
 import type { Locale, UiCopy } from '../i18n/ui-copy';
 import { EN_UI_COPY } from '../i18n/ui-copy.en';
+import { ES_UI_SHELL_COPY } from '../i18n/ui-copy-shell.es';
 
 export const LOCALE_STORAGE_KEY = 'portfolio_locale';
+
+const ES_UI_SHELL_FALLBACK: UiCopy = {
+  ...EN_UI_COPY,
+  ...ES_UI_SHELL_COPY,
+  contact: {
+    ...EN_UI_COPY.contact,
+    ...ES_UI_SHELL_COPY.contact,
+  },
+  keyboardShortcuts: {
+    ...EN_UI_COPY.keyboardShortcuts,
+    ...ES_UI_SHELL_COPY.keyboardShortcuts,
+  },
+  reelIndex: {
+    ...EN_UI_COPY.reelIndex,
+    ...ES_UI_SHELL_COPY.reelIndex,
+  },
+};
 
 let cachedSpanishUiCopy: UiCopy | null = null;
 let spanishUiCopyPromise: Promise<UiCopy> | null = null;
@@ -68,7 +86,7 @@ export class LocaleService {
     this.locale() === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf'
   );
   readonly copy = computed<UiCopy>(() =>
-    this.locale() === 'es' ? (this.spanishCopy() ?? EN_UI_COPY) : EN_UI_COPY
+    this.locale() === 'es' ? (this.spanishCopy() ?? ES_UI_SHELL_FALLBACK) : EN_UI_COPY
   );
 
   constructor() {
@@ -132,7 +150,7 @@ export class LocaleService {
           return this.copy();
         })
         .catch(() => {
-          // Keep English copy as non-blocking fallback if the dynamic chunk fails
+          // Keep Spanish shell chrome with English deferred-section fallback if the dynamic chunk fails
           return this.copy();
         })
         .finally(() => {

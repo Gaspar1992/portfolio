@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { LocaleService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +29,7 @@ import { ModalDialogComponent, type ModalDialogVariant } from './modal-dialog.co
   `,
 })
 class TestHostComponent {
+  readonly modalDialog = viewChild(ModalDialogComponent);
   readonly isOpen = signal(false);
   readonly variant = signal<ModalDialogVariant>('centered');
   readonly restoreFocusOnClose = signal(true);
@@ -230,6 +231,45 @@ describe('ModalDialogComponent', () => {
 
     expect(host.isOpen()).toBe(false);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('should close synchronously via closeImmediately, release scroll lock, skip duplicate effect close, and blur trigger focus', () => {
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="trigger"]'
+    ) as HTMLButtonElement;
+
+    const nativeCloseSpy = vi.fn(() => {
+      dialogEl.open = false;
+      trigger.focus();
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    dialogEl.close = nativeCloseSpy as unknown as HTMLDialogElement['close'];
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(dialogEl.open).toBe(true);
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(true);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(true);
+
+    host.restoreFocusOnClose.set(false);
+    host.isOpen.set(false);
+    host.modalDialog()?.closeImmediately(true);
+
+    expect(nativeCloseSpy).toHaveBeenCalledTimes(1);
+    expect(dialogEl.open).toBe(false);
+    expect(host.closeCount()).toBe(0);
+    expect(document.activeElement).not.toBe(trigger);
+    expect(cinemaViewport.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(snapContainer.classList.contains('modal-scroll-locked')).toBe(false);
+    expect(cinemaViewport.style.overflowY).toBe('');
+    expect(snapContainer.style.overflowY).toBe('');
+
+    fixture.detectChanges();
+
+    expect(nativeCloseSpy).toHaveBeenCalledTimes(1);
+    expect(host.closeCount()).toBe(0);
+    expect(document.activeElement).not.toBe(trigger);
   });
 
   it('should localize close text and default closeLabel while preserving explicit closeLabel', async () => {
