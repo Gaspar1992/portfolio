@@ -31,7 +31,10 @@ import {
 } from '@core/utils/profile-curation.mjs';
 import { resolveSkillSlug } from '@core/utils/skill-slug';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
-import { SectionAsyncStateComponent } from '@shared/ui/section-async-state/section-async-state.component';
+import {
+  SectionAsyncStateComponent,
+  type SectionAsyncStateMode,
+} from '@shared/ui/section-async-state/section-async-state.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
@@ -201,29 +204,16 @@ function scoreSkill(
           </div>
         </div>
 
-        @if (profile() === null && error()) {
-          <app-section-async-state
-            mode="error"
-            [sectionTitle]="copy().skills.title"
-            [retrying]="isLoading()"
-            variant="default"
-            (retry)="retryLoad()"
-          />
-        } @else if (profile() === null && isLoading()) {
-          <app-section-async-state
-            mode="loading"
-            [sectionTitle]="copy().skills.title"
-            variant="default"
-          />
-        } @else {
-          @if (localeSwitchError()) {
-            <app-section-async-state
-              mode="locale-error"
-              [sectionTitle]="copy().skills.title"
-              [retrying]="isLoading()"
-              (retry)="retryLoad()"
-            />
-          }
+        <app-section-async-state
+          [mode]="asyncStateMode()"
+          [sectionTitle]="copy().skills.title"
+          [retrying]="isLoading()"
+          variant="default"
+          focusTargetId="skills-title"
+          (retry)="retryLoad()"
+        />
+
+        @if (asyncStateMode() !== 'error' && asyncStateMode() !== 'loading') {
         <!-- Leading Roles (Podio) -->
         @if (headlinerSkills().length > 0) {
           <div class="skills-group skills-group-headliners">
@@ -425,7 +415,6 @@ function scoreSkill(
     @container section-container (max-width: 720px) {
       .skills-grid, .skills-headliners { grid-template-columns: 1fr; }
       .skills-headliners { gap: 1.25rem; }
->>>>>>> origin/main
     }
 
     @container section-container (max-width: 480px) {
@@ -453,6 +442,12 @@ export class SkillsComponent {
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+  readonly asyncStateMode = computed<SectionAsyncStateMode>(() => {
+    if (this.profile() === null && this.error()) return 'error';
+    if (this.profile() === null && this.isLoading()) return 'loading';
+    if (this.localeSwitchError()) return 'locale-error';
+    return 'idle';
+  });
 
   private readonly currentYear = new Date().getFullYear();
 

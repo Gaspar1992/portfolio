@@ -195,4 +195,79 @@ describe('AboutComponent', () => {
 
     expect(selectSpy).toHaveBeenCalledWith('AI');
   });
+
+  it('should keep section-async-state mounted and hand off focus to about-title on retry', async () => {
+    const profileSig = signal<LinkedInProfile | null>(null);
+    const isLoadingSig = signal(false);
+    const errorSig = signal<Error | null>(new Error('Chunk load failed'));
+    const localeSwitchErrorSig = signal<Error | null>(null);
+    const retryLoad = vi.fn(async () => {
+      errorSig.set(null);
+      isLoadingSig.set(true);
+      return null;
+    });
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [AboutComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: profileSig,
+            isLoading: isLoadingSig,
+            error: errorSig,
+            localeSwitchError: localeSwitchErrorSig,
+            requestFullProfile: vi.fn(),
+            retryLoad,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const retryFixture = TestBed.createComponent(AboutComponent);
+    document.body.appendChild(retryFixture.nativeElement);
+    try {
+      retryFixture.detectChanges();
+
+      const statusRegion = retryFixture.nativeElement.querySelector(
+        '[data-testid="section-status-region"]'
+      ) as HTMLElement | null;
+      const heading = retryFixture.nativeElement.querySelector(
+        '#about-title'
+      ) as HTMLElement | null;
+      const retryBtn = retryFixture.nativeElement.querySelector(
+        '[data-testid="section-retry-btn"]'
+      ) as HTMLButtonElement | null;
+
+      expect(statusRegion).toBeTruthy();
+      expect(statusRegion?.getAttribute('role')).toBe('status');
+      expect(statusRegion?.hasAttribute('aria-busy')).toBe(false);
+      expect(retryBtn).toBeTruthy();
+
+      retryBtn?.focus();
+      retryBtn?.click();
+      retryFixture.detectChanges();
+
+      expect(retryLoad).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(heading);
+      expect(heading?.getAttribute('tabindex')).toBe('-1');
+      expect(statusRegion?.textContent?.trim()).toContain('Loading');
+      expect(
+        retryFixture.nativeElement.querySelector('[data-testid="section-retry-btn"]')
+      ).toBeNull();
+
+      isLoadingSig.set(false);
+      profileSig.set(mockProfile);
+      retryFixture.detectChanges();
+
+      expect(
+        retryFixture.nativeElement.querySelector('[data-testid="section-status-region"]')
+      ).toBe(statusRegion);
+      expect(statusRegion?.textContent?.trim()).toBe('');
+    } finally {
+      retryFixture.nativeElement.remove();
+      retryFixture.destroy();
+    }
+  });
 });

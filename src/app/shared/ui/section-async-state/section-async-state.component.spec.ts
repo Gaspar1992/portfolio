@@ -23,18 +23,124 @@ describe('SectionAsyncStateComponent', () => {
     }
   });
 
-  it('should render framed loading placeholder with aria-busy and localized announcement', () => {
-    fixture.componentRef.setInput('mode', 'loading');
+  it('should render persistent polite status live region without aria-busy and announce loading transitions', () => {
+    fixture.componentRef.setInput('mode', 'idle');
     fixture.componentRef.setInput('sectionTitle', 'Featured Productions');
+    fixture.detectChanges();
+
+    const statusRegion = fixture.nativeElement.querySelector(
+      '[data-testid="section-status-region"]'
+    ) as HTMLElement | null;
+    expect(statusRegion).toBeTruthy();
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.hasAttribute('aria-busy')).toBe(false);
+    expect(statusRegion?.classList.contains('sr-only')).toBe(true);
+    expect(statusRegion?.textContent?.trim()).toBe('');
+    expect(fixture.nativeElement.querySelector('[data-testid="section-loading-state"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="section-error-card"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="locale-switch-error-banner"]')
+    ).toBeNull();
+
+    fixture.componentRef.setInput('mode', 'loading');
     fixture.detectChanges();
 
     const loadingEl = fixture.nativeElement.querySelector(
       '[data-testid="section-loading-state"]'
     ) as HTMLElement | null;
     expect(loadingEl).toBeTruthy();
-    expect(loadingEl?.getAttribute('aria-busy')).toBe('true');
-    expect(loadingEl?.getAttribute('role')).toBe('status');
-    expect(loadingEl?.textContent).toContain('Loading Featured Productions');
+    expect(loadingEl?.hasAttribute('aria-busy')).toBe(false);
+    expect(loadingEl?.hasAttribute('role')).toBe(false);
+    expect(loadingEl?.hasAttribute('aria-live')).toBe(false);
+    expect(statusRegion?.textContent?.trim()).toBe('Loading Featured Productions');
+
+    fixture.componentRef.setInput('mode', 'idle');
+    fixture.detectChanges();
+    expect(statusRegion?.textContent?.trim()).toBe('');
+    expect(fixture.nativeElement.querySelector('[data-testid="section-loading-state"]')).toBeNull();
+
+    fixture.componentRef.setInput('mode', 'error');
+    fixture.detectChanges();
+    expect(statusRegion?.textContent?.trim()).toBe('');
+  });
+
+  it('should transfer focus to focusTargetId before emitting retry in error mode', () => {
+    const heading = document.createElement('h2');
+    heading.id = 'projects-title';
+    heading.textContent = 'Featured Productions';
+    document.body.appendChild(heading);
+
+    try {
+      const focusSpy = vi.spyOn(heading, 'focus');
+      let activeElementDuringEmit: Element | null = null;
+      const retrySpy = vi.fn(() => {
+        activeElementDuringEmit = document.activeElement;
+      });
+
+      fixture.componentInstance.retry.subscribe(retrySpy);
+      fixture.componentRef.setInput('mode', 'error');
+      fixture.componentRef.setInput('sectionTitle', 'Featured Productions');
+      fixture.componentRef.setInput('focusTargetId', 'projects-title');
+      fixture.detectChanges();
+
+      const retryBtn = fixture.nativeElement.querySelector(
+        '[data-testid="section-retry-btn"]'
+      ) as HTMLButtonElement | null;
+      retryBtn?.click();
+
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+      expect(activeElementDuringEmit).toBe(heading);
+      expect(document.activeElement).toBe(heading);
+      expect(retrySpy).toHaveBeenCalledTimes(1);
+    } finally {
+      heading.remove();
+    }
+  });
+
+  it('should transfer focus to focusTargetId and announce loading when retrying from locale-error mode', () => {
+    const heading = document.createElement('h2');
+    heading.id = 'about-title';
+    heading.textContent = 'About Me';
+    document.body.appendChild(heading);
+
+    try {
+      let activeElementDuringEmit: Element | null = null;
+      const retrySpy = vi.fn(() => {
+        activeElementDuringEmit = document.activeElement;
+        fixture.componentRef.setInput('mode', 'idle');
+        fixture.componentRef.setInput('retrying', true);
+      });
+
+      fixture.componentInstance.retry.subscribe(retrySpy);
+      fixture.componentRef.setInput('mode', 'locale-error');
+      fixture.componentRef.setInput('sectionTitle', 'About Me');
+      fixture.componentRef.setInput('focusTargetId', 'about-title');
+      fixture.detectChanges();
+
+      const retryBtn = fixture.nativeElement.querySelector(
+        '[data-testid="locale-switch-retry-btn"]'
+      ) as HTMLButtonElement | null;
+      retryBtn?.click();
+      fixture.detectChanges();
+
+      const statusRegion = fixture.nativeElement.querySelector(
+        '[data-testid="section-status-region"]'
+      ) as HTMLElement | null;
+
+      expect(activeElementDuringEmit).toBe(heading);
+      expect(document.activeElement).toBe(heading);
+      expect(statusRegion?.textContent?.trim()).toBe('Loading About Me');
+
+      fixture.componentRef.setInput('retrying', false);
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      expect(statusRegion?.textContent?.trim()).toBe('');
+    } finally {
+      heading.remove();
+    }
   });
 
   it('should render retryable Art Deco error card with role="alert" and emit retry on click', () => {

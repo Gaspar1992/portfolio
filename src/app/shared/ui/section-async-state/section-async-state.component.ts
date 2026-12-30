@@ -1,22 +1,36 @@
-import { Component, inject, input, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  DOCUMENT,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { LocaleService } from '@core';
 import { SectionLocaleBannerComponent } from './section-locale-banner.component';
 
-export type SectionAsyncStateMode = 'loading' | 'error' | 'locale-error';
+export type SectionAsyncStateMode = 'idle' | 'loading' | 'error' | 'locale-error';
 export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
 
 @Component({
   selector: 'app-section-async-state',
   imports: [SectionLocaleBannerComponent],
   template: `
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="section-status-region"
+    >{{ statusMessage() }}</div>
+
     @if (mode() === 'loading') {
       <div
         class="async-state-wrap async-state-wrap--loading"
         [class.async-state-wrap--compact]="variant() === 'compact'"
         [class.async-state-wrap--tall]="variant() === 'tall'"
-        role="status"
-        aria-live="polite"
-        aria-busy="true"
         data-testid="section-loading-state"
       >
         <div class="async-deco-frame async-loading-frame">
@@ -37,9 +51,6 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
           </div>
 
           <p class="async-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
-          <span class="sr-only">
-            {{ copy().sectionState.loadingAnnouncementPrefix }}{{ sectionTitle() }}
-          </span>
         </div>
       </div>
     } @else if (mode() === 'error') {
@@ -92,7 +103,7 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
           </div>
         </div>
       </div>
-    } @else {
+    } @else if (mode() === 'locale-error') {
       <app-section-locale-banner [retrying]="retrying()" (retry)="onRetry()" />
     }
   `,
@@ -162,17 +173,60 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
   ],
 })
 export class SectionAsyncStateComponent {
+  private readonly document = inject(DOCUMENT);
   readonly copy = inject(LocaleService).copy;
 
   readonly mode = input.required<SectionAsyncStateMode>();
   readonly sectionTitle = input.required<string>();
   readonly retrying = input(false);
   readonly variant = input<SectionAsyncStateVariant>('default');
+  readonly focusTargetId = input<string | null>(null);
 
   readonly retry = output<void>();
 
+  private readonly localeRetryInFlight = signal(false);
+
+  readonly statusMessage = computed(() => {
+    if (this.mode() === 'loading') {
+      return `${this.copy().sectionState.loadingAnnouncementPrefix}${this.sectionTitle()}`;
+    }
+    if (this.mode() === 'idle' && this.localeRetryInFlight() && this.retrying()) {
+      return `${this.copy().sectionState.loadingAnnouncementPrefix}${this.sectionTitle()}`;
+    }
+    return '';
+  });
+
+  constructor() {
+    effect(() => {
+      if (!this.retrying()) {
+        this.localeRetryInFlight.set(false);
+      }
+    });
+  }
+
   onRetry(): void {
+    this.focusTarget();
+    if (this.mode() === 'locale-error') {
+      this.localeRetryInFlight.set(true);
+    }
     this.retry.emit();
+  }
+
+  private focusTarget(): void {
+    const targetId = this.focusTargetId()?.trim();
+    if (!targetId) {
+      return;
+    }
+    const target = this.document.getElementById(targetId);
+    if (!target) {
+      return;
+    }
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    if (typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
   }
 
   reloadPage(): void {

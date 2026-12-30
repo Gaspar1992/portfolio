@@ -124,7 +124,9 @@ describe('EducationComponent', () => {
     profileService.profile.set(profileNoEducation);
     fixture.detectChanges();
 
-    const emptyState = fixture.nativeElement.querySelector('[role="status"]');
+    const emptyState = fixture.nativeElement.querySelector(
+      '[data-testid="education-empty"][role="status"]'
+    );
     expect(emptyState.textContent).toContain('No education information available');
   });
 
