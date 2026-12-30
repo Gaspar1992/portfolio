@@ -1,5 +1,6 @@
 import { Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
+import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
 export interface PlaybillProofMetric {
   id: string;
@@ -23,6 +24,7 @@ export interface PlaybillExperienceHighlight {
 
 @Component({
   selector: 'app-playbill-cv-folio',
+  imports: [LocaleToggleGroupComponent],
   template: `
     <div class="cv-folio-card">
       <header class="cv-folio-header">
@@ -109,33 +111,14 @@ export interface PlaybillExperienceHighlight {
       <footer class="cv-folio-footer">
         <p class="cv-folio-note">{{ copy().playbill.verifiedSourceNote }}</p>
         <div class="cv-folio-actions">
-          <!-- biome-ignore lint/a11y/useSemanticElements: Preserves compact Art Deco edition switch -->
-          <div
-            class="cv-edition-group deco-segmented"
-            role="group"
-            [attr.aria-label]="copy().playbill.editionGroupAriaLabel"
-          >
-            <button
-              type="button"
-              class="cv-edition-btn deco-segmented-btn"
-              [class.is-active]="cvEdition() === 'en'"
-              [attr.aria-pressed]="cvEdition() === 'en'"
-              data-testid="playbill-cv-tab-edition-en"
-              (click)="editionSelected.emit('en')"
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              class="cv-edition-btn deco-segmented-btn"
-              [class.is-active]="cvEdition() === 'es'"
-              [attr.aria-pressed]="cvEdition() === 'es'"
-              data-testid="playbill-cv-tab-edition-es"
-              (click)="editionSelected.emit('es')"
-            >
-              ES
-            </button>
-          </div>
+          <app-locale-toggle-group
+            variant="edition"
+            [selectedLocale]="cvEdition()"
+            [groupAriaLabel]="copy().playbill.editionGroupAriaLabel"
+            enTestId="playbill-cv-tab-edition-en"
+            esTestId="playbill-cv-tab-edition-es"
+            (localeSelect)="editionSelected.emit($event)"
+          />
 
           <a
             [href]="selectedCvPath()"
@@ -265,16 +248,6 @@ export interface PlaybillExperienceHighlight {
 
       .cv-folio-footer { padding-top: 0.85rem; border-top: 1px solid var(--pb-line); }
       .cv-folio-note { margin: 0; font-size: 0.8rem; color: var(--ink-muted); }
-      .cv-edition-group { flex-wrap: wrap; }
-
-      .cv-edition-btn {
-        min-height: 44px;
-        min-width: 44px;
-        padding: 0.45rem 0.75rem;
-        border-left: 1px solid var(--pb-line);
-
-        &:first-child { border-left: 0; }
-      }
 
       .playbill-primary-btn {
         padding: 0.6rem 1rem;

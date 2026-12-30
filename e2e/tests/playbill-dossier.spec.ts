@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { expectNoSemanticAriaViolations } from '../helpers/a11y-semantic-aria';
 import { WCAG_22_TAGS } from '../helpers/a11y-state-matrix';
 
 test.describe('Playbill Dossier & CV Preview', () => {
@@ -109,18 +110,34 @@ test.describe('Playbill Dossier & CV Preview', () => {
   }) => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
-    // Sepia axe check
+    // Closed state semantic ARIA check
+    await expectNoSemanticAriaViolations(page, 'playbill-closed-sepia');
+
+    // Sepia axe + semantic ARIA check (Recruiter Brief tab)
     await page.locator('[data-testid="hero-cv-link"]').click();
     await expect(dialog).toBeVisible();
+    await expect(page.locator('#playbill-tab-brief')).toHaveAttribute(
+      'aria-controls',
+      'playbill-panel-brief'
+    );
+    await expect(page.locator('#playbill-tab-cv')).not.toHaveAttribute('aria-controls');
+    await expect(page.locator('nav.brief-links[aria-label]')).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-brief-sepia');
     const sepiaResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
       .analyze();
     expect(sepiaResults.violations).toEqual([]);
 
-    // CV Preview tab axe check in Sepia
+    // CV Preview tab axe + semantic ARIA check in Sepia
     await page.locator('[data-testid="playbill-tab-cv"]').click();
     await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+    await expect(page.locator('#playbill-tab-cv')).toHaveAttribute(
+      'aria-controls',
+      'playbill-panel-cv'
+    );
+    await expect(page.locator('#playbill-tab-brief')).not.toHaveAttribute('aria-controls');
+    await expectNoSemanticAriaViolations(page, 'playbill-cv-sepia');
     const sepiaCvResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
@@ -129,7 +146,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Switch to Film Noir and run axe check
+    // Switch to Film Noir and run axe + semantic ARIA checks on Brief and CV tabs
     const themeToggle = page.locator('[data-testid="noir-toggle"]');
     await themeToggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir');
@@ -139,11 +156,16 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await expect(heroCvLink).toBeVisible();
     await heroCvLink.click();
     await expect(dialog).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-brief-noir');
     const noirResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
       .withTags(WCAG_22_TAGS)
       .analyze();
     expect(noirResults.violations).toEqual([]);
+
+    await page.locator('[data-testid="playbill-tab-cv"]').click();
+    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+    await expectNoSemanticAriaViolations(page, 'playbill-cv-noir');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

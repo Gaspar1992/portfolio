@@ -164,39 +164,18 @@
       >
     </li>
     <li class="nav-drawer-locale-item">
-      <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
-      <div
-        class="lang-switcher lang-switcher--drawer deco-segmented"
-        role="group"
-        [attr.aria-label]="copy().nav.languageSwitcherAriaLabel"
-        data-testid="drawer-lang-switcher"
-      >
-        <button
-          type="button"
-          class="lang-btn deco-segmented-btn"
-          [class.is-active]="locale() === 'en'"
-          [attr.aria-pressed]="locale() === 'en'"
-          [attr.title]="copy().nav.switchToEnglishAriaLabel"
-          [attr.lang]="locale() === 'es' ? 'en' : null"
-          (click)="setLocale('en')"
-          data-testid="drawer-lang-switch-en"
-        >
-          EN<span class="sr-only"> — English</span>
-        </button>
-        <span class="lang-sep" aria-hidden="true">|</span>
-        <button
-          type="button"
-          class="lang-btn deco-segmented-btn"
-          [class.is-active]="locale() === 'es'"
-          [attr.aria-pressed]="locale() === 'es'"
-          [attr.title]="copy().nav.switchToSpanishAriaLabel"
-          [attr.lang]="locale() === 'en' ? 'es' : null"
-          (click)="setLocale('es')"
-          data-testid="drawer-lang-switch-es"
-        >
-          ES<span class="sr-only"> — Español</span>
-        </button>
-      </div>
+      <app-locale-toggle-group
+        variant="drawer"
+        [showSeparator]="true"
+        [selectedLocale]="locale()"
+        [groupAriaLabel]="copy().nav.languageSwitcherAriaLabel"
+        [enTitle]="copy().nav.switchToEnglishAriaLabel"
+        [esTitle]="copy().nav.switchToSpanishAriaLabel"
+        groupTestId="drawer-lang-switcher"
+        enTestId="drawer-lang-switch-en"
+        esTestId="drawer-lang-switch-es"
+        (localeSelect)="setLocale($event)"
+      ></app-locale-toggle-group>
     </li>
     <li class="nav-drawer-cv-item">
       <a

@@ -435,7 +435,7 @@ describe('App', () => {
 
     expect(triggerBtn).toBeTruthy();
     expect(triggerBtn?.getAttribute('type')).toBe('button');
-    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
     expect(triggerBtn?.getAttribute('role')).toBeNull();
     expect(triggerBtn?.querySelector('.screen-indicator-kbd')?.textContent?.trim()).toBe('K');
@@ -450,6 +450,7 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
     fixture.detectChanges();
@@ -822,7 +823,7 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
     expect(toggleBtn).toBeTruthy();
-    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Show keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(false);
@@ -833,6 +834,7 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(true);
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Hide keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(true);
   });
@@ -1021,6 +1023,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     const host = fixture.nativeElement as HTMLElement;
     const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
     expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(host.querySelector('app-keyboard-shortcuts')).toBeNull();
     expect(host.querySelector('#keyboard-panel')).toBeNull();
 
@@ -1030,6 +1033,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('keyboard-panel');
     expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#keyboard-panel');
     const closeBtn = host.querySelector<HTMLButtonElement>('#keyboard-panel .close-btn');
@@ -1046,6 +1050,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
     expect(toggleBtn?.classList.contains('hidden')).toBe(false);
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBeNull();
     expect(document.activeElement).toBe(toggleBtn);
   });
 
@@ -1066,6 +1071,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     const host = fixture.nativeElement as HTMLElement;
     const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
     expect(triggerBtn).toBeTruthy();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(host.querySelector('app-reel-index')).toBeNull();
     expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
@@ -1076,6 +1082,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     fixture.detectChanges();
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
@@ -1092,6 +1099,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     expect(document.activeElement).toBe(triggerBtn);
   });
 

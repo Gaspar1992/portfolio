@@ -166,6 +166,64 @@ describe('PlaybillDossierComponent', () => {
     expect(downloadLink?.textContent).toContain('ES PDF');
   });
 
+  it('binds aria-controls only for the mounted tabpanel and swaps attributes on tab change', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const briefTab = host.querySelector<HTMLButtonElement>('#playbill-tab-brief');
+    const cvTab = host.querySelector<HTMLButtonElement>('#playbill-tab-cv');
+
+    expect(briefTab?.getAttribute('aria-controls')).toBe('playbill-panel-brief');
+    expect(cvTab?.getAttribute('aria-controls')).toBeNull();
+    expect(host.querySelector('#playbill-panel-brief')).toBeTruthy();
+    expect(host.querySelector('#playbill-panel-cv')).toBeNull();
+
+    cvTab?.click();
+    fixture.detectChanges();
+
+    expect(briefTab?.getAttribute('aria-controls')).toBeNull();
+    expect(cvTab?.getAttribute('aria-controls')).toBe('playbill-panel-cv');
+    expect(host.querySelector('#playbill-panel-brief')).toBeNull();
+    expect(host.querySelector('#playbill-panel-cv')).toBeTruthy();
+  });
+
+  it('renders candidate links as a named <nav class="brief-links"> landmark and exposes accessible EN/ES edition toggles', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const linksNav = host.querySelector<HTMLElement>('nav.brief-links');
+    expect(linksNav).toBeTruthy();
+    expect(host.querySelector('div.brief-links')).toBeNull();
+    expect(linksNav?.getAttribute('aria-label')).toBe(localeService.copy().playbill.linksAriaLabel);
+
+    const briefEn = host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-en"]');
+    const briefEs = host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-es"]');
+    expect(briefEn?.getAttribute('lang')).toBeNull();
+    expect(briefEn?.querySelector('.sr-only')?.textContent?.trim()).toBe('— English');
+    expect(briefEs?.getAttribute('lang')).toBe('es');
+    expect(briefEs?.querySelector('.sr-only')?.textContent?.trim()).toBe('— Español');
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    expect(briefEn?.getAttribute('lang')).toBe('en');
+    expect(briefEs?.getAttribute('lang')).toBeNull();
+
+    // Switch to CV tab and verify its edition toggles too
+    host.querySelector<HTMLButtonElement>('#playbill-tab-cv')?.click();
+    fixture.detectChanges();
+
+    const cvEn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-cv-tab-edition-en"]'
+    );
+    const cvEs = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-cv-tab-edition-es"]'
+    );
+    expect(cvEn?.getAttribute('lang')).toBe('en');
+    expect(cvEn?.querySelector('.sr-only')?.textContent?.trim()).toBe('— English');
+    expect(cvEs?.getAttribute('lang')).toBeNull();
+    expect(cvEs?.querySelector('.sr-only')?.textContent?.trim()).toBe('— Español');
+
+    localeService.setLocale('en');
+    fixture.detectChanges();
+  });
+
   it('closes dialog when close button is clicked', () => {
     const host = fixture.nativeElement as HTMLElement;
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="playbill-close-btn"]');
