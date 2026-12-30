@@ -514,7 +514,8 @@ export class PlaybillDossierComponent {
       }));
     }
 
-    return CV_MANIFEST_FEATURED_PROJECTS.map((manifestName) => {
+    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    return shellProjects.map((manifestName) => {
       const matched = profileProjects.find(
         (item) => item.name.trim().toLowerCase() === manifestName.toLowerCase()
       );

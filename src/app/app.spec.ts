@@ -638,6 +638,73 @@ describe('App', () => {
     expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
   });
 
+  it('should render Reel Index @loading and @error fallbacks only when isReelIndexOpen() is true and wire Reload and Close actions', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    mockKeyboardNavService.isReelIndexOpen.set(false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
+    const reelIndexDefer = deferBlocks[0];
+    expect(reelIndexDefer).toBeTruthy();
+
+    // While closed, @loading must not render an overlay
+    await reelIndexDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+
+    // When opened while in @loading, renders an accessible status notice
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const loadingBackdrop = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-defer-loading"]'
+    );
+    const loadingCard = loadingBackdrop?.querySelector<HTMLElement>('[role="status"]');
+    expect(loadingBackdrop).toBeTruthy();
+    expect(loadingCard).toBeTruthy();
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.textContent).toContain('Preparing the Film Program & Reel Index…');
+
+    // While closed, @error must not render an overlay
+    mockKeyboardNavService.isReelIndexOpen.set(false);
+    fixture.detectChanges();
+    await reelIndexDefer.render(DeferBlockState.Error);
+    expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+
+    // When opened while in @error, renders an alert card with Reload and Close actions
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
+    const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
+    const reloadBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-reload"]'
+    );
+    const closeBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-close"]'
+    );
+
+    expect(errorBackdrop).toBeTruthy();
+    expect(errorCard).toBeTruthy();
+    expect(errorCard?.textContent).toContain('Unable to open Reel Index');
+    expect(reloadBtn).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+
+    reloadBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+
+    closeBtn?.click();
+    fixture.detectChanges();
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+  });
+
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
@@ -1132,6 +1199,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
       careerStartYear: 2016,
       architectSince: 2022,
       featuredProjectsCount: 3,
+      featuredProjects: [],
     });
     fixture.detectChanges();
     await fixture.whenStable();

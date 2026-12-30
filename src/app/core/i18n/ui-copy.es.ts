@@ -280,12 +280,15 @@ export const ES_UI_COPY: UiCopy = {
   },
   reelIndex: {
     ...ES_UI_SHELL_COPY.reelIndex,
-    title: 'Programa de Proyección · Índice de Carretes',
     closeLabel: 'Cerrar Índice de Carretes',
     reelsHeading: 'Carretes',
     featuredProductionsHeading: 'Producciones Destacadas',
     keyRepertoireHeading: 'Repertorio Clave',
     loadingProductions: 'Cargando producciones destacadas…',
+    emptyProductions: 'No hay producciones destacadas disponibles en este momento.',
+    productionsErrorTitle: 'No se pudieron cargar las Producciones Destacadas',
+    productionsErrorDescription:
+      'El catálogo de producciones no se pudo cargar en este momento. Comprueba tu conexión y reintenta.',
     openProductionSrSuffix: ' — Abrir en Proyectos Destacados',
     openSkillSrSuffix: ' — Ver evidencia en Habilidades Técnicas',
   },

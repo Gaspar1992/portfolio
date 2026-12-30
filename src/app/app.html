@@ -419,7 +419,40 @@
       </div>
       @if (isDesktopCinema()) { @defer (when isReelIndexOpen()) {
       <app-reel-index [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
-      }
+      } @loading (after 150ms; minimum 150ms) { @if (isReelIndexOpen()) {
+      <div class="reel-index-defer-backdrop" data-testid="reel-index-defer-loading">
+        <div class="reel-index-defer-card" role="status" aria-live="polite">
+          <span class="section-loading-kicker">{{ copy().reelIndex.title }}</span>
+          <p class="section-loading-caption">{{ copy().reelIndex.loadingDialog }}</p>
+        </div>
+      </div>
+      } } @error { @if (isReelIndexOpen()) {
+      <div class="reel-index-defer-backdrop" data-testid="reel-index-defer-error">
+        <div class="reel-index-defer-card reel-index-defer-card--error" role="alert">
+          <span class="section-loading-kicker">{{ copy().reelIndex.title }}</span>
+          <h2 class="reel-index-defer-title">{{ copy().reelIndex.dialogErrorTitle }}</h2>
+          <p class="reel-index-defer-desc">{{ copy().reelIndex.dialogErrorDescription }}</p>
+          <div class="reel-index-defer-actions">
+            <button
+              type="button"
+              class="btn-deco btn-gold reel-index-defer-reload"
+              data-testid="reel-index-defer-reload"
+              (click)="reloadPage()"
+            >
+              {{ copy().sectionState.reloadPage }}
+            </button>
+            <button
+              type="button"
+              class="btn-deco reel-index-defer-close"
+              data-testid="reel-index-defer-close"
+              (click)="closeReelIndex()"
+            >
+              {{ copy().reelIndex.closeDialogButton }}
+            </button>
+          </div>
+        </div>
+      </div>
+      } }
       <div
         class="cinema-scroll-cue cinema-scroll-cue-top"
         [class.visible]="viewportOverflowTop()"

@@ -377,6 +377,15 @@ export const EN_UI_COPY: UiCopy = {
     featuredProductionsHeading: 'Featured Productions',
     keyRepertoireHeading: 'Key Repertoire',
     loadingProductions: 'Loading featured productions…',
+    emptyProductions: 'No featured productions available right now.',
+    productionsErrorTitle: 'Unable to load Featured Productions',
+    productionsErrorDescription:
+      'The production catalog could not be loaded right now. Check your connection and retry.',
+    loadingDialog: 'Preparing the Film Program & Reel Index…',
+    dialogErrorTitle: 'Unable to open Reel Index',
+    dialogErrorDescription:
+      'The Film Program dialog could not be loaded right now. Reload the page to restore navigation.',
+    closeDialogButton: 'Close',
     openProductionSrSuffix: ' — Open in Featured Productions',
     openSkillSrSuffix: ' — View evidence in Technical Repertoire',
   },
