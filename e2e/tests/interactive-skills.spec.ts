@@ -162,11 +162,17 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
         'certifications',
         'contact',
       ]) {
-        const placeholder = page.locator(`#${id}`);
-        if ((await placeholder.count()) > 0) {
-          await placeholder.first().evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-        }
-        await expect(page.locator(`app-${id} #${id}`)).toBeVisible();
+        await expect
+          .poll(
+            async () => {
+              await page.evaluate((sectionId) => {
+                document.getElementById(sectionId)?.scrollIntoView({ behavior: 'instant' });
+              }, id);
+              return page.locator(`app-${id} #${id}`).isVisible();
+            },
+            { timeout: 10000 }
+          )
+          .toBe(true);
       }
 
       // Open skill evidence panel so overlay controls are measured too

@@ -158,6 +158,7 @@ export class KeyboardNavigationService {
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
   private mutationFlushRafId: number | null = null;
+  private activeIntersectionObserver: IntersectionObserver | null = null;
   private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
@@ -314,6 +315,7 @@ export class KeyboardNavigationService {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
         this.cancelScheduledMutationPass();
+        this.activeIntersectionObserver = null;
         this.activeCinemaObserverRoot = null;
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
@@ -661,6 +663,7 @@ export class KeyboardNavigationService {
   }
 
   private clearPendingNavigation(): void {
+    const hadScheduledMutationPass = this.mutationFlushRafId !== null;
     this.cancelScheduledMutationPass();
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
@@ -672,6 +675,9 @@ export class KeyboardNavigationService {
     this.pendingNavTargetElement = null;
     this.pendingNavTargetIds = null;
     this.cinemaController?.clearPendingNavigation();
+    if (hadScheduledMutationPass && !this.destroyed && this.activeIntersectionObserver) {
+      this.observeAvailableSections(this.activeIntersectionObserver);
+    }
   }
 
   private restoreActiveSectionPosition(): void {
@@ -879,6 +885,7 @@ export class KeyboardNavigationService {
       this.cinemaController?.detachObservers();
     }
 
+    this.activeIntersectionObserver = observer;
     this.observeAvailableSections(observer);
 
     const flushMutationPass = () => {

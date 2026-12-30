@@ -1523,6 +1523,22 @@ describe('KeyboardNavigationService', () => {
     );
 
     expect(projectsSlide.hasAttribute('inert')).toBe(false);
+
+    // Tall slide exceeding rootBounds.height (e.g. 200% zoom) stays interactive when covering >= 25% of viewport
+    observer.callback(
+      [
+        createEntry(projectsSlide, {
+          top: 0,
+          height: 4000,
+          intersectionRatio: 0.15,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
     expect(contactSlide.hasAttribute('inert')).toBe(true);
 
     // 3. Slide containing document.activeElement never becomes inert even if not intersecting
@@ -2754,6 +2770,75 @@ describe('KeyboardNavigationService', () => {
     TestBed.flushEffects();
     expect(cancelAnimationFrameSpy).toHaveBeenCalledWith(scheduledMutationRafId);
     expect(rafCallbacks.has(scheduledMutationRafId)).toBe(false);
+  });
+
+  it('should still observe newly hydrated deferred sections when clearPendingNavigation cancels a queued mutation rAF pass', () => {
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    let nextRafId = 1;
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      })
+    );
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => {
+        rafCallbacks.delete(id);
+      })
+    );
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const placeholder = document.createElement('section');
+    placeholder.className = 'cinema-slide section-placeholder';
+    placeholder.id = 'projects';
+    viewport.appendChild(placeholder);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    for (const [, cb] of Array.from(rafCallbacks)) {
+      cb(16);
+    }
+    rafCallbacks.clear();
+
+    service.navigateToSectionById('projects', 'instant');
+    const observer = observerInstances[observerInstances.length - 1];
+    observer.observe.mockClear();
+    observer.unobserve.mockClear();
+
+    // Replace placeholder with hydrated component section and queue a mutation rAF pass
+    const hydratedHost = document.createElement('app-projects');
+    hydratedHost.className = 'cinema-slide';
+    const hydratedSection = document.createElement('section');
+    hydratedSection.id = 'projects';
+    hydratedHost.appendChild(hydratedSection);
+    placeholder.replaceWith(hydratedHost);
+
+    const observerCb = mutationCallbacks[mutationCallbacks.length - 1];
+    observerCb([], {} as MutationObserver);
+    expect(rafCallbacks.size).toBe(1);
+
+    // Navigating again calls clearPendingNavigation() and cancels the queued rAF,
+    // but must still re-observe the hydrated section so it is not orphaned.
+    service.navigateToSectionById('projects', 'instant');
+    expect(rafCallbacks.size).toBe(0);
+    expect(observer.unobserve).toHaveBeenCalledWith(placeholder);
+    expect(observer.observe).toHaveBeenCalledWith(hydratedSection);
   });
 
   it('should execute MutationObserver realignment synchronously when requestAnimationFrame is unavailable', () => {
