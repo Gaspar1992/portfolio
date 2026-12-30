@@ -43,8 +43,8 @@
   border-width: 2px;
   padding: 0.5rem;
   gap: 5px;
-  &:is(:hover, :focus) .hamburger-line {
-    background: var(--color-white);
+  &:is(:hover, :focus-visible) .hamburger-line {
+    background: var(--ink-on-accent);
   }
 }
 

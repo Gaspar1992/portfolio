@@ -78,8 +78,13 @@
   .btn-deco {
     color: var(--ink-primary);
 
-    &:is(:hover, :focus-visible, .btn-gold) {
+    &:hover,
+    &.btn-gold {
       color: var(--surface-inverse);
+    }
+
+    &.btn-gold:hover {
+      color: var(--color-gold-light);
     }
   }
 
