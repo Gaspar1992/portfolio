@@ -8,6 +8,7 @@ import {
   effect,
   Injector,
   inject,
+  input,
   signal,
   untracked,
   viewChildren,
@@ -17,6 +18,7 @@ import {
   type HistoryMode,
   KeyboardNavigationService,
   LocaleService,
+  PrintLifecycleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
@@ -135,17 +137,18 @@ type Project = PortfolioProject;
                 }
               </div>
 
-              @if (activeFeaturedProject(); as project) {
+              @for (entry of visibleFeaturedProjects(); track entry.project.id) {
+                @let project = entry.project;
                 <article
                   class="card-deco project-card project-spotlight"
-                  role="tabpanel"
+                  [attr.role]="isPrinting() ? null : 'tabpanel'"
                   [id]="'project-panel-' + project.id"
                   [class.is-highlighted]="isHighlighted(project.id)"
                   [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
-                  [attr.aria-labelledby]="'project-tab-' + project.id"
+                  [attr.aria-labelledby]="isPrinting() ? 'project-' + project.id : 'project-tab-' + project.id"
                   data-testid="project-card">
                   <div class="project-playbill" aria-hidden="true">
-                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}{{ copy().projects.prodPrefix }} {{ formatProdNumber(activeTabIndex() + 1) }}</span>
+                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}{{ copy().projects.prodPrefix }} {{ formatProdNumber(entry.index + 1) }}</span>
                     <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
                   </div>
 
@@ -215,7 +218,7 @@ type Project = PortfolioProject;
                       @if (project.technologies.length > 0) {
                         <ul class="project-tags deco-list" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
                           @for (tech of project.technologies; track tech) {
-                            @if (resolveProjectSkillTarget(project, tech); as targetSkill) {
+                            @if (!isPrinting() && resolveProjectSkillTarget(project, tech); as targetSkill) {
                               <li class="project-tag-item">
                                 <button
                                   type="button"
@@ -301,8 +304,10 @@ type Project = PortfolioProject;
               containerTestId="projects-archive"
               toggleTestId="projects-archive-toggle"
               panelTestId="projects-archive-panel"
-              [(expanded)]="archiveExpanded">
-              @defer (when archiveExpanded()) {
+              [expanded]="isArchivePanelExpanded()"
+              (expandedChange)="archiveExpanded.set($event)">
+              <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
+              @defer (when archiveExpanded() || isPrinting()) {
                 <app-project-archive-grid
                   [projects]="archivedProjects()"
                   [highlightedProjectId]="deepLinkedArchiveProjectId()" />
@@ -379,6 +384,7 @@ type Project = PortfolioProject;
     .project-tag-item { display: inline-flex; }
     .project-links { gap: 0.75rem; margin-top: 0.25rem; }
     .projects-archive-disclosure { margin-top: 1.5rem; }
+    .projects-archive-print-heading { display: none; }
 
     @container section-container (max-width: 640px) {
       .reel-tablist { grid-template-columns: 1fr; }
@@ -401,8 +407,11 @@ export class ProjectsComponent {
   private readonly contactContextService = inject(ContactContextService);
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
+  private readonly printLifecycle = inject(PrintLifecycleService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
+  readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
+  readonly isPrinting = computed(() => this.isPrintingInput() ?? this.printLifecycle.isPrinting());
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('projectTab');
   private briefResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -765,6 +774,19 @@ export class ProjectsComponent {
   readonly activeFeaturedProject = computed<Project | null>(
     () => this.featuredProjects()[this.activeTabIndex()] ?? null
   );
+
+  readonly visibleFeaturedProjects = computed<Array<{ project: Project; index: number }>>(() => {
+    const featured = this.featuredProjects();
+    if (featured.length === 0) return [];
+    if (this.isPrinting()) {
+      return featured.map((project, index) => ({ project, index }));
+    }
+    const activeIndex = this.activeTabIndex();
+    const active = featured[activeIndex];
+    return active ? [{ project: active, index: activeIndex }] : [];
+  });
+
+  readonly isArchivePanelExpanded = computed(() => this.archiveExpanded() || this.isPrinting());
 
   readonly archivedProjects = computed<Project[]>(() =>
     this.sortedProjects().filter((project) => project.featured === false)

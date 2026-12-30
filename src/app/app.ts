@@ -21,6 +21,7 @@ import {
   LocaleService,
   PlaybillDossierService,
   type PlaybillTab,
+  PrintLifecycleService,
   ProfileService,
   type ProfileShell,
   UpperCasePipe,
@@ -133,6 +134,8 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   protected readonly playbillService = inject(PlaybillDossierService);
+  private readonly printLifecycle = inject(PrintLifecycleService);
+  protected readonly isPrinting = this.printLifecycle.isPrinting;
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -164,13 +167,15 @@ export class App {
       effect(() => {
         if (this.prefetchedSections().size > 0) {
           untracked(() => {
-            if (this.profileService.requestFullProfile) {
-              this.profileService.requestFullProfile();
-            } else {
-              void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-                // Deferred sections or explicit loadProfile() can retry later
-              });
-            }
+            this.requestFullProfileForHydration();
+          });
+        }
+      });
+
+      effect(() => {
+        if (this.isPrinting()) {
+          untracked(() => {
+            this.requestFullProfileForHydration();
           });
         }
       });
@@ -253,6 +258,16 @@ export class App {
         ? this.copy().contact.recruiterBriefCopiedStatus
         : this.copy().contact.recruiterBriefCopyErrorStatus
     );
+  }
+
+  private requestFullProfileForHydration(): void {
+    if (this.profileService.requestFullProfile) {
+      this.profileService.requestFullProfile();
+    } else {
+      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+        // Deferred sections or explicit loadProfile() can retry later
+      });
+    }
   }
 
   private hasModelContextSupport(): boolean {
