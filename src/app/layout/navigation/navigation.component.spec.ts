@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  PlaybillDossierService,
+  ViewModeService,
+} from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
@@ -373,6 +378,53 @@ describe('NavigationComponent', () => {
     expect(drawerCv).toBeTruthy();
     expect(drawerCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
     expect(drawerCv?.hasAttribute('download')).toBe(true);
+  });
+
+  it('should allow native PDF downloads on desktop and drawer CV links, close drawer on CV click, and open Playbill via drawer button', () => {
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+
+    const desktopCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-cv-link"]'
+    ) as HTMLAnchorElement;
+    const desktopClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    desktopCv.dispatchEvent(desktopClick);
+    expect(desktopClick.defaultPrevented).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement;
+    component.toggleMobileMenu(toggleBtn);
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(true);
+
+    const drawerCv = fixture.nativeElement.querySelector(
+      '[data-testid="nav-drawer-cv-link"]'
+    ) as HTMLAnchorElement;
+    const drawerCvClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    drawerCv.dispatchEvent(drawerCvClick);
+    fixture.detectChanges();
+    expect(drawerCvClick.defaultPrevented).toBe(false);
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    component.toggleMobileMenu(toggleBtn);
+    fixture.detectChanges();
+    const drawerPlaybillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="nav-drawer-playbill-btn"]'
+    ) as HTMLButtonElement;
+    expect(drawerPlaybillBtn).toBeTruthy();
+    expect(drawerPlaybillBtn.textContent?.trim()).toBe('Recruiter Playbill');
+
+    drawerPlaybillBtn.click();
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'brief',
+      trigger: toggleBtn,
+    });
   });
 
   it('should toggle locale between EN and ES and update CV hrefs and aria-pressed states', async () => {

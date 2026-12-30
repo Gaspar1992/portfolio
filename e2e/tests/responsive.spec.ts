@@ -208,7 +208,7 @@ test.describe('Responsive Design E2E Tests', () => {
     await page.goto('/');
     await page.waitForSelector('[data-testid="hero-projects-link"]');
 
-    await expect(page.locator('[data-testid="hero-actions"] > *')).toHaveCount(2);
+    await expect(page.locator('[data-testid="hero-actions"] > *')).toHaveCount(3);
     const projectsBtn = page.locator('[data-testid="hero-projects-link"]');
     const scrollIndicator = page.locator('[data-testid="hero-scroll-button"]');
 

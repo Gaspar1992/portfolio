@@ -40,6 +40,11 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     endCredits: 'Diseñado al estilo de la Edad de Oro del Cine',
     rewindReel: 'Rebobinar carrete',
     rewindReelSr: ' al inicio de la presentación',
+    playbillLoadingTitle: 'Cargando Dossier Playbill…',
+    playbillLoadErrorTitle: 'Dossier Playbill no disponible',
+    playbillLoadErrorDescription:
+      'No se pudo cargar el Dossier Playbill. Comprueba tu conexión y reintenta, o descarga el CV en PDF directamente.',
+    playbillDismissError: 'Cerrar',
   },
   sections: {
     hero: 'Inicio',

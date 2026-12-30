@@ -1,6 +1,12 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, LOCALE_STORAGE_KEY, LocaleService, ProfileService } from '@core';
+import {
+  type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
@@ -559,6 +565,36 @@ describe('ContactComponent', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
     ).toBeTruthy();
+  });
+
+  it('should allow native PDF download on contact-cv-download without opening Playbill and open Playbill on brief tab via contact-playbill-btn', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+
+    const cvLink = fixture.nativeElement.querySelector(
+      '[data-testid="contact-cv-download"]'
+    ) as HTMLAnchorElement;
+    expect(cvLink).toBeTruthy();
+    expect(cvLink.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(cvLink.hasAttribute('download')).toBe(true);
+
+    const cvClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    cvLink.dispatchEvent(cvClick);
+    expect(cvClick.defaultPrevented).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    const playbillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-playbill-btn"]'
+    ) as HTMLButtonElement;
+    playbillBtn.click();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'brief',
+      trigger: playbillBtn,
+    });
   });
 
   it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {

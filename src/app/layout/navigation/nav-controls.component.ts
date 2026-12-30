@@ -44,7 +44,6 @@ import { type Locale, LocaleService } from '@core';
         download
         class="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
         data-testid="nav-cv-link"
-        (click)="playbillOpen.emit($event)"
       >
         {{ copy().nav.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span>
       </a>
@@ -146,7 +145,6 @@ export class NavControlsComponent {
   readonly isCinemaMode = input(false);
 
   readonly localeSelect = output<Locale>();
-  readonly playbillOpen = output<MouseEvent>();
   readonly effectsToggle = output<void>();
   readonly themeToggle = output<void>();
   readonly viewModeToggle = output<void>();

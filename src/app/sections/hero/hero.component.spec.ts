@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { ProfileService, type ProfileShell } from '@core';
+import { PlaybillDossierService, ProfileService, type ProfileShell } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent } from './hero.component';
 
@@ -98,18 +98,21 @@ describe('HeroComponent', () => {
     expect(actions.getAttribute('aria-label')).toBeNull();
   });
 
-  it('should render only Download CV and Explore Projects primary actions', () => {
+  it('should render Download CV, Recruiter Playbill, and Explore Projects primary actions', () => {
     shellSignal.set(mockShell);
     fixture.detectChanges();
 
     const actions = fixture.nativeElement.querySelectorAll('.hero-actions > *');
-    expect(actions.length).toBe(2);
+    expect(actions.length).toBe(3);
 
     const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const playbillBtn = fixture.nativeElement.querySelector('[data-testid="hero-playbill-btn"]');
     const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
     expect(cvLink).toBeTruthy();
+    expect(playbillBtn).toBeTruthy();
     expect(projectsBtn).toBeTruthy();
     expect(cvLink.textContent).toContain('Download CV');
+    expect(playbillBtn.textContent).toContain('Recruiter Playbill');
     expect(projectsBtn.textContent).toContain('Explore Projects');
     expect(fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]')).toBeNull();
@@ -120,14 +123,46 @@ describe('HeroComponent', () => {
     fixture.detectChanges();
 
     const cvLink = fixture.nativeElement.querySelector('[data-testid="hero-cv-link"]');
+    const playbillBtn = fixture.nativeElement.querySelector('[data-testid="hero-playbill-btn"]');
     const projectsBtn = fixture.nativeElement.querySelector('[data-testid="hero-projects-link"]');
 
     expect(cvLink.getAttribute('aria-label')).toBeNull();
+    expect(playbillBtn.getAttribute('aria-label')).toBeNull();
     expect(projectsBtn.getAttribute('aria-label')).toBeNull();
 
     expect(cvLink.querySelector('.sr-only')?.textContent?.trim()).toBe('(PDF)');
     expect(cvLink.textContent.replace(/\s+/g, ' ').trim()).toBe('Download CV (PDF)');
+    expect(playbillBtn.textContent.trim()).toBe('Recruiter Playbill');
     expect(projectsBtn.textContent.trim()).toBe('Explore Projects');
+  });
+
+  it('should allow native PDF download on hero-cv-link without opening Playbill and open Playbill on brief tab via hero-playbill-btn', () => {
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+
+    const cvLink = fixture.nativeElement.querySelector(
+      '[data-testid="hero-cv-link"]'
+    ) as HTMLAnchorElement;
+    expect(cvLink.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(cvLink.hasAttribute('download')).toBe(true);
+
+    const cvClickEvent = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    cvLink.dispatchEvent(cvClickEvent);
+    expect(cvClickEvent.defaultPrevented).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    const playbillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-playbill-btn"]'
+    ) as HTMLButtonElement;
+    playbillBtn.click();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'brief',
+      trigger: playbillBtn,
+    });
   });
 
   it('should handle null profile gracefully', () => {

@@ -359,7 +359,6 @@
                 download
                 class="btn-deco btn-gold the-end-cta"
                 data-testid="the-end-cv-link"
-                (click)="openPlaybillFromLink($event, 'cv')"
               >
                 <span
                   >{{ copy().nav.downloadCv
@@ -464,7 +463,61 @@
   <!-- Recruiter Playbill Dossier (deferred until opened) -->
   @defer (when playbillService.hasOpened()) {
   <app-playbill-dossier></app-playbill-dossier>
-  }
+  } @loading (after 150ms; minimum 150ms) {
+  <div class="playbill-defer-overlay" data-testid="playbill-loading-overlay">
+    <div
+      class="playbill-defer-card section-loading-card"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      data-testid="playbill-loading"
+    >
+      <span class="section-loading-kicker">{{ copy().app.playbillLoadingTitle }}</span>
+      <div class="section-loading-bars" aria-hidden="true">
+        <span class="section-loading-bar section-loading-bar--lg"></span>
+        <span class="section-loading-bar section-loading-bar--md"></span>
+        <span class="section-loading-bar section-loading-bar--sm"></span>
+      </div>
+      <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
+    </div>
+  </div>
+  } @error { @if (!playbillErrorDismissed()) {
+  <div class="playbill-defer-overlay" data-testid="playbill-error-overlay">
+    <div class="playbill-defer-card section-error-card" role="alert" data-testid="playbill-error">
+      <h2>{{ copy().app.playbillLoadErrorTitle }}</h2>
+      <p>{{ copy().app.playbillLoadErrorDescription }}</p>
+      <div class="playbill-error-actions">
+        <button
+          type="button"
+          class="btn-deco btn-gold"
+          (click)="retryPlaybillLoad()"
+          data-testid="playbill-error-retry"
+        >
+          <span>{{ copy().sectionState.retryButton }}</span>
+        </button>
+        <a
+          href="{{ localeService.cvPath() }}"
+          download
+          class="btn-deco"
+          data-testid="playbill-error-cv-link"
+        >
+          <span
+            >{{ copy().nav.downloadCv
+            }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span
+          >
+        </a>
+        <button
+          type="button"
+          class="btn-deco"
+          (click)="dismissPlaybillError()"
+          data-testid="playbill-error-close"
+        >
+          <span>{{ copy().app.playbillDismissError }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  } }
 
   <ng-template #sectionLoading let-id="id" let-label="label">
     <section

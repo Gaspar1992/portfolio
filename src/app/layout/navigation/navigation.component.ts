@@ -222,23 +222,7 @@ export class NavigationComponent implements AfterViewInit {
     this.mobileMenuOpen.set(false);
   }
 
-  openPlaybill(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.playbillService.open({
-      tab: 'brief',
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
-  }
-
   openPlaybillFromDrawer(event: MouseEvent, fallbackTrigger?: HTMLElement | null): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      this.closeMobileMenu();
-      return;
-    }
-    event.preventDefault();
     this.closeMobileMenu();
     this.playbillService.open({
       tab: 'brief',

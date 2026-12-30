@@ -155,7 +155,6 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                   download
                   class="btn-deco btn-gold contact-cv-btn"
                   data-testid="contact-cv-download"
-                  (click)="openPlaybillFromLink($event, 'cv')"
                 >
                   <svg
                     class="contact-cv-icon"
@@ -518,14 +517,6 @@ export class ContactComponent {
       tab,
       trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
     });
-  }
-
-  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.openPlaybill(event, tab);
   }
 
   clearInquiryContext(): void {

@@ -19,6 +19,10 @@ export interface UiCopy {
     endCredits: string;
     rewindReel: string;
     rewindReelSr: string;
+    playbillLoadingTitle: string;
+    playbillLoadErrorTitle: string;
+    playbillLoadErrorDescription: string;
+    playbillDismissError: string;
   };
   sections: {
     hero: string;

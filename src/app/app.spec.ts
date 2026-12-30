@@ -12,6 +12,7 @@ import {
   type LinkedInProfile,
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PlaybillDossierService,
   ProfileService,
   type ProfileShell,
   type ThemeMode,
@@ -681,9 +682,15 @@ describe('App', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('[data-testid="the-end-cv-link"]')?.getAttribute('href')).toBe(
-      'cv-gaspar-rodriguez.pdf'
-    );
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+    const theEndCv = host.querySelector<HTMLAnchorElement>('[data-testid="the-end-cv-link"]');
+    expect(theEndCv?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(theEndCv?.hasAttribute('download')).toBe(true);
+    const cvClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    theEndCv?.dispatchEvent(cvClick);
+    expect(cvClick.defaultPrevented).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
     expect(host.querySelector('[data-testid="the-end-linkedin-link"]')?.getAttribute('href')).toBe(
       'https://linkedin.com/in/grodriguez1992'
     );
@@ -941,6 +948,54 @@ describe('App', () => {
 
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(statusRegion?.textContent?.trim()).toBe('Unable to copy recruiter brief');
+  });
+
+  it('should render accessible @loading and @error states with retry and direct PDF fallback for deferred Playbill dossier', async () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const playbillDeferBlock = deferBlocks[deferBlocks.length - 1];
+
+    await playbillDeferBlock.render(DeferBlockState.Loading);
+    const loadingCard = host.querySelector<HTMLElement>('[data-testid="playbill-loading"]');
+    expect(loadingCard).toBeTruthy();
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.getAttribute('aria-busy')).toBe('true');
+    expect(loadingCard?.textContent).toContain('Loading Recruiter Playbill');
+
+    await playbillDeferBlock.render(DeferBlockState.Error);
+    const errorCard = host.querySelector<HTMLElement>('[data-testid="playbill-error"]');
+    expect(errorCard).toBeTruthy();
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Recruiter Playbill unavailable');
+
+    const fallbackCvLink = errorCard?.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-error-cv-link"]'
+    );
+    expect(fallbackCvLink).toBeTruthy();
+    expect(fallbackCvLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(fallbackCvLink?.hasAttribute('download')).toBe(true);
+
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+    const retryBtn = errorCard?.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-error-retry"]'
+    );
+    expect(retryBtn).toBeTruthy();
+    retryBtn?.click();
+    fixture.detectChanges();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="playbill-error-close"]');
+    expect(closeBtn).toBeTruthy();
+    closeBtn?.click();
+    fixture.detectChanges();
+
+    expect(playbillService.isOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="playbill-error-overlay"]')).toBeNull();
   });
 });
 

@@ -117,12 +117,33 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
             <a
               [href]="cvPath()"
               download
-              class="btn-deco btn-gold"
+              class="btn-deco btn-gold hero-cv-link"
               data-testid="hero-cv-link"
-              (click)="openPlaybill($event)"
             >
+              <svg
+                class="hero-cv-icon"
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              >
+                <path
+                  d="M8 2.5v8.5m0 0l-3.5-3.5M8 11l3.5-3.5M3 13.5h10"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
               <span>{{ copy().hero.downloadCv }}<span class="sr-only">{{ copy().nav.downloadCvPdfSr }}</span></span>
             </a>
+            <button
+              type="button"
+              (click)="openPlaybill($event)"
+              class="btn-deco"
+              data-testid="hero-playbill-btn"
+            >
+              <span>{{ copy().footer.openPlaybill }}</span>
+            </button>
             <button
               type="button"
               (click)="navigateToSection('projects')"
@@ -182,22 +203,25 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
       .hero-proof-label { font-size: 0.6rem; letter-spacing: 0.15em; line-height: 1.3; }
       .hero-proof-arrow { transition: transform 0.15s; }
 
-      .hero-actions { display: flex; gap: 1.25rem 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
+      .hero-actions { display: flex; gap: 1rem 0.9rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
+      .hero-cv-link { gap: 0.45rem; }
+      .hero-cv-icon { width: 0.85rem; height: 0.85rem; flex-shrink: 0; }
       @media (prefers-reduced-motion: reduce) { .hero-proof-arrow { transform: none !important; } }
 
-      .btn-deco { min-height: 48px; min-width: min(200px, 100%); line-height: 1.25; }
+      .btn-deco { min-height: 48px; min-width: min(190px, 100%); line-height: 1.25; }
 
       @media (max-width: 768px) {
-        .hero-actions { flex-direction: column; align-items: center; gap: 0.75rem; }
-        .btn-deco { width: 100%; padding: 0.7rem 1.25rem; font-size: 0.78rem; letter-spacing: 0.1em; }
+        .hero-actions { flex-direction: column; align-items: center; gap: 0.55rem; margin-top: 0.85rem; }
+        .btn-deco { width: 100%; padding: 0.65rem 1.25rem; font-size: 0.78rem; letter-spacing: 0.1em; }
         h1 { font-size: clamp(1.9rem, 6vw, 2.5rem); }
       }
 
       @media (max-width: 480px) {
-        .hero-section { padding: calc(var(--nav-height-mobile) + 0.65rem) 1rem 1.5rem; }
-        .film-badge, .hero-title, .divider-deco { margin-bottom: 0.75rem; }
-        .divider-deco { margin-top: 0.75rem; }
+        .hero-section { padding: calc(var(--nav-height-mobile) + 0.5rem) 1rem 1.25rem; }
+        .film-badge, .hero-title, .divider-deco { margin-bottom: 0.55rem; }
+        .divider-deco { margin-top: 0.55rem; }
         .divider-icon { width: 30px; }
+        .hero-proof-strip { margin-top: 0.6rem; padding: 0.5rem 0; }
       }
     `,
   ],
@@ -245,10 +269,6 @@ export class HeroComponent implements AfterViewInit {
   }
 
   openPlaybill(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
     this.playbillService.open({
       tab: 'brief',
       trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,

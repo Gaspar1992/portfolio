@@ -20,7 +20,6 @@ import {
   type LinkedInProfile,
   LocaleService,
   PlaybillDossierService,
-  type PlaybillTab,
   ProfileService,
   type ProfileShell,
   UpperCasePipe,
@@ -141,6 +140,7 @@ export class App {
 
   protected readonly briefCopied = signal(false);
   protected readonly briefStatusMessage = signal('');
+  protected readonly playbillErrorDismissed = signal(false);
   private readonly reelIndexTriggerRef =
     viewChild<ElementRef<HTMLButtonElement>>('reelIndexTrigger');
   protected readonly reelIndexTriggerEl = computed(
@@ -175,6 +175,12 @@ export class App {
         }
       });
     }
+
+    effect(() => {
+      if (this.playbillService.isOpen()) {
+        untracked(() => this.playbillErrorDismissed.set(false));
+      }
+    });
 
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
@@ -221,15 +227,14 @@ export class App {
     this.keyboardNav.navigateToSection(0);
   }
 
-  openPlaybillFromLink(event: MouseEvent, tab: PlaybillTab = 'cv'): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    this.playbillService.open({
-      tab,
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
+  retryPlaybillLoad(): void {
+    this.playbillErrorDismissed.set(false);
+    this.reloadPage();
+  }
+
+  dismissPlaybillError(): void {
+    this.playbillErrorDismissed.set(true);
+    this.playbillService.close();
   }
 
   protected toggleKeyboardPanel(): void {

@@ -141,6 +141,35 @@
   }
 }
 
+.playbill-defer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(12, 10, 8, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.playbill-defer-card {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.playbill-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+
+  .btn-deco {
+    min-height: 44px;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+  }
+}
+
 .keyboard-toggle {
   position: fixed;
   top: 50%;

@@ -8,14 +8,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.waitForSelector('[data-testid="hero-section"]');
   });
 
-  test('opens from Hero, tailors recruiter brief by role focus, and switches to CV Preview with EN/ES editions', async ({
+  test('opens from Hero Recruiter Playbill button, tailors recruiter brief by role focus, and switches to CV Preview with EN/ES editions', async ({
     page,
   }) => {
-    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
-    await expect(heroCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
-    await expect(heroCvLink).toHaveAttribute('download', '');
+    const heroPlaybillBtn = page.locator('[data-testid="hero-playbill-btn"]');
+    await expect(heroPlaybillBtn).toBeVisible();
 
-    await heroCvLink.click();
+    await heroPlaybillBtn.click();
 
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
     await expect(dialog).toBeVisible();
@@ -55,20 +54,29 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.locator('[data-testid="playbill-cv-tab-edition-en"]').click();
     await expect(cvTabDownload).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
 
-    // Pressing Escape closes dialog and restores focus to Hero CV trigger
+    // Pressing Escape closes dialog and restores focus to Hero Playbill trigger
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(heroCvLink).toBeFocused();
+    await expect(heroPlaybillBtn).toBeFocused();
   });
 
-  test('opens from Desktop Nav, Contact, and Footer entry points', async ({ page }) => {
+  test('initiates native PDF downloads from Download CV links without opening Playbill and opens Playbill from Contact and Footer entry points', async ({
+    page,
+  }) => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
-    // Desktop Nav
+    // Hero Download CV triggers a direct browser download and does not open Playbill
+    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
+    await expect(heroCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
+    await expect(heroCvLink).toHaveAttribute('download', '');
+    const [heroDownload] = await Promise.all([page.waitForEvent('download'), heroCvLink.click()]);
+    expect(heroDownload.suggestedFilename()).toBe('cv-gaspar-rodriguez.pdf');
+    await expect(dialog).not.toBeVisible();
+
+    // Desktop Nav Download CV triggers a direct browser download and does not open Playbill
     const navCvLink = page.locator('[data-testid="nav-cv-link"]');
-    await navCvLink.click();
-    await expect(dialog).toBeVisible();
-    await page.locator('[data-testid="playbill-close-btn"]').click();
+    const [navDownload] = await Promise.all([page.waitForEvent('download'), navCvLink.click()]);
+    expect(navDownload.suggestedFilename()).toBe('cv-gaspar-rodriguez.pdf');
     await expect(dialog).not.toBeVisible();
 
     // Switch to Classic mode to scroll directly to Contact and Footer
@@ -77,7 +85,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
       await viewToggle.click();
     }
 
-    // Contact Playbill button + CV download trigger (scroll #contact into view to hydrate @defer)
+    // Contact Playbill button opens Playbill on brief tab (scroll #contact into view to hydrate @defer)
     await page.locator('#contact').scrollIntoViewIfNeeded();
     const contactPlaybillBtn = page.locator('[data-testid="contact-playbill-btn"]');
     await expect(contactPlaybillBtn).toBeVisible();
@@ -87,11 +95,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
+    // Contact Download CV triggers a direct browser download and does not open Playbill
     const contactCvLink = page.locator('[data-testid="contact-cv-download"]');
-    await contactCvLink.click();
-    await expect(dialog).toBeVisible();
-    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
-    await page.keyboard.press('Escape');
+    const [contactDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      contactCvLink.click(),
+    ]);
+    expect(contactDownload.suggestedFilename()).toBe('cv-gaspar-rodriguez.pdf');
     await expect(dialog).not.toBeVisible();
 
     // Footer Playbill button
@@ -100,6 +110,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await expect(footerPlaybillBtn).toBeVisible();
     await footerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
   });
@@ -110,7 +121,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
 
     // Sepia axe check
-    await page.locator('[data-testid="hero-cv-link"]').click();
+    await page.locator('[data-testid="hero-playbill-btn"]').click();
     await expect(dialog).toBeVisible();
     const sepiaResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
@@ -135,9 +146,9 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir');
     await page.keyboard.press('1');
 
-    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
-    await expect(heroCvLink).toBeVisible();
-    await heroCvLink.click();
+    const heroPlaybillBtn = page.locator('[data-testid="hero-playbill-btn"]');
+    await expect(heroPlaybillBtn).toBeVisible();
+    await heroPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     const noirResults = await new AxeBuilder({ page })
       .include('[data-testid="playbill-dossier-dialog"]')
@@ -147,15 +158,44 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Mobile drawer entry point
+    // Mobile drawer Download CV initiates direct download and closes drawer
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileToggle = page.locator('.mobile-menu-toggle');
     await mobileToggle.click();
     const drawerCvLink = page.locator('[data-testid="nav-drawer-cv-link"]');
     await expect(drawerCvLink).toBeVisible();
-    await drawerCvLink.click();
+    const [drawerDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      drawerCvLink.click(),
+    ]);
+    expect(drawerDownload.suggestedFilename()).toBe('cv-gaspar-rodriguez.pdf');
+    await expect(dialog).not.toBeVisible();
+    await expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+
+    // Mobile drawer Recruiter Playbill button opens Playbill on brief tab
+    await mobileToggle.click();
+    const drawerPlaybillBtn = page.locator('[data-testid="nav-drawer-playbill-btn"]');
+    await expect(drawerPlaybillBtn).toBeVisible();
+    await drawerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  });
+
+  test('downloads PDF directly from Cinema End Slide without opening Playbill', async ({
+    page,
+  }) => {
+    const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
+
+    // Jump to Cinema End Slide (reel 9) and verify direct PDF download without opening Playbill
+    await page.keyboard.press('9');
+    const theEndCvLink = page.locator('[data-testid="the-end-cv-link"]');
+    await expect(theEndCvLink).toBeVisible();
+    await expect(theEndCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
+    await expect(theEndCvLink).toHaveAttribute('download', '');
+    const [endDownload] = await Promise.all([page.waitForEvent('download'), theEndCvLink.click()]);
+    expect(endDownload.suggestedFilename()).toBe('cv-gaspar-rodriguez.pdf');
     await expect(dialog).not.toBeVisible();
   });
 });

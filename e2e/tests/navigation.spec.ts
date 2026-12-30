@@ -20,13 +20,16 @@ test.describe('Portfolio E2E Tests', () => {
     await expect(title).toBeVisible();
     await expect(title).not.toBeEmpty();
 
-    // Verify streamlined hero primary CTAs (Download CV + Explore Projects)
+    // Verify hero primary CTAs (Download CV + Recruiter Playbill + Explore Projects)
     const heroActions = page.locator('[data-testid="hero-actions"] > *');
-    await expect(heroActions).toHaveCount(2);
+    await expect(heroActions).toHaveCount(3);
     const cvLink = page.locator('[data-testid="hero-cv-link"]');
+    const playbillButton = page.locator('[data-testid="hero-playbill-btn"]');
     const projectsButton = page.locator('[data-testid="hero-projects-link"]');
     await expect(cvLink).toBeVisible();
     await expect(cvLink).toContainText('Download CV');
+    await expect(playbillButton).toBeVisible();
+    await expect(playbillButton).toContainText('Recruiter Playbill');
     await expect(projectsButton).toBeVisible();
     await expect(projectsButton).toContainText('Explore Projects');
 

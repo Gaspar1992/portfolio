@@ -20,6 +20,11 @@ export const EN_UI_COPY: UiCopy = {
     endCredits: 'Designed in the style of the Golden Age of Cinema',
     rewindReel: 'Rewind Reel',
     rewindReelSr: ' to beginning of film',
+    playbillLoadingTitle: 'Loading Recruiter Playbill…',
+    playbillLoadErrorTitle: 'Recruiter Playbill unavailable',
+    playbillLoadErrorDescription:
+      'The Recruiter Playbill could not be loaded. Check your connection and retry, or download the PDF CV directly.',
+    playbillDismissError: 'Close',
   },
   sections: {
     hero: 'Home',

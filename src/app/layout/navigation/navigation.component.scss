@@ -7,7 +7,8 @@
 .mobile-menu-toggle,
 .mobile-reel-indicator,
 .nav-drawer-locale-item,
-.nav-drawer-cv-item {
+.nav-drawer-cv-item,
+.nav-drawer-playbill-item {
   display: none;
 }
 .main-nav,
@@ -169,6 +170,14 @@
       background: #9a7b2d1a;
       border-color: #9a7b2d33;
     }
+  }
+  .nav-drawer-playbill-item {
+    display: flex;
+    justify-content: center;
+    padding: 0.35rem 0.75rem 0.25rem;
+  }
+  .nav-drawer-playbill-btn {
+    border: 1px solid var(--g);
   }
 }
 
