@@ -654,4 +654,116 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
     await expect(page.locator('[data-testid="footer"]')).toBeHidden();
     await expect(page.locator('[data-testid="footer-back-to-top"]')).toBeHidden();
   });
+
+  test('Hero proof arrow stays bound to the trailing label word without orphan wrapping across viewports and locales', async ({
+    page,
+  }) => {
+    const viewports = [
+      { name: 'mobile', width: 390, height: 844 },
+      { name: 'tablet', width: 768, height: 1024 },
+      { name: 'desktop', width: 1440, height: 900 },
+    ] as const;
+    const locales = ['en', 'es'] as const;
+
+    for (const locale of locales) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      await page.evaluate((targetLocale) => {
+        window.localStorage.setItem('portfolio_locale', targetLocale);
+      }, locale);
+
+      for (const vp of viewports) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto('/');
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+        const proofStrip = page.locator('[data-testid="hero-proof-strip"]');
+        await expect(proofStrip).toBeVisible();
+
+        const layoutMetrics = await proofStrip.evaluate((strip) => {
+          const labels = Array.from(strip.querySelectorAll<HTMLElement>('.hero-proof-label'));
+          const items = labels.map((label) => {
+            const btn = label.closest<HTMLElement>('.hero-proof-btn');
+            const tail = label.querySelector<HTMLElement>('.hero-proof-label-tail');
+            const arrow = label.querySelector<HTMLElement>('.hero-proof-arrow');
+            if (!btn || !tail || !arrow) {
+              return null;
+            }
+
+            // Collect client rects of the trailing word text node(s) inside .hero-proof-label-tail
+            const textRects: DOMRect[] = [];
+            for (const node of Array.from(tail.childNodes)) {
+              if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const rect of Array.from(range.getClientRects())) {
+                  if (rect.width > 0 && rect.height > 0) {
+                    textRects.push(rect);
+                  }
+                }
+              }
+            }
+
+            const lastTextRect = textRects[textRects.length - 1];
+            const arrowRect = arrow.getBoundingClientRect();
+            const tailRect = tail.getBoundingClientRect();
+            if (!lastTextRect) {
+              return null;
+            }
+
+            const lastTextCenterY = lastTextRect.top + lastTextRect.height / 2;
+            const arrowCenterY = arrowRect.top + arrowRect.height / 2;
+
+            return {
+              text: label.textContent?.trim() ?? '',
+              yCenterOffset: Math.abs(arrowCenterY - lastTextCenterY),
+              yTopOffset: Math.abs(arrowRect.top - lastTextRect.top),
+              arrowLeft: arrowRect.left,
+              lastTextRight: lastTextRect.right,
+              tailHeight: tailRect.height,
+              lastTextHeight: lastTextRect.height,
+              btnScrollWidth: btn.scrollWidth,
+              btnClientWidth: btn.clientWidth,
+            };
+          });
+
+          return {
+            stripScrollWidth: strip.scrollWidth,
+            stripClientWidth: strip.clientWidth,
+            items,
+          };
+        });
+
+        expect(
+          layoutMetrics.stripScrollWidth,
+          `${locale} ${vp.name}: .hero-proof-strip should not overflow horizontally`
+        ).toBeLessThanOrEqual(layoutMetrics.stripClientWidth + 1);
+        expect(layoutMetrics.items.length, `${locale} ${vp.name}: expected 3 proof metrics`).toBe(
+          3
+        );
+
+        for (const item of layoutMetrics.items) {
+          expect(item, `${locale} ${vp.name}: metric geometry should exist`).not.toBeNull();
+          if (!item) continue;
+
+          expect(
+            item.yCenterOffset,
+            `${locale} ${vp.name} "${item.text}": arrow vertical center should align with trailing word`
+          ).toBeLessThanOrEqual(4);
+          expect(
+            item.yTopOffset,
+            `${locale} ${vp.name} "${item.text}": arrow should not wrap onto an orphan line`
+          ).toBeLessThanOrEqual(6);
+          expect(
+            item.arrowLeft,
+            `${locale} ${vp.name} "${item.text}": arrow should sit to the right of trailing word`
+          ).toBeGreaterThanOrEqual(item.lastTextRight - 1);
+          expect(
+            item.btnScrollWidth,
+            `${locale} ${vp.name} "${item.text}": proof button should not overflow horizontally`
+          ).toBeLessThanOrEqual(item.btnClientWidth + 1);
+        }
+      }
+    }
+  });
 });

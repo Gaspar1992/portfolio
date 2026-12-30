@@ -2756,6 +2756,213 @@ describe('KeyboardNavigationService', () => {
     expect(rafCallbacks.has(scheduledMutationRafId)).toBe(false);
   });
 
+  it('should preserve pending focus across .section-loading transition and focus hydrated heading', () => {
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      })
+    );
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    const placeholderEl = document.createElement('section');
+    placeholderEl.className = 'cinema-slide section-placeholder';
+    placeholderEl.id = 'projects';
+    placeholderEl.scrollIntoView = vi.fn();
+    viewport.appendChild(placeholderEl);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+
+    service.navigateToSectionById('projects', 'instant');
+    expect(document.activeElement).toBe(placeholderEl);
+
+    // Swap .section-placeholder -> .section-loading (no heading yet)
+    const loadingEl = document.createElement('section');
+    loadingEl.className = 'cinema-slide section-loading';
+    loadingEl.id = 'projects';
+    loadingEl.scrollIntoView = vi.fn();
+    viewport.replaceChild(loadingEl, placeholderEl);
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+
+    expect(document.activeElement).toBe(loadingEl);
+
+    // Swap .section-loading -> hydrated section with <h2>
+    const hydratedHost = document.createElement('app-projects');
+    hydratedHost.className = 'cinema-slide';
+    const hydratedSection = document.createElement('section');
+    hydratedSection.id = 'projects';
+    hydratedSection.scrollIntoView = vi.fn();
+    const heading = document.createElement('h2');
+    heading.textContent = 'Featured Productions';
+    hydratedSection.appendChild(heading);
+    hydratedHost.appendChild(hydratedSection);
+    viewport.replaceChild(hydratedHost, loadingEl);
+
+    // Removing loadingEl drops activeElement to body until mutation pass runs
+    expect(document.activeElement).toBe(document.body);
+
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('should cancel pending Classic Mode realignment when user scrolls away from target', () => {
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      })
+    );
+
+    let mockScrollY = 0;
+    Object.defineProperty(window, 'scrollY', {
+      get: () => mockScrollY,
+      configurable: true,
+    });
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const certsEl = document.createElement('section');
+    certsEl.id = 'certifications';
+    const scrollIntoViewSpy = vi.fn(() => {
+      mockScrollY = 6000;
+    });
+    certsEl.scrollIntoView = scrollIntoViewSpy;
+    certsEl.getBoundingClientRect = () =>
+      ({
+        top: 6000 - mockScrollY,
+        bottom: 6800 - mockScrollY,
+        left: 0,
+        right: 390,
+        width: 390,
+        height: 800,
+        x: 0,
+        y: 6000 - mockScrollY,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    viewport.appendChild(certsEl);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+
+    service.navigateToSectionById('certifications', 'instant');
+    expect(mockScrollY).toBe(6000);
+    scrollIntoViewSpy.mockClear();
+
+    // User scrolls away to #about (scrollY = 800)
+    mockScrollY = 800;
+
+    // A DOM mutation triggers flushMutationPass -> realignPendingNavigation()
+    mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+    for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+
+    // Should cancel pending navigation instead of snapping back to #certifications
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    expect(mockScrollY).toBe(800);
+  });
+
+  it('should still observe newly hydrated deferred sections when clearPendingNavigation cancels a queued mutation rAF pass', () => {
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    let nextRafId = 1;
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      })
+    );
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => {
+        rafCallbacks.delete(id);
+      })
+    );
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const placeholder = document.createElement('section');
+    placeholder.className = 'cinema-slide section-placeholder';
+    placeholder.id = 'projects';
+    viewport.appendChild(placeholder);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    for (const [, cb] of Array.from(rafCallbacks)) {
+      cb(16);
+    }
+    rafCallbacks.clear();
+
+    service.navigateToSectionById('projects', 'instant');
+    const observer = observerInstances[observerInstances.length - 1];
+    observer.observe.mockClear();
+    observer.unobserve.mockClear();
+
+    // Replace placeholder with hydrated component section and queue a mutation rAF pass
+    const hydratedHost = document.createElement('app-projects');
+    hydratedHost.className = 'cinema-slide';
+    const hydratedSection = document.createElement('section');
+    hydratedSection.id = 'projects';
+    hydratedHost.appendChild(hydratedSection);
+    placeholder.replaceWith(hydratedHost);
+
+    const observerCb = mutationCallbacks[mutationCallbacks.length - 1];
+    observerCb([], {} as MutationObserver);
+    expect(rafCallbacks.size).toBe(1);
+
+    // Navigating again calls clearPendingNavigation() and cancels the queued rAF,
+    // but must still re-observe the hydrated section so it is not orphaned.
+    service.navigateToSectionById('projects', 'instant');
+    expect(rafCallbacks.size).toBe(0);
+    expect(observer.unobserve).toHaveBeenCalledWith(placeholder);
+    expect(observer.observe).toHaveBeenCalledWith(hydratedSection);
+  });
+
   it('should execute MutationObserver realignment synchronously when requestAnimationFrame is unavailable', () => {
     vi.stubGlobal('requestAnimationFrame', undefined);
 
@@ -3075,6 +3282,148 @@ describe('KeyboardNavigationService', () => {
     expect(service.activeHashSubPath()).toBeNull();
     expect(service.activeHashParams()).toEqual({});
     expect(mockLocation.hash).toBe('#skills');
+  });
+
+  it('should keep pending focus armed across placeholder -> loading -> hydrated section transitions', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+      Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+      Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+      viewport.scrollTop = 0;
+      viewport.scrollTo = vi.fn((options?: ScrollToOptions) => {
+        if (typeof options?.top === 'number') {
+          viewport.scrollTop = options.top;
+        }
+      }) as unknown as typeof viewport.scrollTo;
+
+      const placeholder = document.createElement('section');
+      placeholder.className = 'cinema-slide section-placeholder';
+      placeholder.id = 'experience';
+      Object.defineProperty(placeholder, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(placeholder, 'offsetParent', { value: viewport, configurable: true });
+
+      viewport.appendChild(placeholder);
+      document.body.appendChild(viewport);
+
+      vi.stubGlobal(
+        'getComputedStyle',
+        vi.fn(
+          () =>
+            ({
+              display: 'block',
+              overflowY: 'scroll',
+              scrollPaddingTop: '24px',
+            }) as CSSStyleDeclaration
+        )
+      );
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('experience', 'smooth');
+      expect(document.activeElement).toBe(placeholder);
+
+      // Transition 1: @placeholder -> @loading (no heading yet)
+      const loadingSection = document.createElement('section');
+      loadingSection.className = 'cinema-slide section-loading';
+      loadingSection.id = 'experience';
+      Object.defineProperty(loadingSection, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(loadingSection, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(loadingSection, placeholder);
+      mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+      expect(document.activeElement).toBe(loadingSection);
+
+      // Transition 2: @loading -> hydrated component with h2 heading
+      const hydratedWrapper = document.createElement('div');
+      hydratedWrapper.className = 'cinema-slide';
+      const hydratedSection = document.createElement('section');
+      hydratedSection.id = 'experience';
+      const heading = document.createElement('h2');
+      heading.textContent = 'Motion Picture Credits';
+      hydratedSection.appendChild(heading);
+      hydratedWrapper.appendChild(hydratedSection);
+      Object.defineProperty(hydratedWrapper, 'offsetTop', { value: 1200, configurable: true });
+      Object.defineProperty(hydratedWrapper, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(hydratedWrapper, loadingSection);
+      mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+
+      expect(document.activeElement).toBe(heading);
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should cancel standard-mode pending scroll realignment when window scrolls away from target', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      viewModeService.mode.set('standard');
+      let mockScrollY = 0;
+      Object.defineProperty(window, 'scrollY', {
+        get: () => mockScrollY,
+        configurable: true,
+      });
+
+      const certSection = document.createElement('section');
+      certSection.id = 'certifications';
+      const scrollIntoViewSpy = vi.fn(() => {
+        mockScrollY = 4000;
+      });
+      certSection.scrollIntoView = scrollIntoViewSpy;
+      certSection.getBoundingClientRect = () =>
+        ({ top: 4000 - mockScrollY, bottom: 4600 - mockScrollY }) as DOMRect;
+      document.body.appendChild(certSection);
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('certifications', 'instant');
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+      scrollIntoViewSpy.mockClear();
+
+      // User scrolls far away from #certifications (e.g. up to #about)
+      mockScrollY = 600;
+      triggerEvent('scroll', new Event('scroll'));
+
+      // Subsequent DOM mutation must not yank the viewport back to #certifications
+      mutationCallbacks[mutationCallbacks.length - 1]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+      expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -41,6 +41,26 @@ describe('generate-llms-txt', () => {
     expect(output).toContain('`prepare_contact_inquiry`');
   });
 
+  it('emits canonical #projects/<slug> deep-links and never emits legacy #projects?project= links', () => {
+    const output = buildLlmsTxt(sampleProfile, {
+      cvManifest: {
+        output: 'public/cv-gaspar-rodriguez.pdf',
+        outputEs: 'public/cv-gaspar-rodriguez-es.pdf',
+      },
+    });
+
+    expect(output).toContain(
+      'Details: https://gaspar1992.github.io/portfolio/#projects/angular-helpers'
+    );
+    expect(output).toContain(
+      'Details: https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform'
+    );
+    expect(output).toContain(
+      'Details: https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+    );
+    expect(output).not.toContain('#projects?project=');
+  });
+
   it('documents privacy fallback when email is null and renders mailto when provided', () => {
     const withoutEmail = buildLlmsTxt({
       ...sampleProfile,

@@ -671,7 +671,12 @@ export class WebMcpService {
             contactContext.selectTopic(topic);
           }
 
-          const nextParams = matchedProjectSlug ? { project: matchedProjectSlug } : {};
+          const activeTopic = contactContext.topic();
+          const nextParams = matchedProjectSlug
+            ? { project: matchedProjectSlug }
+            : activeTopic !== DEFAULT_CONTACT_TOPIC
+              ? { topic: activeTopic }
+              : {};
           if (shouldNavigate) {
             const sections = this.keyboardNav.getAllSections();
             const contactIndex = sections.findIndex((section) => section.id === 'contact');

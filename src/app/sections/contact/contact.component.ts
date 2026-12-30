@@ -51,6 +51,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               >{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
+                [hashParams]="contactCopyHashParams()"
                 [sectionLabel]="copy().contact.title" />
             </div>
 
@@ -370,6 +371,13 @@ export class ContactComponent {
   readonly canResetDraft = computed(
     () => !this.inquiryContext() && this.selectedTopic() !== DEFAULT_CONTACT_TOPIC
   );
+  readonly contactCopyHashParams = computed<HashParamInput | null>(() => {
+    if (this.inquiryContext()) {
+      return null;
+    }
+    const topic = this.selectedTopic();
+    return topic === DEFAULT_CONTACT_TOPIC ? null : { topic };
+  });
   readonly correspondenceDraft = this.contactContextService.draft;
   readonly topicChips = computed<readonly { id: ContactInquiryTopic; label: string }[]>(() => [
     { id: 'advisory', label: this.copy().contact.topicAdvisory },

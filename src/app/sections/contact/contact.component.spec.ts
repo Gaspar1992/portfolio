@@ -1072,4 +1072,130 @@ describe('ContactComponent', () => {
     expect(copiedUrl.searchParams.get('lang')).toBe('es');
     expect(copiedUrl.hash).toBe('#contact?project=ai-systems-mcps&layer=ai-layer-2&adr=ADR-02');
   });
+
+  it('should render draft primary action from shell() LinkedIn or email with aria-label while profile() is null', async () => {
+    const baseShell = {
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect',
+      valueProposition: 'Frontend Architecture at Scale',
+      locationDisplay: 'Madrid, Spain · Remote (EU)',
+      location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+      linkedInUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+      featuredSkills: ['Angular', 'TypeScript'],
+      contactInfo: {
+        email: null as string | null,
+        website: null,
+        github: 'https://github.com/Gaspar1992',
+        twitter: null,
+      },
+      careerStartYear: 2016,
+      architectSince: 2022,
+      featuredProjectsCount: 3,
+    };
+
+    const shellSignal = signal(baseShell);
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ContactComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal<LinkedInProfile | null>(null),
+            shell: shellSignal,
+            localeSwitchError: signal<Error | null>(null),
+            requestFullProfile: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const shellFixture = TestBed.createComponent(ContactComponent);
+    shellFixture.detectChanges();
+
+    // Shell-only LinkedIn CTA renders while profile() is null
+    const linkedInCta = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
+    ) as HTMLAnchorElement | null;
+    expect(linkedInCta).toBeTruthy();
+    expect(linkedInCta?.getAttribute('href')).toBe('https://www.linkedin.com/in/grodriguez1992/');
+    expect(linkedInCta?.textContent?.trim()).toBe('Copy Message & Open LinkedIn');
+
+    // Shell-only email CTA renders with mailto href and accessible aria-label while profile() is null
+    shellSignal.set({
+      ...baseShell,
+      contactInfo: { ...baseShell.contactInfo, email: 'shell@example.com' },
+    });
+    shellFixture.detectChanges();
+
+    const emailCta = shellFixture.nativeElement.querySelector(
+      '[data-testid="contact-draft-primary-action"]'
+    ) as HTMLAnchorElement | null;
+    expect(emailCta).toBeTruthy();
+    expect(emailCta?.getAttribute('href')).toMatch(
+      /^mailto:shell@example\.com\?subject=.+&body=.+/
+    );
+    expect(emailCta?.getAttribute('aria-label')).toBe('Send email to shell@example.com');
+  });
+
+  it('should include active non-default topic in heading copy-link URL and omit it for advisory or active project inquiry', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const localeService = TestBed.inject(LocaleService);
+    const contactContextService = TestBed.inject(ContactContextService);
+    const profileWithProject: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+        },
+      ],
+    };
+
+    profileService.profile.set(profileWithProject);
+    fixture.detectChanges();
+
+    const headingCopyBtn = fixture.nativeElement.querySelector(
+      '.section-heading-row [data-testid="section-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(headingCopyBtn).toBeTruthy();
+
+    // Default advisory topic -> plain #contact
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#contact');
+
+    // Non-default topic + Spanish locale -> ?lang=es#contact?topic=ai
+    localeService.locale.set('es');
+    component.selectTopic('ai');
+    fixture.detectChanges();
+
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    const aiUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(aiUrl.searchParams.get('lang')).toBe('es');
+    expect(aiUrl.hash).toBe('#contact?topic=ai');
+
+    // Active project inquiry -> heading copy link omits topic param
+    contactContextService.setContext({ projectId: 'proj-004' });
+    fixture.detectChanges();
+
+    headingCopyBtn?.click();
+    await Promise.resolve();
+    const projectUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(projectUrl.hash).toBe('#contact');
+  });
 });

@@ -2,7 +2,7 @@
 
 > Front End Architect · Angular & AI Systems — Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.
 
-Front End Architect leading scalable Angular platforms, Nx monorepo architectures, and clean design patterns since 2022. Specialized in enterprise frontend architecture, team mentoring, and AI-assisted engineering workflows including custom skills, MCPs, and subagents.
+Architecture is how teams keep moving fast when complexity compounds. With over a decade building enterprise web applications, I turn complex frontend ecosystems into modular, observable codebases with clear domain contracts. I pair classical software craftsmanship with repeatable quality gates and AI-assisted engineering practices—helping teams ship with speed, accessibility, and lasting clarity.
 
 Location: Alicante, Spain · CET · Remote
 
@@ -30,9 +30,9 @@ Location: Alicante, Spain · CET · Remote
 - **Web Developer at Grupo Enfoca** (Aug 2016 – Jun 2017): Contributed to commercial web and e-commerce projects during an engineering internship spanning PHP frameworks, CMS platforms, and core web standards.
 
 ## Featured Projects
-- **Angular-helpers**: [GitHub · Open Source] Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling. Tech: Angular, TypeScript, Web Workers, Playwright. Repo/Link: https://github.com/Gaspar1992/angular-helpers · Details: https://gaspar1992.github.io/portfolio/#projects?project=angular-helpers
-- **Angular & Nx Platform**: [Nx Monorepo · Platform Scale] Multi-application Angular platform built on an Nx monorepo with enforced domain boundaries, shared UI libraries, and affected-only CI/CD pipelines. Tech: Angular, Nx Monorepo, TypeScript, Design Patterns. Details: https://gaspar1992.github.io/portfolio/#projects?project=angular-nx-platform
-- **AI Systems & MCPs**: [AI Workflows · Agentic Systems] AI-assisted frontend engineering workflows combining reusable domain skills, Model Context Protocol (MCP) tool servers, and specialized subagents. Tech: AI Workflows, MCPs, Subagents, Custom Skills. Details: https://gaspar1992.github.io/portfolio/#projects?project=ai-systems-mcps
+- **Angular-helpers**: [GitHub · Open Source] Monorepo of Angular helper libraries focused on ReDoS prevention for regex execution and safe browser Web API access with permissions and robust error handling. Tech: Angular, TypeScript, Web Workers, Playwright. Repo/Link: https://github.com/Gaspar1992/angular-helpers · Details: https://gaspar1992.github.io/portfolio/#projects/angular-helpers
+- **Angular & Nx Platform**: [Nx Monorepo · Platform Scale] Multi-application Angular platform built on an Nx monorepo with enforced domain boundaries, shared UI libraries, and affected-only CI/CD pipelines. Tech: Angular, Nx Monorepo, TypeScript, Design Patterns. Details: https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform
+- **AI Systems & MCPs**: [AI Workflows · Agentic Systems] AI-assisted frontend engineering workflows combining reusable domain skills, Model Context Protocol (MCP) tool servers, and specialized subagents. Tech: AI Workflows, MCPs, Subagents, Custom Skills. Details: https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps
 
 ## Browser Agents (WebMCP)
 When opened in a browser that supports WebMCP (`document.modelContext` or `navigator.modelContext`), this portfolio registers the following structured tools:

@@ -3,7 +3,39 @@
   "headline": "Front End Architect · Angular & AI Systems",
   "valueProposition": "Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.",
   "locationDisplay": "Alicante, Spain · CET · Remote",
-  "summary": "Front End Architect leading scalable Angular platforms, Nx monorepo architectures, and clean design patterns since 2022. Specialized in enterprise frontend architecture, team mentoring, and AI-assisted engineering workflows including custom skills, MCPs, and subagents.",
+  "summary": "Architecture is how teams keep moving fast when complexity compounds.\n\nWith over a decade building enterprise web applications, I turn complex frontend ecosystems into modular, observable codebases with clear domain contracts. I pair classical software craftsmanship with repeatable quality gates and AI-assisted engineering practices—helping teams ship with speed, accessibility, and lasting clarity.",
+  "aboutManifesto": {
+    "pillars": [
+      {
+        "title": "Modular Boundaries",
+        "summary": "Strict Nx library contracts and decoupled domain layers.",
+        "targetSection": "projects",
+        "ctaLabel": "Explore Projects"
+      },
+      {
+        "title": "Deterministic Quality",
+        "summary": "Automated WCAG AA, lint, and browser verification gates.",
+        "targetSection": "experience",
+        "ctaLabel": "View Experience"
+      },
+      {
+        "title": "AI-Assisted Craft",
+        "summary": "Versioned skills, scoped MCP tools, and review subagents.",
+        "targetSection": "projects",
+        "ctaLabel": "See AI Workflows"
+      }
+    ],
+    "collaboration": {
+      "heading": "Collaboration Model",
+      "modes": [
+        "Staff & Architect Advisory",
+        "Remote CET / Async-First",
+        "Team Mentoring & Reviews"
+      ],
+      "ctaLabel": "Start a Conversation",
+      "targetSection": "contact"
+    }
+  },
   "featuredSkills": [
     "Architectural Design",
     "Angular",
@@ -204,6 +236,16 @@
       "scope": "Agency web development internship covering responsive markup, PHP/Symfony foundations, and e-commerce CMS platforms.",
       "impact": "Established production web engineering habits and practical foundations that launched a full-time software career.",
       "skills": ["Front-End Development", "Java", "PHP", "HTML", "Git", "JavaScript", "CSS"]
+    }
+  ],
+  "educationEnrichments": [
+    {
+      "match": {
+        "school": "Universitat d'Alacant",
+        "startDate": "2012-09-01"
+      },
+      "activities": "C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering",
+      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
     }
   ],
   "certificationEnrichments": [
