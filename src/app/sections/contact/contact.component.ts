@@ -19,7 +19,11 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
-import { buildMailtoHref, type ContactInquiryTopic } from '@core/utils/contact-correspondence';
+import {
+  buildMailtoHref,
+  type ContactInquiryTopic,
+  DEFAULT_CONTACT_TOPIC,
+} from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { ContactInquiryBannerComponent } from './contact-inquiry-banner.component';
 
@@ -47,6 +51,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               >{{ copy().contact.title }}</h2>
               <app-section-copy-link
                 sectionId="contact"
+                [hashParams]="contactCopyHashParams()"
                 [sectionLabel]="copy().contact.title" />
             </div>
 
@@ -83,9 +88,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               [correspondenceDraft]="correspondenceDraft()"
               [mailtoHref]="mailtoHref()"
               [contactEmail]="contactEmail()"
-              [profileEmail]="profile()?.contactInfo?.email"
               [linkedInUrl]="linkedInUrl()"
-              [profileLinkedInUrl]="profile()?.linkedInUrl"
               [inquiryBriefCopied]="inquiryBriefCopied()"
               [draftCopied]="draftCopied()"
               (clearContext)="clearInquiryContext()"
@@ -445,6 +448,13 @@ export class ContactComponent {
     return `${this.copy().contact.inquiryKicker}: ${ctx.projectName}${adrPart}`;
   });
   readonly selectedTopic = this.contactContextService.topic;
+  readonly contactCopyHashParams = computed<HashParamInput | null>(() => {
+    if (this.inquiryContext()) {
+      return null;
+    }
+    const topic = this.selectedTopic();
+    return topic === DEFAULT_CONTACT_TOPIC ? null : { topic };
+  });
   readonly correspondenceDraft = this.contactContextService.draft;
   readonly topicChips = computed<readonly { id: ContactInquiryTopic; label: string }[]>(() => [
     { id: 'advisory', label: this.copy().contact.topicAdvisory },

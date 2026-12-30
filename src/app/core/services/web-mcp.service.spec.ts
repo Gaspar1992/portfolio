@@ -372,10 +372,15 @@ describe('WebMcpService', () => {
     expect(topicInquiry?.structuredContent['source']).toBe('topic');
     expect(topicInquiry?.structuredContent['mailtoHref']).toBeNull();
     expect(navigateToSection).toHaveBeenCalledWith(1, 'smooth', undefined, undefined, 'replace', {
-      params: {},
+      params: { topic: 'ai' },
     });
 
     activeHashSection.set('contact');
+    await fake.tools
+      .get('prepare_contact_inquiry')
+      ?.execute({ topic: 'advisory', navigateToContact: false });
+    expect(setSectionHashState).toHaveBeenCalledWith('contact', null, {}, 'replace');
+
     const projectInquiry = await fake.tools
       .get('prepare_contact_inquiry')
       ?.execute({ projectSlugOrId: 'ai-systems-mcps', navigateToContact: false });
