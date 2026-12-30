@@ -89,7 +89,7 @@ describe('LocaleService', () => {
     expect(loaderSpy).not.toHaveBeenCalled();
   });
 
-  it('reuses the single in-flight Spanish copy request across constructor and loadCopy() on cold Spanish startup', async () => {
+  it('serves Spanish shell copy synchronously and reuses the single in-flight request across constructor and loadCopy() on cold Spanish startup', async () => {
     setUrlSearch('?lang=es');
     let resolveSpanish!: (copy: UiCopy) => void;
     const deferredSpanish = new Promise<UiCopy>((resolve) => {
@@ -98,6 +98,7 @@ describe('LocaleService', () => {
     const spanishFixture: UiCopy = {
       ...EN_UI_COPY,
       hero: { ...EN_UI_COPY.hero, presents: 'PRESENTA' },
+      about: { ...EN_UI_COPY.about, title: 'Sobre Mí' },
     };
     const loaderSpy = vi.fn<() => Promise<UiCopy>>(() => deferredSpanish);
 
@@ -108,13 +109,18 @@ describe('LocaleService', () => {
     const loadPromise = service.loadCopy();
 
     expect(loaderSpy).toHaveBeenCalledTimes(1);
+    expect(service.copy().hero.presents).toBe('PRESENTA');
+    expect(service.copy().nav.downloadCv).toBe('Descargar CV');
+    expect(service.copy().about.title).toBe(EN_UI_COPY.about.title);
 
     resolveSpanish(spanishFixture);
     const result = await loadPromise;
 
     expect(loaderSpy).toHaveBeenCalledTimes(1);
     expect(result.hero.presents).toBe('PRESENTA');
+    expect(result.about.title).toBe('Sobre Mí');
     expect(service.copy().hero.presents).toBe('PRESENTA');
+    expect(service.copy().about.title).toBe('Sobre Mí');
   });
 
   it('detects Spanish from navigator.language when no query param or stored preference exists', async () => {
@@ -201,6 +207,7 @@ describe('LocaleService', () => {
     const spanishFixture: UiCopy = {
       ...EN_UI_COPY,
       hero: { ...EN_UI_COPY.hero, presents: 'PRESENTA' },
+      about: { ...EN_UI_COPY.about, title: 'Sobre Mí' },
     };
     const loaderSpy = vi.fn<() => Promise<UiCopy>>(() => deferredSpanish);
 
@@ -212,7 +219,8 @@ describe('LocaleService', () => {
     service.setLocale('es');
     TestBed.flushEffects();
     expect(loaderSpy).toHaveBeenCalledTimes(1);
-    expect(service.copy().hero.presents).toBe('PRESENTS');
+    expect(service.copy().hero.presents).toBe('PRESENTA');
+    expect(service.copy().about.title).toBe(EN_UI_COPY.about.title);
 
     // Toggle back to English before the Spanish chunk resolves
     service.setLocale('en');
@@ -224,12 +232,14 @@ describe('LocaleService', () => {
 
     expect(service.locale()).toBe('en');
     expect(service.copy().hero.presents).toBe('PRESENTS');
+    expect(service.copy().about.title).toBe(EN_UI_COPY.about.title);
   });
 
-  it('falls back to English copy when Spanish chunk fails and allows retry', async () => {
+  it('keeps Spanish shell chrome with English deferred-section fallback when Spanish chunk fails and allows retry', async () => {
     const spanishFixture: UiCopy = {
       ...EN_UI_COPY,
       hero: { ...EN_UI_COPY.hero, presents: 'PRESENTA' },
+      about: { ...EN_UI_COPY.about, title: 'Sobre Mí' },
     };
     const loaderSpy = vi
       .fn<() => Promise<UiCopy>>()
@@ -246,15 +256,19 @@ describe('LocaleService', () => {
     const firstResult = await service.loadCopy();
 
     expect(loaderSpy).toHaveBeenCalledTimes(1);
-    expect(firstResult.hero.presents).toBe('PRESENTS');
-    expect(service.copy().hero.presents).toBe('PRESENTS');
+    expect(firstResult.hero.presents).toBe('PRESENTA');
+    expect(service.copy().hero.presents).toBe('PRESENTA');
+    expect(firstResult.about.title).toBe(EN_UI_COPY.about.title);
+    expect(service.copy().about.title).toBe(EN_UI_COPY.about.title);
 
     // Retry loading Spanish copy after transient failure
     const retryResult = await service.loadCopy();
 
     expect(loaderSpy).toHaveBeenCalledTimes(2);
     expect(retryResult.hero.presents).toBe('PRESENTA');
+    expect(retryResult.about.title).toBe('Sobre Mí');
     expect(service.copy().hero.presents).toBe('PRESENTA');
+    expect(service.copy().about.title).toBe('Sobre Mí');
   });
 
   it('adds ?lang=es when toggling from English on / while preserving other query params and #hash', () => {
