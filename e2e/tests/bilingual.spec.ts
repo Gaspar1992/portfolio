@@ -510,4 +510,48 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('#nav-list a[href="#about"]')).toHaveText('About');
     expect(spanishChunkRequests).toBe(0);
   });
+
+  test('localizes Production Credits colophon across EN and ES in Classic footer and Cinema #the-end', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    // In Cinema Mode (default on desktop), navigate to #the-end
+    const chapterButtons = page.locator('.screen-chapter-btn');
+    await chapterButtons.last().click();
+    await expect(page.locator('#the-end')).toBeVisible();
+
+    const cinemaSummary = page.locator('#the-end [data-testid="production-credits-summary"]');
+    const cinemaPanel = page.locator('#the-end [data-testid="production-credits-panel"]');
+    await expect(cinemaSummary).toContainText('Production Credits');
+    await cinemaSummary.click();
+    await expect(cinemaPanel).toBeVisible();
+    await expect(cinemaPanel).toContainText('View Source (Gaspar1992/portfolio)');
+    await expect(cinemaPanel).toContainText('Agent Manifest (llms.txt)');
+
+    // Switch to Spanish
+    await page.locator('[data-testid="lang-switch-es"]').click();
+    await expect(cinemaSummary).toContainText('Créditos de Producción');
+    await expect(cinemaPanel).toContainText('Ver código fuente (Gaspar1992/portfolio)');
+    await expect(cinemaPanel).toContainText('Manifiesto de Agentes (llms.txt)');
+
+    // Switch to Classic Mode and check Footer colophon in Spanish and then English
+    await page.locator('.view-mode-toggle').click();
+    const footerSummary = page.locator(
+      '[data-testid="footer"] [data-testid="production-credits-summary"]'
+    );
+    const footerPanel = page.locator(
+      '[data-testid="footer"] [data-testid="production-credits-panel"]'
+    );
+    await footerSummary.scrollIntoViewIfNeeded();
+    await expect(footerSummary).toContainText('Créditos de Producción');
+    await footerSummary.click();
+    await expect(footerPanel).toBeVisible();
+    await expect(footerPanel).toContainText('Sepia y Film Noir · 19 tokens light-dark()');
+
+    await page.locator('[data-testid="lang-switch-en"]').click();
+    await expect(footerSummary).toContainText('Production Credits');
+    await expect(footerPanel).toContainText('Sepia & Film Noir · 19 light-dark() Tokens');
+  });
 });
