@@ -160,6 +160,7 @@ export class KeyboardNavigationService {
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
   private mutationFlushRafId: number | null = null;
+  private activeIntersectionObserver: IntersectionObserver | null = null;
   private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
@@ -317,6 +318,7 @@ export class KeyboardNavigationService {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
         this.cancelScheduledMutationPass();
+        this.activeIntersectionObserver = null;
         this.activeCinemaObserverRoot = null;
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
@@ -682,13 +684,18 @@ export class KeyboardNavigationService {
     this.pendingWindowTargetScrollY = null;
     this.pendingWindowLastScrollY = null;
     this.cinemaController?.clearPendingNavigation();
-    if (hadScheduledMutationPass && this.pendingFocusSectionId !== null) {
-      if (this.isDesktopCinema()) {
-        this.syncCinemaSlideInertState();
+    if (hadScheduledMutationPass && !this.destroyed) {
+      if (this.activeIntersectionObserver) {
+        this.observeAvailableSections(this.activeIntersectionObserver);
       }
-      const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
-      if (pendingFocusEl) {
-        this.tryCompletePendingFocus(pendingFocusEl);
+      if (this.pendingFocusSectionId !== null) {
+        if (this.isDesktopCinema()) {
+          this.syncCinemaSlideInertState();
+        }
+        const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
+        if (pendingFocusEl) {
+          this.tryCompletePendingFocus(pendingFocusEl);
+        }
       }
     }
   }
@@ -910,6 +917,7 @@ export class KeyboardNavigationService {
       }
     }
 
+    this.activeIntersectionObserver = observer;
     this.observeAvailableSections(observer);
 
     const flushMutationPass = () => {

@@ -142,7 +142,7 @@ export interface ContactDraftView {
             <a
               [href]="mailto"
               class="btn-deco btn-gold inquiry-direct-btn"
-              [attr.aria-label]="copy().contact.sendEmailAriaPrefix + profileEmail()"
+              [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
               data-testid="contact-draft-primary-action"
             >
               <svg
@@ -161,7 +161,7 @@ export interface ContactDraftView {
               </svg>
               <span>{{ copy().contact.emailAboutArchitecture }}</span>
             </a>
-          } @else if (profileLinkedInUrl(); as url) {
+          } @else if (linkedInUrl(); as url) {
             <a
               [href]="url"
               target="_blank"
@@ -270,9 +270,7 @@ export class ContactInquiryBannerComponent {
   readonly correspondenceDraft = input.required<ContactDraftView>();
   readonly mailtoHref = input<string | null>(null);
   readonly contactEmail = input<string | null>(null);
-  readonly profileEmail = input<string | null | undefined>(undefined);
   readonly linkedInUrl = input<string | null>(null);
-  readonly profileLinkedInUrl = input<string | null | undefined>(undefined);
   readonly inquiryBriefCopied = input<boolean>(false);
   readonly draftCopied = input<boolean>(false);
 
