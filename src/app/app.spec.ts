@@ -836,6 +836,112 @@ describe('App', () => {
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Hide keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(true);
   });
+
+  it('should skip importing WebMcpService when modelContext is absent, clobbered, or throws', () => {
+    const doc = TestBed.inject(DOCUMENT) as Document & { modelContext?: unknown };
+    const originalDocDescriptor = Object.getOwnPropertyDescriptor(doc, 'modelContext');
+    const originalNavDescriptor = Object.getOwnPropertyDescriptor(navigator, 'modelContext');
+
+    const registerSpy = vi.spyOn(
+      App.prototype as unknown as { registerWebMcpTools: () => Promise<void> },
+      'registerWebMcpTools'
+    );
+
+    try {
+      // Case 1: absent
+      delete doc.modelContext;
+      delete (navigator as Navigator & { modelContext?: unknown }).modelContext;
+      const absentFixture = TestBed.createComponent(App);
+      absentFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      absentFixture.destroy();
+
+      // Case 2: DOM-clobbered with a Node
+      Object.defineProperty(doc, 'modelContext', {
+        value: doc.createElement('div'),
+        configurable: true,
+      });
+      const clobberedFixture = TestBed.createComponent(App);
+      clobberedFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      clobberedFixture.destroy();
+
+      // Case 3: throwing getter
+      Object.defineProperty(doc, 'modelContext', {
+        get: () => {
+          throw new Error('Blocked by extension');
+        },
+        configurable: true,
+      });
+      const throwingFixture = TestBed.createComponent(App);
+      throwingFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      throwingFixture.destroy();
+    } finally {
+      registerSpy.mockRestore();
+      if (originalDocDescriptor) {
+        Object.defineProperty(doc, 'modelContext', originalDocDescriptor);
+      } else {
+        delete doc.modelContext;
+      }
+      if (originalNavDescriptor) {
+        Object.defineProperty(navigator, 'modelContext', originalNavDescriptor);
+      } else {
+        delete (navigator as Navigator & { modelContext?: unknown }).modelContext;
+      }
+    }
+  });
+
+  it('should dynamically import WebMcpService and register tools when modelContext is present', async () => {
+    const doc = TestBed.inject(DOCUMENT) as Document & { modelContext?: unknown };
+    const originalDocDescriptor = Object.getOwnPropertyDescriptor(doc, 'modelContext');
+    const registerTool = vi.fn();
+    const unregisterTool = vi.fn();
+
+    Object.defineProperty(doc, 'modelContext', {
+      value: { registerTool, unregisterTool },
+      configurable: true,
+    });
+
+    try {
+      const mcpFixture = TestBed.createComponent(App);
+      mcpFixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(registerTool).toHaveBeenCalledTimes(5);
+      });
+
+      mcpFixture.destroy();
+    } finally {
+      if (originalDocDescriptor) {
+        Object.defineProperty(doc, 'modelContext', originalDocDescriptor);
+      } else {
+        delete doc.modelContext;
+      }
+    }
+  });
+
+  it('should announce error status when copyRecruiterBrief fails to write to clipboard', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const statusRegion = host.querySelector<HTMLElement>('[data-testid="the-end-brief-status"]');
+
+    await component.copyRecruiterBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(statusRegion?.textContent?.trim()).toBe('Unable to copy recruiter brief');
+  });
 });
 
 describe('App deferred keyboard shortcuts trigger', () => {

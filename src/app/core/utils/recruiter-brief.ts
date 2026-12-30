@@ -2,8 +2,16 @@ import cvManifest from '../../../../public/cv-manifest.json';
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
+import {
+  computeShellHeroProofMetrics,
+  HERO_PROOF_METRIC_LABELS,
+  type HeroProofMetric,
+} from './hero-proof-metrics';
+import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
+
+export { getPortfolioUrl, type HeroProofMetric };
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
 
@@ -39,24 +47,12 @@ export interface RecruiterBriefPreview {
   plainText: string;
 }
 
-export interface HeroProofMetric {
-  id: 'experience-years' | 'architect-since' | 'featured-productions';
-  value: string;
-  label: string;
-}
-
 export const CV_MANIFEST_FEATURED_PROJECTS: readonly string[] = Object.freeze(
   Array.isArray(cvManifest.featuredProjects) ? [...cvManifest.featuredProjects] : []
 );
 
-const PORTFOLIO_URL_EN = 'https://gaspar1992.github.io/portfolio/';
-const PORTFOLIO_URL_ES = 'https://gaspar1992.github.io/portfolio/?lang=es';
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
-
-export function getPortfolioUrl(locale: Locale = 'en'): string {
-  return locale === 'es' ? PORTFOLIO_URL_ES : PORTFOLIO_URL_EN;
-}
 
 export function getCvPathForLocale(locale: Locale = 'en'): string {
   return locale === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf';
@@ -136,9 +132,7 @@ const BRIEF_LABELS: Record<
   }
 > = {
   en: {
-    yearsExperience: 'Years Experience',
-    architectSince: 'Architect Since',
-    featuredProductions: 'Featured Productions',
+    ...HERO_PROOF_METRIC_LABELS.en,
     location: 'Location',
     focus: 'Focus',
     keySkills: 'Key Skills',
@@ -161,9 +155,7 @@ const BRIEF_LABELS: Record<
       aiProject ? `AI & MCP Systems (${aiProject})` : 'AI & MCP Systems',
   },
   es: {
-    yearsExperience: 'Años de experiencia',
-    architectSince: 'Arquitecto desde',
-    featuredProductions: 'Proyectos destacados',
+    ...HERO_PROOF_METRIC_LABELS.es,
     location: 'Ubicación',
     focus: 'Enfoque',
     keySkills: 'Habilidades clave',
@@ -212,37 +204,12 @@ export function computeHeroProofMetrics(
     return [];
   }
 
+  if (isProfileShell(profile)) {
+    return computeShellHeroProofMetrics(profile, referenceDate, locale);
+  }
+
   const labels = BRIEF_LABELS[locale] ?? BRIEF_LABELS.en;
   const metrics: HeroProofMetric[] = [];
-
-  if (isProfileShell(profile)) {
-    if (profile.careerStartYear !== null) {
-      const totalYears = Math.max(1, referenceDate.getUTCFullYear() - profile.careerStartYear);
-      metrics.push({
-        id: 'experience-years',
-        value: `${totalYears}+`,
-        label: labels.yearsExperience,
-      });
-    }
-
-    if (profile.architectSince !== null) {
-      metrics.push({
-        id: 'architect-since',
-        value: String(profile.architectSince),
-        label: labels.architectSince,
-      });
-    }
-
-    if (profile.featuredProjectsCount > 0) {
-      metrics.push({
-        id: 'featured-productions',
-        value: String(profile.featuredProjectsCount),
-        label: labels.featuredProductions,
-      });
-    }
-
-    return metrics;
-  }
 
   const experience = Array.isArray(profile.experience) ? profile.experience : [];
 
