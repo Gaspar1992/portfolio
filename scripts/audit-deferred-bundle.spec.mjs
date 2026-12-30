@@ -61,6 +61,29 @@ describe('audit-deferred-bundle', () => {
     ]);
   });
 
+  it('fails if any of the seven WebMCP or recruiter brief modules returns to the main entry chunk', () => {
+    const webMcpAndRecruiterModules = [
+      'src/app/core/services/web-mcp.service.ts',
+      'src/app/core/utils/contact-correspondence.ts',
+      'src/app/core/utils/recruiter-brief.ts',
+      'src/app/core/services/recruiter-brief.service.ts',
+      'src/app/core/utils/skill-display-labels.mjs',
+      'public/cv-manifest.json',
+      'src/app/core/utils/url-validation.mjs',
+    ];
+
+    for (const modulePath of webMcpAndRecruiterModules) {
+      expect(DEFERRED_ONLY_MODULES).toContain(modulePath);
+
+      const stats = createCleanStats();
+      stats.outputs['main-CLEAN123.js'].inputs[modulePath] = { bytesInOutput: 512 };
+
+      const result = auditDeferredBundleStats(stats);
+      expect(result.ok).toBe(false);
+      expect(result.hoistedModules).toEqual([{ modulePath, bytesInOutput: 512 }]);
+    }
+  });
+
   it('fails when KeyboardShortcutsComponent has no dedicated lazy chunk', () => {
     const stats = createCleanStats();
     delete stats.outputs['chunk-KBSHORT1.js'];

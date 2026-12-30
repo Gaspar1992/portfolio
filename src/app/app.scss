@@ -1,9 +1,12 @@
 /* Component-level styles for App shell */
 
 @media screen {
+  :where(.section-placeholder, .section-loading, .section-error) {
+    min-height: var(--section-deferred-min-height, max(95vh, 72rem));
+  }
+
   :where(.section-placeholder) {
     display: block;
-    min-height: max(95vh, 72rem);
   }
 
   :where(app-contact.cinema-slide) {
@@ -24,7 +27,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 55vh;
   padding: 2.5rem 1.25rem;
 }
 
@@ -118,7 +120,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 50vh;
   padding: 2rem 1.25rem;
 }
 

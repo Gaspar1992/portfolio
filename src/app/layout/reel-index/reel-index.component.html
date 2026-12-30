@@ -17,16 +17,19 @@
   <div class="reel-index-grid">
     <!-- Left Column: Reels (01–09) -->
     <section class="reel-index-column reel-index-reels" aria-labelledby="reel-index-reels-heading">
-      <h4 id="reel-index-reels-heading" class="reel-index-section-heading">
+      <h4
+        id="reel-index-reels-heading"
+        class="reel-index-section-heading deco-kicker deco-kicker--accent"
+      >
         {{ copy().reelIndex.reelsHeading }} (01–{{ totalReelsFormatted() }})
       </h4>
 
-      <ul class="reel-index-list" data-testid="reel-index-reels-list">
+      <ul class="reel-index-list deco-list" data-testid="reel-index-reels-list">
         @for (section of sections(); track section.id; let i = $index) {
         <li class="reel-index-list-item">
           <button
             type="button"
-            class="reel-index-reel-btn"
+            class="reel-index-reel-btn deco-row-btn"
             [class.is-active]="currentSectionIndex() === i"
             [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
             [attr.data-testid]="'reel-index-reel-' + section.id"
@@ -50,17 +53,20 @@
     <!-- Right Column: Featured Productions & Key Repertoire -->
     <div class="reel-index-column reel-index-evidence">
       <section class="reel-index-group" aria-labelledby="reel-index-productions-heading">
-        <h4 id="reel-index-productions-heading" class="reel-index-section-heading">
+        <h4
+          id="reel-index-productions-heading"
+          class="reel-index-section-heading deco-kicker deco-kicker--accent"
+        >
           {{ copy().reelIndex.featuredProductionsHeading }}
         </h4>
 
         @if (featuredProjects().length > 0) {
-        <ul class="reel-productions-list" data-testid="reel-index-productions-list">
+        <ul class="reel-productions-list deco-list" data-testid="reel-index-productions-list">
           @for (project of featuredProjects(); track project.id) {
           <li>
             <button
               type="button"
-              class="reel-production-btn"
+              class="reel-production-btn deco-row-btn"
               [attr.data-testid]="'reel-index-project-' + project.id"
               (mouseenter)="prefetchSection('projects')"
               (focus)="prefetchSection('projects')"
@@ -82,16 +88,19 @@
 
       @if (featuredSkills().length > 0) {
       <section class="reel-index-group" aria-labelledby="reel-index-skills-heading">
-        <h4 id="reel-index-skills-heading" class="reel-index-section-heading">
+        <h4
+          id="reel-index-skills-heading"
+          class="reel-index-section-heading deco-kicker deco-kicker--accent"
+        >
           {{ copy().reelIndex.keyRepertoireHeading }}
         </h4>
 
-        <ul class="reel-skills-list" data-testid="reel-index-skills-list">
+        <ul class="reel-skills-list deco-list" data-testid="reel-index-skills-list">
           @for (skill of featuredSkills(); track skill) {
           <li>
             <button
               type="button"
-              class="reel-skill-btn"
+              class="reel-skill-btn deco-btn deco-btn--chip"
               [attr.data-testid]="'reel-index-skill-' + skill.toLowerCase().replaceAll(' ', '-')"
               (mouseenter)="prefetchSection('skills')"
               (focus)="prefetchSection('skills')"

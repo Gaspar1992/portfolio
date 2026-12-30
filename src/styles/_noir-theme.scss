@@ -23,28 +23,20 @@
       background: rgba(24, 24, 31, 0.92);
     }
 
-    .nav-link,
-    .mobile-reel-indicator,
-    .noir-toggle,
-    .view-mode-toggle {
+    :is(.nav-link, .mobile-reel-indicator, .noir-toggle, .view-mode-toggle) {
       color: var(--ink-primary);
 
-      &:hover,
-      &:focus,
-      &.active,
-      &[aria-current="location"] {
+      &:is(:hover, :focus, .active, [aria-current="location"]) {
         color: var(--ink-accent);
       }
     }
 
-    .nav-cv-link,
-    .nav-drawer-cv-link {
+    :is(.nav-cv-link, .nav-drawer-cv-link) {
       background: var(--accent-gold-fill);
       color: var(--surface-inverse);
       border-color: var(--accent-gold-soft);
 
-      &:hover,
-      &:focus-visible {
+      &:is(:hover, :focus-visible) {
         background: var(--accent-gold-soft);
         color: var(--surface-inverse);
       }
@@ -57,8 +49,7 @@
       .lang-btn {
         color: var(--ink-muted);
 
-        &:hover,
-        &:focus-visible {
+        &:is(:hover, :focus-visible) {
           color: var(--ink-primary);
           background: rgba(201, 169, 98, 0.16);
         }
@@ -70,10 +61,7 @@
       }
     }
 
-    .noir-toggle:hover,
-    .noir-toggle:focus-visible,
-    .view-mode-toggle:hover,
-    .view-mode-toggle:focus-visible {
+    :is(.noir-toggle, .view-mode-toggle):is(:hover, :focus-visible) {
       background: var(--accent-gold);
       color: var(--surface-inverse);
     }
@@ -90,22 +78,8 @@
   .btn-deco {
     color: var(--ink-primary);
 
-    &:hover,
-    &:focus-visible,
-    &.btn-gold {
+    &:is(:hover, :focus-visible, .btn-gold) {
       color: var(--surface-inverse);
-    }
-
-    &.btn-dark {
-      background: var(--surface-subtle);
-      color: var(--ink-primary);
-      border-color: var(--accent-gold);
-
-      &:hover,
-      &:focus-visible {
-        background: var(--accent-gold);
-        color: var(--surface-inverse);
-      }
     }
   }
 
@@ -115,21 +89,17 @@
     border-color: rgba(201, 169, 98, 0.45);
   }
 
-  button.tag-deco,
-  a.tag-deco,
-  .tag-deco--toggle {
+  :is(button.tag-deco, a.tag-deco, .tag-deco--toggle) {
     border-color: var(--border-control-gold);
   }
 
-  button.tag-deco:hover,
-  button.tag-deco:focus-visible {
+  button.tag-deco:is(:hover, :focus-visible) {
     background: var(--accent-gold-fill);
     color: var(--ink-on-accent);
     border-color: var(--accent-gold-strong);
   }
 
-  .project-type,
-  .skill-marquee.headliner {
+  :is(.project-type, .skill-marquee.headliner) {
     background: #08080a;
     border-color: var(--accent-gold);
   }
@@ -141,16 +111,14 @@
     &::after {
       background: radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.42) 100%);
     }
+
+    &:is(:hover, :focus, :focus-within) .portrait-image {
+      filter: none;
+    }
   }
 
   &.film-container .portrait-image {
     filter: grayscale(100%) contrast(1.15) brightness(0.96);
-  }
-
-  &.film-container .portrait-frame:hover .portrait-image,
-  &.film-container .portrait-frame:focus .portrait-image,
-  &.film-container .portrait-frame:focus-within .portrait-image {
-    filter: none;
   }
 
   &.film-container .diploma {
@@ -172,14 +140,12 @@
     border-bottom-color: var(--accent-gold);
   }
 
-  .spotlight-media:not(.spotlight-media--blueprint),
-  &.film-container .lightbox-media {
+  :is(.spotlight-media:not(.spotlight-media--blueprint), &.film-container .lightbox-media) {
     background: var(--surface-inverse);
     border-color: rgba(201, 169, 98, 0.55);
   }
 
-  .spotlight-diagram.diagram-auto-noir,
-  .lightbox-diagram.diagram-auto-noir {
+  :is(.spotlight-diagram, .lightbox-diagram).diagram-auto-noir {
     filter: invert(0.9) hue-rotate(180deg) sepia(0.18) brightness(0.95) contrast(1.06);
   }
 
@@ -189,8 +155,7 @@
     border-color: var(--accent-gold);
   }
 
-  .diagram-trigger:hover .inspect-diagram-chip,
-  .diagram-trigger:focus-visible .inspect-diagram-chip {
+  .diagram-trigger:is(:hover, :focus-visible) .inspect-diagram-chip {
     background: var(--accent-gold);
     color: var(--surface-inverse);
   }

@@ -7,8 +7,8 @@ import {
   DEFAULT_CONTACT_TOPIC,
 } from '../utils/contact-correspondence';
 import { resolveProjectSlug } from '../utils/hash-navigation';
+import { getPortfolioUrl } from '../utils/portfolio-url';
 import { formatLocationDisplay } from '../utils/profile-formatting.mjs';
-import { getPortfolioUrl } from '../utils/recruiter-brief';
 import { isSafeHttpUrl } from '../utils/url-validation.mjs';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LocaleService } from './locale.service';

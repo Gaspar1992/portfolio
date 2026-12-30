@@ -241,4 +241,97 @@ test.describe('Cinema Mode GPU Layers & Animations', () => {
     expect(states.dustBefore).toBe('paused');
     expect(states.rec).toBe('paused');
   });
+
+  test('keeps mobile hero CLS near 0.00 during web font swap in English and Spanish', async ({
+    browser,
+  }) => {
+    for (const locale of ['en', 'es'] as const) {
+      const context = await browser.newContext({ viewport: { width: 412, height: 823 } });
+      const page = await context.newPage();
+
+      await page.addInitScript((loc: string) => {
+        localStorage.setItem('portfolio_locale', loc);
+        const win = window as Window & { __heroFontSwapCls?: number };
+        win.__heroFontSwapCls = 0;
+
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & {
+              value: number;
+              hadRecentInput: boolean;
+            };
+            if (!shift.hadRecentInput) {
+              win.__heroFontSwapCls = (win.__heroFontSwapCls ?? 0) + shift.value;
+            }
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+      }, locale);
+
+      let releaseFonts: (() => void) | undefined;
+      const fontGate = new Promise<void>((resolve) => {
+        releaseFonts = resolve;
+      });
+
+      const gateFontRequest = async (route: { continue: () => Promise<void> }) => {
+        await fontGate;
+        await route.continue();
+      };
+
+      await page.route('https://fonts.gstatic.com/**', gateFontRequest);
+
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1.hero-title')).toBeVisible();
+      await expect(page.locator('p.hero-value-proposition')).toBeVisible();
+
+      const beforeSwap = await page.evaluate(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const measure = (selector: string) => {
+          const el = document.querySelector<HTMLElement>(selector);
+          return el ? el.getBoundingClientRect().height : null;
+        };
+        return {
+          titleHeight: measure('h1.hero-title'),
+          subtitleHeight: measure('.hero-subtitle'),
+          valuePropHeight: measure('p.hero-value-proposition'),
+        };
+      });
+
+      releaseFonts?.();
+
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      });
+      await page.waitForTimeout(300);
+
+      const afterSwap = await page.evaluate(() => {
+        const win = window as Window & { __heroFontSwapCls?: number };
+        const measure = (selector: string) => {
+          const el = document.querySelector<HTMLElement>(selector);
+          return el ? el.getBoundingClientRect().height : null;
+        };
+        return {
+          cls: win.__heroFontSwapCls ?? 0,
+          titleHeight: measure('h1.hero-title'),
+          subtitleHeight: measure('.hero-subtitle'),
+          valuePropHeight: measure('p.hero-value-proposition'),
+        };
+      });
+
+      expect(beforeSwap.titleHeight).not.toBeNull();
+      expect(afterSwap.titleHeight).not.toBeNull();
+      expect(Math.abs((afterSwap.titleHeight ?? 0) - (beforeSwap.titleHeight ?? 0))).toBeLessThan(
+        2
+      );
+      expect(
+        Math.abs((afterSwap.subtitleHeight ?? 0) - (beforeSwap.subtitleHeight ?? 0))
+      ).toBeLessThan(2);
+      expect(
+        Math.abs((afterSwap.valuePropHeight ?? 0) - (beforeSwap.valuePropHeight ?? 0))
+      ).toBeLessThan(2);
+      expect(afterSwap.cls).toBeLessThan(0.01);
+
+      await context.close();
+    }
+  });
 });

@@ -157,11 +157,17 @@ export class KeyboardNavigationService {
   private pendingFocusPlaceholderElement: HTMLElement | null = null;
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
+  private mutationFlushRafId: number | null = null;
+  private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
   private readonly isDesktopViewport = signal(this.getInitialDesktopMatch());
   private readonly isDesktopCinema = computed(
     () => this.viewModeService.mode() === 'cinema' && this.isDesktopViewport()
+  );
+
+  private readonly sectionIds = computed<readonly string[]>(() =>
+    this.isDesktopCinema() ? [...BASE_SECTION_IDS, 'the-end'] : BASE_SECTION_IDS
   );
 
   readonly sections = computed<Section[]>(() => {
@@ -176,7 +182,7 @@ export class KeyboardNavigationService {
   });
 
   private readonly sectionIndexById = computed(
-    () => new Map<string, number>(this.sections().map((section, index) => [section.id, index]))
+    () => new Map<string, number>(this.sectionIds().map((id, index) => [id, index]))
   );
 
   currentSectionIndex = signal(0);
@@ -232,7 +238,7 @@ export class KeyboardNavigationService {
     });
 
     effect(() => {
-      const maxIndex = Math.max(0, this.sections().length - 1);
+      const maxIndex = Math.max(0, this.sectionIds().length - 1);
       if (untracked(() => this.currentSectionIndex()) > maxIndex) {
         this.currentSectionIndex.set(maxIndex);
       }
@@ -249,9 +255,9 @@ export class KeyboardNavigationService {
       }
       const currentIndex = this.currentSectionIndex();
       if (currentIndex <= 0) return;
-      const nextSection = this.sections()[currentIndex + 1];
-      if (nextSection) {
-        untracked(() => this.requestSectionPrefetch(nextSection.id));
+      const nextSectionId = this.sectionIds()[currentIndex + 1];
+      if (nextSectionId) {
+        untracked(() => this.requestSectionPrefetch(nextSectionId));
       }
     });
 
@@ -271,10 +277,10 @@ export class KeyboardNavigationService {
 
       const mode = this.viewModeService.mode();
       const isDesktop = this.isDesktopViewport();
-      const activeSections = this.sections();
+      const activeSectionIds = this.sectionIds();
 
       const { observer, mutationObserver } = untracked(() => {
-        const maxIndex = Math.max(0, activeSections.length - 1);
+        const maxIndex = Math.max(0, activeSectionIds.length - 1);
         if (this.currentSectionIndex() > maxIndex) {
           this.currentSectionIndex.set(maxIndex);
         }
@@ -305,6 +311,7 @@ export class KeyboardNavigationService {
         if (breakpointRestoreRafId !== null && typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
+        this.cancelScheduledMutationPass();
         this.activeCinemaObserverRoot = null;
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
@@ -570,10 +577,16 @@ export class KeyboardNavigationService {
     if (!element) {
       return false;
     }
-    if (element.classList?.contains('section-placeholder')) {
+    if (
+      element.classList?.contains('section-placeholder') ||
+      element.classList?.contains('section-loading')
+    ) {
       return true;
     }
-    if (typeof element.closest === 'function' && element.closest('.section-placeholder')) {
+    if (
+      typeof element.closest === 'function' &&
+      element.closest('.section-placeholder, .section-loading')
+    ) {
       return true;
     }
     return false;
@@ -635,7 +648,18 @@ export class KeyboardNavigationService {
     this.schedulePendingNavigationCleanup();
   }
 
+  private cancelScheduledMutationPass(): void {
+    if (this.mutationFlushRafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.mutationFlushRafId);
+      }
+      this.mutationFlushRafId = null;
+    }
+    this.pendingMutationRecords.length = 0;
+  }
+
   private clearPendingNavigation(): void {
+    this.cancelScheduledMutationPass();
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
       this.pendingNavTimerId = null;
@@ -649,19 +673,19 @@ export class KeyboardNavigationService {
   }
 
   private restoreActiveSectionPosition(): void {
-    const activeSections = this.sections();
-    const maxIndex = Math.max(0, activeSections.length - 1);
+    const activeSectionIds = this.sectionIds();
+    const maxIndex = Math.max(0, activeSectionIds.length - 1);
     const targetIndex = Math.min(this.currentSectionIndex(), maxIndex);
 
     if (targetIndex !== this.currentSectionIndex()) {
       this.currentSectionIndex.set(targetIndex);
     }
 
-    const activeSection = activeSections[targetIndex];
-    if (!activeSection) return;
+    const activeSectionId = activeSectionIds[targetIndex];
+    if (!activeSectionId) return;
 
-    this.setPendingNavigation(activeSection.id);
-    this.scrollToSectionElement(activeSection.id, 'instant');
+    this.setPendingNavigation(activeSectionId);
+    this.scrollToSectionElement(activeSectionId, 'instant');
     this.syncCinemaSlideInertState();
     this.scheduleActiveSlideOverflowUpdate();
   }
@@ -761,10 +785,10 @@ export class KeyboardNavigationService {
   }
 
   private cacheSectionElements(): void {
-    this.sections().forEach((section) => {
-      const element = this.document.getElementById(section.id);
+    this.sectionIds().forEach((sectionId) => {
+      const element = this.document.getElementById(sectionId);
       if (element?.isConnected) {
-        this.sectionElements.set(section.id, element);
+        this.sectionElements.set(sectionId, element);
       }
     });
   }
@@ -855,20 +879,39 @@ export class KeyboardNavigationService {
 
     this.observeAvailableSections(observer);
 
+    const flushMutationPass = () => {
+      this.mutationFlushRafId = null;
+      const batchedRecords = this.pendingMutationRecords.splice(0);
+      if (this.destroyed) {
+        return;
+      }
+      this.observeAvailableSections(observer);
+      if (this.pendingNavSectionId !== null) {
+        this.realignPendingNavigation();
+      } else if (this.isDesktopCinema()) {
+        this.cinemaController?.handleActiveSectionMutation(batchedRecords);
+      }
+      if (this.isDesktopCinema()) {
+        this.scheduleActiveSlideOverflowUpdate();
+      }
+    };
+
     const mutationRoot =
       this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body;
     const mutationObserver =
       typeof MutationObserver !== 'undefined' && mutationRoot
         ? new MutationObserver((records) => {
-            this.observeAvailableSections(observer);
-            if (this.pendingNavSectionId !== null) {
-              this.realignPendingNavigation();
-            } else if (this.isDesktopCinema()) {
-              this.cinemaController?.handleActiveSectionMutation(records);
+            if (records.length > 0) {
+              this.pendingMutationRecords.push(...records);
             }
-            if (this.isDesktopCinema()) {
-              this.scheduleActiveSlideOverflowUpdate();
+            if (typeof requestAnimationFrame !== 'function') {
+              flushMutationPass();
+              return;
             }
+            if (this.mutationFlushRafId !== null) {
+              return;
+            }
+            this.mutationFlushRafId = requestAnimationFrame(flushMutationPass);
           })
         : null;
 
@@ -881,7 +924,7 @@ export class KeyboardNavigationService {
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
-    const activeSections = this.sections();
+    const activeSectionIds = this.sectionIds();
     const activeIds = this.sectionIndexById();
     let observedSectionsChanged = false;
 
@@ -894,15 +937,15 @@ export class KeyboardNavigationService {
       }
     }
 
-    activeSections.forEach((section) => {
-      const element = this.document.getElementById(section.id);
-      const previousElement = this.observedSections.get(section.id);
+    activeSectionIds.forEach((sectionId) => {
+      const element = this.document.getElementById(sectionId);
+      const previousElement = this.observedSections.get(sectionId);
 
       if (!element) {
         if (previousElement) {
           observer.unobserve(previousElement);
-          this.observedSections.delete(section.id);
-          this.sectionElements.delete(section.id);
+          this.observedSections.delete(sectionId);
+          this.sectionElements.delete(sectionId);
           observedSectionsChanged = true;
         }
         return;
@@ -914,8 +957,8 @@ export class KeyboardNavigationService {
         }
 
         observer.observe(element);
-        this.observedSections.set(section.id, element);
-        this.sectionElements.set(section.id, element);
+        this.observedSections.set(sectionId, element);
+        this.sectionElements.set(sectionId, element);
         observedSectionsChanged = true;
       }
     });
@@ -1080,9 +1123,9 @@ export class KeyboardNavigationService {
         this.syncCinemaSlideInertState();
         this.scheduleActiveSlideOverflowUpdate();
       }
-      const nextSection = this.sections()[nextIndex];
-      if (nextSection) {
-        this.syncLocationHash(nextSection.id, 'replace');
+      const nextSectionId = this.sectionIds()[nextIndex];
+      if (nextSectionId) {
+        this.syncLocationHash(nextSectionId, 'replace');
       }
     }
   }
@@ -1128,7 +1171,7 @@ export class KeyboardNavigationService {
         const parsed = this.parseSectionHash(rawHash);
         if (!parsed) return;
 
-        targetIndex = this.sections().findIndex((section) => section.id === parsed.sectionId);
+        targetIndex = this.sectionIndexById().get(parsed.sectionId) ?? -1;
         if (targetIndex === -1) return;
         targetSectionId = parsed.sectionId;
         targetSubPath = parsed.subPath;
@@ -1177,7 +1220,7 @@ export class KeyboardNavigationService {
   }
 
   navigateToNext(): void {
-    const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sections().length - 1);
+    const nextIndex = Math.min(this.currentSectionIndex() + 1, this.sectionIds().length - 1);
     this.navigateToSection(nextIndex);
   }
 
@@ -1284,23 +1327,23 @@ export class KeyboardNavigationService {
     historyMode: HistoryMode = 'push',
     options?: NavigateToSectionOptions
   ): void {
-    const activeSections = this.sections();
-    if (index < 0 || index >= activeSections.length) return;
+    const activeSectionIds = this.sectionIds();
+    if (index < 0 || index >= activeSectionIds.length) return;
 
-    const section = activeSections[index];
-    this.requestSectionPrefetch(section.id);
+    const sectionId = activeSectionIds[index];
+    this.requestSectionPrefetch(sectionId);
     if (this.isDesktopCinema()) {
-      this.getOrCreateCachedCinemaController()?.blurPreviousSlide(section.id);
+      this.getOrCreateCachedCinemaController()?.blurPreviousSlide(sectionId);
     }
 
     this.clearPendingFocus();
     this.currentSectionIndex.set(index);
-    this.syncLocationHash(section.id, historyMode, subPath, options?.params);
-    this.setPendingNavigation(section.id, target);
-    this.scrollToSectionElement(section.id, behavior);
+    this.syncLocationHash(sectionId, historyMode, subPath, options?.params);
+    this.setPendingNavigation(sectionId, target);
+    this.scrollToSectionElement(sectionId, behavior);
     this.syncCinemaSlideInertState();
     if (options?.focusTarget ?? true) {
-      this.focusSectionTarget(section.id);
+      this.focusSectionTarget(sectionId);
     }
     this.scheduleActiveSlideOverflowUpdate();
   }
@@ -1480,7 +1523,7 @@ export class KeyboardNavigationService {
   }
 
   getTotalSections(): number {
-    return this.sections().length;
+    return this.sectionIds().length;
   }
 
   updateCurrentSectionFromFocus(): void {

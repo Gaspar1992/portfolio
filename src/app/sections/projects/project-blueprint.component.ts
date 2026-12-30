@@ -15,6 +15,7 @@ import {
   type ProfileProjectLayer,
   ViewModeService,
 } from '@core';
+import { BlueprintFooterComponent } from './blueprint-footer.component';
 import { BlueprintNodeCardComponent } from './blueprint-node-card.component';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
@@ -26,7 +27,7 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
-  imports: [BlueprintNodeCardComponent],
+  imports: [BlueprintFooterComponent, BlueprintNodeCardComponent],
   template: `
     <div
       class="blueprint-shell"
@@ -494,230 +495,75 @@ export interface BlueprintNodeSelection {
         }
       }
 
-      <div class="blueprint-footer" [class.blueprint-footer--compact]="!expandable()">
-        @if (expandable()) {
-          <button
-            type="button"
-            class="blueprint-expand-btn"
-            aria-haspopup="dialog"
-            (click)="expandRequested.emit($event.currentTarget)"
-            data-testid="inspect-diagram-btn">
-            {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
-          </button>
-        }
-        <button
-          type="button"
-          class="blueprint-effects-btn"
-          [attr.aria-label]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
-          [attr.title]="effectsPaused() ? copy().nav.resumeEffects : copy().nav.pauseEffects"
-          (click)="toggleEffects()"
-          data-testid="blueprint-effects-toggle">
-          <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
-        </button>
-      </div>
+      <app-blueprint-footer
+        [projectName]="projectName()"
+        [expandable]="expandable()"
+        [effectsPaused]="effectsPaused()"
+        (expandRequested)="expandRequested.emit($event)"
+        (effectsToggle)="toggleEffects()" />
     </div>
   `,
   styles: [
     `
-      :host { display: block; }
+      :host { display: block; --g: var(--color-gold); --ags: var(--accent-gold-strong); }
 
-      .blueprint-shell {
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 25%);
-        background: var(--surface-elevated);
-        padding: 0.45rem;
-        box-shadow: var(--shadow-sm);
-      }
-
+      .blueprint-shell { border: 1px solid color-mix(in srgb, var(--g), transparent 25%); background: var(--surface-elevated); padding: 0.45rem; box-shadow: var(--shadow-sm); }
       .blueprint-svg { display: block; width: 100%; height: auto; overflow: visible; }
-      .bp-frame-outer { fill: var(--surface-elevated); stroke: var(--color-gold); stroke-width: 1.4; }
-      .bp-frame-inner { fill: none; stroke: color-mix(in srgb, var(--color-gold), transparent 45%); stroke-width: 1; }
-      .bp-corner { fill: none; stroke: var(--color-gold); stroke-width: 1.4; }
-      .bp-divider { stroke: color-mix(in srgb, var(--color-gold), transparent 55%); stroke-width: 1; }
 
-      .bp-title {
-        font-family: var(--font-display);
-        font-size: 13.5px;
-        font-weight: 600;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        fill: var(--ink-primary);
-      }
+      .bp-frame-outer, .bp-diamond, .bp-subnode.is-active .bp-subbox { fill: var(--surface-elevated); }
+      .bp-frame-outer, .bp-diamond, .bp-corner, .bp-connector, .bp-arrow, .bp-pin-circle, .bp-subnode.is-layer-active .bp-subbox { stroke: var(--g); }
+      .bp-frame-outer, .bp-corner, .bp-arrow, .bp-pin-circle { stroke-width: 1.4; }
+      .bp-frame-inner, .bp-sandbox-inner, .bp-divider, .bp-subbox { stroke-width: 1; }
+      .bp-frame-inner, .bp-sandbox-inner, .bp-corner, .bp-connector, .bp-arrow { fill: none; }
+      .bp-frame-inner, .bp-sandbox-inner { stroke: color-mix(in srgb, var(--g), transparent 45%); }
+      .bp-sandbox-inner { stroke-dasharray: 5 3; }
+      .bp-divider { stroke: color-mix(in srgb, var(--g), transparent 55%); }
 
-      .bp-subtitle { font-family: var(--font-body); font-size: 11.5px; font-style: italic; fill: var(--ink-secondary); }
-      .bp-hint { font-family: var(--font-display); font-size: 8.5px; letter-spacing: 0.14em; fill: var(--ink-accent); }
-
-      .bp-connector, .bp-arrow, .bp-diamond {
-        transition: stroke var(--transition-fast), fill var(--transition-fast), stroke-width var(--transition-fast), opacity var(--transition-fast);
-      }
-
-      .bp-connector { stroke: var(--color-gold); stroke-width: 1.3; fill: none; }
-      .bp-connector--dashed { stroke-dasharray: 4 3; }
-      .bp-arrow { fill: none; stroke: var(--color-gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-      .bp-diamond { fill: var(--surface-elevated); stroke: var(--color-gold); stroke-width: 1.2; }
-
-      .bp-connector.is-flow-active { stroke: var(--accent-gold-strong); stroke-width: 2.1; opacity: 1; }
-      .bp-arrow.is-flow-active { stroke: var(--accent-gold-strong); stroke-width: 2; opacity: 1; }
-      .bp-diamond.is-flow-active { fill: var(--accent-gold-fill); stroke: var(--accent-gold-strong); stroke-width: 1.6; opacity: 1; }
-      .bp-connector.is-flow-dimmed, .bp-arrow.is-flow-dimmed, .bp-diamond.is-flow-dimmed { opacity: 0.28; }
-
-      .bp-layer, .bp-subnode { cursor: pointer; outline: none; }
-
-      .bp-layer-box {
-        fill: var(--surface-subtle);
-        stroke: var(--border-control-gold);
-        stroke-width: 1.25;
-        transition: fill var(--transition-fast), stroke var(--transition-fast), stroke-width var(--transition-fast);
-      }
-
-      .bp-subbox {
-        fill: var(--surface-card);
-        stroke: var(--border-control-gold);
-        stroke-width: 1;
-        transition: stroke var(--transition-fast), fill var(--transition-fast), stroke-width var(--transition-fast);
-      }
-
-      .bp-sandbox-inner {
-        fill: none;
-        stroke: color-mix(in srgb, var(--color-gold), transparent 45%);
-        stroke-width: 1;
-        stroke-dasharray: 5 3;
-      }
-
-      .bp-layer:hover .bp-layer-box, .bp-layer:focus-visible .bp-layer-box { stroke: var(--accent-gold-strong); stroke-width: 2; }
-      .bp-layer:focus-visible .bp-layer-box { stroke: var(--focus-ring-color); stroke-width: 2.8; }
-      .bp-layer.is-active .bp-layer-box { fill: var(--surface-card); stroke: var(--accent-gold-strong); stroke-width: 2.4; }
-
-      .bp-subnode.is-layer-active .bp-subbox { stroke: var(--color-gold); }
-      .bp-subnode:hover .bp-subbox { stroke: var(--accent-gold-strong); stroke-width: 1.75; }
-      .bp-subnode:focus-visible .bp-subbox { stroke: var(--focus-ring-color); stroke-width: 2.4; }
-      .bp-subnode.is-active .bp-subbox { fill: var(--surface-elevated); stroke: var(--accent-gold-strong); stroke-width: 2.2; }
-
-      .bp-layer-title, .bp-node-title {
-        font-family: var(--font-display);
-        font-weight: 600;
-        text-transform: uppercase;
-        fill: var(--ink-primary);
-      }
-
-      .bp-layer-title { font-size: 11.5px; letter-spacing: 0.14em; }
-      .bp-node-title { font-size: 10px; letter-spacing: 0.1em; }
+      .bp-title, .bp-hint, .bp-layer-title, .bp-node-title, .bp-pin-text { font-family: var(--font-display); }
+      .bp-title, .bp-layer-title, .bp-node-title { font-weight: 600; text-transform: uppercase; fill: var(--ink-primary); }
+      .bp-title { font-size: 13.5px; letter-spacing: 0.16em; }
+      .bp-layer-title, .bp-subtitle { font-size: 11.5px; }
+      .bp-layer-title, .bp-hint { letter-spacing: 0.14em; }
+      .bp-node-title, .bp-node-sub { font-size: 10px; }
+      .bp-node-title { letter-spacing: 0.1em; }
       .bp-node-title--compact { font-size: 9px; letter-spacing: 0.08em; }
-      .bp-layer-sub, .bp-node-sub { font-family: var(--font-body); font-style: italic; fill: var(--ink-secondary); }
+      .bp-hint { font-size: 8.5px; fill: var(--ink-accent); }
+
+      .bp-subtitle, .bp-layer-sub, .bp-node-sub { font-family: var(--font-body); font-style: italic; fill: var(--ink-secondary); }
       .bp-layer-sub { font-size: 11px; }
-      .bp-node-sub { font-size: 10px; }
 
-      .bp-pin-circle {
-        fill: var(--surface-inverse);
-        stroke: var(--color-gold);
-        stroke-width: 1.4;
-        transition: fill var(--transition-fast), stroke var(--transition-fast);
-      }
+      .bp-connector, .bp-arrow, .bp-diamond, .bp-layer-box, .bp-subbox, .bp-pin-circle { transition: 0.15s; }
+      .bp-connector { stroke-width: 1.3; }
+      .bp-arrow { stroke-linecap: round; stroke-linejoin: round; }
+      .bp-diamond { stroke-width: 1.2; }
 
-      .bp-pin-text {
-        font-family: var(--font-display);
-        font-size: 10.5px;
-        font-weight: 700;
-        fill: var(--color-on-dark);
-        pointer-events: none;
-      }
+      .is-flow-active, .bp-layer:is(:hover, .is-active) .bp-layer-box, .bp-subnode:is(:hover, .is-active) .bp-subbox { stroke: var(--ags); }
+      .is-flow-active { opacity: 1; }
+      .bp-connector.is-flow-active { stroke-width: 2.1; }
+      .bp-arrow.is-flow-active, .bp-layer:hover .bp-layer-box { stroke-width: 2; }
+      .bp-diamond.is-flow-active, .bp-layer.is-active .bp-pin-circle { fill: var(--accent-gold-fill); }
+      .bp-diamond.is-flow-active { stroke-width: 1.6; }
+      .is-flow-dimmed { opacity: 0.28; }
 
-      .bp-layer.is-active .bp-pin-circle { fill: var(--accent-gold-fill); stroke: var(--surface-card); }
+      .bp-layer, .bp-subnode { cursor: pointer; outline: 0; }
+      .bp-layer-box, .bp-subbox { stroke: var(--border-control-gold); }
+      .bp-layer-box { fill: var(--surface-subtle); stroke-width: 1.25; }
+      .bp-subbox, .bp-layer.is-active .bp-layer-box { fill: var(--surface-card); }
+      .bp-layer:focus-visible .bp-layer-box, .bp-subnode:focus-visible .bp-subbox { stroke: var(--focus-ring-color); stroke-width: 2.6; }
+      .bp-layer.is-active .bp-layer-box { stroke-width: 2.4; }
+      .bp-subnode:hover .bp-subbox { stroke-width: 1.75; }
+      .bp-subnode.is-active .bp-subbox { stroke-width: 2.2; }
+
+      .bp-pin-circle { fill: var(--surface-inverse); }
+      .bp-pin-text { font-size: 10.5px; font-weight: 700; fill: var(--color-on-dark); pointer-events: none; }
+      .bp-layer.is-active .bp-pin-circle { stroke: var(--surface-card); }
       .bp-layer.is-active .bp-pin-text { fill: var(--ink-on-accent); }
 
-      .blueprint-footer {
-        display: flex;
-        align-items: stretch;
-        gap: 0.4rem;
-        padding-top: 0.5rem;
-      }
-
-      .blueprint-footer--compact {
-        justify-content: flex-end;
-      }
-
-      .blueprint-expand-btn {
-        flex: 1;
-        min-width: 0;
-        padding: 0.45rem 0.75rem;
-        border: 1px solid var(--border-control-gold);
-        background: transparent;
-        color: var(--ink-accent);
-        font-family: var(--font-display);
-        font-size: 0.62rem;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-          border-color: var(--accent-gold-strong);
-        }
-      }
-
-      .blueprint-effects-btn {
-        flex-shrink: 0;
-        min-width: 2.15rem;
-        min-height: 2rem;
-        padding: 0.45rem 0.55rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid var(--border-control-gold);
-        background: transparent;
-        color: var(--ink-accent);
-        font-size: 0.78rem;
-        line-height: 1;
-        cursor: pointer;
-        transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-
-        &:hover,
-        &:focus-visible {
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-          border-color: var(--accent-gold-strong);
-        }
-      }
-
-      @keyframes bp-signal-flow {
-        from { stroke-dashoffset: 20; }
-        to { stroke-dashoffset: 0; }
-      }
-
+      @keyframes bp-signal-flow { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
       @media (prefers-reduced-motion: no-preference) {
-        .bp-connector.is-flow-active {
-          stroke-dasharray: 6 4;
-          animation: bp-signal-flow 1.4s linear infinite;
-          animation-play-state: var(--ambient-play-state, running);
-        }
-
-        .bp-connector--dashed.is-flow-active {
-          stroke-dasharray: 4 3;
-          animation: bp-signal-flow 1.4s linear infinite;
-          animation-play-state: var(--ambient-play-state, running);
-        }
+        .bp-connector.is-flow-active { stroke-dasharray: 6 4; animation: bp-signal-flow 1.4s linear infinite; animation-play-state: var(--ambient-play-state, running); }
       }
-
-      @media (prefers-reduced-motion: reduce) {
-        .bp-connector,
-        .bp-arrow,
-        .bp-diamond,
-        .bp-layer-box,
-        .bp-subbox,
-        .bp-pin-circle,
-        .blueprint-expand-btn,
-        .blueprint-effects-btn {
-          transition: none;
-        }
-
-        .bp-connector.is-flow-active,
-        .bp-connector--dashed.is-flow-active {
-          animation: none;
-        }
-      }
+      .bp-connector--dashed { stroke-dasharray: 4 3; }
     `,
   ],
 })
