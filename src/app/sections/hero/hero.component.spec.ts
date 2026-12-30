@@ -1,8 +1,8 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { ProfileService, type ProfileShell } from '@core';
+import { HERO_PROOF_METRIC_LABELS, ProfileService, type ProfileShell } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeroComponent } from './hero.component';
+import { HeroComponent, splitProofMetricLabel } from './hero.component';
 
 describe('HeroComponent', () => {
   let component: HeroComponent;
@@ -168,6 +168,105 @@ describe('HeroComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="hero-proof-featured-productions"]')
         ?.textContent
     ).toContain('3');
+  });
+
+  describe('proof metric label tail binding', () => {
+    it('should split multi-word, single-word, and empty labels cleanly', () => {
+      expect(splitProofMetricLabel('Years Experience')).toEqual({
+        leadingText: 'Years',
+        trailingWord: 'Experience',
+      });
+      expect(splitProofMetricLabel('Años de experiencia')).toEqual({
+        leadingText: 'Años de',
+        trailingWord: 'experiencia',
+      });
+      expect(splitProofMetricLabel('Architect')).toEqual({
+        leadingText: '',
+        trailingWord: 'Architect',
+      });
+      expect(splitProofMetricLabel('  Architect  ')).toEqual({
+        leadingText: '',
+        trailingWord: 'Architect',
+      });
+      expect(splitProofMetricLabel('')).toEqual({
+        leadingText: '',
+        trailingWord: '',
+      });
+      expect(splitProofMetricLabel('   ')).toEqual({
+        leadingText: '',
+        trailingWord: '',
+      });
+    });
+
+    it('should wrap the final word with .hero-proof-arrow inside .hero-proof-label-tail for multi-word labels while preserving .sr-only text', () => {
+      shellSignal.set({
+        ...mockShell,
+        careerStartYear: 2016,
+        architectSince: 2022,
+        featuredProjectsCount: 3,
+      });
+      fixture.detectChanges();
+
+      const expBtn = fixture.nativeElement.querySelector(
+        '[data-testid="hero-proof-btn-experience-years"]'
+      ) as HTMLButtonElement;
+      const expLabel = expBtn.querySelector('.hero-proof-label') as HTMLElement;
+      const expTail = expLabel.querySelector('.hero-proof-label-tail') as HTMLElement;
+      const expArrow = expTail.querySelector('.hero-proof-arrow') as HTMLElement;
+      const expSr = expBtn.querySelector('.sr-only') as HTMLElement;
+
+      expect(expTail).toBeTruthy();
+      expect(expArrow).toBeTruthy();
+      expect(expArrow.getAttribute('aria-hidden')).toBe('true');
+      expect(expArrow.textContent).toBe('↗');
+      expect(expTail.textContent).toBe('Experience↗');
+      expect(expLabel.textContent).toBe('Years Experience↗');
+      expect(expSr.textContent?.trim()).toBe(`— ${component.copy().hero.proofExperienceActionSr}`);
+    });
+
+    it('should omit leading space for single-word labels and handle whitespace-only labels safely', () => {
+      const originalArchitect = HERO_PROOF_METRIC_LABELS.en.architectSince;
+      const originalProjects = HERO_PROOF_METRIC_LABELS.en.featuredProductions;
+      HERO_PROOF_METRIC_LABELS.en.architectSince = 'Architect';
+      HERO_PROOF_METRIC_LABELS.en.featuredProductions = '   ';
+
+      try {
+        shellSignal.set({
+          ...mockShell,
+          careerStartYear: 2016,
+          architectSince: 2022,
+          featuredProjectsCount: 3,
+        });
+        fixture.detectChanges();
+
+        const archBtn = fixture.nativeElement.querySelector(
+          '[data-testid="hero-proof-btn-architect-since"]'
+        ) as HTMLButtonElement;
+        const archLabel = archBtn.querySelector('.hero-proof-label') as HTMLElement;
+        const archTail = archLabel.querySelector('.hero-proof-label-tail') as HTMLElement;
+        const archSr = archBtn.querySelector('.sr-only') as HTMLElement;
+        const leadingTextNodes = Array.from(archLabel.childNodes).filter(
+          (node) => node.nodeType === Node.TEXT_NODE && (node.textContent?.length ?? 0) > 0
+        );
+
+        expect(archLabel.textContent).toBe('Architect↗');
+        expect(archTail.textContent).toBe('Architect↗');
+        expect(leadingTextNodes).toHaveLength(0);
+        expect(archSr.textContent?.trim()).toBe(
+          `— ${component.copy().hero.proofArchitectActionSr}`
+        );
+
+        const projLabel = fixture.nativeElement.querySelector(
+          '[data-testid="hero-proof-btn-featured-productions"] .hero-proof-label'
+        ) as HTMLElement;
+        const projTail = projLabel.querySelector('.hero-proof-label-tail') as HTMLElement;
+        expect(projLabel.textContent).toBe('↗');
+        expect(projTail.textContent).toBe('↗');
+      } finally {
+        HERO_PROOF_METRIC_LABELS.en.architectSince = originalArchitect;
+        HERO_PROOF_METRIC_LABELS.en.featuredProductions = originalProjects;
+      }
+    });
   });
 
   it('should render hero-proof-strip items as accessible buttons that navigate and highlight target sections', async () => {

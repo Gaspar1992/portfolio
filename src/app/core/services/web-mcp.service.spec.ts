@@ -1,6 +1,7 @@
 import { DOCUMENT, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import generatedProfileJson from '../../../assets/data/profile.generated.json';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import { ContactContextService } from './contact-context.service';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
@@ -66,6 +67,7 @@ const mockProfile: LinkedInProfile = {
       isCurrent: true,
       description: 'Leading frontend architecture.',
       skills: ['Angular', 'Nx'],
+      relatedProjectIds: ['proj-1'],
     },
     {
       id: 'exp-2',
@@ -96,9 +98,71 @@ const mockProfile: LinkedInProfile = {
       description: 'Agentic engineering tooling.',
       url: 'https://github.com/Gaspar1992/portfolio',
       technologies: ['MCP', 'TypeScript'],
+      relatedSkills: ['AI', 'Application Security'],
       startDate: '2024-01-01',
       endDate: null,
       featured: true,
+      badge: 'AI Engineering',
+      category: 'AI Workflows',
+      narrative: {
+        challenge: 'Standardizing agent workflows.',
+        architecture: 'Skills + MCP servers + subagents.',
+        impact: 'Repeatable quality gates.',
+      },
+      blueprintVariant: 'agentic-mcp',
+      blueprintSubtitle: 'Skills & MCP Tooling',
+      defaultLayerId: 'ai-layer-1',
+      layers: [
+        {
+          id: 'ai-layer-1',
+          order: 1,
+          code: '01',
+          title: 'SKILLS LAYER',
+          subtitle: 'Versioned Playbooks',
+          decisionId: 'ai-adr-01',
+          nodes: [
+            {
+              title: 'ANGULAR SKILLS',
+              subtitle: 'Signals',
+              role: 'Playbook',
+              detail: 'Codifies standalone patterns.',
+            },
+          ],
+        },
+      ],
+      decisions: [
+        {
+          id: 'ai-adr-01',
+          layerId: 'ai-layer-1',
+          code: 'ADR-01',
+          title: 'VERSIONED SKILLS',
+          context: 'Prompts drift across developers.',
+          decision: 'Store skills in git.',
+          tradeoff: 'Requires maintenance.',
+          alternatives: ['Ad-hoc prompts'],
+          evidence: 'Verified in CI.',
+          evidenceUrl: 'https://github.com/Gaspar1992/portfolio',
+        },
+      ],
+      artifacts: [
+        {
+          label: 'Verification Workflow',
+          summary: 'Automated CI gates.',
+          url: 'https://github.com/Gaspar1992/portfolio',
+          specNote: 'Lint + Test + E2E',
+          proofBadge: 'Open Source',
+        },
+      ],
+    },
+    {
+      id: 'proj-2',
+      name: 'Retro Archive Demo',
+      description: 'Non-featured archive project.',
+      url: null,
+      technologies: ['C++'],
+      startDate: '2016-06-01',
+      endDate: '2016-07-01',
+      featured: false,
     },
   ],
   languages: [],
@@ -239,17 +303,18 @@ describe('WebMcpService', () => {
 
     expect(service.registerTools()).toBe(true);
     expect(service.registerTools()).toBe(true);
-    expect(fake.registerTool).toHaveBeenCalledTimes(5);
+    expect(fake.registerTool).toHaveBeenCalledTimes(6);
     expect(service.getRegisteredToolNames()).toEqual([
       'get_profile_summary',
       'get_experience',
       'get_skills',
+      'get_projects',
       'get_contact_channels',
       'prepare_contact_inquiry',
     ]);
 
     service.unregisterTools();
-    expect(fake.unregisterTool).toHaveBeenCalledTimes(5);
+    expect(fake.unregisterTool).toHaveBeenCalledTimes(6);
     expect(service.getRegisteredToolNames()).toEqual([]);
   });
 
@@ -265,7 +330,7 @@ describe('WebMcpService', () => {
     });
 
     expect(service.registerTools()).toBe(true);
-    expect(fake.registerTool).toHaveBeenCalledTimes(5);
+    expect(fake.registerTool).toHaveBeenCalledTimes(6);
   });
 
   it('produces clean CV URLs without query corruption in Spanish locale', async () => {
@@ -342,6 +407,10 @@ describe('WebMcpService', () => {
     const exp = await fake.tools.get('get_experience')?.execute({ limit: 1 });
     expect(exp?.structuredContent['count']).toBe(1);
     expect(exp?.structuredContent['total']).toBe(2);
+    const expItems = exp?.structuredContent['items'] as Array<{ relatedProjectIds: string[] }>;
+    expect(expItems[0].relatedProjectIds).toEqual(['proj-1']);
+    expItems[0].relatedProjectIds.push('mutated-id');
+    expect(mockProfile.experience[0].relatedProjectIds).toEqual(['proj-1']);
 
     const fractionalLimitExp = await fake.tools.get('get_experience')?.execute({ limit: 0.5 });
     expect(fractionalLimitExp?.structuredContent['count']).toBe(2);
@@ -391,6 +460,232 @@ describe('WebMcpService', () => {
       null,
       { project: 'ai-systems-mcps' },
       'replace'
+    );
+  });
+
+  it('exposes all generated projects, layers, ADRs, and artifacts via get_projects with filters and deep links', async () => {
+    const realProfile = generatedProfileJson as unknown as LinkedInProfile;
+    const { service, document, localeSignal } = setupService({ profile: realProfile });
+    const fake = createFakeModelContext();
+    Object.defineProperty(document, 'modelContext', {
+      value: fake.context,
+      configurable: true,
+    });
+    cleanupTargets.push(() => {
+      delete (document as Document & { modelContext?: WebMcpModelContext }).modelContext;
+    });
+
+    expect(service.registerTools()).toBe(true);
+
+    const allResult = await fake.tools.get('get_projects')?.execute();
+    expect(allResult?.structuredContent['count']).toBe(6);
+    expect(allResult?.structuredContent['total']).toBe(6);
+    const allItems = allResult?.structuredContent['items'] as Array<{
+      id: string;
+      slug: string;
+      featured: boolean;
+      deepLink: string;
+      architectureLayers: unknown[];
+      architectureDecisions: unknown[];
+      artifacts: unknown[];
+    }>;
+
+    const totalLayers = allItems.reduce((sum, item) => sum + item.architectureLayers.length, 0);
+    const totalDecisions = allItems.reduce(
+      (sum, item) => sum + item.architectureDecisions.length,
+      0
+    );
+    const totalArtifacts = allItems.reduce((sum, item) => sum + item.artifacts.length, 0);
+    expect(totalLayers).toBe(9);
+    expect(totalDecisions).toBe(9);
+    expect(totalArtifacts).toBe(5);
+
+    const featuredResult = await fake.tools.get('get_projects')?.execute({ featured: true });
+    expect(featuredResult?.structuredContent['count']).toBe(3);
+    expect(featuredResult?.structuredContent['total']).toBe(6);
+    const featuredItems = featuredResult?.structuredContent['items'] as Array<{
+      slug: string;
+      deepLink: string;
+    }>;
+    expect(featuredItems.map((item) => item.slug)).toEqual([
+      'angular-helpers',
+      'angular-nx-platform',
+      'ai-systems-mcps',
+    ]);
+    expect(featuredItems[0].deepLink).toBe(
+      'https://gaspar1992.github.io/portfolio/#projects/angular-helpers'
+    );
+
+    // Spanish locale preserves ?lang=es before canonical #projects/<slug> hash
+    localeSignal.set('es');
+    const esFiltered = await fake.tools.get('get_projects')?.execute({ slugOrId: 'PROJ-004' });
+    expect(esFiltered?.structuredContent['count']).toBe(1);
+    const esItems = (esFiltered?.structuredContent['items'] ?? []) as Array<{ deepLink: string }>;
+    expect(esItems[0].deepLink).toBe(
+      'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers'
+    );
+
+    // Filter by skill across technologies and relatedSkills (case-insensitive)
+    const mcpResult = await fake.tools.get('get_projects')?.execute({ skill: 'MCP' });
+    expect(mcpResult?.structuredContent['count']).toBe(1);
+    const mcpItems = (mcpResult?.structuredContent['items'] ?? []) as Array<{ slug: string }>;
+    const mcpSlug = mcpItems[0].slug;
+    expect(mcpSlug).toBe('ai-systems-mcps');
+
+    const securityResult = await fake.tools
+      .get('get_projects')
+      ?.execute({ skill: 'application security' });
+    expect(securityResult?.structuredContent['count']).toBe(1);
+    const securityItems = (securityResult?.structuredContent['items'] ?? []) as Array<{
+      slug: string;
+    }>;
+    expect(securityItems[0].slug).toBe('angular-helpers');
+
+    // Returned slug integrates directly with prepare_contact_inquiry
+    const inquiry = await fake.tools
+      .get('prepare_contact_inquiry')
+      ?.execute({ projectSlugOrId: mcpSlug, navigateToContact: false });
+    expect(inquiry?.structuredContent['source']).toBe('project');
+    expect(inquiry?.structuredContent['projectName']).toBe('AI Systems & MCPs');
+  });
+
+  it('defensively clones nested project structures and sanitizes unsafe URLs in get_projects', async () => {
+    const baseProject = mockProfile.projects[0];
+    const baseDecision = baseProject.decisions?.[0];
+    const baseArtifact = baseProject.artifacts?.[0];
+    expect(baseDecision).toBeDefined();
+    expect(baseArtifact).toBeDefined();
+
+    const profileWithUnsafeUrls: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          ...baseProject,
+          url: 'javascript:alert(1)',
+          decisions: baseDecision
+            ? [
+                {
+                  ...baseDecision,
+                  evidenceUrl: 'javascript:alert(2)',
+                },
+              ]
+            : [],
+          artifacts: baseArtifact
+            ? [
+                {
+                  ...baseArtifact,
+                  url: 'data:text/html,<script>alert(3)</script>',
+                },
+              ]
+            : [],
+        },
+        mockProfile.projects[1],
+      ],
+    };
+
+    const { service, document } = setupService({ profile: profileWithUnsafeUrls });
+    const fake = createFakeModelContext();
+    Object.defineProperty(document, 'modelContext', {
+      value: fake.context,
+      configurable: true,
+    });
+    cleanupTargets.push(() => {
+      delete (document as Document & { modelContext?: WebMcpModelContext }).modelContext;
+    });
+
+    expect(service.registerTools()).toBe(true);
+
+    const res = await fake.tools.get('get_projects')?.execute({ slugOrId: 'ai-systems-mcps' });
+    expect(res?.structuredContent['count']).toBe(1);
+    const items = (res?.structuredContent['items'] ?? []) as Array<{
+      url: string | null;
+      technologies: string[];
+      relatedSkills: string[];
+      narrative: { challenge: string };
+      architectureLayers: Array<{ nodes: Array<{ title: string }> }>;
+      architectureDecisions: Array<{ alternatives: string[]; evidenceUrl: string | null }>;
+      artifacts: Array<{ url: string | null }>;
+    }>;
+    const item = items[0];
+
+    // Unsafe URLs are sanitized to null
+    expect(item.url).toBeNull();
+    expect(item.architectureDecisions[0].evidenceUrl).toBeNull();
+    expect(item.artifacts[0].url).toBeNull();
+
+    // Mutating returned structures must not mutate the cached profile
+    item.technologies.push('MUTATED');
+    item.relatedSkills.push('MUTATED');
+    item.narrative.challenge = 'MUTATED';
+    item.architectureLayers[0].nodes[0].title = 'MUTATED';
+    item.architectureDecisions[0].alternatives.push('MUTATED');
+
+    expect(profileWithUnsafeUrls.projects[0].technologies).toEqual(['MCP', 'TypeScript']);
+    expect(profileWithUnsafeUrls.projects[0].relatedSkills).toEqual(['AI', 'Application Security']);
+    expect(profileWithUnsafeUrls.projects[0].narrative?.challenge).toBe(
+      'Standardizing agent workflows.'
+    );
+    expect(profileWithUnsafeUrls.projects[0].layers?.[0].nodes?.[0].title).toBe('ANGULAR SKILLS');
+    expect(profileWithUnsafeUrls.projects[0].decisions?.[0].alternatives).toEqual([
+      'Ad-hoc prompts',
+    ]);
+  });
+
+  it('hardens get_projects against oversized strings, inherited properties, and destroyed service state', async () => {
+    let resolveLoad!: (profile: LinkedInProfile) => void;
+    const deferredProfile = new Promise<LinkedInProfile>((resolve) => {
+      resolveLoad = resolve;
+    });
+
+    const { service, document, loadProfile } = setupService();
+    const fake = createFakeModelContext();
+    Object.defineProperty(document, 'modelContext', {
+      value: fake.context,
+      configurable: true,
+    });
+    cleanupTargets.push(() => {
+      delete (document as Document & { modelContext?: WebMcpModelContext }).modelContext;
+    });
+
+    expect(service.registerTools()).toBe(true);
+
+    // Oversized strings are bounded and return empty results cleanly
+    const oversized = await fake.tools
+      .get('get_projects')
+      ?.execute({ skill: 'x'.repeat(500), slugOrId: 'y'.repeat(500) });
+    expect(oversized?.structuredContent['count']).toBe(0);
+    expect(oversized?.structuredContent['items']).toEqual([]);
+
+    // Inherited prototype properties are ignored by getOwnProp
+    const inheritedInput = Object.create({
+      featured: false,
+      skill: 'nonexistent',
+      slugOrId: 'nonexistent',
+    }) as Record<string, unknown>;
+    const inheritedResult = await fake.tools.get('get_projects')?.execute(inheritedInput);
+    expect(inheritedResult?.structuredContent['count']).toBe(2);
+
+    // Match derived slug for project without explicit slug
+    const derivedSlugResult = await fake.tools
+      .get('get_projects')
+      ?.execute({ slugOrId: 'retro-archive-demo' });
+    expect(derivedSlugResult?.structuredContent['count']).toBe(1);
+
+    // Service destroyed while loadProfile is in flight returns inactiveResult
+    const getProjectsTool = fake.tools.get('get_projects');
+    expect(getProjectsTool).toBeDefined();
+    loadProfile.mockImplementationOnce(() => deferredProfile);
+    const inFlightPromise = getProjectsTool?.execute();
+    TestBed.resetTestingModule();
+    expect(fake.tools.has('get_projects')).toBe(false);
+    resolveLoad(mockProfile);
+    const inFlightResult = await inFlightPromise;
+    expect(inFlightResult?.structuredContent['error']).toBe('WebMCP service is no longer active.');
+
+    // Service already destroyed before execute returns inactiveResult immediately
+    const postDestroyResult = await getProjectsTool?.execute();
+    expect(postDestroyResult?.structuredContent['error']).toBe(
+      'WebMCP service is no longer active.'
     );
   });
 });

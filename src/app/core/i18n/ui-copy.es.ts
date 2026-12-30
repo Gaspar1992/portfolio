@@ -133,6 +133,10 @@ export const ES_UI_COPY: UiCopy = {
     academicRecord: 'Expediente Académico',
     courseworkLabel: 'Materias y Actividades:',
     gradeSrLabel: 'Calificación: ',
+    relatedProjectsHeading: 'Archivo Universitario',
+    relatedProjectsAriaLabel: 'Proyectos universitarios relacionados',
+    openRelatedProjectAriaPrefix: 'Abrir ',
+    openRelatedProjectAriaSuffix: ' en Proyectos Destacados',
   },
   certifications: {
     title: 'Certificaciones',
