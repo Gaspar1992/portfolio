@@ -283,6 +283,54 @@ test('sync-linkedin.yml uses helper for missing-token reporting and fetches sync
   );
 });
 
+test('sync-linkedin.yml regenerates, uploads, copies, and stages public/llms.txt', () => {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+
+  const cvIndex = workflow.indexOf('pnpm run cv');
+  const generateLlmsIndex = workflow.indexOf('pnpm run generate:llms');
+  const pnpmTestIndex = workflow.indexOf('pnpm test');
+
+  assert.ok(cvIndex !== -1, 'Expected sync-linkedin.yml to run pnpm run cv');
+  assert.ok(generateLlmsIndex !== -1, 'Expected sync-linkedin.yml to run pnpm run generate:llms');
+  assert.ok(pnpmTestIndex !== -1, 'Expected sync-linkedin.yml to run pnpm test');
+  assert.ok(
+    cvIndex < generateLlmsIndex && generateLlmsIndex < pnpmTestIndex,
+    'Expected pnpm run generate:llms to run after pnpm run cv and before pnpm test'
+  );
+  assert.ok(
+    workflow.includes('if [ ! -s public/llms.txt ]; then'),
+    'Expected sync-linkedin.yml to verify public/llms.txt exists and is non-empty'
+  );
+
+  const uploadBlockStart = workflow.indexOf('name: linkedin-sync-outputs');
+  const uploadBlockEnd = workflow.indexOf('if-no-files-found: error', uploadBlockStart);
+  assert.ok(
+    uploadBlockStart !== -1 && uploadBlockEnd !== -1,
+    'Expected linkedin-sync-outputs upload block in sync-linkedin.yml'
+  );
+  assert.ok(
+    workflow.slice(uploadBlockStart, uploadBlockEnd).includes('public/llms.txt'),
+    'Expected linkedin-sync-outputs artifact upload to include public/llms.txt'
+  );
+
+  assert.ok(
+    workflow.includes('cp /tmp/linkedin-sync-outputs/public/llms.txt public/llms.txt'),
+    'Expected publish-pr to copy public/llms.txt from linkedin-sync-outputs'
+  );
+
+  const publishPrScript = extractPublishPrStepScript(workflow);
+  const gitAddStart = publishPrScript.indexOf('git add \\');
+  const gitAddEnd = publishPrScript.indexOf('\n\n', gitAddStart);
+  assert.ok(
+    gitAddStart !== -1 && gitAddEnd !== -1,
+    'Expected git add block in publish-pr step script'
+  );
+  assert.ok(
+    publishPrScript.slice(gitAddStart, gitAddEnd).includes('public/llms.txt'),
+    'Expected publish-pr git add to stage public/llms.txt'
+  );
+});
+
 function extractPublishPrStepScript(workflowText) {
   const stepHeader = '      - name: Push branch and open or update Pull Request\n';
   const stepStart = workflowText.indexOf(stepHeader);
@@ -325,6 +373,7 @@ function runExtractedPublishPrStep({ prFixture, repositoryOwner = 'Gaspar1992' }
       'public/cv-gaspar-rodriguez.pdf',
       'public/cv-gaspar-rodriguez-es.pdf',
       'public/cv-manifest.json',
+      'public/llms.txt',
       'public/og-card.png',
       'public/og-card-manifest.json',
       'src/index.html',

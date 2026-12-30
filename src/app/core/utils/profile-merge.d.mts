@@ -31,6 +31,7 @@ export interface EducationEnrichment {
   fieldOfStudy?: string | null;
   activities?: string | null;
   grade?: string | null;
+  relatedProjectIds?: string[];
 }
 
 export interface ProjectMatchKey {
