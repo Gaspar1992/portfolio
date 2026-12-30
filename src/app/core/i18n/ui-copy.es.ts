@@ -14,6 +14,12 @@ export const ES_UI_COPY: UiCopy = {
     bioAriaLabel: 'Biografía',
     topSkillsAriaLabel: 'Habilidades principales',
     skillEvidenceAriaSuffix: ' — Ver evidencia en Habilidades Técnicas',
+    manifestoAriaLabel: 'Pilares del manifiesto arquitectónico',
+    collaborationAriaLabel: 'Modelo de colaboración',
+    pillarLinkFallbackProjects: 'Explorar Proyectos',
+    pillarLinkFallbackExperience: 'Ver Experiencia',
+    pillarLinkFallbackContact: 'Iniciar Conversación',
+    navigateToSectionAriaPrefix: 'Ir a ',
   },
   experience: {
     title: 'Experiencia Profesional',

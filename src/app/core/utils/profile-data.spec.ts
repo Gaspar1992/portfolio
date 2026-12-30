@@ -742,7 +742,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.contactInfo.email).toBeNull();
       expect(merged.profilePictureUrl).toBe('profile-photo-medium.webp');
       expect(merged.contactInfo.github).toBe('https://github.com/Gaspar1992');
-      expect(merged.summary).toContain('Front End Architect leading scalable Angular platforms');
+      expect(merged.summary).toContain('Architecture is how teams keep moving fast');
+      expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
+      expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
       expect(merged.locationDisplay).toContain('CET');
       expect(merged.experience.length).toBe(6);
       for (const exp of merged.experience) {
