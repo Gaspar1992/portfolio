@@ -364,7 +364,7 @@ function scoreSkill(
     :host { --g: var(--color-gold); }
 
     .skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
-    .skill-item { display: flex; min-width: 0; }
+    .skill-item { display: flex; min-width: 0; max-width: 100%; }
 
     .skill-btn {
       width: 100%; cursor: pointer; font: inherit;
@@ -386,7 +386,7 @@ function scoreSkill(
     }
 
     .skills-group-expert .skill-marquee {
-      padding: 0.6rem 1.1rem; flex-direction: row; gap: 0.45rem;
+      padding: 0.6rem 1.1rem; flex-direction: row; flex-wrap: wrap; gap: 0.45rem;
       background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
       box-shadow: inset 0 0 15px color-mix(in srgb, var(--g), transparent 95%);
       &::before { border: 1px solid; opacity: 0.3; }
@@ -413,18 +413,19 @@ function scoreSkill(
 
     .skills-group-headliners { margin-bottom: 3rem; .subtitle-line { flex-basis: 120px; max-width: 120px; } }
     .skills-subtitle-headliners { color: var(--color-gold-text); font-size: 0.9rem; letter-spacing: 0.45em; .subtitle-text { padding-left: 0.45em; } }
-    .skills-headliners { grid-template-columns: repeat(3, 1fr); max-width: 1000px; margin: 0 auto; }
+    .skills-headliners { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); max-width: 1000px; margin: 0 auto; }
 
     .headliner {
       padding-bottom: 2.4rem;
       &.is-selected { border-top-color: var(--color-gold-light); box-shadow: 0 10px 26px color-mix(in srgb, var(--g), transparent 65%); }
     }
 
-    .skill-meta { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--color-bronze-on-dark); margin-top: 0.35rem; }
+    .skill-meta { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--color-bronze-on-dark); margin-top: 0.35rem; max-width: 100%; overflow-wrap: anywhere; }
 
     @container section-container (max-width: 720px) {
       .skills-grid, .skills-headliners { grid-template-columns: 1fr; }
       .skills-headliners { gap: 1.25rem; }
+>>>>>>> origin/main
     }
 
     @container section-container (max-width: 480px) {
