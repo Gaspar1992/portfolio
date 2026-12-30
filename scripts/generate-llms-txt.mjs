@@ -243,7 +243,7 @@ export function buildLlmsTxt(profile, options = {}) {
         : [];
       const slug = slugifyProject(project);
       const deepLink = slug
-        ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}#projects?project=${encodeURIComponent(slug)}`
+        ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}#projects/${encodeURIComponent(slug)}`
         : null;
       const url = sanitizeSafeHttpUrl(project?.url);
 
