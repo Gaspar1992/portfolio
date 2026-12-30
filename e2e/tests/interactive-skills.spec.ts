@@ -151,6 +151,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/#certifications');
+      await expect(page.locator('app-certifications #certifications')).toBeVisible();
 
       // Ensure all deferred sections render by scrolling through the page
       for (const id of [
@@ -162,11 +163,18 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
         'certifications',
         'contact',
       ]) {
-        const placeholder = page.locator(`#${id}`);
-        if ((await placeholder.count()) > 0) {
-          await placeholder.first().evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-        }
-        await expect(page.locator(`app-${id} #${id}`)).toBeVisible();
+        await expect
+          .poll(
+            async () => {
+              const target = page.locator(`#${id}`).first();
+              if ((await target.count()) > 0) {
+                await target.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+              }
+              return page.locator(`app-${id} #${id}`).isVisible();
+            },
+            { timeout: 10000 }
+          )
+          .toBe(true);
       }
 
       // Open skill evidence panel so overlay controls are measured too

@@ -158,6 +158,7 @@ export class KeyboardNavigationService {
   private pendingFocusTimerId: ReturnType<typeof setTimeout> | null = null;
   private initialHashRafId: number | null = null;
   private mutationFlushRafId: number | null = null;
+  private activeSectionObserver: IntersectionObserver | null = null;
   private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
@@ -314,6 +315,7 @@ export class KeyboardNavigationService {
           cancelAnimationFrame(breakpointRestoreRafId);
         }
         this.cancelScheduledMutationPass();
+        this.activeSectionObserver = null;
         this.activeCinemaObserverRoot = null;
         this.pendingCinemaSync = false;
         this.pendingCinemaOverflowUpdate = false;
@@ -661,7 +663,19 @@ export class KeyboardNavigationService {
   }
 
   private clearPendingNavigation(): void {
+    const hadPendingMutationPass = this.mutationFlushRafId !== null;
     this.cancelScheduledMutationPass();
+    if (hadPendingMutationPass && !this.destroyed) {
+      if (this.activeSectionObserver) {
+        this.observeAvailableSections(this.activeSectionObserver);
+      }
+      if (this.pendingFocusSectionId) {
+        const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
+        if (pendingFocusEl) {
+          this.tryCompletePendingFocus(pendingFocusEl);
+        }
+      }
+    }
     if (this.pendingNavTimerId !== null) {
       clearTimeout(this.pendingNavTimerId);
       this.pendingNavTimerId = null;
@@ -879,6 +893,7 @@ export class KeyboardNavigationService {
       this.cinemaController?.detachObservers();
     }
 
+    this.activeSectionObserver = observer;
     this.observeAvailableSections(observer);
 
     const flushMutationPass = () => {
@@ -890,8 +905,16 @@ export class KeyboardNavigationService {
       this.observeAvailableSections(observer);
       if (this.pendingNavSectionId !== null) {
         this.realignPendingNavigation();
-      } else if (this.isDesktopCinema()) {
-        this.cinemaController?.handleActiveSectionMutation(batchedRecords);
+      } else {
+        if (this.pendingFocusSectionId) {
+          const pendingFocusEl = this.getSectionElement(this.pendingFocusSectionId);
+          if (pendingFocusEl) {
+            this.tryCompletePendingFocus(pendingFocusEl);
+          }
+        }
+        if (this.isDesktopCinema()) {
+          this.cinemaController?.handleActiveSectionMutation(batchedRecords);
+        }
       }
       if (this.isDesktopCinema()) {
         this.scheduleActiveSlideOverflowUpdate();
