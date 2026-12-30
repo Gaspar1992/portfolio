@@ -96,15 +96,15 @@
         </h4>
 
         <ul class="reel-skills-list deco-list" data-testid="reel-index-skills-list">
-          @for (skill of featuredSkills(); track skill.raw) {
+          @for (skill of featuredSkills(); track skill.key) {
           <li>
             <button
               type="button"
               class="reel-skill-btn deco-btn deco-btn--chip"
-              [attr.data-testid]="'reel-index-skill-' + skill.raw.toLowerCase().replaceAll(' ', '-')"
+              [attr.data-testid]="'reel-index-skill-' + skill.key.toLowerCase().replaceAll(' ', '-')"
               (mouseenter)="prefetchSection('skills')"
               (focus)="prefetchSection('skills')"
-              (click)="selectSkill(skill.raw)"
+              (click)="selectSkill(skill.key)"
             >
               {{ skill.label }}
               <span class="sr-only">{{ copy().reelIndex.openSkillSrSuffix }}</span>

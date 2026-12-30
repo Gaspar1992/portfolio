@@ -64,6 +64,7 @@ describe('App', () => {
     contactInfo: { email: null, website: null, github: null, twitter: null },
     careerStartYear: 2016,
     architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
     featuredProjectsCount: 3,
   };
 

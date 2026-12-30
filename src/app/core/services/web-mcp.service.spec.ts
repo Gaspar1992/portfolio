@@ -31,6 +31,7 @@ const mockShell: ProfileShell = {
   },
   careerStartYear: 2016,
   architectSince: 2022,
+  featuredProjects: ['Angular-helpers'],
   featuredProjectsCount: 1,
 };
 

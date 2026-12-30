@@ -9,7 +9,6 @@ import {
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
 import {
-  CV_MANIFEST_FEATURED_PROJECTS,
   computeHeroProofMetrics,
   getCvPathForLocale,
   getRoleFocusOptions,
@@ -375,23 +374,35 @@ export class PlaybillDossierComponent {
   readonly featuredSkills = computed(() => {
     const locale = this.localeService.locale();
     const skills = this.activeProfile()?.featuredSkills ?? [];
-    return skills.map((s) => formatSkillDisplayLabel(s, locale)).filter(Boolean);
+    return skills
+      .map((skill) => formatSkillDisplayLabel(skill, locale))
+      .filter((skill) => skill.length > 0);
   });
 
   readonly featuredProjects = computed(() => {
     const fullProfile = this.profileService.profile();
-    const profileProjects = fullProfile?.projects ?? [];
+    if (fullProfile) {
+      return (fullProfile.projects ?? [])
+        .filter((project) => project.featured === true)
+        .map((project) => ({
+          id: project.id,
+          name: project.name.trim(),
+          category: project.category?.trim() || null,
+          description: project.description?.trim() || null,
+        }))
+        .filter((project) => project.name.length > 0);
+    }
 
-    return CV_MANIFEST_FEATURED_PROJECTS.map((manifestName) => {
-      const matched = profileProjects.find(
-        (item) => item.name.trim().toLowerCase() === manifestName.toLowerCase()
-      );
-      return {
-        name: manifestName,
-        category: matched?.category?.trim() ?? null,
-        description: matched?.description?.trim() ?? null,
-      };
-    });
+    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    return shellProjects
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0)
+      .map((name, index) => ({
+        id: `shell-featured-${index}`,
+        name,
+        category: null,
+        description: null,
+      }));
   });
 
   readonly recentExperience = computed(() => {

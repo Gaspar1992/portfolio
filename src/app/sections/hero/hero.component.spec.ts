@@ -40,6 +40,7 @@ describe('HeroComponent', () => {
     },
     careerStartYear: null,
     architectSince: null,
+    featuredProjects: [],
     featuredProjectsCount: 0,
   };
 

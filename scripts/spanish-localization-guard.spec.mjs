@@ -9,7 +9,9 @@ import {
   SPANISH_SKILL_LABELS,
 } from '../src/app/core/utils/profile-curation.mjs';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import { buildRecruiterBriefPreview } from '../src/app/core/utils/recruiter-brief';
 import { buildCvHtml } from './generate-cv-pdf.mjs';
+import { deriveProfileShell } from './validate-profile.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -185,6 +187,48 @@ describe('Spanish skill localization and editorial parity guard', () => {
       'Blueprint de Pipeline Afectado',
     ]) {
       expect(serializedFeaturedEs).not.toContain(forbidden);
+    }
+  });
+
+  it('derives Spanish featured projects and localized skills without English leaks in ProfileShell and recruiter briefs', () => {
+    const shellEs = deriveProfileShell(mergedEs);
+
+    expect(shellEs.featuredProjects).toEqual([
+      'Angular-helpers',
+      'Plataforma Angular y Nx',
+      'Sistemas de IA y MCPs',
+    ]);
+    expect(shellEs.featuredProjects).not.toContain('Angular & Nx Platform');
+    expect(shellEs.featuredProjects).not.toContain('AI Systems & MCPs');
+
+    const localizedShellSkills = shellEs.featuredSkills.map((skill) =>
+      formatSkillDisplayLabel(skill, 'es')
+    );
+    expect(localizedShellSkills).toContain('Diseño Arquitectónico');
+    expect(localizedShellSkills).toContain('Monorrepo Nx');
+    expect(localizedShellSkills).toContain('IA');
+    for (const forbiddenSkill of ['Architectural Design', 'Nx monorepo', 'Design Patterns', 'AI']) {
+      expect(localizedShellSkills).not.toContain(forbiddenSkill);
+    }
+
+    for (const source of [shellEs, mergedEs]) {
+      const staffBrief = buildRecruiterBriefPreview(source, 'es', null, 'staff-engineering');
+      const aiBrief = buildRecruiterBriefPreview(source, 'es', null, 'ai-mcp-systems');
+
+      expect(staffBrief.focus).toContain('Plataforma Angular y Nx');
+      expect(staffBrief.focus).toContain('Sistemas de IA y MCPs');
+      expect(staffBrief.plainText).not.toContain('Angular & Nx Platform');
+      expect(staffBrief.plainText).not.toContain('AI Systems & MCPs');
+
+      expect(aiBrief.focus).toContain('Sistemas IA y MCP (Sistemas de IA y MCPs)');
+      expect(aiBrief.plainText).not.toContain('AI Systems & MCPs');
+
+      for (const brief of [staffBrief, aiBrief]) {
+        for (const forbiddenSkill of ['Architectural Design', 'Nx monorepo', 'Design Patterns']) {
+          expect(brief.skills).not.toContain(forbiddenSkill);
+          expect(brief.plainText).not.toContain(forbiddenSkill);
+        }
+      }
     }
   });
 });
