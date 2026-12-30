@@ -343,6 +343,7 @@ export class KeyboardNavigationService {
       getPendingNavSectionId: () => this.pendingNavSectionId,
       resolvePendingTargetElement: (el: HTMLElement) => this.resolvePendingTargetElement(el),
       clearPendingNavigation: () => this.clearPendingNavigation(),
+      extendPendingNavigation: () => this.extendPendingNavigation(),
       realignPendingNavigation: () => this.realignPendingNavigation(),
     };
   }
@@ -646,6 +647,16 @@ export class KeyboardNavigationService {
       if (targetElement.id) {
         this.pendingNavTargetIds = [targetElement.id];
       }
+    }
+    this.schedulePendingNavigationCleanup();
+  }
+
+  private extendPendingNavigation(): void {
+    if (
+      !this.pendingNavSectionId ||
+      Date.now() - this.pendingNavStartedAt >= PENDING_NAV_MAX_PLACEHOLDER_WAIT_MS
+    ) {
+      return;
     }
     this.schedulePendingNavigationCleanup();
   }

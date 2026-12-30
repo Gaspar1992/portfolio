@@ -2413,6 +2413,80 @@ describe('KeyboardNavigationService', () => {
     vi.useRealTimers();
   });
 
+  it('should extend pending navigation timeout while a Cinema Mode smooth scroll is still advancing toward target', () => {
+    vi.useFakeTimers();
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    let currentScrollTop = 1000;
+    Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+    Object.defineProperty(viewport, 'scrollTop', {
+      get: () => currentScrollTop,
+      set: (val: number) => {
+        currentScrollTop = val;
+      },
+      configurable: true,
+    });
+    viewport.scrollTo = vi.fn();
+
+    const heroSlide = document.createElement('section');
+    heroSlide.className = 'cinema-slide';
+    heroSlide.id = 'hero';
+
+    const experienceSlide = document.createElement('section');
+    experienceSlide.className = 'cinema-slide';
+    experienceSlide.id = 'experience';
+    Object.defineProperty(experienceSlide, 'offsetTop', { value: 1000, configurable: true });
+    Object.defineProperty(experienceSlide, 'offsetParent', { value: viewport, configurable: true });
+
+    const projectsSlide = document.createElement('section');
+    projectsSlide.className = 'cinema-slide';
+    projectsSlide.id = 'projects';
+    Object.defineProperty(projectsSlide, 'offsetTop', { value: 5200, configurable: true });
+    Object.defineProperty(projectsSlide, 'offsetParent', { value: viewport, configurable: true });
+
+    viewport.append(heroSlide, experienceSlide, projectsSlide);
+    document.body.appendChild(viewport);
+
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+
+    const observer = observerInstances[observerInstances.length - 1];
+
+    // Smooth-scroll from #experience (1000) to #projects (5200)
+    service.navigateToSectionById('projects', 'smooth');
+    expect(service.getCurrentSection()?.id).toBe('projects');
+
+    // Simulate active smooth-scroll progress at T+600ms (still heading toward 5200)
+    vi.advanceTimersByTime(600);
+    currentScrollTop = 3800;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    // At T+1100ms (past original 1000ms), pending nav must STILL be active
+    vi.advanceTimersByTime(500);
+    observer.callback(
+      [
+        createEntry(experienceSlide, {
+          top: -200,
+          height: 600,
+          intersectionRatio: 0.7,
+          rootTop: 0,
+          rootHeight: 600,
+        }),
+      ],
+      observer as unknown as IntersectionObserver
+    );
+    expect(service.getCurrentSection()?.id).toBe('projects');
+    expect(projectsSlide.hasAttribute('inert')).toBe(false);
+
+    // Once scroll stops and another 1000ms elapses, pending nav clears normally
+    vi.advanceTimersByTime(1000);
+    expect(experienceSlide.hasAttribute('inert')).toBe(false);
+
+    vi.useRealTimers();
+  });
+
   it('should prefetch 0 sections on initial Hero load and only record valid deferred section IDs', () => {
     flushRenderAndEffects();
 
