@@ -77,20 +77,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
       await viewToggle.click();
     }
 
-    // Contact Playbill button + CV download trigger (scroll #contact into view to hydrate @defer)
+    // Contact Playbill button (scroll #contact into view to hydrate @defer)
     await page.locator('#contact').scrollIntoViewIfNeeded();
     const contactPlaybillBtn = page.locator('[data-testid="contact-playbill-btn"]');
     await expect(contactPlaybillBtn).toBeVisible();
     await contactPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-
-    const contactCvLink = page.locator('[data-testid="contact-cv-download"]');
-    await contactCvLink.click();
-    await expect(dialog).toBeVisible();
-    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 

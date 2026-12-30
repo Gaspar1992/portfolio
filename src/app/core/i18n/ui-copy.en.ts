@@ -217,8 +217,7 @@ export const EN_UI_COPY: UiCopy = {
     fallbackAvailability: 'Alicante, Spain · CET · Remote / Hybrid',
     languagesLabel: 'Languages:',
     downloadCv: 'Download CV',
-    emailFallback:
-      'Direct email is shared upon request. Send a direct message on LinkedIn or explore open-source code on GitHub below.',
+    emailFallback: 'Direct email is shared upon request.',
     methodsAriaLabel: 'Contact methods',
     emailLabel: 'Email',
     sendEmailAriaPrefix: 'Send email to ',

@@ -154,8 +154,7 @@ export const ES_UI_COPY: UiCopy = {
     fallbackAvailability: 'Alicante, España · CET · Remoto / Híbrido',
     languagesLabel: 'Idiomas:',
     downloadCv: 'Descargar CV',
-    emailFallback:
-      'El correo directo se comparte bajo petición. Envíame un mensaje directo por LinkedIn o explora mi código abierto en GitHub.',
+    emailFallback: 'El correo directo se comparte bajo petición.',
     methodsAriaLabel: 'Métodos de contacto',
     emailLabel: 'Correo',
     sendEmailAriaPrefix: 'Enviar correo a ',

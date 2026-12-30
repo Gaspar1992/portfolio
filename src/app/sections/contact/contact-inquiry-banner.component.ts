@@ -121,14 +121,16 @@ export interface ContactDraftView {
       >
         <div class="inquiry-banner-header">
           <span class="inquiry-kicker deco-kicker deco-kicker--accent">{{ copy().contact.draftKicker }}</span>
-          <button
-            type="button"
-            class="inquiry-clear-btn deco-btn"
-            (click)="resetDraft.emit()"
-            data-testid="contact-reset-draft"
-          >
-            {{ copy().contact.resetDraft }}
-          </button>
+          @if (canResetDraft()) {
+            <button
+              type="button"
+              class="inquiry-clear-btn deco-btn"
+              (click)="resetDraft.emit()"
+              data-testid="contact-reset-draft"
+            >
+              {{ copy().contact.resetDraft }}
+            </button>
+          }
         </div>
         <p class="draft-subject" data-testid="contact-draft-subject">
           <strong>{{ copy().contact.draftSubjectLabel }}</strong>
@@ -142,7 +144,7 @@ export interface ContactDraftView {
             <a
               [href]="mailto"
               class="btn-deco btn-gold inquiry-direct-btn"
-              [attr.aria-label]="copy().contact.sendEmailAriaPrefix + profileEmail()"
+              [attr.aria-label]="copy().contact.sendEmailAriaPrefix + contactEmail()"
               data-testid="contact-draft-primary-action"
             >
               <svg
@@ -161,7 +163,7 @@ export interface ContactDraftView {
               </svg>
               <span>{{ copy().contact.emailAboutArchitecture }}</span>
             </a>
-          } @else if (profileLinkedInUrl(); as url) {
+          } @else if (linkedInUrl(); as url) {
             <a
               [href]="url"
               target="_blank"
@@ -270,9 +272,8 @@ export class ContactInquiryBannerComponent {
   readonly correspondenceDraft = input.required<ContactDraftView>();
   readonly mailtoHref = input<string | null>(null);
   readonly contactEmail = input<string | null>(null);
-  readonly profileEmail = input<string | null | undefined>(undefined);
   readonly linkedInUrl = input<string | null>(null);
-  readonly profileLinkedInUrl = input<string | null | undefined>(undefined);
+  readonly canResetDraft = input<boolean>(false);
   readonly inquiryBriefCopied = input<boolean>(false);
   readonly draftCopied = input<boolean>(false);
 
