@@ -300,7 +300,9 @@
         "startDate": "2012-09-01"
       },
       "degree": "Grado Universitario",
-      "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación"
+      "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación",
+      "activities": "Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software",
+      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
     }
   ],
   "certificationEnrichments": [

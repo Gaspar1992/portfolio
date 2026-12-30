@@ -200,6 +200,10 @@ export interface UiCopy {
     academicRecord: string;
     courseworkLabel: string;
     gradeSrLabel: string;
+    relatedProjectsHeading: string;
+    relatedProjectsAriaLabel: string;
+    openRelatedProjectAriaPrefix: string;
+    openRelatedProjectAriaSuffix: string;
   };
   certifications: {
     title: string;

@@ -87,6 +87,10 @@ jobs:
         if: steps.cv_check.outputs.needs_regen == 'true'
         run: pnpm run cv
 
+      - name: Regenerate llms.txt from updated CV manifest
+        if: steps.cv_check.outputs.needs_regen == 'true'
+        run: pnpm run generate:llms
+
       - name: Build generated profile
         run: pnpm run build:profile
 

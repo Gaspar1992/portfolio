@@ -70,6 +70,7 @@ export const profileEducationSchema = strictObject({
   endDate: nullable(isoDateSchema),
   grade: nullable(string()),
   activities: nullable(string()),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const profileSkillSchema = strictObject({
@@ -303,6 +304,7 @@ export const educationEnrichmentSchema = strictObject({
   fieldOfStudy: optional(nullable(string())),
   activities: optional(nullable(string())),
   grade: optional(nullable(string())),
+  relatedProjectIds: optional(array(nonEmptyString)),
 });
 
 export const certificationMatchKeySchema = strictObject({
