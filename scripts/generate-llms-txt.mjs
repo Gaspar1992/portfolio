@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Generates public/llms.txt from the merged English profile
- * (src/assets/data/profile.generated.json) and public/cv-manifest.json so
- * LLM crawlers and AI agents can discover profile context, CVs, contact
- * channels, and WebMCP browser tools without scraping the DOM.
+ * Generates public/llms.txt from merged profile sources
+ * (src/assets/data/profile.synced.json + src/assets/data/profile.editorial.json)
+ * and public/cv-manifest.json so LLM crawlers and AI agents can discover profile
+ * context, CVs, contact channels, and WebMCP browser tools without scraping the DOM.
  *
  * Usage:
  *   pnpm run generate:llms
@@ -16,6 +16,7 @@ import {
   formatLocationDisplay,
   formatUtcMonthYear,
 } from '../src/app/core/utils/profile-formatting.mjs';
+import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import { isSafeHttpUrl, isSafeRelativeAssetPath } from '../src/app/core/utils/url-validation.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -59,7 +60,8 @@ function stripInvisibleAndControlChars(value) {
 }
 
 export const DEFAULT_LLMS_PATHS = {
-  profile: join(ROOT_DIR, 'src/assets/data/profile.generated.json'),
+  syncedProfile: join(ROOT_DIR, 'src/assets/data/profile.synced.json'),
+  editorialProfile: join(ROOT_DIR, 'src/assets/data/profile.editorial.json'),
   cvManifest: join(ROOT_DIR, 'public/cv-manifest.json'),
   output: join(ROOT_DIR, 'public/llms.txt'),
 };
@@ -289,15 +291,25 @@ export function generateLlmsTxt(options = {}) {
   const check = Boolean(options.check);
   const baseUrl = options.baseUrl ?? PORTFOLIO_BASE_URL;
 
-  if (!existsSync(paths.profile)) {
+  if (!existsSync(paths.syncedProfile)) {
     return {
       ok: false,
       content: '',
-      error: `Missing ${paths.profile}. Run "pnpm run build:profile" first.`,
+      error: `Missing synced profile source: ${paths.syncedProfile}.`,
     };
   }
 
-  const profile = JSON.parse(readFileSync(paths.profile, 'utf8'));
+  if (!existsSync(paths.editorialProfile)) {
+    return {
+      ok: false,
+      content: '',
+      error: `Missing editorial profile source: ${paths.editorialProfile}.`,
+    };
+  }
+
+  const syncedProfile = JSON.parse(readFileSync(paths.syncedProfile, 'utf8'));
+  const editorialProfile = JSON.parse(readFileSync(paths.editorialProfile, 'utf8'));
+  const profile = mergeProfileData(syncedProfile, editorialProfile);
   const cvManifest = existsSync(paths.cvManifest)
     ? JSON.parse(readFileSync(paths.cvManifest, 'utf8'))
     : null;
