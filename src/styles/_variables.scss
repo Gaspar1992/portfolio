@@ -3,7 +3,17 @@
 @font-face {
   font-family: "Cinzel Fallback";
   src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
-  font-weight: 400 900;
+  font-weight: 400 700;
+  size-adjust: 112%;
+  ascent-override: 87.05%;
+  descent-override: 33.48%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Cinzel Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
+  font-weight: 800 900;
   size-adjust: 114%;
   ascent-override: 85.53%;
   descent-override: 32.89%;
