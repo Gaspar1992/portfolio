@@ -25,7 +25,7 @@ export type CopyLinkState = 'idle' | 'copied' | 'failed';
             ? copy().sectionCopyLink.copiedTitle
             : copyState() === 'failed'
               ? copy().sectionCopyLink.failedTitle
-              : copy().sectionCopyLink.copyLinkTitle
+              : copy().sectionCopyLink.copyLinkAriaPrefix + sectionLabel()
         "
         [attr.data-testid]="buttonTestId()"
       >

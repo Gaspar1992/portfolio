@@ -78,20 +78,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
       await viewToggle.click();
     }
 
-    // Contact Playbill button + CV download trigger (scroll #contact into view to hydrate @defer)
+    // Contact Playbill button (scroll #contact into view to hydrate @defer)
     await page.locator('#contact').scrollIntoViewIfNeeded();
     const contactPlaybillBtn = page.locator('[data-testid="contact-playbill-btn"]');
     await expect(contactPlaybillBtn).toBeVisible();
     await contactPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-
-    const contactCvLink = page.locator('[data-testid="contact-cv-download"]');
-    await contactCvLink.click();
-    await expect(dialog).toBeVisible();
-    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
@@ -179,5 +172,77 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
+  });
+
+  test('stacks CV Preview metrics without horizontal overflow or label overlap at 390x844 in EN and ES', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const route of ['/', '/?lang=es']) {
+      await page.goto(route);
+      await page.waitForSelector('[data-testid="hero-section"]');
+
+      await page.locator('.mobile-menu-toggle').click();
+      const drawerCvLink = page.locator('[data-testid="nav-drawer-cv-link"]');
+      await expect(drawerCvLink).toBeVisible();
+      await drawerCvLink.click();
+
+      const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
+      await expect(dialog).toBeVisible();
+
+      await page.locator('[data-testid="playbill-tab-cv"]').click();
+      await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+
+      const card = page.locator('.cv-folio-card');
+      const metrics = page.locator('.cv-folio-metrics');
+      await expect(card).toBeVisible();
+      await expect(metrics).toBeVisible();
+
+      const overflow = await page.evaluate(() => {
+        const folioCard = document.querySelector<HTMLElement>('.cv-folio-card');
+        const folioMetrics = document.querySelector<HTMLElement>('.cv-folio-metrics');
+        return {
+          cardScrollWidth: folioCard?.scrollWidth ?? -1,
+          cardClientWidth: folioCard?.clientWidth ?? -1,
+          metricsScrollWidth: folioMetrics?.scrollWidth ?? -1,
+          metricsClientWidth: folioMetrics?.clientWidth ?? -1,
+        };
+      });
+
+      expect(overflow.cardScrollWidth).toBeLessThanOrEqual(overflow.cardClientWidth);
+      expect(overflow.metricsScrollWidth).toBeLessThanOrEqual(overflow.metricsClientWidth);
+
+      const labels = page.locator('.cv-folio-metric-label');
+      const labelCount = await labels.count();
+      expect(labelCount).toBeGreaterThanOrEqual(3);
+
+      const boxes: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+      for (let i = 0; i < labelCount; i++) {
+        const box = await labels.nth(i).boundingBox();
+        expect(box).not.toBeNull();
+        if (box) {
+          boxes.push({
+            left: box.x,
+            right: box.x + box.width,
+            top: box.y,
+            bottom: box.y + box.height,
+          });
+        }
+      }
+
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const overlaps =
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          expect(overlaps).toBe(false);
+        }
+      }
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+    }
   });
 });

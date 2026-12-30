@@ -9,7 +9,15 @@ export interface UiShellCopy {
   sectionIndicator: UiCopy['sectionIndicator'];
   sectionState: UiCopy['sectionState'];
   keyboardShortcuts: Pick<UiCopy['keyboardShortcuts'], 'showAriaLabel' | 'hideAriaLabel'>;
-  reelIndex: Pick<UiCopy['reelIndex'], 'openTriggerSr'>;
+  reelIndex: Pick<
+    UiCopy['reelIndex'],
+    | 'openTriggerSr'
+    | 'title'
+    | 'loadingDialog'
+    | 'dialogErrorTitle'
+    | 'dialogErrorDescription'
+    | 'closeDialogButton'
+  >;
   contact: Pick<
     UiCopy['contact'],
     | 'profileSr'
@@ -97,6 +105,20 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     rewindReel: 'Rebobinar',
     rewindReelSr: ' — Volver arriba',
     openPlaybill: 'Dossier Playbill',
+    productionCredits: {
+      toggleLabel: 'Créditos de Producción',
+      runtimeLabel: 'Entorno',
+      runtimeValue: 'Angular 22 Zoneless · Auto CSP',
+      themingLabel: 'Temas',
+      themingValue: 'Sepia y Film Noir · 19 tokens light-dark()',
+      qualityLabel: 'Calidad',
+      qualityValue: 'WCAG AA · Playwright y axe-core',
+      agentLabel: 'Agentes',
+      agentValue: 'llms.txt · 5 herramientas WebMCP',
+      sourceLinkLabel: 'Ver código fuente (Gaspar1992/portfolio)',
+      llmsLinkLabel: 'Manifiesto de Agentes (llms.txt)',
+      externalLinkSr: ' (abre en una nueva pestaña)',
+    },
   },
   sectionIndicator: {
     ariaLabel: 'Sección actual',
@@ -122,6 +144,12 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
   },
   reelIndex: {
     openTriggerSr: 'Abrir Programa de Proyección e Índice de Carretes',
+    title: 'Programa de Proyección · Índice de Carretes',
+    loadingDialog: 'Preparando el Programa de Proyección e Índice de Carretes…',
+    dialogErrorTitle: 'No se pudo abrir el Índice de Carretes',
+    dialogErrorDescription:
+      'El diálogo del Programa de Proyección no se pudo cargar en este momento. Recarga la página para restaurar la navegación.',
+    closeDialogButton: 'Cerrar',
   },
   contact: {
     profileSr: ' (perfil)',

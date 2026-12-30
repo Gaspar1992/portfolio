@@ -1,12 +1,13 @@
 import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, DOCUMENT, Injectable, Injector, inject, PLATFORM_ID } from '@angular/core';
+import type { ProfileProject } from '../schemas/profile.schema';
 import {
   buildMailtoHref,
   CONTACT_INQUIRY_TOPICS,
   type ContactInquiryTopic,
   DEFAULT_CONTACT_TOPIC,
 } from '../utils/contact-correspondence';
-import { resolveProjectSlug } from '../utils/hash-navigation';
+import { formatSectionHash, resolveProjectSlug } from '../utils/hash-navigation';
 import { getPortfolioUrl } from '../utils/portfolio-url';
 import { formatLocationDisplay } from '../utils/profile-formatting.mjs';
 import { isSafeHttpUrl } from '../utils/url-validation.mjs';
@@ -121,6 +122,78 @@ function buildAbsoluteAssetUrl(baseUrl: string, assetPath: string): string {
     base.pathname = `${base.pathname}/`;
   }
   return new URL(assetPath.replace(/^\/+/, ''), base).toString();
+}
+
+function buildProjectDeepLink(portfolioUrl: string, slug: string): string {
+  const url = new URL(portfolioUrl);
+  url.hash = formatSectionHash('projects', slug);
+  return url.toString();
+}
+
+function serializeProjectForWebMcp(
+  project: ProfileProject,
+  portfolioUrl: string
+): Record<string, unknown> {
+  const slug = resolveProjectSlug(project);
+
+  return {
+    id: project.id,
+    slug,
+    name: project.name,
+    featured: Boolean(project.featured),
+    category: project.category ?? null,
+    badge: project.badge ?? null,
+    description: project.description ?? null,
+    startDate: project.startDate ?? null,
+    endDate: project.endDate ?? null,
+    url: sanitizeSafeHttpUrl(project.url),
+    deepLink: buildProjectDeepLink(portfolioUrl, slug),
+    technologies: [...(project.technologies ?? [])],
+    relatedSkills: [...(project.relatedSkills ?? [])],
+    narrative: project.narrative
+      ? {
+          challenge: project.narrative.challenge,
+          architecture: project.narrative.architecture,
+          impact: project.narrative.impact,
+        }
+      : null,
+    blueprintVariant: project.blueprintVariant ?? null,
+    blueprintSubtitle: project.blueprintSubtitle ?? null,
+    defaultLayerId: project.defaultLayerId ?? null,
+    architectureLayers: (project.layers ?? []).map((layer) => ({
+      id: layer.id,
+      order: layer.order,
+      code: layer.code,
+      title: layer.title,
+      subtitle: layer.subtitle,
+      decisionId: layer.decisionId,
+      nodes: (layer.nodes ?? []).map((node) => ({
+        title: node.title,
+        subtitle: node.subtitle ?? null,
+        role: node.role ?? null,
+        detail: node.detail ?? null,
+      })),
+    })),
+    architectureDecisions: (project.decisions ?? []).map((decision) => ({
+      id: decision.id,
+      layerId: decision.layerId,
+      code: decision.code,
+      title: decision.title,
+      context: decision.context,
+      decision: decision.decision,
+      tradeoff: decision.tradeoff,
+      alternatives: [...(decision.alternatives ?? [])],
+      evidence: decision.evidence,
+      evidenceUrl: sanitizeSafeHttpUrl(decision.evidenceUrl),
+    })),
+    artifacts: (project.artifacts ?? []).map((artifact) => ({
+      label: artifact.label,
+      summary: artifact.summary,
+      url: sanitizeSafeHttpUrl(artifact.url),
+      specNote: artifact.specNote ?? null,
+      proofBadge: artifact.proofBadge ?? null,
+    })),
+  };
 }
 
 function isModelContextCandidate(candidate: unknown): candidate is WebMcpModelContext {
@@ -367,6 +440,7 @@ export class WebMcpService {
               isCurrent: item.isCurrent,
               summary: item.summary ?? item.description ?? null,
               skills: [...(item.skills ?? [])],
+              relatedProjectIds: [...(item.relatedProjectIds ?? [])],
             })),
           });
         },
@@ -418,6 +492,87 @@ export class WebMcpService {
             featuredSkills: [...(profile.featuredSkills ?? [])],
             count: filtered.length,
             skills: filtered.map(({ name, expert }) => ({ name, expert })),
+          });
+        },
+      },
+      {
+        name: 'get_projects',
+        description:
+          'Returns portfolio projects including canonical #projects/<slug> deep links, narratives, architecture layers, architecture decisions (ADRs), and technical artifacts, with optional featured, skill, and slugOrId filters.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            featured: {
+              type: 'boolean',
+              description:
+                'Optional filter to return only featured projects (true) or archive projects (false).',
+            },
+            skill: {
+              type: 'string',
+              maxLength: MAX_STRING_INPUT_LENGTH,
+              description:
+                'Optional case-insensitive filter matched against project technologies and related skills.',
+            },
+            slugOrId: {
+              type: 'string',
+              maxLength: MAX_STRING_INPUT_LENGTH,
+              description:
+                'Optional exact case-insensitive filter matched against a project slug or ID.',
+            },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: async (input) => {
+          if (this.isDestroyed) {
+            return this.inactiveResult();
+          }
+          const safeInput = asPlainInput(input);
+          const profile = await this.profileService.loadProfile();
+          if (this.isDestroyed) {
+            return this.inactiveResult();
+          }
+
+          const rawFeatured = getOwnProp(safeInput, 'featured');
+          const featuredFilter = typeof rawFeatured === 'boolean' ? rawFeatured : null;
+          const skillFilter = readBoundedString(safeInput, 'skill');
+          const slugOrIdFilter = readBoundedString(safeInput, 'slugOrId');
+
+          const allProjects = profile.projects ?? [];
+          const filtered = allProjects.filter((project) => {
+            if (featuredFilter !== null && Boolean(project.featured) !== featuredFilter) {
+              return false;
+            }
+            if (slugOrIdFilter) {
+              const resolvedSlug = resolveProjectSlug(project);
+              const matchesSlugOrId =
+                project.slug?.trim().toLowerCase() === slugOrIdFilter ||
+                resolvedSlug === slugOrIdFilter ||
+                project.id.trim().toLowerCase() === slugOrIdFilter;
+              if (!matchesSlugOrId) {
+                return false;
+              }
+            }
+            if (skillFilter) {
+              const searchableSkills = [
+                ...(project.technologies ?? []),
+                ...(project.relatedSkills ?? []),
+              ];
+              const matchesSkill = searchableSkills.some((entry) =>
+                entry.toLowerCase().includes(skillFilter)
+              );
+              if (!matchesSkill) {
+                return false;
+              }
+            }
+            return true;
+          });
+
+          const portfolioUrl = getPortfolioUrl(this.localeService.locale());
+          return toToolResult({
+            count: filtered.length,
+            total: allProjects.length,
+            items: filtered.map((project) => serializeProjectForWebMcp(project, portfolioUrl)),
           });
         },
       },
@@ -516,7 +671,12 @@ export class WebMcpService {
             contactContext.selectTopic(topic);
           }
 
-          const nextParams = matchedProjectSlug ? { project: matchedProjectSlug } : {};
+          const activeTopic = contactContext.topic();
+          const nextParams = matchedProjectSlug
+            ? { project: matchedProjectSlug }
+            : activeTopic !== DEFAULT_CONTACT_TOPIC
+              ? { topic: activeTopic }
+              : {};
           if (shouldNavigate) {
             const sections = this.keyboardNav.getAllSections();
             const contactIndex = sections.findIndex((section) => section.id === 'contact');

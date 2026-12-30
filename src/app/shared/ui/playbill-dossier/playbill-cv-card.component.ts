@@ -3,6 +3,7 @@ import { type Locale, LocaleService } from '@core';
 import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
 export interface PlaybillFeaturedProject {
+  id?: string;
   name: string;
 }
 
@@ -25,7 +26,7 @@ export interface PlaybillFeaturedProject {
               {{ copy().playbill.featuredProjectsHeading }}
             </p>
             <ul class="cv-featured-list deco-list" data-testid="playbill-featured-projects">
-              @for (project of featuredProjects(); track project.name) {
+              @for (project of featuredProjects(); track project.id ?? project.name) {
                 <li class="cv-featured-item">
                   <span class="cv-featured-diamond" aria-hidden="true">◆</span>
                   <span>{{ project.name }}</span>

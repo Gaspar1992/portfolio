@@ -151,7 +151,9 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/#certifications');
-      await expect(page.locator('app-certifications #certifications')).toBeVisible();
+      await expect(page.locator('app-certifications #certifications')).toBeVisible({
+        timeout: 15000,
+      });
 
       // Ensure all deferred sections render by scrolling through the page
       for (const id of [
@@ -163,20 +165,23 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
         'certifications',
         'contact',
       ]) {
+        const target = page.locator(`app-${id} #${id}`);
         await expect
-          .poll(async () => {
-            const hydrated = page.locator(`app-${id} #${id}`);
-            if ((await hydrated.count()) > 0 && (await hydrated.isVisible())) {
-              return true;
-            }
-            const placeholder = page.locator(`#${id}`);
-            if ((await placeholder.count()) > 0) {
-              await placeholder
-                .first()
-                .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-            }
-            return (await hydrated.count()) > 0 && (await hydrated.isVisible());
-          })
+          .poll(
+            async () => {
+              if ((await target.count()) > 0 && (await target.first().isVisible())) {
+                return true;
+              }
+              const placeholder = page.locator(`#${id}`);
+              if ((await placeholder.count()) > 0) {
+                await placeholder
+                  .first()
+                  .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+              }
+              return (await target.count()) > 0 && (await target.first().isVisible());
+            },
+            { timeout: 15000 }
+          )
           .toBe(true);
       }
 

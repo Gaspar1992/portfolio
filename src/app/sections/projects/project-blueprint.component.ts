@@ -9,7 +9,6 @@ import {
   viewChildren,
 } from '@angular/core';
 import {
-  type HashParamInput,
   LocaleService,
   type ProfileProjectBlueprintNode,
   type ProfileProjectLayer,
@@ -487,10 +486,6 @@ export interface BlueprintNodeSelection {
         @if (selectedSubnodeDetail(); as selected) {
           <app-blueprint-node-card
             [node]="selected.node"
-            [copySectionId]="copySectionId()"
-            [copyHashParams]="nodeCopyHashParams()"
-            [copyLabel]="nodeCopyLabel()"
-            [copyButtonTestId]="copyButtonTestId()"
             (closed)="clearSelectedNode()" />
         }
       }
@@ -582,10 +577,6 @@ export class ProjectBlueprintComponent {
   readonly activeNode = input<BlueprintNodeSelection | null>(null);
   readonly expandable = input<boolean>(true);
   readonly expanded = input<boolean>(false);
-  readonly copySectionId = input<string | null>(null);
-  readonly copyHashParams = input<HashParamInput | null>(null);
-  readonly copyLabel = input<string | null>(null);
-  readonly copyButtonTestId = input<string>('blueprint-node-copy-link');
 
   readonly layerSelected = output<string>();
   readonly nodeSelected = output<BlueprintNodeSelection | null>();
@@ -661,22 +652,6 @@ export class ProjectBlueprintComponent {
       .map((part) => part?.trim())
       .filter((part): part is string => Boolean(part))
       .join(' — ');
-  });
-
-  readonly nodeCopyHashParams = computed<HashParamInput | null>(() => {
-    const selected = this.selectedSubnodeDetail();
-    if (!selected) return this.copyHashParams();
-    return {
-      ...(this.copyHashParams() ?? {}),
-      layer: selected.layer.id,
-      node: String(selected.nodeIndex),
-    };
-  });
-
-  readonly nodeCopyLabel = computed<string>(() => {
-    const selected = this.selectedSubnodeDetail();
-    const base = this.copyLabel()?.trim() || this.projectName();
-    return selected ? `${base} — ${selected.node.title}` : base;
   });
 
   isSubnodeActive(layerId: string, nodeIndex: number): boolean {

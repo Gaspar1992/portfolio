@@ -15,6 +15,7 @@ import {
   computeShellHeroProofMetrics,
   formatLocationDisplay,
   type HeroProofMetric,
+  isArchitectRoleTitle,
   KeyboardNavigationService,
   LocaleService,
   PlaybillDossierService,
@@ -23,6 +24,26 @@ import {
 } from '@core';
 
 import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component';
+
+export interface ProofMetricLabelParts {
+  leadingText: string;
+  trailingWord: string;
+}
+
+export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
+  const trimmed = label.trim();
+  if (!trimmed) {
+    return { leadingText: '', trailingWord: '' };
+  }
+  const match = /^(.*\S)\s+(\S+)$/.exec(trimmed);
+  if (!match) {
+    return { leadingText: '', trailingWord: trimmed };
+  }
+  return {
+    leadingText: match[1],
+    trailingWord: match[2],
+  };
+}
 
 @Component({
   selector: 'app-hero',
@@ -102,10 +123,12 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
                     (click)="activateProofMetric(metric.id)"
                   >
                     <span class="hero-proof-value">{{ metric.value }}</span>
-                    <span class="hero-proof-label deco-kicker deco-kicker--bronze">
-                      {{ metric.label }}
-                      <span class="hero-proof-arrow" aria-hidden="true">↗</span>
-                    </span>
+                    <span class="hero-proof-label deco-kicker deco-kicker--bronze"
+                      >@if (metric.leadingText) {{{ metric.leadingText }} }<span
+                        class="hero-proof-label-tail"
+                        >{{ metric.trailingWord }}<span class="hero-proof-arrow" aria-hidden="true">↗</span></span
+                      ></span
+                    >
                     <span class="sr-only"> — {{ getProofMetricActionSr(metric.id) }}</span>
                   </button>
                 </li>
@@ -180,7 +203,8 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
 
       .hero-proof-value { font-size: clamp(1.2rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 1.05; letter-spacing: 0.06em; }
       .hero-proof-label { font-size: 0.6rem; letter-spacing: 0.15em; line-height: 1.3; }
-      .hero-proof-arrow { transition: transform 0.15s; }
+      .hero-proof-label-tail { display: inline-flex; align-items: baseline; gap: 0.25em; white-space: nowrap; }
+      .hero-proof-arrow { display: inline-block; transition: transform 0.15s; }
 
       .hero-actions { display: flex; gap: 1.25rem 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
       @media (prefers-reduced-motion: reduce) { .hero-proof-arrow { transform: none !important; } }
@@ -198,7 +222,7 @@ import { HeroScrollIndicatorComponent } from './hero-scroll-indicator.component'
         .film-badge, .hero-title, .divider-deco { margin-bottom: 0.75rem; }
         .divider-deco { margin-top: 0.75rem; }
         .divider-icon { width: 30px; }
-        .hero-proof-label { letter-spacing: 0.08em; }
+        .hero-proof-label { font-size: 0.55rem; letter-spacing: 0.1em; }
       }
     `,
   ],
@@ -212,7 +236,12 @@ export class HeroComponent implements AfterViewInit {
   shell = this.profileService.shell;
   readonly locationDisplay = computed(() => formatLocationDisplay(this.shell()));
   readonly proofMetrics = computed(() =>
-    computeShellHeroProofMetrics(this.shell(), new Date(), this.localeService.locale())
+    computeShellHeroProofMetrics(this.shell(), new Date(), this.localeService.locale()).map(
+      (metric) => ({
+        ...metric,
+        ...splitProofMetricLabel(metric.label),
+      })
+    )
   );
   protected isHeroVisible = signal(true);
   private heroSection = viewChild<ElementRef<HTMLElement>>('heroSection');
@@ -279,20 +308,30 @@ export class HeroComponent implements AfterViewInit {
   prefetchProofTarget(metricId: HeroProofMetric['id']): void {
     const targetSection = metricId === 'featured-productions' ? 'projects' : 'experience';
     this.keyboardNav.requestSectionPrefetch?.(targetSection);
+    this.profileService.requestFullProfile?.();
   }
 
   async activateProofMetric(metricId: HeroProofMetric['id']): Promise<void> {
-    this.prefetchProofTarget(metricId);
-    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const targetSection = metricId === 'featured-productions' ? 'projects' : 'experience';
+    this.keyboardNav.requestSectionPrefetch?.(targetSection);
+
+    const existingProfile = this.profileService.profile?.() ?? null;
+    const profilePromise = existingProfile
+      ? Promise.resolve(existingProfile)
+      : (this.profileService.ensureFullProfileLoaded?.().catch(() => null) ??
+        Promise.resolve(null));
+
+    const [{ SectionHighlightService }, resolvedProfile] = await Promise.all([
+      import('@core/services/section-highlight.service'),
+      profilePromise,
+    ]);
     const highlightService = this.envInjector.get(SectionHighlightService);
+    const profile = resolvedProfile ?? this.profileService.profile?.() ?? null;
 
     if (metricId === 'featured-productions') {
-      const featuredIds =
-        this.profileService
-          .profile?.()
-          ?.projects.filter((project) => project.featured === true)
-          .map((project) => project.id) ?? [];
-      const itemIds = featuredIds.length > 0 ? featuredIds : ['proj-004', 'proj-005', 'proj-006'];
+      const itemIds = (profile?.projects ?? [])
+        .filter((project) => project.featured === true)
+        .map((project) => project.id);
       highlightService.highlightAndNavigate({
         section: 'projects',
         itemIds,
@@ -302,19 +341,18 @@ export class HeroComponent implements AfterViewInit {
     }
 
     if (metricId === 'architect-since') {
+      const itemIds = (profile?.experience ?? [])
+        .filter((exp) => isArchitectRoleTitle(exp.title))
+        .map((exp) => exp.id);
       highlightService.highlightAndNavigate({
         section: 'experience',
-        itemIds: ['exp-001'],
-        focusItemId: 'exp-001',
+        itemIds,
+        focusItemId: itemIds[0],
       });
       return;
     }
 
-    const experienceIds = this.profileService.profile?.()?.experience.map((exp) => exp.id) ?? [];
-    const itemIds =
-      experienceIds.length > 0
-        ? experienceIds
-        : ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006'];
+    const itemIds = (profile?.experience ?? []).map((exp) => exp.id);
     highlightService.highlightAndNavigate({
       section: 'experience',
       itemIds,

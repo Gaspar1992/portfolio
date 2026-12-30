@@ -149,13 +149,34 @@ export async function evaluateIncompleteContrast(
     }
 
     function parseRgba(color: string): Rgba | null {
-      const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!match) return null;
+      const rgbMatch = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (rgbMatch) {
+        return {
+          r: Number(rgbMatch[1]),
+          g: Number(rgbMatch[2]),
+          b: Number(rgbMatch[3]),
+          a: rgbMatch[4] === undefined ? 1 : Number(rgbMatch[4]),
+        };
+      }
+
+      const srgbMatch = color.match(
+        /color\(srgb\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s*\/\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?%?))?\)/i
+      );
+      if (!srgbMatch) return null;
+
+      const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value * 255)));
+      let alpha = 1;
+      if (srgbMatch[4] !== undefined) {
+        const rawAlpha = srgbMatch[4];
+        alpha = rawAlpha.endsWith('%') ? Number.parseFloat(rawAlpha) / 100 : Number(rawAlpha);
+        alpha = Math.max(0, Math.min(1, alpha));
+      }
+
       return {
-        r: Number(match[1]),
-        g: Number(match[2]),
-        b: Number(match[3]),
-        a: match[4] === undefined ? 1 : Number(match[4]),
+        r: clampByte(Number(srgbMatch[1])),
+        g: clampByte(Number(srgbMatch[2])),
+        b: clampByte(Number(srgbMatch[3])),
+        a: alpha,
       };
     }
 
@@ -298,13 +319,34 @@ export async function evaluateInteractiveControlContrast(
     }
 
     function parseRgba(color: string): Rgba | null {
-      const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!match) return null;
+      const rgbMatch = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (rgbMatch) {
+        return {
+          r: Number(rgbMatch[1]),
+          g: Number(rgbMatch[2]),
+          b: Number(rgbMatch[3]),
+          a: rgbMatch[4] === undefined ? 1 : Number(rgbMatch[4]),
+        };
+      }
+
+      const srgbMatch = color.match(
+        /color\(srgb\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s+([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:\s*\/\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?%?))?\)/i
+      );
+      if (!srgbMatch) return null;
+
+      const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value * 255)));
+      let alpha = 1;
+      if (srgbMatch[4] !== undefined) {
+        const rawAlpha = srgbMatch[4];
+        alpha = rawAlpha.endsWith('%') ? Number.parseFloat(rawAlpha) / 100 : Number(rawAlpha);
+        alpha = Math.max(0, Math.min(1, alpha));
+      }
+
       return {
-        r: Number(match[1]),
-        g: Number(match[2]),
-        b: Number(match[3]),
-        a: match[4] === undefined ? 1 : Number(match[4]),
+        r: clampByte(Number(srgbMatch[1])),
+        g: clampByte(Number(srgbMatch[2])),
+        b: clampByte(Number(srgbMatch[3])),
+        a: alpha,
       };
     }
 

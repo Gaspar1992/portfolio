@@ -102,6 +102,8 @@ export class ProfileService {
   private fullProfileRequested = false;
   private lastEffectLocale: Locale = this.localeService.locale();
   private readonly localeErrors = signal<Partial<Record<Locale, Error>>>({});
+  private readonly instanceProfileCache: Partial<Record<Locale, LinkedInProfile>> = {};
+  private readonly inFlightLocaleProfiles: Partial<Record<Locale, Promise<LinkedInProfile>>> = {};
 
   readonly shell = computed<ProfileShell>(
     () => profileShellBundle[this.localeService.locale()] ?? profileShellBundle.en
@@ -194,6 +196,7 @@ export class ProfileService {
     if (this.localeLoader === loadLocaleProfileData) {
       const cached = cachedProfiles[targetLocale];
       if (cached) {
+        this.instanceProfileCache[targetLocale] = cached;
         this.clearLocaleError(targetLocale);
         if (this.localeService.locale() === targetLocale) {
           this.loadedLocale.set(targetLocale);
@@ -208,6 +211,7 @@ export class ProfileService {
     this.isLoading.set(true);
     try {
       const loadedProfile = await this.localeLoader(targetLocale);
+      this.instanceProfileCache[targetLocale] = loadedProfile;
       this.clearLocaleError(targetLocale);
       if (this.localeService.locale() === targetLocale) {
         this.loadedLocale.set(targetLocale);
@@ -222,6 +226,56 @@ export class ProfileService {
         this.isLoading.set(false);
       }
     }
+  }
+
+  /**
+   * Devuelve el resumen ligero (shell) para un idioma específico sin mutar el idioma global.
+   */
+  getShellForLocale(locale: Locale): ProfileShell {
+    return profileShellBundle[locale] ?? profileShellBundle.en;
+  }
+
+  /**
+   * Devuelve el perfil completo en caché para un idioma específico si ya está disponible.
+   */
+  getCachedProfileForLocale(locale: Locale): LinkedInProfile | null {
+    if (this.loadedLocale() === locale && this.profile() !== null) {
+      return this.profile();
+    }
+    const instanceCached = this.instanceProfileCache[locale];
+    if (instanceCached) {
+      return instanceCached;
+    }
+    if (this.localeLoader === loadLocaleProfileData) {
+      return cachedProfiles[locale] ?? null;
+    }
+    return null;
+  }
+
+  /**
+   * Carga el perfil completo para un idioma específico reutilizando la caché de chunks
+   * sin mutar el estado global de LocaleService ni del perfil activo.
+   */
+  async loadProfileForLocale(locale: Locale): Promise<LinkedInProfile> {
+    const cached = this.getCachedProfileForLocale(locale);
+    if (cached) {
+      return cached;
+    }
+
+    let pending = this.inFlightLocaleProfiles[locale];
+    if (!pending) {
+      pending = this.localeLoader(locale)
+        .then((loadedProfile) => {
+          this.instanceProfileCache[locale] = loadedProfile;
+          return loadedProfile;
+        })
+        .finally(() => {
+          delete this.inFlightLocaleProfiles[locale];
+        });
+      this.inFlightLocaleProfiles[locale] = pending;
+    }
+
+    return pending;
   }
 
   /**

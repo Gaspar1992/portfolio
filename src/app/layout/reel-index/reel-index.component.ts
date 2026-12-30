@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   KeyboardNavigationService,
   LocaleService,
@@ -6,7 +15,13 @@ import {
   ProfileService,
 } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
+
+export interface ReelIndexFeaturedSkill {
+  readonly key: string;
+  readonly label: string;
+}
 
 @Component({
   selector: 'app-reel-index',
@@ -18,8 +33,9 @@ export class ReelIndexComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly profileService = inject(ProfileService);
   private readonly sectionHighlight = inject(SectionHighlightService);
+  private readonly localeService = inject(LocaleService);
   private readonly modalDialog = viewChild(ModalDialogComponent);
-  readonly copy = inject(LocaleService).copy;
+  readonly copy = this.localeService.copy;
 
   readonly triggerElement = input<HTMLElement | null>(null);
 
@@ -30,14 +46,27 @@ export class ReelIndexComponent {
   readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
   readonly totalReelsFormatted = computed(() => this.formatReelNumber(this.sections().length));
 
+  readonly profile = computed(() => this.profileService.profile?.() ?? null);
+  readonly profileError = computed(() => this.profileService.error?.() ?? null);
+  readonly isProfileLoading = computed(() => this.profileService.isLoading?.() ?? false);
+  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+
   readonly featuredProjects = computed<ProfileProject[]>(() => {
-    const projects = this.profileService.profile()?.projects ?? [];
+    const projects = this.profile()?.projects ?? [];
     return projects.filter((project) => project.featured === true);
   });
 
-  readonly featuredSkills = computed<string[]>(() => {
+  readonly featuredSkills = computed<readonly ReelIndexFeaturedSkill[]>(() => {
+    const locale = this.localeService.locale();
     const skills = this.profileService.shell()?.featuredSkills ?? [];
-    return skills.map((skill) => skill.trim()).filter((skill) => skill.length > 0);
+    return skills
+      .map((skill) => skill.trim())
+      .filter((skill) => skill.length > 0)
+      .map((key) => ({
+        key,
+        label: formatSkillDisplayLabel(key, locale),
+      }))
+      .filter((item) => item.label.length > 0);
   });
 
   constructor() {
@@ -45,11 +74,17 @@ export class ReelIndexComponent {
       if (!this.isOpen()) {
         return;
       }
-      this.restoreFocusOnClose.set(true);
-      void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-        // Graceful fallback if full profile chunk fails to load
+      untracked(() => {
+        this.restoreFocusOnClose.set(true);
+        void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+          // Failure is recorded in ProfileService.error() for inline recovery UI
+        });
       });
     });
+  }
+
+  retryLoad(): void {
+    void this.profileService.retryLoad?.();
   }
 
   protected formatReelNumber(reel: number): string {

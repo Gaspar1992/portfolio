@@ -14,6 +14,12 @@ export const ES_UI_COPY: UiCopy = {
     bioAriaLabel: 'Biografía',
     topSkillsAriaLabel: 'Habilidades principales',
     skillEvidenceAriaSuffix: ' — Ver evidencia en Habilidades Técnicas',
+    manifestoAriaLabel: 'Pilares del manifiesto arquitectónico',
+    collaborationAriaLabel: 'Modelo de colaboración',
+    pillarLinkFallbackProjects: 'Explorar Proyectos',
+    pillarLinkFallbackExperience: 'Ver Experiencia',
+    pillarLinkFallbackContact: 'Iniciar Conversación',
+    navigateToSectionAriaPrefix: 'Ir a ',
   },
   experience: {
     title: 'Experiencia Profesional',
@@ -133,6 +139,10 @@ export const ES_UI_COPY: UiCopy = {
     academicRecord: 'Expediente Académico',
     courseworkLabel: 'Materias y Actividades:',
     gradeSrLabel: 'Calificación: ',
+    relatedProjectsHeading: 'Archivo Universitario',
+    relatedProjectsAriaLabel: 'Proyectos universitarios relacionados',
+    openRelatedProjectAriaPrefix: 'Abrir ',
+    openRelatedProjectAriaSuffix: ' en Proyectos Destacados',
   },
   certifications: {
     title: 'Certificaciones',
@@ -154,8 +164,7 @@ export const ES_UI_COPY: UiCopy = {
     fallbackAvailability: 'Alicante, España · CET · Remoto / Híbrido',
     languagesLabel: 'Idiomas:',
     downloadCv: 'Descargar CV',
-    emailFallback:
-      'El correo directo se comparte bajo petición. Envíame un mensaje directo por LinkedIn o explora mi código abierto en GitHub.',
+    emailFallback: 'El correo directo se comparte bajo petición.',
     methodsAriaLabel: 'Métodos de contacto',
     emailLabel: 'Correo',
     sendEmailAriaPrefix: 'Enviar correo a ',
@@ -217,6 +226,9 @@ export const ES_UI_COPY: UiCopy = {
     downloadCvEn: 'Descargar CV (PDF EN)',
     downloadCvEs: 'Descargar CV (PDF ES)',
     cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+    cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
+    cvEditionFallbackNotice:
+      'No se pudieron cargar los detalles completos de esta edición. Se muestra el resumen — la descarga del PDF sigue disponible.',
     keySkillsHeading: 'Competencias clave',
     experienceHighlightsHeading: 'Trayectoria reciente',
     verifiedSourceNote:
@@ -268,12 +280,15 @@ export const ES_UI_COPY: UiCopy = {
   },
   reelIndex: {
     ...ES_UI_SHELL_COPY.reelIndex,
-    title: 'Programa de Proyección · Índice de Carretes',
     closeLabel: 'Cerrar Índice de Carretes',
     reelsHeading: 'Carretes',
     featuredProductionsHeading: 'Producciones Destacadas',
     keyRepertoireHeading: 'Repertorio Clave',
     loadingProductions: 'Cargando producciones destacadas…',
+    emptyProductions: 'No hay producciones destacadas disponibles en este momento.',
+    productionsErrorTitle: 'No se pudieron cargar las Producciones Destacadas',
+    productionsErrorDescription:
+      'El catálogo de producciones no se pudo cargar en este momento. Comprueba tu conexión y reintenta.',
     openProductionSrSuffix: ' — Abrir en Proyectos Destacados',
     openSkillSrSuffix: ' — Ver evidencia en Habilidades Técnicas',
   },

@@ -1,6 +1,12 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LocaleService, PlaybillDossierService, ProfileService, type ProfileShell } from '@core';
+import {
+  type LinkedInProfile,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+  type ProfileShell,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlaybillDossierComponent } from './playbill-dossier.component';
@@ -9,6 +15,8 @@ describe('PlaybillDossierComponent', () => {
   let fixture: ComponentFixture<PlaybillDossierComponent>;
   let playbillService: PlaybillDossierService;
   let localeService: LocaleService;
+  let shellSignal: WritableSignal<ProfileShell>;
+  let profileSignal: WritableSignal<LinkedInProfile | null>;
 
   const mockShell: ProfileShell = {
     firstName: 'Gaspar',
@@ -29,18 +37,22 @@ describe('PlaybillDossierComponent', () => {
     },
     careerStartYear: 2016,
     architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform', 'AI Systems & MCPs'],
     featuredProjectsCount: 3,
   };
 
   beforeEach(async () => {
+    shellSignal = signal<ProfileShell>(mockShell);
+    profileSignal = signal<LinkedInProfile | null>(null);
+
     await TestBed.configureTestingModule({
       imports: [PlaybillDossierComponent],
       providers: [
         {
           provide: ProfileService,
           useValue: {
-            shell: signal(mockShell),
-            profile: signal(null),
+            shell: shellSignal,
+            profile: profileSignal,
             ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
           },
         },
@@ -138,7 +150,7 @@ describe('PlaybillDossierComponent', () => {
     expect(fallback?.textContent).toContain('Select and copy');
   });
 
-  it('switches to CV Preview tab, renders featured projects from cv-manifest, and toggles EN/ES PDF edition', () => {
+  it('switches to CV Preview tab, renders featured projects from profile shell, and toggles EN/ES PDF edition', () => {
     const host = fixture.nativeElement as HTMLElement;
     const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
     cvTab?.click();
@@ -224,6 +236,183 @@ describe('PlaybillDossierComponent', () => {
     fixture.detectChanges();
   });
 
+  it('localizes Portfolio link in Brief preview and featured skill chips in CV Preview for Spanish locale', async () => {
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const briefLinkLabels = Array.from(host.querySelectorAll('.brief-link')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(briefLinkLabels).toContain('Portafolio');
+    expect(briefLinkLabels).not.toContain('Portfolio');
+
+    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
+    cvTab?.click();
+    fixture.detectChanges();
+
+    const skillChips = Array.from(host.querySelectorAll('.cv-skill-chip')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'IA',
+    ]);
+  });
+
+  it('renders Spanish featured projects from shell before hydration and enriches category, description, and localized skill chips after full profile loads', async () => {
+    const spanishShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const spanishProfile: LinkedInProfile = {
+      _meta: { source: 'test', syncedAt: '2026-03-16T21:23:05.107Z', profileId: 'grodriguez1992' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseño de plataformas Angular escalables y flujos asistidos por IA.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      summary: 'Arquitecto Front End.',
+      industry: 'Software',
+      featuredSkills: [
+        'Architectural Design',
+        'Angular',
+        'TypeScript',
+        'Nx monorepo',
+        'Design Patterns',
+        'AI',
+      ],
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [
+        {
+          id: 'proj-001',
+          name: 'Proyecto Archivado',
+          category: 'Archivo',
+          description: 'No destacado',
+          technologies: [],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: false,
+        },
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          category: 'Código Abierto',
+          description: 'Utilidades de seguridad y rendimiento para Angular.',
+          technologies: ['Angular'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'proj-005',
+          name: 'Plataforma Angular y Nx',
+          category: 'Arquitectura Empresarial',
+          description: 'Monorrepo Nx modular con gobernanza de límites.',
+          technologies: ['Angular', 'Nx monorepo'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+        {
+          id: 'proj-006',
+          name: 'Sistemas de IA y MCPs',
+          category: 'Herramientas de IA',
+          description: 'Servidores MCP y flujos de ingeniería asistidos por IA.',
+          technologies: ['AI', 'MCPs'],
+          startDate: null,
+          endDate: null,
+          url: null,
+          featured: true,
+        },
+      ],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+    };
+
+    shellSignal.set(spanishShell);
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const briefProjects = host.querySelector('[data-testid="playbill-featured-projects"]');
+    expect(briefProjects?.textContent).toContain('Plataforma Angular y Nx');
+    expect(briefProjects?.textContent).toContain('Sistemas de IA y MCPs');
+    expect(briefProjects?.textContent).not.toContain('Angular & Nx Platform');
+    expect(briefProjects?.textContent).not.toContain('AI Systems & MCPs');
+
+    // Hydrate full profile and switch to CV Preview tab
+    profileSignal.set(spanishProfile);
+    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
+    cvTab?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.featuredProjects()).toEqual([
+      {
+        id: 'proj-004',
+        name: 'Angular-helpers',
+        category: 'Código Abierto',
+        description: 'Utilidades de seguridad y rendimiento para Angular.',
+      },
+      {
+        id: 'proj-005',
+        name: 'Plataforma Angular y Nx',
+        category: 'Arquitectura Empresarial',
+        description: 'Monorrepo Nx modular con gobernanza de límites.',
+      },
+      {
+        id: 'proj-006',
+        name: 'Sistemas de IA y MCPs',
+        category: 'Herramientas de IA',
+        description: 'Servidores MCP y flujos de ingeniería asistidos por IA.',
+      },
+    ]);
+
+    const cvProjectsGrid = host.querySelector('[data-testid="playbill-cv-featured-projects"]');
+    expect(cvProjectsGrid?.textContent).toContain('Plataforma Angular y Nx');
+    expect(cvProjectsGrid?.textContent).toContain('Arquitectura Empresarial');
+    expect(cvProjectsGrid?.textContent).toContain(
+      'Monorrepo Nx modular con gobernanza de límites.'
+    );
+    expect(cvProjectsGrid?.textContent).toContain('Sistemas de IA y MCPs');
+    expect(cvProjectsGrid?.textContent).toContain('Herramientas de IA');
+    expect(cvProjectsGrid?.textContent).not.toContain('Angular & Nx Platform');
+    expect(cvProjectsGrid?.textContent).not.toContain('AI Systems & MCPs');
+
+    const skillChips = Array.from(host.querySelectorAll('.cv-skill-chip')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'Patrones de Diseño',
+      'IA',
+    ]);
+  });
+
   it('closes dialog when close button is clicked', () => {
     const host = fixture.nativeElement as HTMLElement;
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="playbill-close-btn"]');
@@ -231,5 +420,196 @@ describe('PlaybillDossierComponent', () => {
     fixture.detectChanges();
 
     expect(playbillService.isOpen()).toBe(false);
+  });
+
+  it('places edition switch and download CTA in the sticky top bar above .cv-folio-card and keeps .cv-folio-footer clean', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const stickyBar = host.querySelector('[data-testid="playbill-cv-sticky-bar"]');
+    const folioCard = host.querySelector('.cv-folio-card');
+    const folioFooter = host.querySelector('.cv-folio-footer');
+
+    expect(stickyBar).toBeTruthy();
+    expect(folioCard).toBeTruthy();
+    expect(folioFooter).toBeTruthy();
+
+    // Sticky bar appears before .cv-folio-card in DOM order
+    expect(
+      stickyBar && folioCard
+        ? Boolean(stickyBar.compareDocumentPosition(folioCard) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : false
+    ).toBe(true);
+
+    // Controls live inside the sticky top bar, not inside .cv-folio-footer
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-edition-en"]')).toBeTruthy();
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-edition-es"]')).toBeTruthy();
+    expect(stickyBar?.querySelector('[data-testid="playbill-cv-tab-download"]')).toBeTruthy();
+
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-edition-en"]')).toBeNull();
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-edition-es"]')).toBeNull();
+    expect(folioFooter?.querySelector('[data-testid="playbill-cv-tab-download"]')).toBeNull();
+    expect(folioFooter?.textContent).toContain('Compiled strictly from verified portfolio');
+  });
+
+  it('renders Spanish CV folio headings, summary, metrics, skills, projects, and experience when toggling ES without mutating site locale', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Diseñando plataformas Angular escalables y monorrepos Nx.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+    };
+
+    const mockEsProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Resumen ejecutivo en español para el folio del CV.',
+      featuredSkills: ['Architectural Design', 'Angular', 'AI'],
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-es-1',
+          title: 'Arquitecto Front End',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'España · Remoto',
+          employmentType: 'Jornada completa',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Liderando plataformas Angular.',
+          summary: 'Liderando plataformas Angular empresariales.',
+          skills: ['Angular'],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [
+        {
+          id: 'proj-004',
+          name: 'Angular-helpers',
+          category: 'GitHub · Código Abierto',
+          description: 'Monorepo de librerías auxiliares de Angular.',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-005',
+          name: 'Plataforma Angular y Nx',
+          category: 'Monorrepo Nx · Escala de Plataforma',
+          description: 'Plataforma Angular multi-aplicación.',
+          url: null,
+          technologies: ['Angular', 'Nx'],
+          startDate: '2023-01-01',
+          endDate: null,
+          featured: true,
+        },
+      ],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi.fn((loc: string) =>
+      Promise.resolve(loc === 'es' ? mockEsProfile : null)
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+      expect(host.querySelector('.cv-folio-kicker')?.textContent).toContain('Edición Folio');
+      expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+        'Resumen ejecutivo en español'
+      );
+    });
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    expect(folioCard?.getAttribute('lang')).toBe('es');
+    expect(folioCard?.textContent).toContain('Arquitecto Front End · Angular y Sistemas de IA');
+    expect(folioCard?.textContent).toContain('Resumen ejecutivo en español para el folio del CV.');
+    expect(folioCard?.textContent).toContain('Competencias clave');
+    expect(folioCard?.textContent).toContain('Diseño Arquitectónico');
+    expect(folioCard?.textContent).toContain('Plataforma Angular y Nx');
+    expect(folioCard?.textContent).toContain('Trayectoria reciente');
+    expect(folioCard?.textContent).toContain('Actualidad');
+
+    const downloadLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-cv-tab-download"]'
+    );
+    expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+
+    // Closing the modal leaves global site locale and document lang untouched
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-close-btn"]')?.click();
+    fixture.detectChanges();
+    expect(localeService.locale()).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('shows graceful fallback notice and keeps PDF download usable when alternate locale chunk rejects', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español disponible sin red.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi
+      .fn()
+      .mockRejectedValue(new Error('Network offline'));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
+    expect(fallbackNotice?.textContent).toContain('PDF download remains available');
+
+    // Shell summary in Spanish is still shown and PDF download remains active
+    expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+      'Resumen shell en español disponible sin red.'
+    );
+    const downloadLink = host.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-cv-tab-download"]'
+    );
+    expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(localeService.locale()).toBe('en');
   });
 });
