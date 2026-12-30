@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -59,6 +59,7 @@ const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
     PlaybillDossierComponent,
     ReelIndexComponent,
     NavigationComponent,
+    NgTemplateOutlet,
     UpperCasePipe,
   ],
   templateUrl: './app.html',
