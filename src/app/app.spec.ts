@@ -456,6 +456,78 @@ describe('App', () => {
     expect(triggerBtn?.querySelector('.screen-indicator-kbd')).toBeNull();
   });
 
+  it('should render accessible @loading states for all seven deferred sections', async () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+
+    const expectedSections = [
+      { id: 'about', label: 'About', testId: 'about-section', loadingTestId: 'about-loading' },
+      {
+        id: 'experience',
+        label: 'Experience',
+        testId: 'experience-section',
+        loadingTestId: 'experience-loading',
+      },
+      {
+        id: 'projects',
+        label: 'Projects',
+        testId: 'projects-section',
+        loadingTestId: 'projects-loading',
+      },
+      { id: 'skills', label: 'Skills', testId: 'skills-section', loadingTestId: 'skills-loading' },
+      {
+        id: 'education',
+        label: 'Education',
+        testId: 'education-section',
+        loadingTestId: 'education-loading',
+      },
+      {
+        id: 'certifications',
+        label: 'Certifications',
+        testId: 'certifications-section',
+        loadingTestId: 'certifications-loading',
+      },
+      {
+        id: 'contact',
+        label: 'Contact',
+        testId: 'contact-section',
+        loadingTestId: 'contact-loading',
+      },
+    ];
+
+    for (let i = 0; i < expectedSections.length; i++) {
+      await deferBlocks[i].render(DeferBlockState.Loading);
+    }
+
+    for (const expected of expectedSections) {
+      const section = host.querySelector<HTMLElement>(`section#${expected.id}`);
+      expect(section).toBeTruthy();
+      expect(section?.classList.contains('section-loading')).toBe(true);
+      expect(section?.getAttribute('aria-label')).toBe(expected.label);
+      expect(section?.getAttribute('aria-busy')).toBe('true');
+      expect(section?.getAttribute('data-testid')).toBe(expected.testId);
+
+      const loadingCard = section?.querySelector<HTMLElement>(
+        `[data-testid="${expected.loadingTestId}"]`
+      );
+      expect(loadingCard).toBeTruthy();
+      expect(loadingCard?.getAttribute('role')).toBe('status');
+      expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+      expect(loadingCard?.querySelector('.section-loading-kicker')?.textContent?.trim()).toBe(
+        expected.label
+      );
+      expect(loadingCard?.querySelector('.section-loading-caption')?.textContent?.trim()).toBe(
+        'Retrieving archival portfolio details…'
+      );
+      expect(loadingCard?.querySelector('.sr-only')?.textContent?.trim()).toBe(
+        `Loading ${expected.label}`
+      );
+    }
+  });
+
   it('should render accessible @error recovery states with reload controls for all seven deferred sections', async () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
@@ -493,6 +565,76 @@ describe('App', () => {
     }
 
     expect(reloadSpy).toHaveBeenCalledTimes(expectedSections.length);
+  });
+
+  it('should render accessible @loading states and keep deferred placeholder/loading/error min-height rules aligned', async () => {
+    mockProfileService.shell.set(sampleShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+
+    const expectedSections = [
+      { id: 'about', label: 'About', testId: 'about-section', loadingTestId: 'about-loading' },
+      {
+        id: 'experience',
+        label: 'Experience',
+        testId: 'experience-section',
+        loadingTestId: 'experience-loading',
+      },
+      {
+        id: 'projects',
+        label: 'Projects',
+        testId: 'projects-section',
+        loadingTestId: 'projects-loading',
+      },
+      { id: 'skills', label: 'Skills', testId: 'skills-section', loadingTestId: 'skills-loading' },
+      {
+        id: 'education',
+        label: 'Education',
+        testId: 'education-section',
+        loadingTestId: 'education-loading',
+      },
+      {
+        id: 'certifications',
+        label: 'Certifications',
+        testId: 'certifications-section',
+        loadingTestId: 'certifications-loading',
+      },
+      {
+        id: 'contact',
+        label: 'Contact',
+        testId: 'contact-section',
+        loadingTestId: 'contact-loading',
+      },
+    ];
+
+    for (let i = 0; i < expectedSections.length; i++) {
+      await deferBlocks[i].render(DeferBlockState.Loading);
+    }
+
+    for (const expected of expectedSections) {
+      const section = host.querySelector<HTMLElement>(`section#${expected.id}.section-loading`);
+      expect(section).toBeTruthy();
+      expect(section?.getAttribute('aria-label')).toBe(expected.label);
+      expect(section?.getAttribute('aria-busy')).toBe('true');
+      expect(section?.getAttribute('data-testid')).toBe(expected.testId);
+
+      const card = section?.querySelector<HTMLElement>(`[data-testid="${expected.loadingTestId}"]`);
+      expect(card).toBeTruthy();
+      expect(card?.getAttribute('role')).toBe('status');
+      expect(card?.getAttribute('aria-live')).toBe('polite');
+    }
+
+    const appStyles = Array.from(document.head.querySelectorAll('style'))
+      .map((styleEl) => styleEl.textContent ?? '')
+      .join('\n');
+    expect(appStyles).toMatch(
+      /:where\([^)]*\.section-placeholder[^)]*\.section-loading[^)]*\.section-error[^)]*\)/
+    );
+    expect(appStyles).toContain('--section-deferred-min-height');
+    expect(appStyles).not.toMatch(/\.section-loading[^{]*\{[^}]*min-height:\s*55vh/);
+    expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
@@ -694,6 +836,112 @@ describe('App', () => {
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Hide keyboard shortcuts');
     expect(toggleBtn?.classList.contains('hidden')).toBe(true);
   });
+
+  it('should skip importing WebMcpService when modelContext is absent, clobbered, or throws', () => {
+    const doc = TestBed.inject(DOCUMENT) as Document & { modelContext?: unknown };
+    const originalDocDescriptor = Object.getOwnPropertyDescriptor(doc, 'modelContext');
+    const originalNavDescriptor = Object.getOwnPropertyDescriptor(navigator, 'modelContext');
+
+    const registerSpy = vi.spyOn(
+      App.prototype as unknown as { registerWebMcpTools: () => Promise<void> },
+      'registerWebMcpTools'
+    );
+
+    try {
+      // Case 1: absent
+      delete doc.modelContext;
+      delete (navigator as Navigator & { modelContext?: unknown }).modelContext;
+      const absentFixture = TestBed.createComponent(App);
+      absentFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      absentFixture.destroy();
+
+      // Case 2: DOM-clobbered with a Node
+      Object.defineProperty(doc, 'modelContext', {
+        value: doc.createElement('div'),
+        configurable: true,
+      });
+      const clobberedFixture = TestBed.createComponent(App);
+      clobberedFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      clobberedFixture.destroy();
+
+      // Case 3: throwing getter
+      Object.defineProperty(doc, 'modelContext', {
+        get: () => {
+          throw new Error('Blocked by extension');
+        },
+        configurable: true,
+      });
+      const throwingFixture = TestBed.createComponent(App);
+      throwingFixture.detectChanges();
+      expect(registerSpy).not.toHaveBeenCalled();
+      throwingFixture.destroy();
+    } finally {
+      registerSpy.mockRestore();
+      if (originalDocDescriptor) {
+        Object.defineProperty(doc, 'modelContext', originalDocDescriptor);
+      } else {
+        delete doc.modelContext;
+      }
+      if (originalNavDescriptor) {
+        Object.defineProperty(navigator, 'modelContext', originalNavDescriptor);
+      } else {
+        delete (navigator as Navigator & { modelContext?: unknown }).modelContext;
+      }
+    }
+  });
+
+  it('should dynamically import WebMcpService and register tools when modelContext is present', async () => {
+    const doc = TestBed.inject(DOCUMENT) as Document & { modelContext?: unknown };
+    const originalDocDescriptor = Object.getOwnPropertyDescriptor(doc, 'modelContext');
+    const registerTool = vi.fn();
+    const unregisterTool = vi.fn();
+
+    Object.defineProperty(doc, 'modelContext', {
+      value: { registerTool, unregisterTool },
+      configurable: true,
+    });
+
+    try {
+      const mcpFixture = TestBed.createComponent(App);
+      mcpFixture.detectChanges();
+
+      await vi.waitFor(() => {
+        expect(registerTool).toHaveBeenCalledTimes(5);
+      });
+
+      mcpFixture.destroy();
+    } finally {
+      if (originalDocDescriptor) {
+        Object.defineProperty(doc, 'modelContext', originalDocDescriptor);
+      } else {
+        delete doc.modelContext;
+      }
+    }
+  });
+
+  it('should announce error status when copyRecruiterBrief fails to write to clipboard', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const statusRegion = host.querySelector<HTMLElement>('[data-testid="the-end-brief-status"]');
+
+    await component.copyRecruiterBrief();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(statusRegion?.textContent?.trim()).toBe('Unable to copy recruiter brief');
+  });
 });
 
 describe('App deferred keyboard shortcuts trigger', () => {
@@ -727,6 +975,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     currentSectionIndex: signal(0),
     isNavigatingWithKeyboard: signal(false),
     isKeyboardPanelOpen: signal(false),
+    isReelIndexOpen: signal(false),
     singleKeyShortcutsEnabled: signal(true),
     activeSlideOverflowTop: signal(false),
     activeSlideOverflowBottom: signal(false),
@@ -736,11 +985,22 @@ describe('App deferred keyboard shortcuts trigger', () => {
     getCurrentSection: vi.fn().mockReturnValue({ id: 'hero', label: 'Home' }),
     navigateToSection: vi.fn(),
     requestSectionPrefetch: vi.fn(),
+    toggleReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.update((open) => !open);
+    }),
+    closeReelIndex: vi.fn(() => {
+      mockKeyboardNavService.isReelIndexOpen.set(false);
+    }),
   };
 
   beforeEach(async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
+    mockKeyboardNavService.isReelIndexOpen.set(false);
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
+    mockKeyboardNavService.toggleReelIndex.mockClear();
+    mockKeyboardNavService.closeReelIndex.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -800,5 +1060,56 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(host.querySelector('app-keyboard-shortcuts')).toBeTruthy();
     expect(host.querySelector('#keyboard-panel')).toBeTruthy();
+  });
+
+  it('should keep <app-reel-index> unmounted in Desktop Cinema Mode while isReelIndexOpen() is false and mount on trigger click with focus restoration', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    expect(triggerBtn).toBeTruthy();
+    expect(host.querySelector('app-reel-index')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
+
+    // Clicking the trigger flips isReelIndexOpen() to true and triggers @defer
+    triggerBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('app-reel-index')).toBeTruthy();
+    const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
+    expect(dialogEl).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Closing the modal restores focus to the #reelIndexTrigger button
+    closeBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(triggerBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(triggerBtn);
+  });
+
+  it('should mount <app-reel-index> when isReelIndexOpen() becomes true via keyboard shortcut', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-reel-index')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
+
+    mockKeyboardNavService.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-reel-index')).toBeTruthy();
+    const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
+    expect(dialogEl).toBeTruthy();
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
   });
 });

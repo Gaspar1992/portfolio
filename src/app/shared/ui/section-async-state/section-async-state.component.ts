@@ -9,12 +9,14 @@ import {
   signal,
 } from '@angular/core';
 import { LocaleService } from '@core';
+import { SectionLocaleBannerComponent } from './section-locale-banner.component';
 
 export type SectionAsyncStateMode = 'idle' | 'loading' | 'error' | 'locale-error';
 export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
 
 @Component({
   selector: 'app-section-async-state',
+  imports: [SectionLocaleBannerComponent],
   template: `
     <div
       class="sr-only"
@@ -32,10 +34,10 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
         data-testid="section-loading-state"
       >
         <div class="async-deco-frame async-loading-frame">
-          <span class="deco-corner deco-corner--tl" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--tr" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--bl" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--br" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--tl" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--tr" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--bl" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--br" aria-hidden="true"></span>
 
           <div class="async-loading-header" aria-hidden="true">
             <span class="async-skeleton async-skeleton--kicker"></span>
@@ -62,10 +64,10 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
           role="alert"
           data-testid="section-error-card"
         >
-          <span class="deco-corner deco-corner--tl" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--tr" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--bl" aria-hidden="true"></span>
-          <span class="deco-corner deco-corner--br" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--tl" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--tr" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--bl" aria-hidden="true"></span>
+          <span class="deco-corner deco-corner-diamond deco-corner-diamond--br" aria-hidden="true"></span>
 
           <div class="async-emblem" aria-hidden="true">
             <span class="async-emblem-mark">!</span>
@@ -102,340 +104,71 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
         </div>
       </div>
     } @else if (mode() === 'locale-error') {
-      <div
-        class="async-locale-banner"
-        role="alert"
-        data-testid="locale-switch-error-banner"
-      >
-        <div class="async-locale-banner-content">
-          <div class="async-emblem async-emblem--sm" aria-hidden="true">
-            <span class="async-emblem-mark">!</span>
-          </div>
-          <div class="async-locale-banner-copy">
-            <p class="async-locale-banner-title">{{ copy().sectionState.localeSwitchBannerTitle }}</p>
-            <p class="async-locale-banner-desc">{{ copy().sectionState.localeSwitchBannerDescription }}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          class="btn-deco btn-gold async-locale-retry-btn"
-          [disabled]="retrying()"
-          (click)="onRetry()"
-          data-testid="locale-switch-retry-btn"
-        >
-          {{
-            retrying()
-              ? copy().sectionState.retryingButton
-              : copy().sectionState.localeSwitchRetryButton
-          }}
-        </button>
-      </div>
+      <app-section-locale-banner [retrying]="retrying()" (retry)="onRetry()" />
     }
   `,
   styles: [
     `
-      :host {
-        display: block;
-      }
+      :host { display: block; --se: var(--surface-elevated); --ss: var(--surface-subtle); --ag: var(--accent-gold); }
 
-      .async-state-wrap {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding-block: 1rem 1.5rem;
-        min-height: 19rem;
-      }
-
-      .async-state-wrap--compact {
-        min-height: 15rem;
-      }
-
-      .async-state-wrap--tall {
-        min-height: 23rem;
-      }
+      .async-state-wrap, .async-emblem { display: flex; align-items: center; justify-content: center; }
+      .async-state-wrap { padding: 1rem 0 1.5rem; min-height: 19rem; }
+      .async-state-wrap--compact { min-height: 15rem; }
+      .async-state-wrap--tall { min-height: 23rem; }
 
       .async-deco-frame {
-        position: relative;
-        width: 100%;
-        background: var(--surface-elevated);
-        border: 1px solid var(--border-control-gold);
-        box-shadow:
-          inset 0 0 0 4px var(--surface-elevated),
-          inset 0 0 0 5px color-mix(in srgb, var(--accent-gold) 45%, transparent),
-          0 8px 24px rgba(0, 0, 0, 0.08);
+        position: relative; width: 100%; background: var(--se); border: 1px solid var(--border-control-gold);
+        box-shadow: inset 0 0 0 4px var(--se), inset 0 0 0 5px color-mix(in srgb, var(--ag) 45%, transparent), 0 8px 24px #00000014;
       }
 
-      .deco-corner {
-        position: absolute;
-        width: 8px;
-        height: 8px;
-        background: var(--accent-gold);
-        transform: rotate(45deg);
-        pointer-events: none;
-      }
-
-      .deco-corner--tl {
-        top: -4px;
-        left: -4px;
-      }
-
-      .deco-corner--tr {
-        top: -4px;
-        right: -4px;
-      }
-
-      .deco-corner--bl {
-        bottom: -4px;
-        left: -4px;
-      }
-
-      .deco-corner--br {
-        bottom: -4px;
-        right: -4px;
-      }
-
-      /* Loading placeholder */
-      .async-loading-frame {
-        max-width: 40rem;
-        padding: 2.25rem 2rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1.15rem;
-        align-items: center;
-      }
-
-      .async-loading-header,
-      .async-loading-lines {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.7rem;
-      }
+      .async-loading-frame, .async-loading-header, .async-loading-lines { display: flex; flex-direction: column; align-items: center; }
+      .async-loading-frame, .async-error-card { padding: 2.25rem 2rem; }
+      .async-loading-frame { max-width: 40rem; gap: 1.15rem; }
+      .async-loading-header, .async-loading-lines { width: 100%; gap: 0.7rem; }
 
       .async-skeleton {
-        display: block;
-        height: 0.75rem;
-        border-radius: 1px;
-        background: linear-gradient(
-          90deg,
-          var(--surface-subtle) 0%,
-          color-mix(in srgb, var(--accent-gold) 24%, var(--surface-subtle)) 50%,
-          var(--surface-subtle) 100%
-        );
-        background-size: 220% 100%;
-        animation: async-deco-shimmer 1.8s ease-in-out infinite;
+        display: block; height: 0.75rem; border-radius: 1px;
+        background: linear-gradient(90deg, var(--ss), color-mix(in srgb, var(--ag) 24%, var(--ss)), var(--ss)) 0 0 / 220% 100%;
+        animation: shimmer 1.8s ease-in-out infinite;
+        animation-play-state: var(--ambient-play-state, running);
       }
 
-      .async-skeleton--kicker {
-        width: 24%;
-        height: 0.55rem;
-      }
+      .async-skeleton--kicker { width: 24%; height: 0.55rem; }
+      .async-skeleton--title { width: 56%; height: 1.05rem; }
+      .async-skeleton--line { width: 88%; }
+      .async-skeleton--line-mid { width: 74%; }
+      .async-skeleton--line-short { width: 52%; }
+      .async-loading-caption { margin: 0.25rem 0 0; font: italic 0.9rem var(--font-body); color: var(--ink-muted); text-align: center; }
 
-      .async-skeleton--title {
-        width: 56%;
-        height: 1.05rem;
-      }
+      @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
-      .async-skeleton--line {
-        width: 88%;
-      }
-
-      .async-skeleton--line-mid {
-        width: 74%;
-      }
-
-      .async-skeleton--line-short {
-        width: 52%;
-      }
-
-      .async-loading-caption {
-        margin: 0.25rem 0 0;
-        font-family: var(--font-body);
-        font-size: 0.9rem;
-        font-style: italic;
-        color: var(--ink-muted);
-        text-align: center;
-      }
-
-      @keyframes async-deco-shimmer {
-        0% {
-          background-position: 100% 0;
-        }
-        100% {
-          background-position: -100% 0;
-        }
-      }
-
-      /* Error recovery card */
-      .async-error-card {
-        max-width: 27.5rem;
-        padding: 2.25rem 2rem;
-        text-align: center;
-      }
+      .async-error-card { max-width: 27.5rem; text-align: center; }
 
       .async-emblem {
-        width: 2.25rem;
-        height: 2.25rem;
-        margin: 0 auto 1.25rem;
+        width: 2.25rem; height: 2.25rem; margin: 0 auto 1.25rem;
         border: 1px solid var(--border-control-gold-strong);
-        background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
+        background: color-mix(in srgb, var(--ag) 12%, transparent);
         transform: rotate(45deg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
       }
 
-      .async-emblem--sm {
-        width: 1.75rem;
-        height: 1.75rem;
-        margin: 0;
-        flex-shrink: 0;
-      }
+      .async-emblem-mark { transform: rotate(-45deg); font: 700 1rem/1 var(--font-display); color: var(--ink-accent); }
 
-      .async-emblem-mark {
-        transform: rotate(-45deg);
-        font-family: var(--font-display);
-        font-size: 1rem;
-        font-weight: 700;
-        line-height: 1;
-        color: var(--ink-accent);
-      }
+      .async-error-title { margin: 0 0 0.75rem; font: 600 0.95rem/1.4 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-primary); }
+      .async-error-description, .async-reload-link { color: var(--ink-secondary); }
+      .async-error-description { margin: 0 auto 1.5rem; max-width: 22rem; font-size: 0.95rem; line-height: 1.65; }
 
-      .async-error-title {
-        margin: 0 0 0.75rem;
-        font-family: var(--font-display);
-        font-size: 0.95rem;
-        font-weight: 600;
-        letter-spacing: 0.16em;
-        line-height: 1.4;
-        text-transform: uppercase;
-        color: var(--ink-primary);
-      }
-
-      .async-error-description {
-        margin: 0 auto 1.5rem;
-        max-width: 22rem;
-        font-family: var(--font-body);
-        font-size: 0.95rem;
-        line-height: 1.65;
-        color: var(--ink-secondary);
-      }
-
-      .async-retry-btn {
-        padding: 0.75rem 1.75rem;
-        font-size: 0.75rem;
-        letter-spacing: 0.18em;
-        min-height: 44px;
-      }
-
-      .async-retry-btn:disabled,
-      .async-locale-retry-btn:disabled {
-        opacity: 0.7;
-        cursor: wait;
-      }
-
-      .async-reload-row {
-        margin-top: 0.9rem;
-      }
+      .async-retry-btn { min-height: 44px; padding: 0.75rem 1.75rem; font-size: 0.75rem; letter-spacing: 0.18em; &:disabled { opacity: 0.7; cursor: wait; } }
+      .async-reload-row { margin-top: 0.9rem; }
 
       .async-reload-link {
-        background: transparent;
-        border: none;
-        padding: 0.25rem 0.5rem;
-        min-height: 36px;
-        font-family: var(--font-body);
-        font-size: 0.85rem;
-        color: var(--ink-secondary);
-        text-decoration: underline;
-        text-underline-offset: 4px;
-        text-decoration-color: var(--border-control-gold);
-        cursor: pointer;
-        transition: color var(--transition-fast);
+        background: 0; border: 0; padding: 0.25rem 0.5rem; min-height: 36px; font: 0.85rem var(--font-body);
+        text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-control-gold);
+        cursor: pointer; transition: color var(--transition-fast);
+        &:is(:hover, :focus-visible) { color: var(--ink-primary); }
       }
 
-      .async-reload-link:hover,
-      .async-reload-link:focus-visible {
-        color: var(--ink-primary);
-      }
-
-      /* Inline locale-switch failure banner */
-      .async-locale-banner {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.85rem 1.25rem;
-        margin: 0 auto 1.5rem;
-        max-width: 56rem;
-        padding: 0.9rem 1.25rem;
-        background: var(--surface-elevated);
-        border: 1px solid var(--border-control-gold);
-        box-shadow: inset 0 0 0 3px var(--surface-elevated),
-          inset 0 0 0 4px color-mix(in srgb, var(--accent-gold) 35%, transparent);
-      }
-
-      .async-locale-banner-content {
-        display: flex;
-        align-items: center;
-        gap: 0.95rem;
-        flex: 1 1 18rem;
-        min-width: 0;
-      }
-
-      .async-locale-banner-copy {
-        min-width: 0;
-      }
-
-      .async-locale-banner-title {
-        margin: 0 0 0.2rem;
-        font-family: var(--font-display);
-        font-size: 0.8rem;
-        font-weight: 600;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--ink-primary);
-        line-height: 1.35;
-      }
-
-      .async-locale-banner-desc {
-        margin: 0;
-        font-family: var(--font-body);
-        font-size: 0.86rem;
-        line-height: 1.5;
-        color: var(--ink-secondary);
-      }
-
-      .async-locale-retry-btn {
-        padding: 0.55rem 1.25rem;
-        font-size: 0.72rem;
-        letter-spacing: 0.16em;
-        min-height: 44px;
-        flex-shrink: 0;
-      }
-
-      :host-context([data-effects-paused="true"]) .async-skeleton {
-        animation: none;
-        background: var(--surface-subtle);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .async-skeleton {
-          animation: none;
-          background: var(--surface-subtle);
-        }
-      }
-
-      @media (max-width: 600px) {
-        .async-loading-frame,
-        .async-error-card {
-          padding: 1.75rem 1.25rem;
-        }
-
-        .async-locale-banner {
-          padding: 0.85rem 1rem;
-        }
-      }
+      @media (prefers-reduced-motion: reduce) { .async-skeleton { animation: none; background: var(--ss); } }
+      @media (max-width: 600px) { .async-loading-frame, .async-error-card { padding: 1.75rem 1.25rem; } }
     `,
   ],
 })

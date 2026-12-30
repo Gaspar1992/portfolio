@@ -59,14 +59,8 @@
     box-shadow: none !important;
   }
 
-  .project-type,
-  .skill-marquee.headliner,
-  .slate-headliner-badge,
-  .related-production-chip,
-  [data-theme="noir"] .project-type,
-  [data-theme="noir"] .skill-marquee.headliner,
-  [data-theme="noir"] .slate-headliner-badge,
-  [data-theme="noir"] .related-production-chip {
+  :is(:root, [data-theme="noir"])
+    :is(.project-type, .skill-marquee.headliner, .slate-headliner-badge, .related-production-chip) {
     background: #ffffff !important;
     color: #111111 !important;
     border-color: #111111 !important;

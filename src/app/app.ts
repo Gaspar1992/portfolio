@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -6,6 +6,7 @@ import {
   DOCUMENT,
   type ElementRef,
   effect,
+  Injector,
   inject,
   PLATFORM_ID,
   signal,
@@ -22,11 +23,9 @@ import {
   type PlaybillTab,
   ProfileService,
   type ProfileShell,
-  RecruiterBriefService,
   UpperCasePipe,
   ViewModeService,
 } from '@core';
-import { WebMcpService } from '@core/services/web-mcp.service';
 import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { ReelIndexComponent } from '@layout/reel-index/reel-index.component';
@@ -41,6 +40,22 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
+
+type DocumentWithModelContext = Document & { modelContext?: unknown };
+type NavigatorWithModelContext = Navigator & { modelContext?: unknown };
+
+function isModelContextCandidate(candidate: unknown): boolean {
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
+  if (typeof Node !== 'undefined' && candidate instanceof Node) {
+    return false;
+  }
+  if (typeof Window !== 'undefined' && candidate instanceof Window) {
+    return false;
+  }
+  return typeof (candidate as { registerTool?: unknown }).registerTool === 'function';
+}
 
 @Component({
   selector: 'app-root',
@@ -59,6 +74,7 @@ const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
     PlaybillDossierComponent,
     ReelIndexComponent,
     NavigationComponent,
+    NgTemplateOutlet,
     UpperCasePipe,
   ],
   templateUrl: './app.html',
@@ -113,10 +129,9 @@ export class App {
     () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
   );
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private titleService = inject(Title);
   private metaService = inject(Meta);
-  private readonly recruiterBriefService = inject(RecruiterBriefService);
-  private readonly webMcpService = inject(WebMcpService);
   protected readonly playbillService = inject(PlaybillDossierService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -142,7 +157,9 @@ export class App {
     });
 
     if (isPlatformBrowser(this.platformId)) {
-      this.webMcpService.registerTools();
+      if (this.hasModelContextSupport()) {
+        void this.registerWebMcpTools();
+      }
 
       effect(() => {
         if (this.prefetchedSections().size > 0) {
@@ -220,7 +237,14 @@ export class App {
   }
 
   async copyRecruiterBrief(): Promise<void> {
-    const copied = await this.recruiterBriefService.copyBrief(this.shell());
+    let copied = false;
+    try {
+      const { RecruiterBriefService } = await import('@core/services/recruiter-brief.service');
+      if (this.isDestroyed) return;
+      copied = await this.injector.get(RecruiterBriefService).copyBrief(this.shell());
+    } catch {
+      copied = false;
+    }
     if (this.isDestroyed) return;
 
     this.briefCopied.set(copied);
@@ -229,6 +253,42 @@ export class App {
         ? this.copy().contact.recruiterBriefCopiedStatus
         : this.copy().contact.recruiterBriefCopyErrorStatus
     );
+  }
+
+  private hasModelContextSupport(): boolean {
+    try {
+      const docContext = (this.document as DocumentWithModelContext)?.modelContext;
+      if (isModelContextCandidate(docContext)) {
+        return true;
+      }
+    } catch {
+      // Guard against DOM clobbering or throwing property getters
+    }
+
+    try {
+      if (typeof navigator !== 'undefined') {
+        const navContext = (navigator as NavigatorWithModelContext)?.modelContext;
+        if (isModelContextCandidate(navContext)) {
+          return true;
+        }
+      }
+    } catch {
+      // Guard against privacy extensions or throwing property getters
+    }
+
+    return false;
+  }
+
+  private async registerWebMcpTools(): Promise<void> {
+    try {
+      const { WebMcpService } = await import('@core/services/web-mcp.service');
+      if (this.isDestroyed) {
+        return;
+      }
+      this.injector.get(WebMcpService).registerTools();
+    } catch {
+      // Ignore chunk load errors in experimental WebMCP browser runtimes
+    }
   }
 
   private announceBriefStatus(message: string): void {

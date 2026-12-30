@@ -223,7 +223,7 @@ function scoreSkill(
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
             <ul
-              class="skills-grid skills-headliners"
+              class="skills-grid skills-headliners deco-list"
               [attr.aria-label]="copy().skills.leadingAriaLabel"
               data-testid="headliner-skills-list">
               @for (skill of headlinerSkills(); track skill.name) {
@@ -269,7 +269,7 @@ function scoreSkill(
               <span class="subtitle-text">{{ copy().skills.starring }}</span>
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
-            <ul class="skills-grid" [attr.aria-label]="copy().skills.starringAriaLabel" data-testid="skills-list">
+            <ul class="skills-grid deco-list" [attr.aria-label]="copy().skills.starringAriaLabel" data-testid="skills-list">
               @for (skill of expertSkills(); track skill.name) {
                 <li class="skill-item" data-testid="skill-item-expert">
                   <button
@@ -313,7 +313,7 @@ function scoreSkill(
               <span class="subtitle-text">{{ copy().skills.alsoFeaturing }}</span>
               <span class="subtitle-line" aria-hidden="true"></span>
             </h3>
-            <ul class="skills-grid skills-additional" [attr.aria-label]="copy().skills.additionalAriaLabel" data-testid="additional-skills-list">
+            <ul class="skills-grid skills-additional deco-list" [attr.aria-label]="copy().skills.additionalAriaLabel" data-testid="additional-skills-list">
               @for (skill of additionalSkills(); track skill.name) {
                 <li class="skill-item" data-testid="skill-item">
                   <button
@@ -351,240 +351,74 @@ function scoreSkill(
   `,
   styles: [
     `
-    .skills-grid {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 1.5rem;
-    }
+    :host { --g: var(--color-gold); }
 
-    @container section-container (max-width: 720px) {
-      .skills-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .skill-item {
-      display: flex;
-      min-width: 0;
-    }
+    .skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+    .skill-item { display: flex; min-width: 0; max-width: 100%; }
 
     .skill-btn {
-      width: 100%;
-      cursor: pointer;
-      font: inherit;
-      appearance: none;
-
-      &.is-selected {
-        border-color: var(--accent-gold-strong);
-        border-block-start: 4px solid var(--ink-primary);
-        box-shadow: 0 8px 20px color-mix(in srgb, var(--color-gold), transparent 72%);
-      }
+      width: 100%; cursor: pointer; font: inherit;
+      &.is-selected { border-color: var(--accent-gold-strong); border-top: 4px solid var(--ink-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--g), transparent 72%); }
     }
 
-    .skills-group {
-      margin-block-end: 3.5rem;
-
-      &:last-child {
-        margin-block-end: 0;
-      }
-    }
+    .skills-group { margin-bottom: 3.5rem; &:last-child { margin-bottom: 0; } }
 
     .skills-subtitle {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(0.5rem, 3vw, 1.5rem);
-      max-width: 100%;
-      margin-block-end: 2.5rem;
-      font-family: var(--font-display);
-      font-size: 0.8rem;
-      letter-spacing: 0.35em;
-      color: var(--color-bronze);
+      display: flex; align-items: center; justify-content: center; gap: clamp(0.5rem, 3vw, 1.5rem);
+      margin-bottom: 2.5rem; font: 0.8rem var(--font-display); letter-spacing: 0.35em; color: var(--color-bronze); text-align: center;
     }
 
-    .subtitle-line {
-      flex: 1 1 80px;
-      max-width: 80px;
-      min-width: 16px;
-      height: 1px;
-      background: linear-gradient(
-        90deg,
-        transparent,
-        var(--color-gold),
-        transparent
-      );
+    .subtitle-line { flex: 1 1 80px; max-width: 80px; min-width: 16px; height: 1px; background: linear-gradient(90deg, transparent, var(--g), transparent); }
+
+    .skills-group:not(.skills-group-headliners) {
+      .skills-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+      .skill-marquee { min-height: auto; &.is-selected { border-top-width: 3px; } }
     }
 
-    /* Starring (Expert) — Compact Plaques */
-    .skills-group-expert {
-      .skills-grid {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.75rem;
-      }
-
-      .skill-marquee {
-        padding: 0.6rem 1.1rem;
-        min-height: auto;
-        flex-direction: row;
-        gap: 0.45rem;
-        background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
-        box-shadow: inset 0 0 15px color-mix(in srgb, var(--color-gold), transparent 95%);
-
-        @media (max-width: 1024px), (pointer: coarse) {
-          min-width: var(--touch-target-min, 44px);
-          min-height: var(--touch-target-min, 44px);
-        }
-
-        &::before {
-          border-style: solid;
-          border-width: 1px;
-          opacity: 0.3;
-        }
-
-        &:hover {
-          box-shadow: 0 10px 25px color-mix(in srgb, var(--color-gold), transparent 85%);
-        }
-
-        &.is-selected {
-          border-block-start-width: 3px;
-          border-color: var(--accent-gold-strong);
-          background: var(--accent-gold-fill);
-          color: var(--ink-on-accent);
-
-          .skill-name,
-          .skill-years {
-            color: var(--ink-on-accent);
-          }
-        }
-      }
-
-      .skill-years {
-        font-family: var(--font-display);
-        font-size: 0.7rem;
-        color: var(--color-gold-text);
-        letter-spacing: 0.05em;
-        z-index: 1;
-      }
+    .skills-group-expert .skill-marquee {
+      padding: 0.6rem 1.1rem; flex-direction: row; flex-wrap: wrap; gap: 0.45rem;
+      background: color-mix(in srgb, var(--color-white), var(--color-cream-light) 30%);
+      box-shadow: inset 0 0 15px color-mix(in srgb, var(--g), transparent 95%);
+      &::before { border: 1px solid; opacity: 0.3; }
+      &:hover { box-shadow: 0 10px 25px color-mix(in srgb, var(--g), transparent 85%); }
+      &.is-selected { background: var(--accent-gold-fill); color: var(--ink-on-accent); .skill-years { color: inherit; } }
     }
 
-    /* Also Featuring (Additional) — Compact Credit-Roll Pills */
-    .skills-group-additional {
-      opacity: 0.92;
+    .skill-years, .skill-meta { z-index: 1; }
+    .skill-years { font: 0.7rem var(--font-display); color: var(--color-gold-text); letter-spacing: 0.05em; }
 
-      .skills-grid {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.5rem;
-      }
-
-      .skill-marquee {
-        padding: 0.4rem 0.85rem;
-        min-height: auto;
-        background: transparent;
-        border-color: var(--border-control-gold);
-
-        @media (max-width: 1024px), (pointer: coarse) {
-          min-width: var(--touch-target-min, 44px);
-          min-height: var(--touch-target-min, 44px);
-          padding: 0.55rem 0.95rem;
-        }
-
-        &::before {
-          display: none;
-        }
-
-        .skill-name {
-          color: var(--color-text-muted);
-          font-size: 0.78rem;
-          font-weight: 500;
-        }
-
-        &.is-selected {
-          background: var(--surface-elevated);
-          border-color: var(--accent-gold-strong);
-          border-block-start: 3px solid var(--ink-primary);
-
-          .skill-name {
-            color: var(--ink-primary);
-          }
-        }
-      }
+    .skills-group-additional { opacity: 0.92; }
+    .skills-additional { gap: 0.5rem; }
+    .skills-additional .skill-marquee {
+      padding: 0.4rem 0.85rem; background: 0; border-color: var(--border-control-gold);
+      &::before { display: none; }
+      .skill-name { color: var(--color-text-muted); font-size: 0.78rem; font-weight: 500; }
+      &.is-selected { background: var(--surface-elevated); .skill-name { color: var(--ink-primary); } }
     }
 
-    /* Podio — Leading Roles (top 3) */
-    .skills-group-headliners {
-      margin-block-end: 3rem;
+    @media (max-width: 1024px), (pointer: coarse) {
+      .skills-group:not(.skills-group-headliners) .skill-marquee { min-width: 44px; min-height: 44px; }
+      .skills-additional .skill-marquee { padding: 0.55rem 0.95rem; }
+    }
 
-      .skills-subtitle {
-        color: var(--color-gold-text);
-        font-size: 0.9rem;
-        letter-spacing: 0.45em;
+    .skills-group-headliners { margin-bottom: 3rem; .subtitle-line { flex-basis: 120px; max-width: 120px; } }
+    .skills-subtitle-headliners { color: var(--color-gold-text); font-size: 0.9rem; letter-spacing: 0.45em; .subtitle-text { padding-left: 0.45em; } }
+    .skills-headliners { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); max-width: 1000px; margin: 0 auto; }
 
-        .subtitle-text {
-          text-align: center;
-          padding-inline-start: 0.45em;
-        }
-      }
+    .headliner {
+      padding-bottom: 2.4rem;
+      &.is-selected { border-top-color: var(--color-gold-light); box-shadow: 0 10px 26px color-mix(in srgb, var(--g), transparent 65%); }
+    }
 
-      .subtitle-line {
-        flex: 1 1 120px;
-        max-width: 120px;
-        min-width: 16px;
-      }
+    .skill-meta { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--color-bronze-on-dark); margin-top: 0.35rem; max-width: 100%; overflow-wrap: anywhere; }
 
-      .skills-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 1.5rem;
-        max-width: 1000px;
-        margin-inline: auto;
-
-        @container section-container (max-width: 720px) {
-          grid-template-columns: 1fr;
-          gap: 1.25rem;
-        }
-      }
-
-      .skill-marquee.headliner {
-        padding-block-end: 2.4rem;
-
-        &.is-selected {
-          border-block-start: 4px solid var(--color-gold-light);
-          box-shadow: 0 10px 26px color-mix(in srgb, var(--color-gold), transparent 65%);
-        }
-      }
-
-      .skill-meta {
-        font-family: var(--font-body);
-        font-size: 0.72rem;
-        letter-spacing: 0.08em;
-        color: var(--color-bronze-on-dark);
-        margin-block-start: 0.35rem;
-        z-index: 1;
-      }
+    @container section-container (max-width: 720px) {
+      .skills-grid, .skills-headliners { grid-template-columns: 1fr; }
+      .skills-headliners { gap: 1.25rem; }
     }
 
     @container section-container (max-width: 480px) {
-      .skills-subtitle,
-      .skills-group-headliners .skills-subtitle {
-        letter-spacing: 0.22em;
-
-        .subtitle-text {
-          padding-inline-start: 0.22em;
-        }
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .skill-btn {
-        transition: none;
-        transform: none;
-      }
+      .skills-subtitle { letter-spacing: 0.22em; .subtitle-text { padding-left: 0.22em; } }
     }
     `,
   ],

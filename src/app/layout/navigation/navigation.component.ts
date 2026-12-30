@@ -22,9 +22,11 @@ import {
   ViewModeService,
 } from '@core';
 
+import { NavControlsComponent } from './nav-controls.component';
+
 @Component({
   selector: 'app-navigation',
-  imports: [OverlayFocusDirective],
+  imports: [NavControlsComponent, OverlayFocusDirective],
   templateUrl: './navigation.component.html',
   styleUrl: './navigation.component.scss',
 })

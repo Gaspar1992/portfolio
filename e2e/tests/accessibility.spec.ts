@@ -1394,4 +1394,132 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
       }
     }
   });
+
+  test('WCAG 2.2 SC 1.4.4: #skills .skill-marquee buttons wrap cleanly without clipping or horizontal overflow at 200% text size', async ({
+    page,
+  }) => {
+    const configs = [
+      { name: 'classic-desktop', mode: 'standard' as const, width: 1280, height: 800 },
+      { name: 'cinema-desktop', mode: 'cinema' as const, width: 1280, height: 800 },
+      { name: 'classic-tablet', mode: 'standard' as const, width: 768, height: 1024 },
+      { name: 'classic-mobile', mode: 'standard' as const, width: 390, height: 844 },
+    ];
+    const locales = ['en', 'es'] as const;
+
+    const navigateToSkills = async (mode: 'standard' | 'cinema') => {
+      if (mode === 'cinema') {
+        const navLink = page.locator('nav a[href="#skills"]').first();
+        await expect(navLink).toBeVisible();
+        await navLink.click();
+        await expect(page.locator('app-skills:not([inert]) .skill-marquee').first()).toBeVisible({
+          timeout: 10000,
+        });
+      } else {
+        await expect
+          .poll(
+            async () => {
+              await page.evaluate(() => {
+                document.getElementById('skills')?.scrollIntoView({ behavior: 'instant' });
+              });
+              return page.locator('#skills .skill-marquee').first().isVisible();
+            },
+            { timeout: 10000 }
+          )
+          .toBe(true);
+      }
+    };
+
+    const auditVisibleSkillMarquees = async (label: string, requireTouchTarget: boolean) => {
+      const result = await page.evaluate(() => {
+        const sectionEl = document.getElementById('skills');
+        const buttons = sectionEl
+          ? Array.from(sectionEl.querySelectorAll<HTMLElement>('.skill-marquee'))
+          : [];
+
+        const visibleButtons = buttons
+          .filter((el) => {
+            if (el.closest('[inert]')) return false;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          })
+          .map((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+              id: el.id || el.getAttribute('data-testid') || el.className,
+              text: (el.textContent ?? '').trim().replace(/\s+/g, ' '),
+              scrollWidth: el.scrollWidth,
+              clientWidth: el.clientWidth,
+              height: Math.round(rect.height * 10) / 10,
+            };
+          });
+
+        return {
+          docScrollWidth: document.documentElement.scrollWidth,
+          docClientWidth: document.documentElement.clientWidth,
+          visibleButtons,
+        };
+      });
+
+      expect(
+        result.visibleButtons.length,
+        `[${label}] Expected visible .skill-marquee buttons in #skills`
+      ).toBeGreaterThan(0);
+
+      for (const btn of result.visibleButtons) {
+        expect(
+          btn.scrollWidth,
+          `[WCAG 2.2 SC 1.4.4][${label}] #skills .skill-marquee (${btn.id}: "${btn.text}") clipped horizontally (scrollWidth=${btn.scrollWidth} > clientWidth=${btn.clientWidth})`
+        ).toBeLessThanOrEqual(btn.clientWidth);
+
+        if (requireTouchTarget) {
+          expect(
+            btn.height,
+            `[WCAG 2.2 SC 1.4.4][${label}] #skills .skill-marquee (${btn.id}) height ${btn.height}px is below 44px touch target`
+          ).toBeGreaterThanOrEqual(44);
+        }
+      }
+
+      expect(
+        result.docScrollWidth,
+        `[WCAG 2.2 SC 1.4.4][${label}] Document overflowed horizontally at 200% text size on #skills (scrollWidth=${result.docScrollWidth} > clientWidth=${result.docClientWidth})`
+      ).toBeLessThanOrEqual(result.docClientWidth);
+    };
+
+    for (const locale of locales) {
+      for (const config of configs) {
+        await applyA11yState(
+          page,
+          {
+            name: config.mode === 'cinema' ? 'cinema-sepia-desktop' : 'classic-sepia-desktop',
+            mode: config.mode,
+            theme: 'sepia',
+            viewport: { width: config.width, height: config.height },
+          },
+          { locale }
+        );
+
+        await navigateToSkills(config.mode);
+
+        if (config.name === 'classic-desktop' && locale === 'en') {
+          const headlinerTops = await page.evaluate(() =>
+            Array.from(
+              document.querySelectorAll<HTMLElement>(
+                '#skills .skills-group-headliners .skill-marquee.headliner'
+              )
+            ).map((el) => Math.round(el.getBoundingClientRect().top))
+          );
+          expect(headlinerTops.length).toBe(3);
+          expect(Math.max(...headlinerTops) - Math.min(...headlinerTops)).toBeLessThanOrEqual(2);
+        }
+
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+
+        await auditVisibleSkillMarquees(`${config.name}-${locale}`, config.width <= 1024);
+      }
+    }
+  });
 });

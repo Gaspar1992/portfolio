@@ -1,5 +1,43 @@
 @layer reset, tokens, base, components, stage, theme, focus;
 
+@font-face {
+  font-family: "Cinzel Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
+  font-weight: 400 700;
+  size-adjust: 107%;
+  ascent-override: 91.12%;
+  descent-override: 35.05%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Cinzel Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
+  font-weight: 800 900;
+  size-adjust: 114%;
+  ascent-override: 85.53%;
+  descent-override: 32.89%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Playfair Display Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
+  size-adjust: 105%;
+  ascent-override: 102.38%;
+  descent-override: 23.81%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Libre Baskerville Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Georgia"), local("DejaVu Serif");
+  size-adjust: 125.6%;
+  ascent-override: 77.63%;
+  descent-override: 21.89%;
+  line-gap-override: 0%;
+}
+
 // Paleta de colores años 30 - Estilo Art Deco (Sepia / Film Noir)
 @layer tokens {
   :root {
@@ -61,9 +99,9 @@
     --color-error: #8b1a1a;
 
     // Tipografía
-    --font-display: "Cinzel", "Playfair Display", serif;
-    --font-heading: "Playfair Display", serif;
-    --font-body: "Libre Baskerville", Georgia, serif;
+    --font-display: "Cinzel", "Cinzel Fallback", "Playfair Display", "Playfair Display Fallback", serif;
+    --font-heading: "Playfair Display", "Playfair Display Fallback", serif;
+    --font-body: "Libre Baskerville", "Libre Baskerville Fallback", Georgia, serif;
 
     // Espaciado
     --spacing-xs: 0.25rem;

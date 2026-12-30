@@ -6,6 +6,7 @@ import {
   KEYBOARD_CONTROLLER_LOADER,
   KeyboardNavigationService,
 } from './keyboard-navigation.service';
+import { LocaleService } from './locale.service';
 import { ViewModeService } from './view-mode.service';
 
 interface MockIntersectionObserverInstance {
@@ -438,6 +439,140 @@ describe('KeyboardNavigationService', () => {
     expect(desktopObserver.options?.root).toBe(viewport);
   });
 
+  it('should update localized section labels without recreating DOM observers or canceling pending navigation', async () => {
+    const mutationObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        mutationObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const resizeObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      unobserve: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+    class TrackingResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor() {
+        resizeObservers.push(this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const heroSection = document.createElement('section');
+    heroSection.id = 'hero';
+    heroSection.scrollIntoView = vi.fn();
+    const projectsSection = document.createElement('section');
+    projectsSection.id = 'projects';
+    projectsSection.scrollIntoView = vi.fn();
+    viewport.appendChild(heroSection);
+    viewport.appendChild(projectsSection);
+    document.body.appendChild(viewport);
+
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('en');
+
+    // Desktop Cinema Mode
+    viewModeService.mode.set('cinema');
+    flushRenderAndEffects();
+
+    expect(service.sections().length).toBe(9);
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[8].label).toBe('The End');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+
+    const cinemaIntersectionObserver = observerInstances[0];
+    const cinemaMutationObserver = mutationObservers[0];
+    const cinemaResizeObserver = resizeObservers[0];
+
+    // Switch EN -> ES in Desktop Cinema Mode
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    TestBed.flushEffects();
+
+    expect(service.sections().length).toBe(9);
+    expect(service.sections()[0].label).toBe('Inicio');
+    expect(service.sections()[8].label).toBe('Fin');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+    expect(cinemaIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaMutationObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaResizeObserver.disconnect).not.toHaveBeenCalled();
+
+    // Start an in-flight pending navigation and switch ES -> EN
+    service.navigateToSection(3);
+    expect(service.currentSectionIndex()).toBe(3);
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
+
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[8].label).toBe('The End');
+    expect(observerInstances.length).toBe(1);
+    expect(mutationObservers.length).toBe(1);
+    expect(resizeObservers.length).toBe(1);
+    expect(cinemaIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaMutationObserver.disconnect).not.toHaveBeenCalled();
+    expect(cinemaResizeObserver.disconnect).not.toHaveBeenCalled();
+
+    // Pending navigation must remain active so intersection callback does not overwrite index
+    cinemaIntersectionObserver.callback(
+      [createEntry(heroSection, { intersectionRatio: 1, top: 0, height: 900 })],
+      cinemaIntersectionObserver as unknown as IntersectionObserver
+    );
+    expect(service.currentSectionIndex()).toBe(3);
+
+    // Switch to Standard Mode -> observers rebind once for mode switch
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(cinemaIntersectionObserver.disconnect).toHaveBeenCalledTimes(1);
+    expect(cinemaMutationObserver.disconnect).toHaveBeenCalledTimes(1);
+    expect(cinemaResizeObserver.disconnect).toHaveBeenCalledTimes(1);
+
+    const standardIntersectionObserver = observerInstances[1];
+    const standardMutationObserver = mutationObservers[1];
+
+    // Switch EN -> ES and ES -> EN in Standard Mode
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    TestBed.flushEffects();
+
+    expect(service.sections().length).toBe(8);
+    expect(service.sections()[0].label).toBe('Inicio');
+    expect(service.sections()[7].label).toBe('Contacto');
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(standardIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(standardMutationObserver.disconnect).not.toHaveBeenCalled();
+
+    localeService.setLocale('en');
+    TestBed.flushEffects();
+
+    expect(service.sections()[0].label).toBe('Home');
+    expect(service.sections()[7].label).toBe('Contact');
+    expect(observerInstances.length).toBe(2);
+    expect(mutationObservers.length).toBe(2);
+    expect(standardIntersectionObserver.disconnect).not.toHaveBeenCalled();
+    expect(standardMutationObserver.disconnect).not.toHaveBeenCalled();
+  });
+
   it('should update active section from IntersectionObserver entries with zero getBoundingClientRect calls', () => {
     const sections = ['hero', 'about', 'experience', 'projects'].map((id) => {
       const el = document.createElement('section');
@@ -677,10 +812,22 @@ describe('KeyboardNavigationService', () => {
 
     expect(observe).toHaveBeenCalledWith(placeholderEl);
 
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      })
+    );
+
     // Simulate @defer swapping placeholder for hydrated section element
     currentAboutEl = hydratedEl;
     expect(mutationCallbacks.length).toBeGreaterThan(0);
     mutationCallbacks[0]([], {} as MutationObserver);
+    for (const cb of rafCallbacks.splice(0)) {
+      cb(performance.now());
+    }
 
     expect(unobserve).toHaveBeenCalledWith(placeholderEl);
     expect(observe).toHaveBeenCalledWith(hydratedEl);
@@ -2129,7 +2276,19 @@ describe('KeyboardNavigationService', () => {
     // Replacing removes placeholder from DOM, dropping activeElement to document.body
     expect(document.activeElement).toBe(document.body);
 
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      })
+    );
+
     mutationCallbacks[0]([], {} as MutationObserver);
+    for (const cb of rafCallbacks.splice(0)) {
+      cb(performance.now());
+    }
 
     expect(hydratedHost.hasAttribute('inert')).toBe(false);
     expect(hydratedHeading.getAttribute('tabindex')).toBe('-1');
@@ -2397,6 +2556,7 @@ describe('KeyboardNavigationService', () => {
 
       viewport.replaceChild(hydratedContact, contactWrapper);
       mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
 
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 2780, behavior: 'instant' });
       expect(viewport.scrollTop).toBe(2780);
@@ -2406,10 +2566,217 @@ describe('KeyboardNavigationService', () => {
       vi.advanceTimersByTime(1100);
       Object.defineProperty(hydratedContact, 'offsetTop', { value: 2950, configurable: true });
       mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
       expect(scrollToSpy).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('should keep pending scroll realignment active past 1000 ms while target is in .section-loading state', () => {
+    vi.useFakeTimers();
+    try {
+      const mutationCallbacks: MutationCallback[] = [];
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        takeRecords = vi.fn(() => []);
+        constructor(cb: MutationCallback) {
+          mutationCallbacks.push(cb);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      const viewport = document.createElement('div');
+      viewport.className = 'cinema-screen-viewport';
+      Object.defineProperty(viewport, 'scrollHeight', { value: 6000, configurable: true });
+      Object.defineProperty(viewport, 'clientHeight', { value: 600, configurable: true });
+      viewport.scrollTop = 0;
+
+      const scrollToSpy = vi.fn((options?: ScrollToOptions) => {
+        if (typeof options?.top === 'number') {
+          viewport.scrollTop = options.top;
+        }
+      });
+      viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo;
+
+      const loadingSection = document.createElement('section');
+      loadingSection.className = 'cinema-slide section-loading';
+      loadingSection.id = 'projects';
+      Object.defineProperty(loadingSection, 'offsetTop', { value: 1800, configurable: true });
+      Object.defineProperty(loadingSection, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.appendChild(loadingSection);
+      document.body.appendChild(viewport);
+
+      vi.stubGlobal(
+        'getComputedStyle',
+        vi.fn(
+          () =>
+            ({
+              display: 'block',
+              overflowY: 'scroll',
+              scrollPaddingTop: '24px',
+            }) as CSSStyleDeclaration
+        )
+      );
+
+      flushRenderAndEffects();
+
+      service.navigateToSectionById('projects', 'smooth');
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 1800, behavior: 'smooth' });
+      scrollToSpy.mockClear();
+
+      // Advance well beyond the standard 1000 ms timeout while chunk is still showing @loading
+      vi.advanceTimersByTime(3500);
+
+      const hydratedProjects = document.createElement('section');
+      hydratedProjects.className = 'cinema-slide';
+      hydratedProjects.id = 'projects';
+      Object.defineProperty(hydratedProjects, 'offsetTop', { value: 2040, configurable: true });
+      Object.defineProperty(hydratedProjects, 'offsetParent', {
+        value: viewport,
+        configurable: true,
+      });
+
+      viewport.replaceChild(hydratedProjects, loadingSection);
+      mutationCallbacks[0]([], {} as MutationObserver);
+      vi.advanceTimersToNextFrame();
+
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 2040, behavior: 'instant' });
+      expect(viewport.scrollTop).toBe(2040);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should coalesce rapid MutationObserver callbacks into one rAF pass and cancel pending frames on cleanup or clearPendingNavigation', () => {
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    const requestAnimationFrameSpy = vi.fn((cb: FrameRequestCallback) => {
+      const id = nextRafId++;
+      rafCallbacks.set(id, cb);
+      return id;
+    });
+    const cancelAnimationFrameSpy = vi.fn((id: number) => {
+      rafCallbacks.delete(id);
+    });
+    vi.stubGlobal('requestAnimationFrame', requestAnimationFrameSpy);
+    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+
+    const flushRaf = () => {
+      const pending = Array.from(rafCallbacks.entries());
+      rafCallbacks.clear();
+      for (const [, cb] of pending) {
+        cb(performance.now());
+      }
+    };
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const projectsEl = document.createElement('section');
+    projectsEl.className = 'cinema-slide';
+    projectsEl.id = 'projects';
+    const scrollIntoViewSpy = vi.fn();
+    projectsEl.scrollIntoView = scrollIntoViewSpy;
+    viewport.appendChild(projectsEl);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    flushRaf();
+
+    service.navigateToSectionById('projects', 'instant');
+    scrollIntoViewSpy.mockClear();
+    requestAnimationFrameSpy.mockClear();
+    cancelAnimationFrameSpy.mockClear();
+
+    // Multiple rapid DOM mutation batches in the same frame schedule only one rAF pass
+    const observerCb = mutationCallbacks[mutationCallbacks.length - 1];
+    observerCb([], {} as MutationObserver);
+    observerCb([], {} as MutationObserver);
+    observerCb([], {} as MutationObserver);
+
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+
+    flushRaf();
+    expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+
+    // clearPendingNavigation cancels any scheduled mutation rAF
+    scrollIntoViewSpy.mockClear();
+    requestAnimationFrameSpy.mockClear();
+    cancelAnimationFrameSpy.mockClear();
+
+    observerCb([], {} as MutationObserver);
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    expect(rafCallbacks.size).toBe(1);
+
+    // Navigating again invokes clearPendingNavigation() internally and cancels the previous rAF
+    service.navigateToSectionById('projects', 'instant');
+    expect(cancelAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    expect(rafCallbacks.size).toBe(0);
+
+    // Observer cleanup (mode switch) cancels any scheduled mutation rAF
+    requestAnimationFrameSpy.mockClear();
+    cancelAnimationFrameSpy.mockClear();
+    observerCb([], {} as MutationObserver);
+    expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
+    const scheduledMutationRafId = requestAnimationFrameSpy.mock.results[0]?.value as number;
+    expect(rafCallbacks.has(scheduledMutationRafId)).toBe(true);
+
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    expect(cancelAnimationFrameSpy).toHaveBeenCalledWith(scheduledMutationRafId);
+    expect(rafCallbacks.has(scheduledMutationRafId)).toBe(false);
+  });
+
+  it('should execute MutationObserver realignment synchronously when requestAnimationFrame is unavailable', () => {
+    vi.stubGlobal('requestAnimationFrame', undefined);
+
+    const mutationCallbacks: MutationCallback[] = [];
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(cb: MutationCallback) {
+        mutationCallbacks.push(cb);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    const projectsEl = document.createElement('section');
+    projectsEl.className = 'cinema-slide';
+    projectsEl.id = 'projects';
+    const scrollIntoViewSpy = vi.fn();
+    projectsEl.scrollIntoView = scrollIntoViewSpy;
+    viewport.appendChild(projectsEl);
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    service.navigateToSectionById('projects', 'instant');
+    scrollIntoViewSpy.mockClear();
+
+    const observerCb = mutationCallbacks[mutationCallbacks.length - 1];
+    observerCb([], {} as MutationObserver);
+
+    expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should skip no-op inert attribute mutations when slide state is unchanged and clear inert on leaving Desktop Cinema', () => {

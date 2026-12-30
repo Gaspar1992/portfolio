@@ -204,7 +204,18 @@ describe('ReelIndexComponent', () => {
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
   });
 
-  it('should navigate to selected reel and close dialog without restoring focus to trigger', () => {
+  it('should navigate to selected reel and close dialog synchronously before navigating', () => {
+    const callOrder: string[] = [];
+    closeSpy.mockImplementation(() => {
+      callOrder.push('dialog.close');
+      dialogEl.open = false;
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    mockKeyboardNav.navigateToSection.mockImplementationOnce(() => {
+      callOrder.push('navigateToSection');
+      expect(dialogEl.open).toBe(false);
+    });
+
     mockKeyboardNav.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
@@ -216,10 +227,23 @@ describe('ReelIndexComponent', () => {
 
     expect(component.restoreFocusOnClose()).toBe(false);
     expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['dialog.close', 'navigateToSection']);
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(3);
   });
 
-  it('should jump to featured project via SectionHighlightService.highlightAndNavigate', () => {
+  it('should jump to featured project via SectionHighlightService.highlightAndNavigate after closing dialog synchronously', () => {
+    const callOrder: string[] = [];
+    closeSpy.mockImplementation(() => {
+      callOrder.push('dialog.close');
+      dialogEl.open = false;
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    mockHighlightService.highlightAndNavigate.mockImplementationOnce(() => {
+      callOrder.push('highlightAndNavigate');
+      expect(dialogEl.open).toBe(false);
+    });
+
     mockKeyboardNav.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
@@ -233,6 +257,8 @@ describe('ReelIndexComponent', () => {
     fixture.detectChanges();
 
     expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['dialog.close', 'highlightAndNavigate']);
     expect(mockHighlightService.highlightAndNavigate).toHaveBeenCalledWith({
       section: 'projects',
       itemIds: ['proj-005'],
@@ -241,7 +267,18 @@ describe('ReelIndexComponent', () => {
     });
   });
 
-  it('should jump to skill via SectionHighlightService.selectSkillAndNavigate', () => {
+  it('should jump to skill via SectionHighlightService.selectSkillAndNavigate after closing dialog synchronously', () => {
+    const callOrder: string[] = [];
+    closeSpy.mockImplementation(() => {
+      callOrder.push('dialog.close');
+      dialogEl.open = false;
+      dialogEl.dispatchEvent(new Event('close'));
+    });
+    mockHighlightService.selectSkillAndNavigate.mockImplementationOnce(() => {
+      callOrder.push('selectSkillAndNavigate');
+      expect(dialogEl.open).toBe(false);
+    });
+
     mockKeyboardNav.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
@@ -255,6 +292,8 @@ describe('ReelIndexComponent', () => {
     fixture.detectChanges();
 
     expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['dialog.close', 'selectSkillAndNavigate']);
     expect(mockHighlightService.selectSkillAndNavigate).toHaveBeenCalledWith(
       'Architectural Design'
     );
@@ -298,6 +337,24 @@ describe('ReelIndexComponent', () => {
       expect(document.activeElement).toBe(closeBtn);
 
       closeBtn.click();
+      fixture.detectChanges();
+
+      expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(triggerBtn);
+    } finally {
+      triggerBtn.remove();
+    }
+  });
+
+  it('should restore focus to triggerElement when dismissed via Escape', () => {
+    const triggerBtn = document.createElement('button');
+    document.body.appendChild(triggerBtn);
+    try {
+      fixture.componentRef.setInput('triggerElement', triggerBtn);
+      mockKeyboardNav.isReelIndexOpen.set(true);
+      fixture.detectChanges();
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       fixture.detectChanges();
 
       expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
