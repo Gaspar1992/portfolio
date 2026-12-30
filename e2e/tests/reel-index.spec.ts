@@ -16,6 +16,8 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     const trigger = page.locator('[data-testid="reel-index-trigger"]');
     await expect(trigger).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('app-reel-index')).toHaveCount(0);
+    await expect(page.locator('#reel-index-dialog')).toHaveCount(0);
 
     // Open via K shortcut
     await page.keyboard.press('k');
