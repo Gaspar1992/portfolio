@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { LocaleService, ProfileService } from '@core';
+import { LocaleService, type ProfileEducation, type ProfileProject, ProfileService } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import {
   SectionAsyncStateComponent,
@@ -27,7 +28,7 @@ import {
         
         <div class="divider-deco mb-6" aria-hidden="true">
           <div class="divider-icon">
-            <span aria-hidden="true">🎓</span>
+            <span aria-hidden="true">◈</span>
           </div>
         </div>
         
@@ -79,6 +80,38 @@ import {
                     }
                   </div>
 
+                  @if (getRelatedProjects(edu); as relatedProjects) {
+                    @if (relatedProjects.length > 0) {
+                      <div class="diploma-archive" data-testid="education-related-projects">
+                        <p class="diploma-archive-heading">{{ copy().education.relatedProjectsHeading }}</p>
+                        <ul
+                          class="diploma-archive-list deco-list"
+                          role="list"
+                          [attr.aria-label]="copy().education.relatedProjectsAriaLabel"
+                        >
+                          @for (project of relatedProjects; track project.id) {
+                            <li class="diploma-archive-item">
+                              <button
+                                type="button"
+                                class="diploma-project-chip deco-btn"
+                                [attr.aria-label]="
+                                  copy().education.openRelatedProjectAriaPrefix +
+                                  project.name +
+                                  copy().education.openRelatedProjectAriaSuffix
+                                "
+                                (click)="openRelatedProject(project)"
+                                data-testid="education-related-project-chip"
+                              >
+                                <span>{{ project.name }}</span>
+                                <span class="chip-arrow" aria-hidden="true">→</span>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  }
+
                   <!-- Ornamentos de esquina -->
                   <span class="diploma-corner diploma-corner--tl" aria-hidden="true">◆</span>
                   <span class="diploma-corner diploma-corner--tr" aria-hidden="true">◆</span>
@@ -112,6 +145,8 @@ import {
     /* ===== DIPLOMA FRAME ===== */
     .diploma {
       position: relative;
+      display: flex;
+      flex-direction: column;
       text-align: center;
       padding: 2.5rem 2rem;
 
@@ -260,6 +295,60 @@ import {
       text-transform: uppercase;
     }
 
+    .diploma-archive {
+      margin-top: auto;
+      padding-top: 1.15rem;
+      border-top: 1px solid color-mix(in srgb, var(--color-gold), transparent 65%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .diploma-archive-heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-gold-text);
+    }
+
+    .diploma-archive-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .diploma-project-chip {
+      gap: 0.35rem;
+      padding: 0.42rem 0.78rem;
+      background: color-mix(in srgb, var(--accent-gold), transparent 90%);
+      border-color: var(--accent-gold-strong);
+      font-family: var(--font-heading);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+
+    .diploma-project-chip .chip-arrow {
+      font-size: 0.75rem;
+      line-height: 1;
+      transition: transform var(--transition-fast);
+    }
+
+    .diploma-project-chip:is(:hover, :focus-visible) .chip-arrow {
+      transform: translateX(2px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .diploma-project-chip:is(:hover, :focus-visible) .chip-arrow {
+        transform: none;
+      }
+    }
+
     /* Responsive */
     @media (max-width: 768px) {
       .diploma {
@@ -272,6 +361,7 @@ import {
 export class EducationComponent {
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
+  private readonly highlightService = inject(SectionHighlightService);
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
@@ -284,6 +374,13 @@ export class EducationComponent {
     if (this.profile() !== null && this.localeSwitchError()) return 'locale-error';
     return 'idle';
   });
+  private readonly projectsById = computed<ReadonlyMap<string, ProfileProject>>(() => {
+    const map = new Map<string, ProfileProject>();
+    for (const project of this.profile()?.projects ?? []) {
+      map.set(project.id, project);
+    }
+    return map;
+  });
 
   constructor() {
     if (this.profileService.requestFullProfile) {
@@ -291,6 +388,29 @@ export class EducationComponent {
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
     }
+  }
+
+  getRelatedProjects(edu: ProfileEducation): ProfileProject[] {
+    const ids = edu.relatedProjectIds;
+    if (!ids || ids.length === 0) return [];
+    const lookup = this.projectsById();
+    const matched: ProfileProject[] = [];
+    for (const id of ids) {
+      const project = lookup.get(id);
+      if (project) {
+        matched.push(project);
+      }
+    }
+    return matched;
+  }
+
+  openRelatedProject(project: ProfileProject): void {
+    this.highlightService.highlightAndNavigate({
+      section: 'projects',
+      itemIds: [project.id],
+      focusItemId: project.id,
+      subPath: project.slug ?? undefined,
+    });
   }
 
   retryLoad(): void {
