@@ -209,4 +209,40 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test('should support legacy #projects?project=<slug> for featured, archived, and invalid slugs', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Featured project selection + blueprint params via legacy query param
+    await page.goto('/#projects?project=ai-systems-mcps&layer=ai-layer-1&adr=ADR-01&node=0');
+    const projectsSection = page.locator('app-projects [data-testid="projects-section"]');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+    const tabs = projectsSection.locator('[data-testid="project-tab"]');
+    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(projectsSection.locator('[data-testid="adr-title"]')).toContainText('ADR-01');
+    await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toBeVisible();
+
+    // Archived project expansion via legacy query param (cold load)
+    await page.goto('about:blank');
+    await page.goto('/#projects?project=tradams-retrogame');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+    const archiveToggle = projectsSection.locator('[data-testid="projects-archive-toggle"]');
+    await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true');
+    const tradamsCard = projectsSection.locator('#project-item-proj-001');
+    await expect(tradamsCard).toBeVisible();
+    await expect(tradamsCard).toHaveClass(/is-highlighted/);
+
+    // Unknown legacy project slug falls back safely to default tab without expanding archive (cold load)
+    await page.goto('about:blank');
+    await page.goto('/#projects?project=non-existent-project');
+    await expect(projectsSection).toBeVisible({ timeout: 15000 });
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(archiveToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(errors).toEqual([]);
+  });
 });

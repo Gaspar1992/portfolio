@@ -144,22 +144,24 @@ test.describe('Bilingual EN/ES Support', () => {
       'Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)'
     );
 
-    // Scroll to Contact and verify consistent Spanish CV download and brief buttons
+    // Scroll to Contact and verify consolidated Spanish controls and guarded Reset
     const contactAnchor = page.locator('#contact');
     await contactAnchor.evaluate((el) =>
       el.scrollIntoView({ behavior: 'instant', block: 'start' })
     );
-    await expect(page.locator('[data-testid="contact-cv-download"]')).toContainText('Descargar CV');
-    await expect(page.locator('[data-testid="contact-cv-download"]')).not.toContainText('(ES)');
-    await expect(page.locator('[data-testid="contact-cv-download"]')).toHaveAttribute(
-      'href',
-      'cv-gaspar-rodriguez-es.pdf'
+    await expect(page.locator('[data-testid="contact-playbill-btn"]')).toContainText(
+      'Dossier Playbill'
     );
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).toContainText(
-      'Copiar resumen para selección'
+    await expect(page.locator('[data-testid="contact-email-fallback"]')).toContainText(
+      'El correo directo se comparte bajo petición.'
     );
-    await expect(page.locator('[data-testid="contact-copy-recruiter-brief"]')).not.toContainText(
-      'recruiter'
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
+    await page.locator('[data-testid="contact-topic-role"]').click();
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toBeVisible();
+    await page.locator('[data-testid="contact-reset-draft"]').click();
+    await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="contact-draft-subject"]')).toContainText(
+      'Consulta sobre consultoría de arquitectura'
     );
 
     // Reload and verify Spanish preference persists via localStorage

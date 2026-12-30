@@ -166,6 +166,34 @@ describe('PlaybillDossierComponent', () => {
     expect(downloadLink?.textContent).toContain('ES PDF');
   });
 
+  it('localizes Portfolio link in Brief preview and featured skill chips in CV Preview for Spanish locale', async () => {
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const briefLinkLabels = Array.from(host.querySelectorAll('.brief-link')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(briefLinkLabels).toContain('Portafolio');
+    expect(briefLinkLabels).not.toContain('Portfolio');
+
+    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
+    cvTab?.click();
+    fixture.detectChanges();
+
+    const skillChips = Array.from(host.querySelectorAll('.cv-skill-chip')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(skillChips).toEqual([
+      'Diseño Arquitectónico',
+      'Angular',
+      'TypeScript',
+      'Monorrepo Nx',
+      'IA',
+    ]);
+  });
+
   it('closes dialog when close button is clicked', () => {
     const host = fixture.nativeElement as HTMLElement;
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="playbill-close-btn"]');

@@ -78,6 +78,12 @@ export const EN_UI_COPY: UiCopy = {
     bioAriaLabel: 'Biography',
     topSkillsAriaLabel: 'Top skills',
     skillEvidenceAriaSuffix: ' — View evidence in Technical Repertoire',
+    manifestoAriaLabel: 'Architectural manifesto pillars',
+    collaborationAriaLabel: 'Collaboration model',
+    pillarLinkFallbackProjects: 'Explore Projects',
+    pillarLinkFallbackExperience: 'View Experience',
+    pillarLinkFallbackContact: 'Start a Conversation',
+    navigateToSectionAriaPrefix: 'Navigate to ',
   },
   experience: {
     title: 'Motion Picture Credits',
@@ -197,6 +203,10 @@ export const EN_UI_COPY: UiCopy = {
     academicRecord: 'Academic Record',
     courseworkLabel: 'Coursework & Activities:',
     gradeSrLabel: 'Grade: ',
+    relatedProjectsHeading: 'University Archive',
+    relatedProjectsAriaLabel: 'Related university projects',
+    openRelatedProjectAriaPrefix: 'Open ',
+    openRelatedProjectAriaSuffix: ' in Featured Productions',
   },
   certifications: {
     title: 'Credentials',
@@ -217,8 +227,7 @@ export const EN_UI_COPY: UiCopy = {
     fallbackAvailability: 'Alicante, Spain · CET · Remote / Hybrid',
     languagesLabel: 'Languages:',
     downloadCv: 'Download CV',
-    emailFallback:
-      'Direct email is shared upon request. Send a direct message on LinkedIn or explore open-source code on GitHub below.',
+    emailFallback: 'Direct email is shared upon request.',
     methodsAriaLabel: 'Contact methods',
     emailLabel: 'Email',
     sendEmailAriaPrefix: 'Send email to ',
