@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARCHITECT_TITLE_REGEX,
   formatLocationDisplay,
   formatUtcMonthYear,
   getCareerStartYear,
+  isArchitectRoleTitle,
   parseValidUtcYear,
 } from './profile-formatting.mjs';
 
@@ -103,6 +105,25 @@ describe('profile-formatting', () => {
       expect(formatLocationDisplay(undefined)).toBe('');
       expect(formatLocationDisplay({})).toBe('');
       expect(formatLocationDisplay({ location: { city: ' ', country: null } })).toBe('');
+    });
+  });
+
+  describe('isArchitectRoleTitle', () => {
+    it('matches English and Spanish architect role titles case-insensitively', () => {
+      expect(ARCHITECT_TITLE_REGEX.test('Frontend Architect')).toBe(true);
+      expect(isArchitectRoleTitle('Frontend Architect')).toBe(true);
+      expect(isArchitectRoleTitle('Principal Solutions ARCHITECT')).toBe(true);
+      expect(isArchitectRoleTitle('Arquitecto Frontend')).toBe(true);
+      expect(isArchitectRoleTitle('Arquitecta de Software')).toBe(true);
+    });
+
+    it('rejects non-architect titles and missing or non-string values', () => {
+      expect(isArchitectRoleTitle('Senior Software Engineer')).toBe(false);
+      expect(isArchitectRoleTitle('Architecture Lead')).toBe(false);
+      expect(isArchitectRoleTitle('Architectural Designer')).toBe(false);
+      expect(isArchitectRoleTitle('')).toBe(false);
+      expect(isArchitectRoleTitle(null)).toBe(false);
+      expect(isArchitectRoleTitle(undefined)).toBe(false);
     });
   });
 });

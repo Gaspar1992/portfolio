@@ -1,6 +1,11 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { ProfileService, type ProfileShell } from '@core';
+import {
+  KeyboardNavigationService,
+  type LinkedInProfile,
+  ProfileService,
+  type ProfileShell,
+} from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent } from './hero.component';
 
@@ -8,6 +13,9 @@ describe('HeroComponent', () => {
   let component: HeroComponent;
   let fixture: ComponentFixture<HeroComponent>;
   let shellSignal: WritableSignal<ProfileShell | null>;
+  let profileSignal: WritableSignal<LinkedInProfile | null>;
+  let requestFullProfileSpy: ReturnType<typeof vi.fn>;
+  let ensureFullProfileLoadedSpy: ReturnType<typeof vi.fn>;
 
   const mockShell: ProfileShell = {
     firstName: 'John',
@@ -34,8 +42,175 @@ describe('HeroComponent', () => {
     featuredProjectsCount: 0,
   };
 
+  const mockProfile: LinkedInProfile = {
+    _meta: {
+      source: 'test',
+      syncedAt: '2026-01-01T00:00:00.000Z',
+      profileId: 'john-doe',
+    },
+    firstName: 'John',
+    lastName: 'Doe',
+    fullName: 'John Doe',
+    headline: 'Senior Full Stack Developer',
+    email: null,
+    linkedInUrl: 'https://linkedin.com/in/johndoe',
+    vanityName: 'johndoe',
+    profilePictureUrl: null,
+    location: {
+      city: 'Madrid',
+      country: 'Spain',
+      countryCode: 'ES',
+    },
+    summary: '',
+    industry: null,
+    contactInfo: {
+      email: null,
+      website: null,
+      github: null,
+      twitter: null,
+    },
+    experience: [
+      {
+        id: 'exp-001',
+        title: 'Staff Frontend Engineer',
+        company: 'Acme Corp',
+        companyLogoUrl: null,
+        location: 'Remote',
+        employmentType: null,
+        startDate: '2025-01-01',
+        endDate: null,
+        isCurrent: true,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-002',
+        title: 'Frontend Architect',
+        company: 'Beta Systems',
+        companyLogoUrl: null,
+        location: 'Madrid',
+        employmentType: null,
+        startDate: '2023-01-01',
+        endDate: '2024-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-003',
+        title: 'Lead Engineer',
+        company: 'Gamma Tech',
+        companyLogoUrl: null,
+        location: 'Madrid',
+        employmentType: null,
+        startDate: '2022-01-01',
+        endDate: '2022-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-004',
+        title: 'Arquitecto Frontend',
+        company: 'Delta Labs',
+        companyLogoUrl: null,
+        location: 'Alicante',
+        employmentType: null,
+        startDate: '2021-01-01',
+        endDate: '2021-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-005',
+        title: 'Senior Developer',
+        company: 'Epsilon Studio',
+        companyLogoUrl: null,
+        location: 'Alicante',
+        employmentType: null,
+        startDate: '2019-01-01',
+        endDate: '2020-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-006',
+        title: 'Frontend Developer',
+        company: 'Zeta Web',
+        companyLogoUrl: null,
+        location: 'Alicante',
+        employmentType: null,
+        startDate: '2017-01-01',
+        endDate: '2018-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+      {
+        id: 'exp-007',
+        title: 'Junior Developer',
+        company: 'Eta Digital',
+        companyLogoUrl: null,
+        location: 'Alicante',
+        employmentType: null,
+        startDate: '2016-01-01',
+        endDate: '2016-12-01',
+        isCurrent: false,
+        description: '',
+        skills: [],
+      },
+    ],
+    education: [],
+    skills: [],
+    certifications: [],
+    projects: [
+      {
+        id: 'proj-010',
+        name: 'Featured One',
+        description: '',
+        url: null,
+        technologies: [],
+        startDate: null,
+        endDate: null,
+        featured: true,
+      },
+      {
+        id: 'proj-011',
+        name: 'Archive Item',
+        description: '',
+        url: null,
+        technologies: [],
+        startDate: null,
+        endDate: null,
+        featured: false,
+      },
+      {
+        id: 'proj-012',
+        name: 'Featured Two',
+        description: '',
+        url: null,
+        technologies: [],
+        startDate: null,
+        endDate: null,
+        featured: true,
+      },
+    ],
+    languages: [],
+    interests: [],
+    honors: [],
+  };
+
   beforeEach(async () => {
     shellSignal = signal<ProfileShell | null>(null);
+    profileSignal = signal<LinkedInProfile | null>(null);
+    requestFullProfileSpy = vi.fn();
+    ensureFullProfileLoadedSpy = vi.fn(async () => {
+      profileSignal.set(mockProfile);
+      return mockProfile;
+    });
+
     await TestBed.configureTestingModule({
       imports: [HeroComponent],
       providers: [
@@ -43,6 +218,9 @@ describe('HeroComponent', () => {
           provide: ProfileService,
           useValue: {
             shell: shellSignal,
+            profile: profileSignal,
+            requestFullProfile: requestFullProfileSpy,
+            ensureFullProfileLoaded: ensureFullProfileLoadedSpy,
           },
         },
       ],
@@ -170,13 +348,14 @@ describe('HeroComponent', () => {
     ).toContain('3');
   });
 
-  it('should render hero-proof-strip items as accessible buttons that navigate and highlight target sections', async () => {
+  it('should render hero-proof-strip items as accessible buttons and resolve targets from a loaded profile with >6 roles and shifted/multiple architect roles', async () => {
     shellSignal.set({
       ...mockShell,
       careerStartYear: 2016,
-      architectSince: 2022,
-      featuredProjectsCount: 3,
+      architectSince: 2021,
+      featuredProjectsCount: 2,
     });
+    profileSignal.set(mockProfile);
     fixture.detectChanges();
 
     const { SectionHighlightService } = await import('@core/services/section-highlight.service');
@@ -202,22 +381,107 @@ describe('HeroComponent', () => {
     await component.activateProofMetric('experience-years');
     expect(highlightSpy).toHaveBeenLastCalledWith({
       section: 'experience',
-      itemIds: ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006'],
+      itemIds: ['exp-001', 'exp-002', 'exp-003', 'exp-004', 'exp-005', 'exp-006', 'exp-007'],
       focusItemId: 'exp-001',
     });
 
     await component.activateProofMetric('architect-since');
     expect(highlightSpy).toHaveBeenLastCalledWith({
       section: 'experience',
-      itemIds: ['exp-001'],
-      focusItemId: 'exp-001',
+      itemIds: ['exp-002', 'exp-004'],
+      focusItemId: 'exp-002',
     });
 
     await component.activateProofMetric('featured-productions');
     expect(highlightSpy).toHaveBeenLastCalledWith({
       section: 'projects',
-      itemIds: ['proj-004', 'proj-005', 'proj-006'],
-      focusItemId: 'proj-004',
+      itemIds: ['proj-010', 'proj-012'],
+      focusItemId: 'proj-010',
+    });
+
+    expect(ensureFullProfileLoadedSpy).not.toHaveBeenCalled();
+  });
+
+  it('should load full profile on cold proof metric click when profile() is null', async () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2016,
+      architectSince: 2021,
+      featuredProjectsCount: 2,
+    });
+    profileSignal.set(null);
+    fixture.detectChanges();
+
+    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const highlightSpy = vi
+      .spyOn(highlightService, 'highlightAndNavigate')
+      .mockImplementation(() => undefined);
+
+    await component.activateProofMetric('architect-since');
+
+    expect(ensureFullProfileLoadedSpy).toHaveBeenCalledTimes(1);
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'experience',
+      itemIds: ['exp-002', 'exp-004'],
+      focusItemId: 'exp-002',
+    });
+  });
+
+  it('should prefetch section and full profile on proof button hover and focus', () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2016,
+      architectSince: 2021,
+      featuredProjectsCount: 2,
+    });
+    fixture.detectChanges();
+
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const prefetchSectionSpy = vi
+      .spyOn(keyboardNav, 'requestSectionPrefetch')
+      .mockImplementation(() => undefined);
+
+    const archBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-proof-btn-architect-since"]'
+    ) as HTMLButtonElement | null;
+    const projBtn = fixture.nativeElement.querySelector(
+      '[data-testid="hero-proof-btn-featured-productions"]'
+    ) as HTMLButtonElement | null;
+
+    archBtn?.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(prefetchSectionSpy).toHaveBeenCalledWith('experience');
+    expect(requestFullProfileSpy).toHaveBeenCalledTimes(1);
+
+    projBtn?.dispatchEvent(new FocusEvent('focus'));
+    expect(prefetchSectionSpy).toHaveBeenCalledWith('projects');
+    expect(requestFullProfileSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('should still navigate with empty itemIds when ensureFullProfileLoaded rejects', async () => {
+    shellSignal.set({
+      ...mockShell,
+      careerStartYear: 2016,
+      architectSince: 2021,
+      featuredProjectsCount: 2,
+    });
+    profileSignal.set(null);
+    ensureFullProfileLoadedSpy.mockRejectedValueOnce(new Error('Chunk load failed'));
+    fixture.detectChanges();
+
+    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const highlightSpy = vi
+      .spyOn(highlightService, 'highlightAndNavigate')
+      .mockImplementation(() => undefined);
+
+    await component.activateProofMetric('architect-since');
+
+    expect(ensureFullProfileLoadedSpy).toHaveBeenCalledTimes(1);
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'experience',
+      itemIds: [],
+      focusItemId: undefined,
     });
   });
 

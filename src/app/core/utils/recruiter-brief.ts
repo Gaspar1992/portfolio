@@ -8,6 +8,7 @@ import {
   type HeroProofMetric,
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
+import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
@@ -228,9 +229,7 @@ export function computeHeroProofMetrics(
   }
 
   const architectYears = experience
-    .filter(
-      (exp) => typeof exp.title === 'string' && /\b(?:architect|arquitect[oa])\b/i.test(exp.title)
-    )
+    .filter((exp) => isArchitectRoleTitle(exp.title))
     .map((exp) => parseStartYear(exp.startDate))
     .filter((year): year is number => year !== null);
 
