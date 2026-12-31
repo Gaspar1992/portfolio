@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -16,6 +17,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 
 @Component({
   selector: 'app-modal-dialog',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [OverlayFocusDirective],
   template: `
     <dialog

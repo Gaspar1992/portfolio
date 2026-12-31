@@ -1,8 +1,9 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { LocaleService, type ProfileProject } from '@core';
 
 @Component({
   selector: 'app-experience-related-projects',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="related-productions" data-testid="experience-related-projects">
       <span class="related-productions-label deco-kicker deco-kicker--accent">

@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -175,6 +176,7 @@ function scoreSkill(
 
 @Component({
   selector: 'app-skills',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionAsyncStateComponent, SectionCopyLinkComponent, SkillEvidencePanelComponent],
   template: `
     <section

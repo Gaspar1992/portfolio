@@ -1,5 +1,6 @@
-import { signal } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
@@ -10,7 +11,9 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import generatedProfile from '../../../assets/data/profile.generated.json';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
@@ -1501,5 +1504,67 @@ describe('ProjectsComponent', () => {
     expect(component.selectedTabIndex()).toBe(0);
     expect(component.archiveExpanded()).toBe(false);
     expect(component.isHighlighted('proj-001')).toBe(false);
+  });
+
+  describe('view model memoization and hashParams referential stability', () => {
+    const fullGeneratedProfile = generatedProfile as unknown as LinkedInProfile;
+
+    it('should not allocate new hashParams or call unmemoized template helpers on repeated change detection passes', () => {
+      profileService.profile.set(fullGeneratedProfile);
+      fixture.detectChanges();
+
+      const projectCopyLink = fixture.debugElement
+        .queryAll(By.directive(SectionCopyLinkComponent))
+        .find((el) => el.componentInstance.sectionId().startsWith('projects/'));
+      expect(projectCopyLink).toBeTruthy();
+
+      const initialHashParamsRef = projectCopyLink?.componentInstance.hashParams();
+      expect(initialHashParamsRef).toBeTruthy();
+
+      const buildHashParamsSpy = vi.spyOn(component, 'buildProjectHashParams');
+      const getCopyLabelSpy = vi.spyOn(component, 'getProjectCopyLabel');
+      const getActiveLayerSpy = vi.spyOn(component, 'getActiveLayer');
+      const getActiveNodeSpy = vi.spyOn(component, 'getActiveNode');
+      const getActiveDecisionSpy = vi.spyOn(component, 'getActiveDecision');
+      const resolveSkillTargetSpy = vi.spyOn(component, 'resolveProjectSkillTarget');
+      const isMatchingTechSpy = vi.spyOn(component, 'isMatchingTechnology');
+      const formatSkillLabelSpy = vi.spyOn(component, 'formatSkillLabel');
+
+      const cdr = fixture.debugElement.injector.get(ChangeDetectorRef);
+      for (let i = 0; i < 5; i++) {
+        cdr.detectChanges();
+      }
+
+      expect(buildHashParamsSpy).not.toHaveBeenCalled();
+      expect(getCopyLabelSpy).not.toHaveBeenCalled();
+      expect(getActiveLayerSpy).not.toHaveBeenCalled();
+      expect(getActiveNodeSpy).not.toHaveBeenCalled();
+      expect(getActiveDecisionSpy).not.toHaveBeenCalled();
+      expect(resolveSkillTargetSpy).not.toHaveBeenCalled();
+      expect(isMatchingTechSpy).not.toHaveBeenCalled();
+      expect(formatSkillLabelSpy).not.toHaveBeenCalled();
+      expect(projectCopyLink?.componentInstance.hashParams()).toBe(initialHashParamsRef);
+
+      // Unrelated signal updates should also preserve the exact hashParams object reference
+      component.briefCopied.set(true);
+      component.archiveExpanded.set(true);
+      fixture.detectChanges();
+
+      expect(projectCopyLink?.componentInstance.hashParams()).toBe(initialHashParamsRef);
+      expect(buildHashParamsSpy).not.toHaveBeenCalled();
+
+      // Changing the active blueprint layer should produce updated hashParams
+      const activeProject = component.activeFeaturedProject();
+      const secondLayerId = activeProject?.layers?.[1]?.id;
+      expect(activeProject && secondLayerId).toBeTruthy();
+      if (activeProject && secondLayerId) {
+        component.selectLayer(activeProject.id, secondLayerId);
+        fixture.detectChanges();
+
+        const updatedHashParams = projectCopyLink?.componentInstance.hashParams();
+        expect(updatedHashParams).not.toBe(initialHashParamsRef);
+        expect(updatedHashParams?.['layer']).toBe(secondLayerId);
+      }
+    });
   });
 });

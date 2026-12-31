@@ -1,8 +1,9 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { LocaleService, type ProfileProjectArtifact } from '@core';
 
 @Component({
   selector: 'app-project-artifacts-dossier',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (artifacts().length > 0) {
       <section

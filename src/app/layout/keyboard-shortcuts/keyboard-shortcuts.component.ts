@@ -1,9 +1,17 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 
 @Component({
   selector: 'app-keyboard-shortcuts',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModalDialogComponent],
   templateUrl: './keyboard-shortcuts.component.html',
   styleUrl: './keyboard-shortcuts.component.scss',

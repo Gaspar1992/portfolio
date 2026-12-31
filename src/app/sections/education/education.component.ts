@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LocaleService, type ProfileEducation, type ProfileProject, ProfileService } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -10,6 +10,7 @@ import {
 
 @Component({
   selector: 'app-education',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DateRangePipe, SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
     <section 

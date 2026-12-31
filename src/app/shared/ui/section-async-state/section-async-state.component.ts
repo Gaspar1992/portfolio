@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DOCUMENT,
@@ -16,6 +17,7 @@ export type SectionAsyncStateVariant = 'compact' | 'default' | 'tall';
 
 @Component({
   selector: 'app-section-async-state',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionLocaleBannerComponent],
   template: `
     <div

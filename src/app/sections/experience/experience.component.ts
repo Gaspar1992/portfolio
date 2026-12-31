@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   LocaleService,
   PrintLifecycleService,
@@ -25,8 +32,50 @@ import { ExperienceRelatedProjectsComponent } from './experience-related-project
 
 const INITIAL_VISIBLE_SKILLS = 5;
 
+interface ExperienceBaseModel {
+  readonly exp: ProfileExperience;
+  readonly frameNumber: string;
+  readonly summary: string;
+  readonly highlights: readonly string[];
+  readonly hasArchitecturalNotes: boolean;
+  readonly relatedProjects: readonly ProfileProject[];
+  readonly sortedSkills: readonly string[];
+  readonly normalizedSkills: readonly string[];
+  readonly hiddenSkillsCount: number;
+}
+
+interface ExperienceLocalizedSkill {
+  readonly name: string;
+  readonly normalized: string;
+  readonly label: string;
+}
+
+interface ExperienceSkillViewModel {
+  readonly name: string;
+  readonly label: string;
+  readonly isMatch: boolean;
+  readonly ariaLabel: string;
+}
+
+interface ExperienceViewModel {
+  readonly exp: ProfileExperience;
+  readonly frameNumber: string;
+  readonly summary: string;
+  readonly highlights: readonly string[];
+  readonly hasArchitecturalNotes: boolean;
+  readonly relatedProjects: readonly ProfileProject[];
+  readonly hiddenSkillsCount: number;
+  readonly isHighlighted: boolean;
+  readonly isSkillsExpanded: boolean;
+  readonly notesExpanded: boolean;
+  readonly visibleSkills: readonly ExperienceSkillViewModel[];
+  readonly toggleAriaLabel: string;
+  readonly toggleText: string;
+}
+
 @Component({
   selector: 'app-experience',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DateRangePipe,
     DisclosurePanelComponent,
@@ -71,26 +120,27 @@ const INITIAL_VISIBLE_SKILLS = 5;
         </div>
 
         <ul class="film-strip timeline" role="list" [attr.aria-label]="copy().experience.timelineAriaLabel" data-testid="experience-timeline">
-          @for (exp of profile()?.experience; track exp.id; let i = $index) {
+          @for (item of experienceViewModels(); track item.exp.id) {
+            @let exp = item.exp;
             <li class="timeline-list-item">
               <article 
                 class="reel-frame timeline-item" 
                 [id]="'experience-item-' + exp.id"
                 [class.is-current]="exp.isCurrent"
-                [class.is-highlighted]="isHighlighted(exp.id)"
-                [attr.tabindex]="isHighlighted(exp.id) ? -1 : null"
+                [class.is-highlighted]="item.isHighlighted"
+                [attr.tabindex]="item.isHighlighted ? -1 : null"
                 [attr.aria-label]="exp.title + copy().experience.atConnector + exp.company" 
                 data-testid="experience-item">
                 <div class="frame-slate">
                   <div class="slate-left">
-                    <span class="slate-take" aria-hidden="true">{{ copy().experience.takeLabel }} {{ formatFrameNumber(i + 1) }}</span>
+                    <span class="slate-take" aria-hidden="true">{{ copy().experience.takeLabel }} {{ item.frameNumber }}</span>
                     @if (exp.isCurrent) {
                       <span class="slate-headliner-badge" data-testid="experience-current-badge">
                         {{ copy().experience.currentRoleBadge }}
                       </span>
                     }
                   </div>
-                  <span class="slate-scene" aria-hidden="true">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
+                  <span class="slate-scene" aria-hidden="true">{{ copy().experience.sceneLabel }} {{ experienceViewModels().length }}-{{ item.frameNumber }}</span>
                 </div>
                 <div class="card-deco frame-card timeline-card">
                   <header class="timeline-header">
@@ -101,23 +151,21 @@ const INITIAL_VISIBLE_SKILLS = 5;
                     </time>
                   </header>
                   
-                  @if (getSummary(exp); as summary) {
+                  @if (item.summary) {
                     <p class="timeline-description" data-testid="experience-summary">
-                      {{ summary }}
+                      {{ item.summary }}
                     </p>
                   }
 
-                  @if (getHighlights(exp); as highlights) {
-                    @if (highlights.length > 0) {
-                      <ul class="timeline-achievements deco-list" role="list" [attr.aria-label]="copy().experience.achievementsAriaLabel">
-                        @for (achievement of highlights; track achievement) {
-                          <li>{{ achievement }}</li>
-                        }
-                      </ul>
-                    }
+                  @if (item.highlights.length > 0) {
+                    <ul class="timeline-achievements deco-list" role="list" [attr.aria-label]="copy().experience.achievementsAriaLabel">
+                      @for (achievement of item.highlights; track achievement) {
+                        <li>{{ achievement }}</li>
+                      }
+                    </ul>
                   }
 
-                  @if (hasArchitecturalNotes(exp)) {
+                  @if (item.hasArchitecturalNotes) {
                     <app-disclosure-panel
                       class="directors-cut-disclosure"
                       [label]="copy().experience.directorsCutLabel"
@@ -126,7 +174,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       containerTestId="experience-notes"
                       toggleTestId="experience-notes-toggle"
                       panelTestId="experience-notes-panel"
-                      [expanded]="isNotesExpanded(exp.id) || isPrinting()"
+                      [expanded]="item.notesExpanded"
                       (expandedChange)="setNotesExpanded(exp.id, $event)">
                       <div class="directors-cut-rows">
                         @if (exp.scope) {
@@ -145,12 +193,10 @@ const INITIAL_VISIBLE_SKILLS = 5;
                     </app-disclosure-panel>
                   }
 
-                  @if (getRelatedProjects(exp); as relatedProjects) {
-                    @if (relatedProjects.length > 0) {
-                      <app-experience-related-projects
-                        [projects]="relatedProjects"
-                        (projectSelect)="openRelatedProject($event)" />
-                    }
+                  @if (item.relatedProjects.length > 0) {
+                    <app-experience-related-projects
+                      [projects]="item.relatedProjects"
+                      (projectSelect)="openRelatedProject($event)" />
                   }
 
                   @if (exp.skills.length > 0) {
@@ -159,46 +205,31 @@ const INITIAL_VISIBLE_SKILLS = 5;
                       [id]="'exp-skills-' + exp.id"
                       role="list"
                       [attr.aria-label]="copy().experience.technologiesAriaLabel">
-                      @for (skill of getVisibleSkills(exp); track skill) {
+                      @for (skill of item.visibleSkills; track skill.name) {
                         <li class="timeline-tag-item">
                           <button
                             type="button"
                             class="tag-deco experience-skill-btn deco-skill-btn"
-                            [class.is-skill-match]="isMatchingSkill(exp.id, skill)"
-                            [attr.aria-label]="
-                              copy().experience.viewSkillEvidenceAriaPrefix +
-                              formatSkillLabel(skill) +
-                              copy().experience.viewSkillEvidenceAriaSuffix
-                            "
-                            (click)="selectSkill(skill)"
+                            [class.is-skill-match]="skill.isMatch"
+                            [attr.aria-label]="skill.ariaLabel"
+                            (click)="selectSkill(skill.name)"
                             data-testid="experience-skill-tag">
-                            <span class="tag-label">{{ formatSkillLabel(skill) }}</span>
+                            <span class="tag-label">{{ skill.label }}</span>
                             <span class="tag-arrow" aria-hidden="true">→</span>
                           </button>
                         </li>
                       }
-                      @if (getHiddenSkillsCount(exp) > 0) {
+                      @if (item.hiddenSkillsCount > 0) {
                         <li class="tag-toggle-item">
                           <button
                             type="button"
                             class="tag-deco tag-deco--toggle"
-                            [attr.aria-expanded]="isExpanded(exp.id)"
+                            [attr.aria-expanded]="item.isSkillsExpanded"
                             [attr.aria-controls]="'exp-skills-' + exp.id"
-                            [attr.aria-label]="
-                              isExpanded(exp.id)
-                                ? copy().experience.showLessTechAriaPrefix + exp.title
-                                : copy().experience.showMoreTechAriaPrefix +
-                                  getHiddenSkillsCount(exp) +
-                                  copy().experience.showMoreTechAriaMiddle +
-                                  exp.title
-                            "
+                            [attr.aria-label]="item.toggleAriaLabel"
                             (click)="toggleSkills(exp.id)"
                             data-testid="experience-skills-toggle">
-                            {{
-                              isExpanded(exp.id)
-                                ? copy().experience.showLess
-                                : '+' + getHiddenSkillsCount(exp) + ' ' + copy().experience.moreSuffix
-                            }}
+                            {{ item.toggleText }}
                           </button>
                         </li>
                       }
@@ -303,6 +334,118 @@ export class ExperienceComponent {
   readonly expandedExperiences = signal<ReadonlySet<string>>(new Set());
   readonly expandedNotes = signal<ReadonlySet<string>>(this.getInitialExpandedNoteIds());
 
+  private readonly experienceBaseModels = computed<readonly ExperienceBaseModel[]>(() => {
+    const experiences = this.profile()?.experience ?? [];
+    const projectsLookup = this.projectsById();
+
+    return experiences.map((exp, index) => {
+      const sortedSkills = sortSkillsByPriority(exp.skills);
+      const relatedProjects: ProfileProject[] = [];
+      const ids = exp.relatedProjectIds;
+      if (ids && ids.length > 0) {
+        for (const id of ids) {
+          const project = projectsLookup.get(id);
+          if (project) {
+            relatedProjects.push(project);
+          }
+        }
+      }
+
+      return {
+        exp,
+        frameNumber: this.formatFrameNumber(index + 1),
+        summary: this.getSummary(exp),
+        highlights: this.getHighlights(exp),
+        hasArchitecturalNotes: this.hasArchitecturalNotes(exp),
+        relatedProjects,
+        sortedSkills,
+        normalizedSkills: sortedSkills.map((skill) => normalizeSkillName(skill)),
+        hiddenSkillsCount: this.getHiddenSkillsCount(exp),
+      };
+    });
+  });
+
+  private readonly localizedSkillsByExpId = computed<
+    ReadonlyMap<string, readonly ExperienceLocalizedSkill[]>
+  >(() => {
+    const locale = this.localeService.locale();
+    const map = new Map<string, readonly ExperienceLocalizedSkill[]>();
+
+    for (const base of this.experienceBaseModels()) {
+      map.set(
+        base.exp.id,
+        base.sortedSkills.map((name, idx) => ({
+          name,
+          normalized: base.normalizedSkills[idx],
+          label: formatSkillDisplayLabel(name, locale),
+        }))
+      );
+    }
+
+    return map;
+  });
+
+  readonly experienceViewModels = computed<readonly ExperienceViewModel[]>(() => {
+    const baseModels = this.experienceBaseModels();
+    const localizedSkillsMap = this.localizedSkillsByExpId();
+    const expandedSkills = this.expandedExperiences();
+    const expandedNotes = this.expandedNotes();
+    const printing = this.isPrinting();
+    const highlightedIds = this.highlightService.highlightedExperienceIds();
+    const activeSkill = this.highlightService.activeSkillName();
+    const normalizedActiveSkill = activeSkill ? normalizeSkillName(activeSkill) : null;
+    const expCopy = this.copy().experience;
+
+    return baseModels.map((base) => {
+      const expId = base.exp.id;
+      const isHighlighted = highlightedIds.has(expId);
+      const isSkillsExpanded = expandedSkills.has(expId);
+      const notesExpanded = expandedNotes.has(expId) || printing;
+      const localizedSkills = localizedSkillsMap.get(expId) ?? [];
+      const skillsToShow =
+        isSkillsExpanded || printing
+          ? localizedSkills
+          : localizedSkills.slice(0, INITIAL_VISIBLE_SKILLS);
+
+      const visibleSkills: ExperienceSkillViewModel[] = skillsToShow.map((skill) => ({
+        name: skill.name,
+        label: skill.label,
+        isMatch: Boolean(
+          normalizedActiveSkill && isHighlighted && skill.normalized === normalizedActiveSkill
+        ),
+        ariaLabel:
+          expCopy.viewSkillEvidenceAriaPrefix + skill.label + expCopy.viewSkillEvidenceAriaSuffix,
+      }));
+
+      const toggleAriaLabel = isSkillsExpanded
+        ? expCopy.showLessTechAriaPrefix + base.exp.title
+        : expCopy.showMoreTechAriaPrefix +
+          base.hiddenSkillsCount +
+          expCopy.showMoreTechAriaMiddle +
+          base.exp.title;
+
+      const toggleText = isSkillsExpanded
+        ? expCopy.showLess
+        : `+${base.hiddenSkillsCount} ${expCopy.moreSuffix}`;
+
+      return {
+        exp: base.exp,
+        frameNumber: base.frameNumber,
+        summary: base.summary,
+        highlights: base.highlights,
+        hasArchitecturalNotes: base.hasArchitecturalNotes,
+        relatedProjects: base.relatedProjects,
+        hiddenSkillsCount: base.hiddenSkillsCount,
+        isHighlighted,
+        isSkillsExpanded,
+        notesExpanded,
+        visibleSkills,
+        toggleAriaLabel,
+        toggleText,
+      };
+    });
+  });
+
   constructor() {
     if (this.profileService.requestFullProfile) {
       this.profileService.requestFullProfile();
@@ -340,15 +483,14 @@ export class ExperienceComponent {
       if (highlighted.size === 0 || !activeSkill) return;
 
       const normalizedTarget = normalizeSkillName(activeSkill);
-      const experiences = this.profile()?.experience ?? [];
+      const baseModels = this.experienceBaseModels();
       const toExpand: string[] = [];
 
-      for (const exp of experiences) {
-        if (!highlighted.has(exp.id)) continue;
-        const sorted = this.getSortedSkills(exp.skills);
-        const matchIndex = sorted.findIndex((s) => normalizeSkillName(s) === normalizedTarget);
+      for (const base of baseModels) {
+        if (!highlighted.has(base.exp.id)) continue;
+        const matchIndex = base.normalizedSkills.indexOf(normalizedTarget);
         if (matchIndex >= INITIAL_VISIBLE_SKILLS) {
-          toExpand.push(exp.id);
+          toExpand.push(base.exp.id);
         }
       }
 

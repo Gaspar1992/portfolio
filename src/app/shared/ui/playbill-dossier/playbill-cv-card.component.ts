@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
 import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
@@ -9,6 +9,7 @@ export interface PlaybillFeaturedProject {
 
 @Component({
   selector: 'app-playbill-cv-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LocaleToggleGroupComponent],
   template: `
     <aside class="playbill-cv-aside" data-testid="playbill-cv-card">

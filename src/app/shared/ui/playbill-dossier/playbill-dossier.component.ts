@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import {
   type LinkedInProfile,
   type Locale,
@@ -23,6 +32,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
 
 @Component({
   selector: 'app-playbill-dossier',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModalDialogComponent, PlaybillCvCardComponent, PlaybillCvFolioComponent],
   template: `
     <app-modal-dialog

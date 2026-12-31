@@ -1,4 +1,11 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import {
   formatSectionHash,
   type HashParamInput,
@@ -11,6 +18,7 @@ export type CopyLinkState = 'idle' | 'copied' | 'failed';
 
 @Component({
   selector: 'app-section-copy-link',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="section-copy-link-wrapper">
       <button

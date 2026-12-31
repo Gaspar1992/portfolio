@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import {
   type HashParamInput,
   LocaleService,
@@ -10,6 +10,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
 
 @Component({
   selector: 'app-project-adr-panel',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionCopyLinkComponent],
   template: `
     @if (decision(); as adr) {

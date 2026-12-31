@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   KeyboardNavigationService,
   LocaleService,
@@ -10,6 +10,7 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
 
 @Component({
   selector: 'app-footer',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ProductionCreditsComponent, UpperCasePipe],
   template: `
     <footer class="footer-section" data-testid="footer">

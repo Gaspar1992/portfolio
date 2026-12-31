@@ -1,8 +1,9 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { LocaleService } from '@core';
 
 @Component({
   selector: 'app-section-locale-banner',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="async-locale-banner"

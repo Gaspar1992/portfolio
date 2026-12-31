@@ -1,8 +1,17 @@
-import { Component, type ElementRef, inject, input, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { PlaybillDossierService, type PlaybillTab } from '@core';
 
 @Component({
   selector: 'app-playbill-trigger-button',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
       #triggerButton

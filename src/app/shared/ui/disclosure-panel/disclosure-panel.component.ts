@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
@@ -14,6 +15,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
 
 @Component({
   selector: 'app-disclosure-panel',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="disclosure-panel" [attr.data-testid]="containerTestId()">
       <button

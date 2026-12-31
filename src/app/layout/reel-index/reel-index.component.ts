@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -25,6 +26,7 @@ export interface ReelIndexFeaturedSkill {
 
 @Component({
   selector: 'app-reel-index',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModalDialogComponent],
   templateUrl: './reel-index.component.html',
   styleUrl: './reel-index.component.scss',

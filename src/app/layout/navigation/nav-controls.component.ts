@@ -1,10 +1,11 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
 import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/locale-toggle-group.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 
 @Component({
   selector: 'app-nav-controls',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LocaleToggleGroupComponent, PlaybillTriggerButtonComponent],
   template: `
     <div class="nav-view-mode">

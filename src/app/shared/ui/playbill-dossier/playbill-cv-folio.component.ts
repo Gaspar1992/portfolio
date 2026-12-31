@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService, type UiCopy } from '@core';
 import { LocaleToggleGroupComponent } from '../locale-toggle-group/locale-toggle-group.component';
 
@@ -25,6 +25,7 @@ export interface PlaybillExperienceHighlight {
 
 @Component({
   selector: 'app-playbill-cv-folio',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LocaleToggleGroupComponent],
   template: `
     <div class="cv-sticky-action-bar" data-testid="playbill-cv-sticky-bar">

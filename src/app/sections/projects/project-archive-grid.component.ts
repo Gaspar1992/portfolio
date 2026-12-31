@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { LocaleService, resolveProjectSlug } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -19,6 +19,7 @@ export interface ArchiveMediaLink {
 
 @Component({
   selector: 'app-project-archive-grid',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <ul class="archive-grid" role="list" [attr.aria-label]="copy().projects.archiveGridAriaLabel">

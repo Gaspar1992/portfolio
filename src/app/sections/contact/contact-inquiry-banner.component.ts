@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { type HashParamInput, LocaleService } from '@core';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 
@@ -16,6 +16,7 @@ export interface ContactDraftView {
 
 @Component({
   selector: 'app-contact-inquiry-banner',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionCopyLinkComponent],
   template: `
     @if (inquiryContext(); as ctx) {

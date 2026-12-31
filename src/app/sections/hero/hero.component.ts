@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   type AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -47,6 +48,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
 
 @Component({
   selector: 'app-hero',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HeroScrollIndicatorComponent, PlaybillTriggerButtonComponent, UpperCasePipe],
   template: `
     <section

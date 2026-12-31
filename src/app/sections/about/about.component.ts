@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   KeyboardNavigationService,
   LocaleService,
@@ -27,6 +27,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 ]);
 @Component({
   selector: 'app-about',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
     <section

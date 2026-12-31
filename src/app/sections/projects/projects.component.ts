@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -63,8 +64,68 @@ import {
 
 type Project = PortfolioProject;
 
+const EMPTY_HASH_PARAMS: Readonly<Record<string, string>> = Object.freeze({});
+const EMPTY_LAYERS: readonly ProfileProjectLayer[] = Object.freeze([]);
+const EMPTY_ARTIFACTS: Readonly<NonNullable<Project['artifacts']>> = Object.freeze([]);
+
+interface ProjectTechMetadata {
+  readonly tech: string;
+  readonly targetSkill: string | null;
+  readonly evidenceKeys: readonly string[];
+}
+
+interface ProjectBlueprintViewState {
+  readonly hasInteractiveBlueprint: boolean;
+  readonly blueprintVariant: BlueprintVariant;
+  readonly activeLayer: ProfileProjectLayer | null;
+  readonly activeDecision: ProfileProjectDecision | null;
+  readonly activeNode: BlueprintNodeSelection | null;
+  readonly hashParams: Readonly<Record<string, string>>;
+  readonly copyLabel: string;
+}
+
+interface ProjectTechnologyViewModel {
+  readonly tech: string;
+  readonly label: string;
+  readonly targetSkill: string | null;
+  readonly isInteractive: boolean;
+  readonly isMatch: boolean;
+  readonly ariaLabel: string;
+}
+
+interface FeaturedProjectTabViewModel {
+  readonly project: Project;
+  readonly index: number;
+  readonly prodNumber: string;
+  readonly isActive: boolean;
+}
+
+interface FeaturedProjectViewModel {
+  readonly project: Project;
+  readonly index: number;
+  readonly prodNumber: string;
+  readonly isHighlighted: boolean;
+  readonly platform: string;
+  readonly hasInteractiveBlueprint: boolean;
+  readonly hasVisualDiagram: boolean;
+  readonly blueprintVariant: BlueprintVariant;
+  readonly layers: readonly ProfileProjectLayer[];
+  readonly artifacts: Readonly<NonNullable<Project['artifacts']>>;
+  readonly activeLayer: ProfileProjectLayer | null;
+  readonly activeLayerId: string | null;
+  readonly activeDecision: ProfileProjectDecision | null;
+  readonly activeNode: BlueprintNodeSelection | null;
+  readonly hashParams: Readonly<Record<string, string>>;
+  readonly copyLabel: string;
+  readonly previewSrc: string;
+  readonly ctaLabel: string;
+  readonly srContext: string;
+  readonly technologies: readonly ProjectTechnologyViewModel[];
+}
+
 @Component({
   selector: 'app-projects',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DateRangePipe,
     DisclosurePanelComponent,
@@ -118,75 +179,75 @@ type Project = PortfolioProject;
                 role="tablist"
                 [attr.aria-label]="copy().projects.tablistAriaLabel"
                 data-testid="projects-tablist">
-                @for (project of featuredProjects(); track project.id; let i = $index) {
+                @for (tab of featuredTabViewModels(); track tab.project.id) {
                   <button
                     #projectTab
                     type="button"
                     role="tab"
                     class="reel-tab"
-                    [class.active]="activeTabIndex() === i"
-                    [id]="'project-tab-' + project.id"
-                    [attr.aria-selected]="activeTabIndex() === i"
-                    [attr.aria-controls]="activeTabIndex() === i ? 'project-panel-' + project.id : null"
-                    [attr.tabindex]="activeTabIndex() === i ? 0 : -1"
-                    (click)="selectTab(i)"
-                    (keydown)="onTabKeydown($event, i)"
+                    [class.active]="tab.isActive"
+                    [id]="'project-tab-' + tab.project.id"
+                    [attr.aria-selected]="tab.isActive"
+                    [attr.aria-controls]="tab.isActive ? 'project-panel-' + tab.project.id : null"
+                    [attr.tabindex]="tab.isActive ? 0 : -1"
+                    (click)="selectTab(tab.index)"
+                    (keydown)="onTabKeydown($event, tab.index)"
                     data-testid="project-tab">
-                    {{ formatProdNumber(i + 1) }} · {{ project.name }}
+                    {{ tab.prodNumber }} · {{ tab.project.name }}
                   </button>
                 }
               </div>
 
-              @for (entry of visibleFeaturedProjects(); track entry.project.id) {
+              @for (entry of visibleFeaturedProjectViewModels(); track entry.project.id) {
                 @let project = entry.project;
                 <article
                   class="card-deco project-card project-spotlight"
                   [attr.role]="isPrinting() ? null : 'tabpanel'"
                   [id]="'project-panel-' + project.id"
-                  [class.is-highlighted]="isHighlighted(project.id)"
-                  [attr.tabindex]="isHighlighted(project.id) ? -1 : null"
+                  [class.is-highlighted]="entry.isHighlighted"
+                  [attr.tabindex]="entry.isHighlighted ? -1 : null"
                   [attr.aria-labelledby]="isPrinting() ? 'project-' + project.id : 'project-tab-' + project.id"
                   data-testid="project-card">
                   <div class="project-playbill" aria-hidden="true">
-                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}{{ copy().projects.prodPrefix }} {{ formatProdNumber(entry.index + 1) }}</span>
-                    <span class="playbill-platform">{{ project.category || getProjectPlatform(project) }}</span>
+                    <span class="playbill-number">{{ project.badge ? project.badge + ' · ' : '' }}{{ copy().projects.prodPrefix }} {{ entry.prodNumber }}</span>
+                    <span class="playbill-platform">{{ entry.platform }}</span>
                   </div>
 
-                  <div class="spotlight-body" [class.has-preview]="hasVisualDiagram(project)">
+                  <div class="spotlight-body" [class.has-preview]="entry.hasVisualDiagram">
                     <header class="project-header">
                       <div class="project-title-row">
                         <h3 [id]="'project-' + project.id" data-testid="project-name">{{ project.name }}</h3>
                         @if (project.slug) {
                           <app-section-copy-link
                             [sectionId]="'projects/' + project.slug"
-                            [hashParams]="buildProjectHashParams(project)"
-                            [sectionLabel]="getProjectCopyLabel(project)"
+                            [hashParams]="entry.hashParams"
+                            [sectionLabel]="entry.copyLabel"
                             buttonTestId="project-copy-link" />
                         }
                       </div>
                       <span class="project-type" data-testid="project-date">{{ project.startDate | dateRange: project.endDate : false }}</span>
                     </header>
 
-                    @if (hasInteractiveBlueprint(project)) {
+                    @if (entry.hasInteractiveBlueprint) {
                       <div class="spotlight-media spotlight-media--blueprint" data-testid="project-preview">
                         <app-project-blueprint
                           [projectName]="project.name"
                           [subtitle]="project.blueprintSubtitle ?? copy().projects.blueprintFallbackSubtitle"
-                          [variant]="getBlueprintVariant(project)"
-                          [layers]="project.layers ?? []"
-                          [activeLayerId]="getActiveLayer(project)?.id ?? null"
-                          [activeNode]="getActiveNode(project)"
+                          [variant]="entry.blueprintVariant"
+                          [layers]="entry.layers"
+                          [activeLayerId]="entry.activeLayerId"
+                          [activeNode]="entry.activeNode"
                           (layerSelected)="selectLayer(project.id, $event)"
                           (nodeSelected)="selectNode(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
 
                         <app-project-artifacts-dossier
                           [projectId]="project.id"
-                          [artifacts]="project.artifacts ?? []" />
+                          [artifacts]="entry.artifacts" />
                       </div>
                     } @else if (project.preview) {
                       <app-project-diagram-trigger
-                        [src]="getPreviewSrc(project.preview)"
+                        [src]="entry.previewSrc"
                         [alt]="project.preview.alt"
                         [width]="project.preview.width"
                         [height]="project.preview.height"
@@ -206,36 +267,36 @@ type Project = PortfolioProject;
                         <p class="project-description" data-testid="project-description">{{ project.description }}</p>
                       }
 
-                      @if (getActiveDecision(project); as activeAdr) {
+                      @if (entry.activeDecision; as activeAdr) {
                         <app-project-adr-panel
                           class="spotlight-adr"
                           [decision]="activeAdr"
-                          [layer]="getActiveLayer(project)"
-                          [artifacts]="project.artifacts ?? []"
+                          [layer]="entry.activeLayer"
+                          [artifacts]="entry.artifacts"
                           panelTestId="project-adr-panel" />
                       }
 
-                      @if (project.technologies.length > 0) {
+                      @if (entry.technologies.length > 0) {
                         <ul class="project-tags deco-list" role="list" [attr.aria-label]="copy().projects.technologiesAriaLabel" data-testid="project-tags">
-                          @for (tech of project.technologies; track tech) {
-                            @if (!isPrinting() && resolveProjectSkillTarget(project, tech); as targetSkill) {
+                          @for (techItem of entry.technologies; track techItem.tech) {
+                            @if (techItem.isInteractive && techItem.targetSkill) {
                               <li class="project-tag-item">
                                 <button
                                   type="button"
                                   class="tag-deco project-skill-btn deco-skill-btn"
-                                  [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
-                                  [attr.aria-label]="getTechAriaLabel(tech, targetSkill)"
-                                  (click)="selectTechnologySkill(targetSkill)"
+                                  [class.is-skill-match]="techItem.isMatch"
+                                  [attr.aria-label]="techItem.ariaLabel"
+                                  (click)="selectTechnologySkill(techItem.targetSkill)"
                                   data-testid="project-skill-tag">
-                                  <span class="tag-label">{{ formatSkillLabel(tech) }}</span>
+                                  <span class="tag-label">{{ techItem.label }}</span>
                                   <span class="tag-arrow" aria-hidden="true">→</span>
                                 </button>
                               </li>
                             } @else {
                               <li
                                 class="tag-deco"
-                                [class.is-skill-match]="isMatchingTechnology(project.id, tech)"
-                                data-testid="project-static-tag">{{ formatSkillLabel(tech) }}</li>
+                                [class.is-skill-match]="techItem.isMatch"
+                                data-testid="project-static-tag">{{ techItem.label }}</li>
                             }
                           }
                         </ul>
@@ -249,15 +310,15 @@ type Project = PortfolioProject;
                             rel="noopener noreferrer"
                             class="btn-deco"
                             data-testid="project-link">
-                            <span>{{ getProjectCtaLabel(project) }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                            <span>{{ entry.ctaLabel }}<span class="sr-only">{{ entry.srContext }}</span></span>
                           </a>
-                          @if (hasInteractiveBlueprint(project)) {
+                          @if (entry.hasInteractiveBlueprint) {
                             <button
                               type="button"
                               class="btn-deco btn-gold"
                               (click)="discussArchitecture(project)"
                               data-testid="project-discuss-btn">
-                              <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                              <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ entry.srContext }}</span></span>
                             </button>
                           }
                         } @else {
@@ -266,11 +327,11 @@ type Project = PortfolioProject;
                             class="btn-deco btn-gold"
                             (click)="discussArchitecture(project)"
                             data-testid="project-discuss-btn">
-                            <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ getProjectSrContext(project) }}</span></span>
+                            <span>{{ copy().projects.discussArchitecture }}<span class="sr-only">{{ entry.srContext }}</span></span>
                           </button>
                         }
 
-                        @if (hasInteractiveBlueprint(project)) {
+                        @if (entry.hasInteractiveBlueprint) {
                           <button
                             type="button"
                             class="btn-deco btn-brief-copy"
@@ -437,23 +498,29 @@ export class ProjectsComponent {
   readonly isLightboxOpen = computed(() => this.lightboxProject() !== null);
   readonly isLightboxInteractive = computed(() => {
     const project = this.lightboxProject();
-    return project ? this.hasInteractiveBlueprint(project) : false;
+    return project
+      ? (this.projectBlueprintStateById().get(project.id)?.hasInteractiveBlueprint ?? false)
+      : false;
   });
   readonly lightboxActiveLayer = computed<ProfileProjectLayer | null>(() => {
     const project = this.lightboxProject();
-    return project ? this.getActiveLayer(project) : null;
+    return project ? (this.projectBlueprintStateById().get(project.id)?.activeLayer ?? null) : null;
   });
   readonly lightboxActiveDecision = computed<ProfileProjectDecision | null>(() => {
     const project = this.lightboxProject();
-    return project ? this.getActiveDecision(project) : null;
+    return project
+      ? (this.projectBlueprintStateById().get(project.id)?.activeDecision ?? null)
+      : null;
   });
   readonly lightboxActiveNode = computed<BlueprintNodeSelection | null>(() => {
     const project = this.lightboxProject();
-    return project ? this.getActiveNode(project) : null;
+    return project ? (this.projectBlueprintStateById().get(project.id)?.activeNode ?? null) : null;
   });
   readonly lightboxBlueprintVariant = computed<BlueprintVariant>(() => {
     const project = this.lightboxProject();
-    return project ? this.getBlueprintVariant(project) : 'nx-monorepo';
+    return project
+      ? (this.projectBlueprintStateById().get(project.id)?.blueprintVariant ?? 'nx-monorepo')
+      : 'nx-monorepo';
   });
   readonly lightboxPreviewSrc = computed<string>(() => {
     const preview = this.lightboxProject()?.preview;
@@ -784,6 +851,202 @@ export class ProjectsComponent {
     const activeIndex = this.activeTabIndex();
     const active = featured[activeIndex];
     return active ? [{ project: active, index: activeIndex }] : [];
+  });
+
+  readonly featuredTabViewModels = computed<readonly FeaturedProjectTabViewModel[]>(() => {
+    const activeIndex = this.activeTabIndex();
+    return this.featuredProjects().map((project, index) => ({
+      project,
+      index,
+      prodNumber: this.formatProdNumber(index + 1),
+      isActive: activeIndex === index,
+    }));
+  });
+
+  private readonly projectTechMetadataById = computed<
+    ReadonlyMap<string, readonly ProjectTechMetadata[]>
+  >(() => {
+    const skillMap = this.skillNameByKey();
+    const map = new Map<string, readonly ProjectTechMetadata[]>();
+
+    for (const project of this.featuredProjects()) {
+      const relatedSkills = project.relatedSkills ?? [];
+      const metadata: ProjectTechMetadata[] = project.technologies.map((tech) => {
+        const evidenceKeys = resolveSkillEvidenceKeys(tech);
+        let targetSkill: string | null = null;
+
+        if (skillMap.size > 0) {
+          for (const key of evidenceKeys) {
+            const matched = skillMap.get(key);
+            if (matched) {
+              targetSkill = matched;
+              break;
+            }
+          }
+
+          if (!targetSkill && relatedSkills.length > 0 && evidenceKeys.length > 0) {
+            const techKeySet = new Set(evidenceKeys);
+            for (const related of relatedSkills) {
+              const relatedKeys = resolveSkillEvidenceKeys(related);
+              if (relatedKeys.some((key) => techKeySet.has(key))) {
+                for (const key of relatedKeys) {
+                  const matched = skillMap.get(key);
+                  if (matched) {
+                    targetSkill = matched;
+                    break;
+                  }
+                }
+                if (targetSkill) break;
+              }
+            }
+          }
+        }
+
+        return { tech, targetSkill, evidenceKeys };
+      });
+      map.set(project.id, metadata);
+    }
+
+    return map;
+  });
+
+  private readonly projectBlueprintStateById = computed<
+    ReadonlyMap<string, ProjectBlueprintViewState>
+  >(() => {
+    const selectedLayers = this.selectedLayerByProject();
+    const selectedDecisions = this.selectedDecisionByProject();
+    const selectedNodes = this.selectedNodeByProject();
+    const map = new Map<string, ProjectBlueprintViewState>();
+
+    for (const project of this.featuredProjects()) {
+      const hasInteractive = this.hasInteractiveBlueprint(project);
+      const blueprintVariant = this.getBlueprintVariant(project);
+      const activeLayer = resolveProjectLayer(project, selectedLayers[project.id]);
+      const activeDecision = resolveProjectDecision(project, {
+        layerId: selectedLayers[project.id],
+        adrId: selectedDecisions[project.id],
+      });
+      const rawNode = selectedNodes[project.id] ?? null;
+      const activeNode =
+        rawNode &&
+        activeLayer &&
+        activeLayer.id === rawNode.layerId &&
+        activeLayer.nodes &&
+        activeLayer.nodes[rawNode.nodeIndex]
+          ? rawNode
+          : null;
+
+      let hashParams: Readonly<Record<string, string>> = EMPTY_HASH_PARAMS;
+      const copyParts = [project.name];
+
+      if (hasInteractive) {
+        const params: Record<string, string> = {};
+        if (activeLayer) {
+          params['layer'] = activeLayer.id;
+        }
+        if (activeDecision) {
+          params['adr'] = activeDecision.code;
+          copyParts.push(activeDecision.code);
+        }
+        if (activeNode) {
+          params['node'] = String(activeNode.nodeIndex);
+          const selectedNode = activeLayer?.nodes?.[activeNode.nodeIndex];
+          if (selectedNode?.title) {
+            copyParts.push(selectedNode.title);
+          }
+        }
+        hashParams = params;
+      }
+
+      map.set(project.id, {
+        hasInteractiveBlueprint: hasInteractive,
+        blueprintVariant,
+        activeLayer,
+        activeDecision,
+        activeNode,
+        hashParams,
+        copyLabel: copyParts.join(' · '),
+      });
+    }
+
+    return map;
+  });
+
+  readonly visibleFeaturedProjectViewModels = computed<readonly FeaturedProjectViewModel[]>(() => {
+    const visible = this.visibleFeaturedProjects();
+    const blueprintStates = this.projectBlueprintStateById();
+    const techMetadataMap = this.projectTechMetadataById();
+    const highlightedIds = this.highlightService.highlightedProjectIds();
+    const activeSkill = this.highlightService.activeSkillName();
+    const normalizedActiveSkill = activeSkill ? normalizeSkillName(activeSkill) : null;
+    const deepLinkedId = this.deepLinkedArchiveProjectId();
+    const printing = this.isPrinting();
+    const isNoir = this.viewModeService.isNoir();
+    const locale = this.localeService.locale();
+    const projectsCopy = this.copy().projects;
+
+    return visible.map(({ project, index }) => {
+      const bp = blueprintStates.get(project.id);
+      const hasInteractiveBlueprint = bp?.hasInteractiveBlueprint ?? false;
+      const isHighlighted = highlightedIds.has(project.id) || deepLinkedId === project.id;
+      const techMetadata = techMetadataMap.get(project.id) ?? [];
+
+      const technologies: ProjectTechnologyViewModel[] = techMetadata.map((item) => {
+        const label = formatSkillDisplayLabel(item.tech, locale);
+        const isInteractive = !printing && item.targetSkill !== null;
+        const isMatch = Boolean(
+          normalizedActiveSkill &&
+            isHighlighted &&
+            item.evidenceKeys.includes(normalizedActiveSkill)
+        );
+
+        let ariaLabel = '';
+        if (isInteractive && item.targetSkill) {
+          const targetLabel = formatSkillDisplayLabel(item.targetSkill, locale);
+          const combinedLabel =
+            normalizeSkillName(item.tech) === normalizeSkillName(item.targetSkill)
+              ? label
+              : `${label} (${targetLabel})`;
+          ariaLabel = `${projectsCopy.viewSkillEvidenceAriaPrefix}${combinedLabel}${projectsCopy.viewSkillEvidenceAriaSuffix}`;
+        }
+
+        return {
+          tech: item.tech,
+          label,
+          targetSkill: item.targetSkill,
+          isInteractive,
+          isMatch,
+          ariaLabel,
+        };
+      });
+
+      return {
+        project,
+        index,
+        prodNumber: this.formatProdNumber(index + 1),
+        isHighlighted,
+        platform: project.category || this.getProjectPlatform(project),
+        hasInteractiveBlueprint,
+        hasVisualDiagram: hasInteractiveBlueprint || Boolean(project.preview),
+        blueprintVariant: bp?.blueprintVariant ?? 'nx-monorepo',
+        layers: project.layers ?? EMPTY_LAYERS,
+        artifacts: project.artifacts ?? EMPTY_ARTIFACTS,
+        activeLayer: bp?.activeLayer ?? null,
+        activeLayerId: bp?.activeLayer?.id ?? null,
+        activeDecision: bp?.activeDecision ?? null,
+        activeNode: bp?.activeNode ?? null,
+        hashParams: bp?.hashParams ?? EMPTY_HASH_PARAMS,
+        copyLabel: bp?.copyLabel ?? project.name,
+        previewSrc: project.preview
+          ? isNoir
+            ? (project.preview.srcNoir ?? project.preview.src)
+            : project.preview.src
+          : '',
+        ctaLabel: resolveProjectCtaLabel(project, projectsCopy),
+        srContext: resolveProjectSrContext(project),
+        technologies,
+      };
+    });
   });
 
   readonly isArchivePanelExpanded = computed(() => this.archiveExpanded() || this.isPrinting());

@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
 import { LocaleService } from '@core';
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
@@ -6,6 +6,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
 
 @Component({
   selector: 'app-production-credits',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <details
       class="production-credits"

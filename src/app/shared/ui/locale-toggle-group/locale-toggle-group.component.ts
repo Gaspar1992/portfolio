@@ -1,10 +1,11 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { type Locale, LocaleService } from '@core';
 
 export type LocaleToggleVariant = 'nav' | 'drawer' | 'edition';
 
 @Component({
   selector: 'app-locale-toggle-group',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- biome-ignore lint/a11y/useSemanticElements: Preserves segmented toggle layout while exposing an accessible group -->
     <div

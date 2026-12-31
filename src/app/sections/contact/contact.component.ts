@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -29,6 +30,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
 
 @Component({
   selector: 'app-contact',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SectionCopyLinkComponent, ContactInquiryBannerComponent],
   template: `
     <section

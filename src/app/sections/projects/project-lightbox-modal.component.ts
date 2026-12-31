@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   type HashParamInput,
   LocaleService,
@@ -17,6 +17,7 @@ import type { PortfolioProject } from './project-link-helpers';
 
 @Component({
   selector: 'app-project-lightbox-modal',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ModalDialogComponent, ProjectAdrPanelComponent, ProjectBlueprintComponent],
   template: `
     <app-modal-dialog

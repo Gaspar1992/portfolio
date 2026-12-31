@@ -1,9 +1,12 @@
-import { signal } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { type LinkedInProfile, LocaleService, ProfileService } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import generatedProfile from '../../../assets/data/profile.generated.json';
 import { ExperienceComponent } from './experience.component';
+import { ExperienceRelatedProjectsComponent } from './experience-related-projects.component';
 
 describe('ExperienceComponent', () => {
   let component: ExperienceComponent;
@@ -729,6 +732,65 @@ describe('ExperienceComponent', () => {
       expect(skillBtn.getAttribute('aria-label')).toContain('en Habilidades Técnicas');
 
       localeService.setLocale('en');
+    });
+  });
+
+  describe('view model memoization and referential stability', () => {
+    const fullGeneratedProfile = generatedProfile as unknown as LinkedInProfile;
+
+    it('should not re-sort skills or invoke unmemoized template helpers on repeated change detection passes', () => {
+      profileService.profile.set(fullGeneratedProfile);
+      fixture.detectChanges();
+
+      const relatedProjectComponents = fixture.debugElement.queryAll(
+        By.directive(ExperienceRelatedProjectsComponent)
+      );
+      expect(relatedProjectComponents.length).toBeGreaterThan(0);
+      const initialRelatedRefs = relatedProjectComponents.map((el) =>
+        el.componentInstance.projects()
+      );
+
+      const getSummarySpy = vi.spyOn(component, 'getSummary');
+      const getHighlightsSpy = vi.spyOn(component, 'getHighlights');
+      const getRelatedProjectsSpy = vi.spyOn(component, 'getRelatedProjects');
+      const getVisibleSkillsSpy = vi.spyOn(component, 'getVisibleSkills');
+      const getSortedSkillsSpy = vi.spyOn(component, 'getSortedSkills');
+      const formatSkillLabelSpy = vi.spyOn(component, 'formatSkillLabel');
+
+      const cdr = fixture.debugElement.injector.get(ChangeDetectorRef);
+      for (let i = 0; i < 5; i++) {
+        cdr.detectChanges();
+      }
+
+      expect(getSummarySpy).not.toHaveBeenCalled();
+      expect(getHighlightsSpy).not.toHaveBeenCalled();
+      expect(getRelatedProjectsSpy).not.toHaveBeenCalled();
+      expect(getVisibleSkillsSpy).not.toHaveBeenCalled();
+      expect(getSortedSkillsSpy).not.toHaveBeenCalled();
+      expect(formatSkillLabelSpy).not.toHaveBeenCalled();
+
+      const afterRelatedRefs = fixture.debugElement
+        .queryAll(By.directive(ExperienceRelatedProjectsComponent))
+        .map((el) => el.componentInstance.projects());
+
+      expect(afterRelatedRefs.length).toBe(initialRelatedRefs.length);
+      for (let i = 0; i < initialRelatedRefs.length; i++) {
+        expect(afterRelatedRefs[i]).toBe(initialRelatedRefs[i]);
+      }
+
+      // Toggling skills or notes should also preserve relatedProjects array identity and avoid re-sorting
+      const firstExpId = fullGeneratedProfile.experience[0].id;
+      component.toggleSkills(firstExpId);
+      component.toggleNotes(firstExpId);
+      fixture.detectChanges();
+
+      expect(getSortedSkillsSpy).not.toHaveBeenCalled();
+      const afterToggleRelatedRefs = fixture.debugElement
+        .queryAll(By.directive(ExperienceRelatedProjectsComponent))
+        .map((el) => el.componentInstance.projects());
+      for (let i = 0; i < initialRelatedRefs.length; i++) {
+        expect(afterToggleRelatedRefs[i]).toBe(initialRelatedRefs[i]);
+      }
     });
   });
 });

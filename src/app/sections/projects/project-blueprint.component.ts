@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -26,6 +27,7 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BlueprintFooterComponent, BlueprintNodeCardComponent],
   template: `
     <div

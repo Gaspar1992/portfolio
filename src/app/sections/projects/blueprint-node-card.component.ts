@@ -1,8 +1,9 @@
-import { Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { LocaleService, type ProfileProjectBlueprintNode } from '@core';
 
 @Component({
   selector: 'app-blueprint-node-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="blueprint-node-card"

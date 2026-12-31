@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   computed,
   type ElementRef,
@@ -20,6 +21,7 @@ export interface SkillEvidence {
 
 @Component({
   selector: 'app-skill-evidence-panel',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <div

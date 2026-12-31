@@ -1,8 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KeyboardNavigationService, LocaleService } from '@core';
 
 @Component({
   selector: 'app-section-indicator',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './section-indicator.component.html',
   styleUrl: './section-indicator.component.scss',
 })

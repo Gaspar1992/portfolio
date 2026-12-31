@@ -2,6 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   type AfterViewInit,
   afterRenderEffect,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -26,6 +27,7 @@ import { NavControlsComponent } from './nav-controls.component';
 
 @Component({
   selector: 'app-navigation',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LocaleToggleGroupComponent,
     NavControlsComponent,
