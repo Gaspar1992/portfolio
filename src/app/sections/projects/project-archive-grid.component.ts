@@ -288,18 +288,13 @@ export class ProjectArchiveGridComponent {
   getArchiveEmblemType(project: PortfolioProject): ArchiveEmblemType {
     const fingerprint = `${project.id} ${project.badge ?? ''} ${project.name}`.toLowerCase();
     if (
-      project.id === 'proj-001' ||
       fingerprint.includes('z80') ||
       fingerprint.includes('amstrad') ||
       fingerprint.includes('tradams')
     ) {
       return 'chip';
     }
-    if (
-      project.id === 'proj-002' ||
-      fingerprint.includes('opengl') ||
-      fingerprint.includes('vesper')
-    ) {
+    if (fingerprint.includes('opengl') || fingerprint.includes('vesper')) {
       return 'octahedron';
     }
     return 'arcade';

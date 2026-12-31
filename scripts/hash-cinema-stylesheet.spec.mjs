@@ -7,7 +7,7 @@ import {
   hashCinemaStylesheet,
   hashMediaStylesheets,
   hashPrintStylesheet,
-  rewriteCinemaLinkHref,
+  rewriteCinemaMetaContent,
   rewritePrintLinkHref,
 } from './hash-cinema-stylesheet.mjs';
 
@@ -22,31 +22,60 @@ describe('hash-cinema-stylesheet', () => {
     expect(first).not.toBe(different);
   });
 
-  it('rewrites href on link[data-cinema-stage] regardless of attribute order or quotes', () => {
+  it('rewrites content on meta[data-cinema-stage] regardless of attribute order or quotes without touching inline scripts', () => {
+    const inlineScript = `<script>
+    try {
+      if (
+        window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('portfolio_view_mode') !== 'standard'
+      ) {
+        const meta = document.querySelector('meta[name="cinema-stylesheet"][data-cinema-stage]');
+        const href = meta?.getAttribute('content')?.trim();
+        if (href) {
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = href;
+          link.media = 'screen and (min-width: 1024px)';
+          link.setAttribute('data-cinema-stage', '');
+          document.head.appendChild(link);
+        }
+      }
+    } catch {}
+    </script>`;
+
     const standardHtml = `
       <head>
-        <link rel="stylesheet" href="cinema-stage.css" media="(min-width: 1024px)" data-cinema-stage>
+        <meta name="cinema-stylesheet" content="cinema-stage.css" data-cinema-stage>
+        ${inlineScript}
       </head>
     `;
-    const updatedStandard = rewriteCinemaLinkHref(standardHtml, 'cinema-stage-1a2b3c4d.css');
+    const updatedStandard = rewriteCinemaMetaContent(standardHtml, 'cinema-stage-1a2b3c4d.css');
     expect(updatedStandard).toContain(
-      '<link rel="stylesheet" href="cinema-stage-1a2b3c4d.css" media="(min-width: 1024px)" data-cinema-stage>'
+      '<meta name="cinema-stylesheet" content="cinema-stage-1a2b3c4d.css" data-cinema-stage>'
     );
+    expect(updatedStandard).toContain(inlineScript);
 
-    const reorderedHtml = `<link data-cinema-stage="" media="print" data-beasties-media="(min-width: 1024px)" href='cinema-stage.css' rel="stylesheet"><noscript><link rel="stylesheet" href="cinema-stage.css" media="(min-width: 1024px)" data-cinema-stage></noscript>`;
-    const updatedReordered = rewriteCinemaLinkHref(reorderedHtml, 'cinema-stage-deadbeef.css');
+    const reorderedHtml = `<meta data-cinema-stage="" content='cinema-stage.css' name="cinema-stylesheet">`;
+    const updatedReordered = rewriteCinemaMetaContent(reorderedHtml, 'cinema-stage-deadbeef.css');
     expect(updatedReordered).toBe(
-      `<link data-cinema-stage="" media="print" data-beasties-media="(min-width: 1024px)" href="cinema-stage-deadbeef.css" rel="stylesheet"><noscript><link rel="stylesheet" href="cinema-stage-deadbeef.css" media="(min-width: 1024px)" data-cinema-stage></noscript>`
+      `<meta data-cinema-stage="" content="cinema-stage-deadbeef.css" name="cinema-stylesheet">`
     );
   });
 
-  it('throws when link[data-cinema-stage] is missing from index.html', () => {
+  it('throws when meta[data-cinema-stage] is missing or lacks a content attribute', () => {
     expect(() =>
-      rewriteCinemaLinkHref(
+      rewriteCinemaMetaContent(
         '<html><head><link rel="stylesheet" href="styles.css"></head></html>',
         'cinema-stage-12345678.css'
       )
     ).toThrow(/data-cinema-stage/);
+
+    expect(() =>
+      rewriteCinemaMetaContent(
+        '<html><head><meta name="cinema-stylesheet" data-cinema-stage></head></html>',
+        'cinema-stage-12345678.css'
+      )
+    ).toThrow(/without a content attribute/);
   });
 
   it('renames cinema-stage.css to cinema-stage-<hash>.css, removes stale hashes, and updates index.html', () => {
@@ -55,12 +84,13 @@ describe('hash-cinema-stylesheet', () => {
       const cssBody = '@media (min-width: 1024px) { [data-view-mode="cinema"] { display: grid; } }';
       const expectedHash = computeShortHash(cssBody);
       const expectedFile = `cinema-stage-${expectedHash}.css`;
+      const inlineScript = `<script>const m=document.querySelector('meta[name="cinema-stylesheet"][data-cinema-stage]');</script>`;
 
       writeFileSync(join(tempDir, 'cinema-stage.css'), cssBody, 'utf8');
       writeFileSync(join(tempDir, 'cinema-stage-00000000.css'), '/* stale */', 'utf8');
       writeFileSync(
         join(tempDir, 'index.html'),
-        `<!doctype html><html><head><link rel="stylesheet" href="cinema-stage.css" media="(min-width: 1024px)" data-cinema-stage></head></html>`,
+        `<!doctype html><html><head><meta name="cinema-stylesheet" content="cinema-stage.css" data-cinema-stage>${inlineScript}</head></html>`,
         'utf8'
       );
 
@@ -74,9 +104,10 @@ describe('hash-cinema-stylesheet', () => {
       expect(readFileSync(join(tempDir, expectedFile), 'utf8')).toBe(cssBody);
 
       const updatedHtml = readFileSync(join(tempDir, 'index.html'), 'utf8');
-      expect(updatedHtml).toContain(`href="${expectedFile}"`);
-      expect(updatedHtml).toContain('media="(min-width: 1024px)"');
+      expect(updatedHtml).toContain(`content="${expectedFile}"`);
+      expect(updatedHtml).toContain('name="cinema-stylesheet"');
       expect(updatedHtml).toContain('data-cinema-stage');
+      expect(updatedHtml).toContain(inlineScript);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -183,7 +214,7 @@ describe('hash-cinema-stylesheet', () => {
       writeFileSync(join(tempDir, 'print.css'), printCss, 'utf8');
       writeFileSync(
         join(tempDir, 'index.html'),
-        `<!doctype html><html><head><link rel="stylesheet" href="cinema-stage.css" media="screen and (min-width: 1024px)" data-cinema-stage><link rel="stylesheet" href="print.css" media="print" data-print-dossier></head></html>`,
+        `<!doctype html><html><head><meta name="cinema-stylesheet" content="cinema-stage.css" data-cinema-stage><link rel="stylesheet" href="print.css" media="print" data-print-dossier></head></html>`,
         'utf8'
       );
 
@@ -195,7 +226,7 @@ describe('hash-cinema-stylesheet', () => {
       expect(existsSync(join(tempDir, expectedPrintFile))).toBe(true);
 
       const updatedHtml = readFileSync(join(tempDir, 'index.html'), 'utf8');
-      expect(updatedHtml).toContain(`href="${expectedCinemaFile}"`);
+      expect(updatedHtml).toContain(`content="${expectedCinemaFile}"`);
       expect(updatedHtml).toContain(`href="${expectedPrintFile}"`);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

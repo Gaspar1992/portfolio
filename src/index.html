@@ -108,14 +108,28 @@
     >
 
     <!-- ============================================ -->
-    <!-- DESKTOP CINEMA STAGE STYLESHEET (media-gated) -->
+    <!-- DESKTOP CINEMA STAGE STYLESHEET (CSP-safe head loader) -->
     <!-- ============================================ -->
-    <link
-      rel="stylesheet"
-      href="cinema-stage.css"
-      media="screen and (min-width: 1024px)"
-      data-cinema-stage
-    >
+    <meta name="cinema-stylesheet" content="cinema-stage.css" data-cinema-stage>
+    <script>
+    try {
+      if (
+        window.matchMedia('(min-width: 1024px)').matches &&
+        localStorage.getItem('portfolio_view_mode') !== 'standard'
+      ) {
+        const meta = document.querySelector('meta[name="cinema-stylesheet"][data-cinema-stage]');
+        const href = meta?.getAttribute('content')?.trim();
+        if (href) {
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = href;
+          link.media = 'screen and (min-width: 1024px)';
+          link.setAttribute('data-cinema-stage', '');
+          document.head.appendChild(link);
+        }
+      }
+    } catch {}
+    </script>
 
     <!-- ============================================ -->
     <!-- PRINT DOSSIER STYLESHEET (media-gated) -->

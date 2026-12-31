@@ -20,8 +20,8 @@ export function isStrictA11yGateEnabled(): boolean {
 const CLASSIC_AND_MOBILE_LABEL_MISMATCH_SELECTORS: readonly string[] = [
   'button[aria-label="View my work experience"]',
   '.btn-gold',
-  'article[aria-labelledby="project-proj-001"] > .project-links[data-testid="project-links"] > .btn-deco[data-testid="project-link"][target="_blank"]',
-  'article[aria-labelledby="project-proj-003"] > .project-links[data-testid="project-links"] > .btn-deco[data-testid="project-link"][target="_blank"]',
+  'article[aria-labelledby="project-proj-tradams-retrogame"] > .project-links[data-testid="project-links"] > .btn-deco[data-testid="project-link"][target="_blank"]',
+  'article[aria-labelledby="project-proj-dangerous-dave"] > .project-links[data-testid="project-links"] > .btn-deco[data-testid="project-link"][target="_blank"]',
   'a[aria-label="View LinkedIn profile"]',
   'a[aria-label="View GitHub profile"]',
 ];

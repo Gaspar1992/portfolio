@@ -173,9 +173,9 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                       </div>
                       <a
                         class="manifesto-pillar-link deco-kicker deco-kicker--accent"
-                        [href]="'#' + pillar.targetSection"
+                        [href]="getPillarHref(pillar)"
                         [attr.aria-label]="getPillarLinkAriaLabel(pillar)"
-                        (click)="navigateToSection($event, pillar.targetSection)"
+                        (click)="navigateToSection($event, pillar.targetSection, pillar.targetSubPath)"
                         data-testid="about-manifesto-link"
                       >
                         <span>{{ getPillarLinkLabel(pillar) }}</span>
@@ -614,8 +614,27 @@ export class AboutComponent {
     return `${ctaLabel} (${this.copy().about.navigateToSectionAriaPrefix}${sectionLabel})`;
   }
 
-  navigateToSection(event: Event, targetSection: ProfileAboutManifestoTargetSection): void {
+  getPillarHref(pillar: ProfileAboutManifestoPillar): string {
+    const subPath = this.normalizeSubPath(pillar.targetSubPath);
+    return subPath ? `#${pillar.targetSection}/${subPath}` : `#${pillar.targetSection}`;
+  }
+
+  navigateToSection(
+    event: Event,
+    targetSection: ProfileAboutManifestoTargetSection,
+    targetSubPath?: string
+  ): void {
     event.preventDefault();
+    const subPath = this.normalizeSubPath(targetSubPath);
+    if (subPath) {
+      this.keyboardNav.navigateToSectionById(targetSection, 'smooth', undefined, 'push', subPath);
+      return;
+    }
     this.keyboardNav.navigateToSectionById(targetSection);
+  }
+
+  private normalizeSubPath(subPath?: string | null): string | undefined {
+    const normalized = subPath?.replace(/^[\s/]+/, '').trim();
+    return normalized ? normalized : undefined;
   }
 }
