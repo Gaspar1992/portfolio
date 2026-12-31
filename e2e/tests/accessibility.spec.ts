@@ -735,6 +735,40 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(mobileToggle).toBeHidden();
   });
 
+  test('WCAG 2.2 SC 4.1.2: #reelIndexTrigger binds aria-controls only when #reel-index-dialog is mounted and open across EN and ES', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    for (const locale of [
+      { label: 'en', route: '/' },
+      { label: 'es', route: '/?lang=es' },
+    ]) {
+      await page.goto(locale.route);
+      await page.waitForSelector('app-hero');
+
+      const reelIndexTrigger = page.locator('[data-testid="reel-index-trigger"]');
+      await expect(reelIndexTrigger).toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
+      await expect(page.locator('#reel-index-dialog')).toHaveCount(0);
+      await expectNoSemanticAriaViolations(page, `reel-index-closed-${locale.label}`);
+
+      await reelIndexTrigger.click();
+      const reelIndexDialog = page.locator('#reel-index-dialog');
+      await expect(reelIndexDialog).toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(reelIndexTrigger).toHaveAttribute('aria-controls', 'reel-index-dialog');
+      await expectNoSemanticAriaViolations(page, `reel-index-open-${locale.label}`);
+
+      await page.keyboard.press('Escape');
+      await expect(reelIndexDialog).not.toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
+      await expectNoSemanticAriaViolations(page, `reel-index-reclosed-${locale.label}`);
+    }
+  });
+
   test('cinema finale slide #the-end drops inert when active and allows keyboard focus and activation of .btn-rewind', async ({
     page,
   }) => {
