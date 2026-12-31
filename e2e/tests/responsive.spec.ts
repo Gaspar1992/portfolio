@@ -933,6 +933,14 @@ test.describe('Responsive Design E2E Tests', () => {
     await page.waitForTimeout(200);
 
     const mobileMetrics = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav');
+      const navRect = nav?.getBoundingClientRect();
+      const reelIndicator = document.querySelector('.mobile-reel-indicator');
+      const reelIndicatorRect = reelIndicator?.getBoundingClientRect();
+      const reelText = document.querySelector('.mobile-reel-text');
+      const reelTextRect = reelText?.getBoundingClientRect();
+      const filmBadge = document.querySelector('.film-badge');
+      const filmBadgeRect = filmBadge?.getBoundingClientRect();
       const h1 = document.querySelector('h1');
       const h1Rect = h1?.getBoundingClientRect();
       const rows = Array.from(document.querySelectorAll('.section-heading-row')).map((row) => {
@@ -949,6 +957,15 @@ test.describe('Responsive Design E2E Tests', () => {
       });
       return {
         docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        navBottom: navRect?.bottom ?? 0,
+        reelIndicatorLeft: reelIndicatorRect?.left ?? -1,
+        reelIndicatorRight: reelIndicatorRect?.right ?? 999,
+        reelTextScrollWidth: reelText?.scrollWidth ?? 999,
+        reelTextClientWidth: reelText?.clientWidth ?? 0,
+        reelTextLeft: reelTextRect?.left ?? -1,
+        reelTextRight: reelTextRect?.right ?? 999,
+        filmBadgeTop: filmBadgeRect?.top ?? 0,
+        h1Top: h1Rect?.top ?? 0,
         h1Overflow: h1 ? h1.scrollWidth - h1.clientWidth : 0,
         h1Right: h1Rect?.right ?? 0,
         rows,
@@ -956,6 +973,16 @@ test.describe('Responsive Design E2E Tests', () => {
     });
 
     expect(mobileMetrics.docOverflow).toBeLessThanOrEqual(0);
+    expect(mobileMetrics.reelTextClientWidth).toBeGreaterThan(0);
+    expect(mobileMetrics.reelTextScrollWidth).toBeLessThanOrEqual(
+      mobileMetrics.reelTextClientWidth
+    );
+    expect(mobileMetrics.reelTextLeft).toBeGreaterThanOrEqual(0);
+    expect(mobileMetrics.reelTextRight).toBeLessThanOrEqual(390.5);
+    expect(mobileMetrics.reelIndicatorLeft).toBeGreaterThanOrEqual(0);
+    expect(mobileMetrics.reelIndicatorRight).toBeLessThanOrEqual(390.5);
+    expect(mobileMetrics.navBottom).toBeLessThanOrEqual(mobileMetrics.filmBadgeTop);
+    expect(mobileMetrics.navBottom).toBeLessThanOrEqual(mobileMetrics.h1Top);
     expect(mobileMetrics.h1Overflow).toBeLessThanOrEqual(1);
     expect(mobileMetrics.h1Right).toBeLessThanOrEqual(390.5);
     expect(mobileMetrics.rows.length).toBeGreaterThanOrEqual(6);
