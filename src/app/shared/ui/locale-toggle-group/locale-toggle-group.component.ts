@@ -74,7 +74,7 @@ export type LocaleToggleVariant = 'nav' | 'drawer' | 'edition';
         min-width: 44px;
         min-height: 44px;
         padding: 0.45rem 0.75rem;
-        border-left: 1px solid color-mix(in srgb, var(--accent-gold), transparent 62%);
+        border-left: 1px solid var(--border-control-gold);
 
         &:first-child {
           border-left: 0;

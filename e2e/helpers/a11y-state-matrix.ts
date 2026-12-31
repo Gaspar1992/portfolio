@@ -308,7 +308,10 @@ export async function evaluateInteractiveControlContrast(
       .getAnimations()
       .filter((anim) => anim instanceof CSSTransition && anim.playState === 'running');
     if (transitions.length > 0) {
-      await Promise.all(transitions.map((anim) => anim.finished.catch(() => undefined)));
+      await Promise.race([
+        Promise.all(transitions.map((anim) => anim.finished.catch(() => undefined))),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+      ]);
     }
 
     interface Rgba {
