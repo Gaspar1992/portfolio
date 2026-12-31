@@ -140,7 +140,9 @@ export interface PlaybillExperienceHighlight {
           <div class="cv-experience-grid">
             @for (role of recentExperience(); track role.id) {
               <article class="cv-experience-tile">
-                <p class="cv-experience-period deco-kicker deco-kicker--accent">{{ role.period }}</p>
+                @if (role.period) {
+                  <p class="cv-experience-period deco-kicker deco-kicker--accent">{{ role.period }}</p>
+                }
                 <h5 class="cv-experience-title">{{ role.title }}</h5>
                 <p class="cv-experience-company">{{ role.company }}</p>
                 @if (role.summary) {

@@ -5,11 +5,13 @@ import {
   LocaleService,
   PlaybillDossierService,
   type PlaybillTab,
+  type ProfileExperience,
   ProfileService,
   type UiCopy,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
+import { getFirstParagraph } from '@core/utils/profile-curation.mjs';
 import {
   computeHeroProofMetrics,
   getCvPathForLocale,
@@ -19,7 +21,10 @@ import {
 import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 import { PlaybillCvCardComponent } from './playbill-cv-card.component';
-import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
+import {
+  PlaybillCvFolioComponent,
+  type PlaybillExperienceHighlight,
+} from './playbill-cv-folio.component';
 
 @Component({
   selector: 'app-playbill-dossier',
@@ -415,29 +420,12 @@ export class PlaybillDossierComponent {
       }));
   });
 
-  readonly recentExperience = computed(() => {
-    const fullProfile = this.profileService.profile();
-    const experience = fullProfile?.experience ?? [];
-    const presentLabel = this.copy().dateRange.present;
-
-    return experience.slice(0, 2).map((role) => {
-      const startYear = role.startDate ? new Date(role.startDate).getUTCFullYear() : null;
-      const endYear = role.endDate ? new Date(role.endDate).getUTCFullYear() : null;
-      const startText = startYear && !Number.isNaN(startYear) ? String(startYear) : '';
-      const endText = role.isCurrent
-        ? presentLabel
-        : endYear && !Number.isNaN(endYear)
-          ? String(endYear)
-          : presentLabel;
-      return {
-        id: role.id,
-        title: role.title,
-        company: role.company,
-        period: startText ? `${startText} — ${endText}` : endText,
-        summary: role.summary?.trim() || null,
-      };
-    });
-  });
+  readonly recentExperience = computed(() =>
+    this.mapRecentExperience(
+      this.profileService.profile()?.experience ?? [],
+      this.copy().dateRange.present
+    )
+  );
 
   readonly cvEditionFullProfile = computed<LinkedInProfile | null>(() => {
     const edition = this.cvEdition();
@@ -514,7 +502,11 @@ export class PlaybillDossierComponent {
       }));
     }
 
-    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    const editionShell =
+      this.profileService.getShellForLocale?.(this.cvEdition()) ?? this.profileService.shell();
+    const shellProjects = (editionShell?.featuredProjects ?? [])
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0);
     return shellProjects.map((manifestName) => {
       const matched = profileProjects.find(
         (item) => item.name.trim().toLowerCase() === manifestName.toLowerCase()
@@ -527,29 +519,12 @@ export class PlaybillDossierComponent {
     });
   });
 
-  readonly cvEditionRecentExperience = computed(() => {
-    const fullProfile = this.cvEditionFullProfile();
-    const experience = fullProfile?.experience ?? [];
-    const presentLabel = this.cvEditionCopy().dateRange.present;
-
-    return experience.slice(0, 2).map((role) => {
-      const startYear = role.startDate ? new Date(role.startDate).getUTCFullYear() : null;
-      const endYear = role.endDate ? new Date(role.endDate).getUTCFullYear() : null;
-      const startText = startYear && !Number.isNaN(startYear) ? String(startYear) : '';
-      const endText = role.isCurrent
-        ? presentLabel
-        : endYear && !Number.isNaN(endYear)
-          ? String(endYear)
-          : presentLabel;
-      return {
-        id: role.id,
-        title: role.title,
-        company: role.company,
-        period: startText ? `${startText} — ${endText}` : endText,
-        summary: role.summary?.trim() || null,
-      };
-    });
-  });
+  readonly cvEditionRecentExperience = computed(() =>
+    this.mapRecentExperience(
+      this.cvEditionFullProfile()?.experience ?? [],
+      this.cvEditionCopy().dateRange.present
+    )
+  );
 
   readonly selectedCvPath = computed(() => getCvPathForLocale(this.cvEdition()));
 
@@ -662,6 +637,31 @@ export class PlaybillDossierComponent {
         ? this.copy().contact.architectureBriefCopiedStatus
         : this.copy().playbill.copyFallbackNotice
     );
+  }
+
+  private mapRecentExperience(
+    experience: readonly ProfileExperience[],
+    presentLabel: string
+  ): PlaybillExperienceHighlight[] {
+    return experience.slice(0, 2).map((role) => {
+      const startYear = role.startDate ? new Date(role.startDate).getUTCFullYear() : null;
+      const endYear = role.endDate ? new Date(role.endDate).getUTCFullYear() : null;
+      const startText = startYear !== null && !Number.isNaN(startYear) ? String(startYear) : '';
+      const endText = role.isCurrent
+        ? presentLabel
+        : endYear !== null && !Number.isNaN(endYear)
+          ? String(endYear)
+          : '';
+      const period = startText && endText ? `${startText} — ${endText}` : startText || endText;
+      const summary = role.summary?.trim() || getFirstParagraph(role.description) || null;
+      return {
+        id: role.id,
+        title: role.title,
+        company: role.company,
+        period,
+        summary,
+      };
+    });
   }
 
   private async loadCvEditionData(edition: Locale): Promise<void> {
