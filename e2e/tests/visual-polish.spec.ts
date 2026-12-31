@@ -766,4 +766,129 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       }
     }
   });
+
+  test('Experience film tokens restore Noir contrast and mobile 390x844 renders clean reel labels and two-row clapperboard in EN and ES', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#experience');
+    await page.waitForSelector('app-experience');
+
+    const experienceSection = page.locator('[data-testid="experience-section"]');
+    await expect(experienceSection).toBeVisible();
+
+    const firstSlate = page.locator('.frame-slate').first();
+    const filmStrip = page.locator('.film-strip').first();
+    await firstSlate.scrollIntoViewIfNeeded();
+    await expect(firstSlate).toBeVisible();
+
+    // Sepia theme: sprockets and clapperboard stripes stay #f5e6d3 (rgb(245, 230, 211))
+    const sepiaColors = await page.evaluate(() => {
+      const strip = document.querySelector('.film-strip');
+      const slate = document.querySelector('.frame-slate');
+      return {
+        stripBg: strip ? window.getComputedStyle(strip).backgroundImage : '',
+        slateBg: slate ? window.getComputedStyle(slate).backgroundImage : '',
+      };
+    });
+    expect(sepiaColors.stripBg).toContain('rgb(245, 230, 211)');
+    expect(sepiaColors.slateBg).toContain('rgb(245, 230, 211)');
+
+    // Toggle Film Noir theme
+    await page.locator('.noir-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+
+    const noirColors = await page.evaluate(() => {
+      const strip = document.querySelector('.film-strip');
+      const slate = document.querySelector('.frame-slate');
+      return {
+        stripBg: strip ? window.getComputedStyle(strip).backgroundImage : '',
+        slateBg: slate ? window.getComputedStyle(slate).backgroundImage : '',
+      };
+    });
+    expect(noirColors.stripBg).toContain('rgb(143, 135, 120)');
+    expect(noirColors.slateBg).toContain('rgb(112, 107, 97)');
+    await expect(filmStrip).toBeVisible();
+
+    // Check mobile 390x844 geometry in both English and Spanish
+    for (const locale of ['en', 'es'] as const) {
+      if (locale === 'es') {
+        await page.evaluate(() => {
+          window.localStorage.setItem('portfolio_locale', 'es');
+        });
+        await page.reload();
+        await page.waitForSelector('app-experience');
+        await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+        await expect(
+          page.locator('[data-testid="experience-current-badge"]').first()
+        ).toContainText('DESTACADO');
+      } else {
+        await expect(
+          page.locator('[data-testid="experience-current-badge"]').first()
+        ).toContainText('HEADLINER');
+      }
+
+      const mobileGeometry = await page.evaluate(() => {
+        const reelLabels = Array.from(document.querySelectorAll('.film-reel .reel-label')).map(
+          (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return {
+              text: el.textContent?.trim() ?? '',
+              lineCount: range.getClientRects().length,
+            };
+          }
+        );
+
+        const slate = document.querySelector('.frame-slate');
+        const take = slate?.querySelector('.slate-take');
+        const scene = slate?.querySelector('.slate-scene');
+        const badge = slate?.querySelector('[data-testid="experience-current-badge"]');
+
+        const lineCountOf = (el: Element | null | undefined) => {
+          if (!el) return 0;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        };
+
+        return {
+          reelLabels,
+          takeRect: take?.getBoundingClientRect().toJSON() ?? null,
+          sceneRect: scene?.getBoundingClientRect().toJSON() ?? null,
+          badgeRect: badge?.getBoundingClientRect().toJSON() ?? null,
+          takeLines: lineCountOf(take),
+          sceneLines: lineCountOf(scene),
+        };
+      });
+
+      expect(mobileGeometry.reelLabels.length, `${locale}: expected 2 reel labels`).toBe(2);
+      for (const label of mobileGeometry.reelLabels) {
+        expect(
+          label.lineCount,
+          `${locale}: reel label "${label.text}" should not wrap into orphan tokens`
+        ).toBe(1);
+      }
+
+      expect(mobileGeometry.takeLines, `${locale}: TAKE label should not wrap`).toBe(1);
+      expect(mobileGeometry.sceneLines, `${locale}: SCENE label should not wrap`).toBe(1);
+      expect(mobileGeometry.takeRect).not.toBeNull();
+      expect(mobileGeometry.sceneRect).not.toBeNull();
+      expect(mobileGeometry.badgeRect).not.toBeNull();
+
+      if (mobileGeometry.takeRect && mobileGeometry.sceneRect && mobileGeometry.badgeRect) {
+        // Row 1: TAKE and SCENE aligned on top row with clear horizontal separation
+        expect(Math.abs(mobileGeometry.takeRect.top - mobileGeometry.sceneRect.top)).toBeLessThan(
+          5
+        );
+        expect(mobileGeometry.sceneRect.left).toBeGreaterThanOrEqual(
+          mobileGeometry.takeRect.right + 6
+        );
+        // Row 2: HEADLINER / DESTACADO badge sits cleanly below Row 1 without colliding with SCENE
+        expect(mobileGeometry.badgeRect.top).toBeGreaterThanOrEqual(
+          Math.max(mobileGeometry.takeRect.bottom, mobileGeometry.sceneRect.bottom) + 4
+        );
+      }
+    }
+  });
 });
