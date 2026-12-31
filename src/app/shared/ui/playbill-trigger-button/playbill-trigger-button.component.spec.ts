@@ -65,9 +65,21 @@ describe('PlaybillTriggerButtonComponent', () => {
 
     playbillService.open({ tab: 'brief', trigger: button });
     fixture.detectChanges();
+    expect(button?.getAttribute('aria-controls')).toBeNull();
+
+    playbillService.setDialogMounted(true);
+    fixture.detectChanges();
     expect(button?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
 
     playbillService.close();
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-controls')).toBeNull();
+
+    playbillService.open({ tab: 'cv', trigger: button });
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+
+    playbillService.setDialogMounted(false);
     fixture.detectChanges();
     expect(button?.getAttribute('aria-controls')).toBeNull();
   });
