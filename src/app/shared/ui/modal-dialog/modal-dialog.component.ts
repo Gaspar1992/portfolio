@@ -64,7 +64,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
           </button>
         </header>
 
-        <div class="modal-body">
+        <div #modalBody class="modal-body">
           <ng-content />
         </div>
       </div>
@@ -80,9 +80,13 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       background: var(--surface-card);
       color: var(--ink-primary);
       font-family: var(--font-body);
-      overflow-y: auto;
-      overscroll-behavior: contain;
+      overflow: hidden;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+
+      &[open] {
+        display: flex;
+        flex-direction: column;
+      }
 
       &::backdrop {
         background: light-dark(rgba(10, 10, 12, 0.65), rgba(4, 4, 6, 0.82));
@@ -111,6 +115,8 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
     .modal-frame {
       display: flex;
       flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
       gap: 1rem;
       padding: 1.25rem 1.4rem 1.4rem;
     }
@@ -119,6 +125,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-shrink: 0;
       gap: 1rem;
       padding-bottom: 0.85rem;
       border-bottom: 1px solid var(--modal-gold-line);
@@ -207,6 +214,10 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
     .modal-body {
       display: flex;
       flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       gap: 1rem;
     }
 
@@ -217,6 +228,17 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
         margin: 0 auto;
         width: min(340px, calc(100vw - 2rem));
         max-height: calc(100vh - 2rem);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .modal-frame {
+        gap: 0.75rem;
+        padding: 0.95rem 1rem 1rem;
+      }
+
+      .modal-header {
+        padding-bottom: 0.65rem;
       }
     }
 
@@ -245,6 +267,7 @@ export class ModalDialogComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly localeService = inject(LocaleService);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
+  private readonly modalBodyRef = viewChild<ElementRef<HTMLElement>>('modalBody');
   private readonly lockOwner = {};
   private hasShownModalForCurrentOpen = false;
 
@@ -285,6 +308,10 @@ export class ModalDialogComponent {
         this.scrollLock.acquire(this.lockOwner);
         if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
           dialog.showModal();
+        }
+        const modalBody = this.modalBodyRef()?.nativeElement;
+        if (modalBody) {
+          modalBody.scrollTop = 0;
         }
         this.hasShownModalForCurrentOpen = true;
       } else {
