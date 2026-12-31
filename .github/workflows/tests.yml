@@ -13,7 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{
+      github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) ||
+      github.event_name == 'merge_group' && format('merge-group-{0}', github.event.merge_group.head_ref || github.ref) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('main-{0}', github.sha) ||
+      github.ref
+    }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -43,6 +49,9 @@ jobs:
 
       - name: Validate profile schema
         run: pnpm run validate:profile
+
+      - name: Validate loop surfaces registry
+        run: pnpm run check:surfaces
 
       - name: Run unit tests
         run: pnpm test
@@ -77,6 +86,9 @@ jobs:
   bundle-audit:
     name: Bundle Audit (Deferred Chunks & Budgets)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,9 +110,18 @@ jobs:
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
 
+      - name: Resolve urgent-fix bypass for pull_request and merge_group
+        id: urgent_fix_bypass
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: node scripts/resolve-urgent-fix-bypass.mjs
+
       - name: Build production bundle and audit deferred chunks and budgets
         env:
-          URGENT_FIX_BYPASS: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'urgent-fix') }}
+          URGENT_FIX_BYPASS: ${{ steps.urgent_fix_bypass.outputs.urgent_fix_bypass }}
         run: pnpm run check:bundle
 
   e2e-tests:

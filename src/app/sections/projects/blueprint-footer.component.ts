@@ -4,7 +4,7 @@ import { LocaleService } from '@core';
 @Component({
   selector: 'app-blueprint-footer',
   template: `
-    <div class="blueprint-footer" [class.blueprint-footer--compact]="!expandable()">
+    <div class="blueprint-footer print-hidden" [class.blueprint-footer--compact]="!expandable()">
       @if (expandable()) {
         <button
           type="button"

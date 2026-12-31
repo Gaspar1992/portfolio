@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,10 +8,12 @@ import {
   COMMENT_MARKER,
   calculateFileOverlap,
   classifyFiles,
+  computeEffectiveWave,
   computeLabelDiff,
   coordinatePullRequests,
   DEFAULT_SURFACE_CONFIG_PATH,
   detectPriorityLane,
+  evaluateInvariants,
   formatCoordinationComment,
   loadSurfaceConfig,
   upsertCoordinationComment,
@@ -21,8 +23,11 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..');
 
-describe('pr-surfaces.json schema and classification', () => {
-  it('loads and validates .github/pr-surfaces.json with all required high-churn surfaces', () => {
+describe('unified loop-surfaces.json schema and classification', () => {
+  it('loads and validates .github/loop-surfaces.json by default with all functional, collision, and auxiliary surfaces', () => {
+    expect(DEFAULT_SURFACE_CONFIG_PATH).toMatch(/\.github[/\\]loop-surfaces\.json$/);
+    expect(existsSync(join(REPO_ROOT, '.github', 'pr-surfaces.json'))).toBe(false);
+
     const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
 
     expect(config.version).toBe(1);
@@ -37,18 +42,26 @@ describe('pr-surfaces.json schema and classification', () => {
       expect.arrayContaining(['priority:p0', 'priority:p1', 'hotfix'])
     );
     expect(config.fastTrack.branchPrefixes).toContain('hotfix/');
+    expect(config.fastTrack.bypassWaveLock).toBe(true);
+    expect(config.fastTrack.requireManualApproval).toBe(false);
+    expect(config.waves.map((wave) => wave.wave)).toEqual([0, 1, 2]);
 
     const surfaceIds = config.surfaces.map((surface) => surface.id);
     expect(surfaceIds).toEqual(
       expect.arrayContaining([
-        'app-shell',
-        'i18n',
-        'navigation',
-        'hero',
-        'projects',
-        'contact',
+        'profile-data-schema',
+        'playbill-cv-modal-dialog',
+        'print-stylesheet',
+        'projects-blueprints-recruiter-brief',
+        'app-shell-navigation-theme',
+        'i18n-localization',
+        'reel-index',
+        'cinema-mode',
+        'hero-about-experience',
+        'skills-contact-interactive',
         'e2e',
         'scripts',
+        'workflows',
       ])
     );
   });
@@ -68,34 +81,51 @@ describe('pr-surfaces.json schema and classification', () => {
         },
         fastTrack: { labels: ['priority:p0'], branchPrefixes: ['hotfix/'] },
         surfaces: [
-          { id: 'hero', description: 'Hero', patterns: ['src/app/sections/hero/**'] },
-          { id: 'hero', description: 'Duplicate', patterns: ['src/app/sections/hero/**'] },
+          { id: 'hero', name: 'Hero', filePatterns: ['src/app/sections/hero/**'] },
+          { id: 'hero', name: 'Duplicate', filePatterns: ['src/app/sections/hero/**'] },
         ],
       })
     ).toThrow(/duplicate surface id/);
   });
 
-  it('classifies high-churn files from the 48-hour audit into expected surfaces', () => {
+  it('classifies high-churn and collision files into unified surface IDs', () => {
     const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
 
     expect(
       classifyFiles(
         [
+          'src/assets/data/profile.synced.json',
+          'src/app/shared/ui/playbill-dossier/playbill-dossier.component.ts',
+          'src/styles/_print.scss',
+          'src/styles/cinema-stage.scss',
+          'src/app/layout/reel-index/reel-index.component.ts',
           'src/app/app.html',
-          'src/app/app.ts',
-          'src/app/app.spec.ts',
           'src/app/core/i18n/ui-copy.es.ts',
-          'src/app/core/i18n/ui-copy.en.ts',
           'src/app/layout/navigation/navigation.component.ts',
           'src/app/sections/hero/hero.component.ts',
           'src/app/sections/projects/projects.component.ts',
           'src/app/sections/contact/contact.component.ts',
           'e2e/tests/navigation.spec.ts',
           'scripts/check-pr-overlap.mjs',
+          '.github/loop-surfaces.json',
         ],
         config
       )
-    ).toEqual(['app-shell', 'contact', 'e2e', 'hero', 'i18n', 'navigation', 'projects', 'scripts']);
+    ).toEqual([
+      'app-shell-navigation-theme',
+      'cinema-mode',
+      'e2e',
+      'hero-about-experience',
+      'i18n-localization',
+      'playbill-cv-modal-dialog',
+      'print-stylesheet',
+      'profile-data-schema',
+      'projects-blueprints-recruiter-brief',
+      'reel-index',
+      'scripts',
+      'skills-contact-interactive',
+      'workflows',
+    ]);
   });
 
   it('returns an empty surface list for unmapped files', () => {
@@ -178,10 +208,20 @@ describe('file overlap calculation and PR #172 vs PR #173 simulation', () => {
     expect(analysis172.overlaps[0].sharedCount).toBe(15);
     expect(analysis172.overlaps[0].overlapPercentage).toBe(78.9);
     expect(analysis172.overlaps[0].sharedSurfaces).toEqual(
-      expect.arrayContaining(['app-shell', 'contact', 'e2e', 'hero', 'i18n', 'navigation'])
+      expect.arrayContaining([
+        'app-shell-navigation-theme',
+        'e2e',
+        'hero-about-experience',
+        'i18n-localization',
+        'skills-contact-interactive',
+      ])
     );
     expect(analysis172.managedLabels).toEqual(
-      expect.arrayContaining(['overlap:detected', 'batch:candidate', 'surface:app-shell'])
+      expect.arrayContaining([
+        'overlap:detected',
+        'batch:candidate',
+        'surface:app-shell-navigation-theme',
+      ])
     );
 
     expect(analysis173.hasFileOverlap).toBe(true);
@@ -189,7 +229,11 @@ describe('file overlap calculation and PR #172 vs PR #173 simulation', () => {
     expect(analysis173.overlaps[0].sharedCount).toBe(15);
     expect(analysis173.overlaps[0].overlapPercentage).toBe(62.5);
     expect(analysis173.managedLabels).toEqual(
-      expect.arrayContaining(['overlap:detected', 'batch:candidate', 'surface:app-shell'])
+      expect.arrayContaining([
+        'overlap:detected',
+        'batch:candidate',
+        'surface:app-shell-navigation-theme',
+      ])
     );
   });
 
@@ -220,9 +264,195 @@ describe('file overlap calculation and PR #172 vs PR #173 simulation', () => {
     expect(analysisA.hasFileOverlap).toBe(false);
     expect(analysisA.hasSurfaceOverlap).toBe(true);
     expect(analysisA.isBatchCandidate).toBe(true);
-    expect(analysisA.managedLabels).toContain('surface:hero');
+    expect(analysisA.managedLabels).toContain('surface:hero-about-experience');
     expect(analysisA.managedLabels).toContain('batch:candidate');
     expect(analysisA.managedLabels).not.toContain('overlap:detected');
+  });
+});
+
+describe('wave ordering, surface dependencies, and invariant alerts (PRs #181, #185, #187, #197, #205)', () => {
+  it('assigns collision surfaces, prioritizes Wave 0 #197 ahead of Wave 1/2, and flags print-stylesheet-external-bundle on #187', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const pr181 = {
+      number: 181,
+      title: 'feat(playbill): unify cv edition featured projects',
+      headRef: 'feat/playbill-181',
+      baseRef: 'main',
+      createdAt: '2026-12-30T05:00:00Z',
+      labels: [],
+      files: ['src/app/shared/ui/playbill-dossier/playbill-dossier.component.ts'],
+    };
+
+    const pr185 = {
+      number: 185,
+      title: 'fix(playbill): polish playbill modal spacing',
+      headRef: 'fix/playbill-185',
+      baseRef: 'main',
+      createdAt: '2026-12-30T05:10:00Z',
+      labels: [],
+      files: [
+        'src/app/shared/ui/playbill-dossier/playbill-dossier.component.ts',
+        'src/app/shared/ui/playbill-dossier/playbill-dossier.component.scss',
+      ],
+    };
+
+    const pr187 = {
+      number: 187,
+      title: 'feat(print): add print dossier chrome and edit _print.scss in place',
+      headRef: 'feat/print-187',
+      baseRef: 'main',
+      createdAt: '2026-12-30T05:20:00Z',
+      labels: [],
+      files: [
+        'src/styles/_print.scss',
+        'src/app/app.html',
+        'src/app/sections/hero/hero.component.ts',
+        'e2e/tests/navigation.spec.ts',
+      ],
+    };
+
+    const pr197 = {
+      number: 197,
+      title: 'refactor(schema): migrate proj-00N to stable slugs across profile JSON',
+      headRef: 'refactor/stable-slugs-197',
+      baseRef: 'main',
+      createdAt: '2026-12-30T06:30:00Z',
+      labels: [],
+      files: [
+        'src/assets/data/profile.synced.json',
+        'src/assets/data/profile.editorial.json',
+        'src/assets/data/profile.editorial.es.json',
+        'src/app/sections/projects/projects.component.ts',
+        'e2e/tests/navigation.spec.ts',
+        'scripts/validate-profile.mjs',
+      ],
+    };
+
+    const pr205 = {
+      number: 205,
+      title: 'perf(print): extract print stylesheet to external media=print bundle',
+      headRef: 'perf/print-bundle-205',
+      baseRef: 'main',
+      createdAt: '2026-12-30T07:00:00Z',
+      labels: [],
+      files: ['src/styles/_print.scss', 'src/styles.scss', 'angular.json', 'src/index.html'],
+    };
+
+    const pr211 = {
+      number: 211,
+      title: 'feat(reel): refine reel index highlight animation',
+      headRef: 'feat/reel-211',
+      baseRef: 'main',
+      createdAt: '2026-12-30T04:00:00Z',
+      labels: [],
+      files: ['src/app/layout/reel-index/reel-index.component.ts', 'e2e/tests/navigation.spec.ts'],
+    };
+
+    const allPrs = [pr181, pr185, pr187, pr197, pr205, pr211];
+
+    // Playbill PRs #181 and #185 receive surface:playbill-cv-modal-dialog and detect shared surface
+    const analysis181 = analyzePullRequest(pr181, allPrs, config);
+    const analysis185 = analyzePullRequest(pr185, allPrs, config);
+    expect(analysis181.managedLabels).toContain('surface:playbill-cv-modal-dialog');
+    expect(analysis185.managedLabels).toContain('surface:playbill-cv-modal-dialog');
+    expect(analysis181.collisionSurfaces).toContain('playbill-cv-modal-dialog');
+    expect(analysis181.overlaps.find((p) => p.number === 185)?.sharedSurfaces).toContain(
+      'playbill-cv-modal-dialog'
+    );
+    expect(analysis181.pendingDependencies.map((d) => d.number)).toContain(197);
+    expect(analysis181.suggestedMergeOrder[0].number).toBe(197);
+
+    // Wave 0 PR #197 gets surface:profile-data-schema, effectiveWave 0, and is FIRST ahead of Wave 1 and Wave 2
+    const analysis197 = analyzePullRequest(pr197, allPrs, config);
+    expect(analysis197.managedLabels).toContain('surface:profile-data-schema');
+    expect(analysis197.effectiveWave).toBe(0);
+    expect(analysis197.suggestedMergeOrder[0].number).toBe(197);
+    const indexOf197 = analysis197.suggestedMergeOrder.findIndex((item) => item.number === 197);
+    const indexOf181In197 = analysis197.suggestedMergeOrder.findIndex(
+      (item) => item.number === 181
+    );
+    const indexOf187In197 = analysis197.suggestedMergeOrder.findIndex(
+      (item) => item.number === 187
+    );
+    const indexOf211In197 = analysis197.suggestedMergeOrder.findIndex(
+      (item) => item.number === 211
+    );
+    expect(indexOf197).toBe(0);
+    expect(indexOf181In197).toBeGreaterThan(indexOf197);
+    expect(indexOf187In197).toBeGreaterThan(indexOf197);
+    expect(indexOf211In197).toBeGreaterThan(indexOf187In197);
+
+    // PR #187 gets surface:print-stylesheet, flags print-stylesheet-external-bundle, and orders #197 -> #205 -> #187 -> #211
+    const analysis187 = analyzePullRequest(pr187, allPrs, config);
+    expect(analysis187.managedLabels).toContain('surface:print-stylesheet');
+    expect(analysis187.collisionSurfaces).toContain('print-stylesheet');
+    expect(analysis187.invariantAlerts.length).toBeGreaterThanOrEqual(1);
+    expect(
+      analysis187.invariantAlerts.some((a) => a.invariantId === 'print-stylesheet-external-bundle')
+    ).toBe(true);
+    const order187 = analysis187.suggestedMergeOrder.map((item) => item.number);
+    expect(order187.indexOf(197)).toBe(0);
+    expect(order187.indexOf(205)).toBeGreaterThan(order187.indexOf(197));
+    expect(order187.indexOf(205)).toBeLessThan(order187.indexOf(187));
+    expect(order187.indexOf(187)).toBeLessThan(order187.indexOf(211));
+    expect(analysis187.recommendation).toContain('print-stylesheet-external-bundle');
+    expect(analysis187.recommendation).toContain('#205');
+
+    const comment187 = formatCoordinationComment(analysis187);
+    expect(comment187).toContain('Ola detectada:');
+    expect(comment187).toContain('Superficies de alta colisión:');
+    expect(comment187).toContain('Dependencias pendientes:');
+    expect(comment187).toContain('#### Alertas de invariantes');
+    expect(comment187).toContain('print-stylesheet-external-bundle');
+    expect(comment187).toContain('alta colisión');
+
+    // PR #205 is aligned with print-stylesheet-external-bundle (0 invariant alerts)
+    const analysis205 = analyzePullRequest(pr205, allPrs, config);
+    expect(analysis205.managedLabels).toContain('surface:print-stylesheet');
+    expect(analysis205.invariantAlerts).toEqual([]);
+  });
+
+  it('orders same-wave PRs according to dependsOnSurfaces (app-shell-navigation-theme before print-stylesheet)', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const printPr = {
+      number: 401,
+      title: 'perf(print): extract print lifecycle',
+      headRef: 'perf/print-lifecycle',
+      baseRef: 'main',
+      createdAt: '2026-12-30T08:00:00Z',
+      labels: [],
+      files: ['src/app/core/services/print-lifecycle.service.ts'],
+    };
+
+    const shellPr = {
+      number: 402,
+      title: 'feat(shell): update root app layout',
+      headRef: 'feat/app-shell',
+      baseRef: 'main',
+      createdAt: '2026-12-30T09:00:00Z',
+      labels: [],
+      files: ['src/app/app.ts'],
+    };
+
+    const printAnalysis = analyzePullRequest(printPr, [printPr, shellPr], config);
+    expect(printAnalysis.effectiveWave).toBe(1);
+    expect(printAnalysis.pendingDependencies.map((d) => d.number)).toEqual([402]);
+    expect(printAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([402, 401]);
+  });
+
+  it('detects cinema-stage-external-bundle contradiction when cinema-mode PR edits src/styles.scss', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+    const alerts = evaluateInvariants(
+      ['src/styles/cinema-stage.scss', 'src/styles.scss'],
+      ['cinema-mode', 'app-shell-navigation-theme'],
+      config
+    );
+    expect(alerts.some((a) => a.invariantId === 'cinema-stage-external-bundle')).toBe(true);
+    expect(computeEffectiveWave(['profile-data-schema', 'e2e', 'scripts'], config)).toBe(0);
+    expect(computeEffectiveWave(['e2e', 'scripts'], config)).toBe(2);
+    expect(computeEffectiveWave([], config)).toBe(null);
   });
 });
 
@@ -261,16 +491,26 @@ describe('P0/P1 and hotfix fast-track lane', () => {
     });
   });
 
-  it('assigns lane:fast-track, exempts from batching, places urgent PR first, and warns colliding PRs', () => {
+  it('assigns lane:fast-track, bypasses Wave 0 lock, places P0/P1 first, and warns colliding P2/P3 PRs', () => {
     const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
 
-    const normalPr = {
+    const wave0P2Pr = {
+      number: 300,
+      title: 'refactor(schema): wave 0 schema update',
+      headRef: 'refactor/schema-300',
+      baseRef: 'main',
+      createdAt: '2026-12-30T07:00:00Z',
+      labels: ['priority:p2'],
+      files: ['src/assets/data/profile.synced.json', 'src/app/app.html'],
+    };
+
+    const normalP3Pr = {
       number: 301,
       title: 'feat(app): refactor root shell',
       headRef: 'feat/shell-refactor',
       baseRef: 'main',
       createdAt: '2026-12-30T08:00:00Z',
-      labels: [],
+      labels: ['priority:p3'],
       files: ['src/app/app.ts', 'src/app/app.html'],
     };
 
@@ -284,18 +524,23 @@ describe('P0/P1 and hotfix fast-track lane', () => {
       files: ['src/app/app.html'],
     };
 
-    const urgentAnalysis = analyzePullRequest(urgentPr, [normalPr, urgentPr], config);
+    const urgentAnalysis = analyzePullRequest(urgentPr, [wave0P2Pr, normalP3Pr, urgentPr], config);
     expect(urgentAnalysis.managedLabels).toContain('lane:fast-track');
     expect(urgentAnalysis.managedLabels).toContain('overlap:detected');
     expect(urgentAnalysis.managedLabels).not.toContain('batch:candidate');
-    expect(urgentAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([302, 301]);
+    expect(urgentAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([302, 300, 301]);
     expect(urgentAnalysis.recommendation).toMatch(/Fast-track \(P0\)/);
+    expect(urgentAnalysis.recommendation).toMatch(/#300/);
     expect(urgentAnalysis.recommendation).toMatch(/#301/);
 
-    const normalAnalysis = analyzePullRequest(normalPr, [normalPr, urgentPr], config);
+    const normalAnalysis = analyzePullRequest(
+      normalP3Pr,
+      [wave0P2Pr, normalP3Pr, urgentPr],
+      config
+    );
     expect(normalAnalysis.managedLabels).not.toContain('lane:fast-track');
     expect(normalAnalysis.managedLabels).toContain('overlap:detected');
-    expect(normalAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([302, 301]);
+    expect(normalAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([302, 300, 301]);
     expect(normalAnalysis.recommendation).toMatch(/#302/);
 
     const normalComment = formatCoordinationComment(normalAnalysis);
@@ -305,16 +550,38 @@ describe('P0/P1 and hotfix fast-track lane', () => {
 });
 
 describe('idempotent comment upsert and managed label diffing', () => {
-  it('preserves unrelated labels while adding and removing only managed labels', () => {
+  it('preserves unrelated labels while cleaning up legacy surface:* labels and adding unified ones', () => {
     const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
     const diff = computeLabelDiff(
-      ['priority:p0', 'area:security', 'surface:hero', 'batch:candidate'],
-      ['surface:app-shell', 'lane:fast-track', 'overlap:detected'],
+      [
+        'priority:p0',
+        'area:security',
+        'surface:app-shell',
+        'surface:i18n',
+        'surface:projects',
+        'surface:hero',
+        'surface:contact',
+        'surface:navigation',
+        'batch:candidate',
+      ],
+      ['surface:app-shell-navigation-theme', 'lane:fast-track', 'overlap:detected'],
       config
     );
 
-    expect(diff.toAdd).toEqual(['surface:app-shell', 'lane:fast-track', 'overlap:detected']);
-    expect(diff.toRemove).toEqual(['surface:hero', 'batch:candidate']);
+    expect(diff.toAdd).toEqual([
+      'surface:app-shell-navigation-theme',
+      'lane:fast-track',
+      'overlap:detected',
+    ]);
+    expect(diff.toRemove).toEqual([
+      'surface:app-shell',
+      'surface:i18n',
+      'surface:projects',
+      'surface:hero',
+      'surface:contact',
+      'surface:navigation',
+      'batch:candidate',
+    ]);
   });
 
   it('creates a single marker comment on first run and updates it in-place on subsequent runs', async () => {
@@ -427,12 +694,17 @@ describe('idempotent comment upsert and managed label diffing', () => {
 
     expect(result.commentResult.action).toBe('created');
     expect(prLabels.get(10)).toEqual(
-      expect.arrayContaining(['priority:p1', 'surface:i18n', 'overlap:detected', 'lane:fast-track'])
+      expect.arrayContaining([
+        'priority:p1',
+        'surface:i18n-localization',
+        'overlap:detected',
+        'lane:fast-track',
+      ])
     );
     expect(prLabels.get(10)).not.toContain('batch:candidate');
 
     expect(prLabels.get(11)).toEqual(
-      expect.arrayContaining(['loop:a11y', 'surface:i18n', 'overlap:detected'])
+      expect.arrayContaining(['loop:a11y', 'surface:i18n-localization', 'overlap:detected'])
     );
     expect(prComments.get(11)).toHaveLength(1);
     expect(prComments.get(11)[0].body).toContain('Aviso de carril rápido');
@@ -441,10 +713,11 @@ describe('idempotent comment upsert and managed label diffing', () => {
 });
 
 describe('GitHub workflow guardrails', () => {
-  it('configures PR-level concurrency cancellation in .github/workflows/tests.yml', () => {
+  it('configures PR-level concurrency cancellation and check:surfaces step in .github/workflows/tests.yml', () => {
     const testsWorkflow = readFileSync(join(REPO_ROOT, '.github/workflows/tests.yml'), 'utf8');
     expect(testsWorkflow).toContain('concurrency:');
     expect(testsWorkflow).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
+    expect(testsWorkflow).toContain('pnpm run check:surfaces');
   });
 
   it('configures minimal permissions and SHA-pinned actions in .github/workflows/pr-coordination.yml', () => {
