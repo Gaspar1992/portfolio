@@ -2,6 +2,12 @@
 // PRINT STYLES — Art Deco Editorial Dossier for Classic and Cinema modes
 // ==============================================================================
 
+@media not print {
+  .print-only {
+    display: none !important;
+  }
+}
+
 @media print {
   @page {
     margin: 1.4cm 1.5cm;
@@ -49,7 +55,6 @@
 
   .film-container,
   .snap-container,
-  .film-container.snap-container,
   .cinema-stage-wrapper,
   .cinema-screen-frame,
   .cinema-screen-viewport {
@@ -100,6 +105,7 @@
   }
 
   // Hide screen-only chrome, overlays, modals, and audited interactive controls
+  .print-hidden,
   .cinema-screen-frame::before,
   .cinema-screen-frame::after,
   .film-grain,
@@ -151,7 +157,6 @@
     padding-bottom: 0.35rem;
     margin-bottom: 0.85rem;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   h1,
@@ -161,7 +166,6 @@
     color: #111111 !important;
     text-shadow: none !important;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   p,
@@ -200,18 +204,13 @@
     box-shadow: none !important;
   }
 
-  .frame-slate {
-    background: #ffffff !important;
-    color: #111111 !important;
-    border-color: #111111 !important;
-    text-shadow: none !important;
-  }
-
+  .frame-slate,
   .slate-take,
   .slate-scene {
     background: #ffffff !important;
     color: #111111 !important;
     border-color: #111111 !important;
+    text-shadow: none !important;
   }
 
   .frame-card::before,
@@ -255,7 +254,6 @@
     text-transform: uppercase;
     color: #111111 !important;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   .archive-grid {
@@ -271,6 +269,10 @@
   // Static editorial technology tags without interactive chrome
   .tag-deco,
   .experience-skill-btn,
+  .deco-skill-btn,
+  .diploma-project-chip,
+  .related-production-chip,
+  .hero-proof-btn,
   .archive-tag {
     appearance: none !important;
     background: #ffffff !important;
@@ -291,6 +293,5 @@
   .contact-card,
   .footer-section {
     break-inside: avoid;
-    page-break-inside: avoid;
   }
 }

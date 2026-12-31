@@ -265,6 +265,9 @@ export interface UiCopy {
     draftLinkedInCopyErrorStatus: string;
     draftResetStatus: string;
     openPlaybill: string;
+    printLinksAriaLabel: string;
+    printLinkedInLabel: string;
+    printGitHubLabel: string;
   };
   footer: {
     estLabel: string;
