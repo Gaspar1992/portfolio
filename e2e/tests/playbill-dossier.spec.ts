@@ -108,10 +108,15 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
-    // Footer Playbill button opens Recruiter Brief
+    // Footer Playbill button (scroll [data-testid="footer"] into view to hydrate @defer) opens Recruiter Brief
     const footerPlaybillBtn = page.locator('[data-testid="footer-playbill-btn"]');
+    await expect(async () => {
+      await page
+        .locator('[data-testid="footer"]')
+        .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(footerPlaybillBtn).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await footerPlaybillBtn.scrollIntoViewIfNeeded();
-    await expect(footerPlaybillBtn).toBeVisible();
     await footerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();

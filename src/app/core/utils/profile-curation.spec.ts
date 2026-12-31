@@ -1,13 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import editorialProfileData from '../../../assets/data/profile.editorial.json';
-import syncedProfileData from '../../../assets/data/profile.synced.json';
-import { mergeProfileData, type ProfileEditorialOverrides } from './profile-merge.mjs';
-
-const profileData = mergeProfileData(
-  syncedProfileData as unknown as Parameters<typeof mergeProfileData>[0],
-  editorialProfileData as ProfileEditorialOverrides
-);
-
 import {
   compareExpertSkills,
   compareHeadlinerSkills,
@@ -24,6 +15,40 @@ import {
   type SkillScoreCandidate,
   sortSkillsByPriority,
 } from './profile-curation.mjs';
+
+const FIXTURE_EXPERIENCE_SKILLS = Object.freeze([
+  'Design Patterns',
+  'Front-End Development',
+  'PrimeNG',
+  'HTML',
+  'Git',
+  'Team Management',
+  'Angular',
+  'Jenkins',
+  'Tailwind CSS',
+  'Angular Material',
+  'Webpack',
+  'Mentoring',
+  'Nx monorepo',
+  'Architectural Design',
+  'Formly',
+  'JavaScript',
+  'CSS',
+  'TypeScript',
+  'AI',
+  'Esbuild',
+  'Node.js',
+  'RxJS',
+]);
+
+const FIXTURE_EXPERIENCE_DESCRIPTIONS = Object.freeze({
+  singleAchievement:
+    'Front-End Architecture Solutions\nAI configuration (skills, MCPs, Subagents, Context saving protocol,...)',
+  multiAchievement: 'Front-End Architect\nWeb & Mobile Development\nNx Monorepo\nNGRX (REDUX)',
+  twoLineRole: 'Angular 2+ Projects\nDevelopments with Nx Monorepo',
+  hybridRole: 'Developing WebApps (Angular 2+)\nDeveloping MobileApps (Ionic and Cordova)',
+  singleLineOnly: 'Zend PHP, JavaEE, Jquery, Git, GNU/Linux, Mongodb, SSI, MySQL y Prestashop',
+});
 
 describe('profile-curation', () => {
   describe('normalizeSkillName', () => {
@@ -144,10 +169,10 @@ describe('profile-curation', () => {
   });
 
   describe('sortSkillsByPriority', () => {
-    it('prioritizes Angular, TypeScript, Nx monorepo, Architectural Design, and Design Patterns for exp-001', () => {
-      const exp001 = profileData.experience[0];
-      const originalSnapshot = [...exp001.skills];
-      const sorted = sortSkillsByPriority(exp001.skills);
+    it('prioritizes Angular, TypeScript, Nx monorepo, Architectural Design, and Design Patterns for a senior role fixture', () => {
+      const inputSkills = [...FIXTURE_EXPERIENCE_SKILLS];
+      const originalSnapshot = [...inputSkills];
+      const sorted = sortSkillsByPriority(inputSkills);
 
       expect(sorted.slice(0, 5)).toEqual([
         'Angular',
@@ -157,9 +182,9 @@ describe('profile-curation', () => {
         'Design Patterns',
       ]);
       expect(sorted[5]).toBe('AI');
-      expect(sorted.length).toBe(exp001.skills.length);
+      expect(sorted.length).toBe(inputSkills.length);
       // Does not mutate input array
-      expect(exp001.skills).toEqual(originalSnapshot);
+      expect(inputSkills).toEqual(originalSnapshot);
     });
 
     it('places generic tags after regular tags while preserving relative order among ties', () => {
@@ -288,30 +313,38 @@ describe('profile-curation', () => {
       expect(getAchievements(desc)).toEqual(['Built architecture', 'Mentored team']);
     });
 
-    it('extracts single-newline achievements from profile.json exp-001 through exp-004', () => {
-      const [exp001, exp002, exp003, exp004, exp005] = profileData.experience;
-
-      expect(getFirstParagraph(exp001.description)).toBe('Front-End Architecture Solutions');
-      expect(getAchievements(exp001.description)).toEqual([
+    it('extracts single-newline achievements from frozen LinkedIn role description fixtures', () => {
+      expect(getFirstParagraph(FIXTURE_EXPERIENCE_DESCRIPTIONS.singleAchievement)).toBe(
+        'Front-End Architecture Solutions'
+      );
+      expect(getAchievements(FIXTURE_EXPERIENCE_DESCRIPTIONS.singleAchievement)).toEqual([
         'AI configuration (skills, MCPs, Subagents, Context saving protocol,...)',
       ]);
 
-      expect(getFirstParagraph(exp002.description)).toBe('Front-End Architect');
-      expect(getAchievements(exp002.description)).toEqual([
+      expect(getFirstParagraph(FIXTURE_EXPERIENCE_DESCRIPTIONS.multiAchievement)).toBe(
+        'Front-End Architect'
+      );
+      expect(getAchievements(FIXTURE_EXPERIENCE_DESCRIPTIONS.multiAchievement)).toEqual([
         'Web & Mobile Development',
         'Nx Monorepo',
         'NGRX (REDUX)',
       ]);
 
-      expect(getFirstParagraph(exp003.description)).toBe('Angular 2+ Projects');
-      expect(getAchievements(exp003.description)).toEqual(['Developments with Nx Monorepo']);
+      expect(getFirstParagraph(FIXTURE_EXPERIENCE_DESCRIPTIONS.twoLineRole)).toBe(
+        'Angular 2+ Projects'
+      );
+      expect(getAchievements(FIXTURE_EXPERIENCE_DESCRIPTIONS.twoLineRole)).toEqual([
+        'Developments with Nx Monorepo',
+      ]);
 
-      expect(getFirstParagraph(exp004.description)).toBe('Developing WebApps (Angular 2+)');
-      expect(getAchievements(exp004.description)).toEqual([
+      expect(getFirstParagraph(FIXTURE_EXPERIENCE_DESCRIPTIONS.hybridRole)).toBe(
+        'Developing WebApps (Angular 2+)'
+      );
+      expect(getAchievements(FIXTURE_EXPERIENCE_DESCRIPTIONS.hybridRole)).toEqual([
         'Developing MobileApps (Ionic and Cordova)',
       ]);
 
-      expect(getAchievements(exp005.description)).toEqual([]);
+      expect(getAchievements(FIXTURE_EXPERIENCE_DESCRIPTIONS.singleLineOnly)).toEqual([]);
     });
 
     it('handles CRLF line endings and empty values safely', () => {

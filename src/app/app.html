@@ -397,7 +397,14 @@
                 >
               </button>
             </div>
+            @defer (on viewport; prefetch when shouldPrefetchSection('the-end')) {
             <app-production-credits class="the-end-production-credits"></app-production-credits>
+            } @placeholder {
+            <div
+              class="the-end-production-credits the-end-production-credits-placeholder"
+              aria-hidden="true"
+            ></div>
+            }
             <span
               class="sr-only"
               role="status"
@@ -465,8 +472,11 @@
 
   @if (shell()) {
   <!-- Top-level footer landmark -->
+  @defer (on viewport; when isPrinting()) {
   <app-footer></app-footer>
-  }
+  } @placeholder {
+  <footer class="footer-section section-placeholder-footer" data-testid="footer"></footer>
+  } }
 
   <!-- Section indicator for keyboard navigation -->
   <app-section-indicator></app-section-indicator>
@@ -497,6 +507,11 @@
   <!-- Recruiter Playbill Dossier (deferred until opened) -->
   @defer (when playbillService.hasOpened()) {
   <app-playbill-dossier></app-playbill-dossier>
+  }
+
+  <!-- WebMCP Live Inspector (deferred until opened) -->
+  @defer (when webMcpInspector.hasOpened()) {
+  <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
   }
 
   <ng-template #sectionLoading let-id="id" let-label="label">

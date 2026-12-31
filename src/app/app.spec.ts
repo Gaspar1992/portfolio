@@ -278,8 +278,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 keyboard shortcuts component + 1 playbill dossier component
-    expect(deferBlocks.length).toBe(9);
+    // 7 below-the-fold sections + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
+    expect(deferBlocks.length).toBe(11);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -295,8 +295,10 @@ describe('App', () => {
       'app-projects',
       'app-certifications',
       'app-contact',
+      'app-footer',
       'app-keyboard-shortcuts',
       'app-playbill-dossier',
+      'app-web-mcp-inspector-modal',
     ];
     for (const selector of deferredSelectors) {
       expect(host.querySelector(selector)).toBeNull();
@@ -331,17 +333,66 @@ describe('App', () => {
     }
   });
 
-  it('should render footer as a top-level landmark outside main inside .film-container', () => {
+  it('should render footer as a top-level landmark outside main inside .film-container before and after hydration', async () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
-    const container = fixture.nativeElement.querySelector('.film-container');
-    const main = container.querySelector('main');
-    const footer = container.querySelector('footer[data-testid="footer"]');
+    const container = fixture.nativeElement.querySelector('.film-container') as HTMLElement;
+    const main = container.querySelector('main') as HTMLElement;
+    const placeholderFooter = container.querySelector<HTMLElement>(
+      ':scope > footer.footer-section.section-placeholder-footer[data-testid="footer"]'
+    );
 
-    expect(footer).toBeTruthy();
-    expect(main.contains(footer)).toBe(false);
+    expect(placeholderFooter).toBeTruthy();
+    expect(main.contains(placeholderFooter)).toBe(false);
+    expect(container.querySelector(':scope > app-footer')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // Index 7 is the deferred <app-footer> (after the 7 below-the-fold sections)
+    await deferBlocks[7].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    const hydratedFooter = container.querySelector('footer[data-testid="footer"]');
+    expect(hydratedFooter).toBeTruthy();
+    expect(main.contains(hydratedFooter)).toBe(false);
     expect(container.querySelector(':scope > app-footer')).toBeTruthy();
+    expect(container.querySelector('.section-placeholder-footer')).toBeNull();
+  });
+
+  it('should defer <app-production-credits> in #the-end with a non-italic placeholder and prefetch on the-end', async () => {
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const theEnd = host.querySelector<HTMLElement>('#the-end');
+    expect(theEnd).toBeTruthy();
+    expect(theEnd?.querySelector('app-production-credits')).toBeNull();
+
+    const placeholder = theEnd?.querySelector<HTMLElement>(
+      '.the-end-production-credits.the-end-production-credits-placeholder'
+    );
+    expect(placeholder).toBeTruthy();
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+
+    const shouldPrefetch = (
+      component as unknown as { shouldPrefetchSection: (id: string) => boolean }
+    ).shouldPrefetchSection.bind(component);
+    expect(shouldPrefetch('the-end')).toBe(false);
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['the-end']));
+    fixture.detectChanges();
+    expect(shouldPrefetch('the-end')).toBe(true);
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // In Desktop Cinema Mode with shell(), index 7 is #the-end <app-production-credits>
+    await deferBlocks[7].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    expect(theEnd?.querySelector('app-production-credits')).toBeTruthy();
+    expect(theEnd?.querySelector('.the-end-production-credits-placeholder')).toBeNull();
+    expect(theEnd?.querySelector('[data-testid="production-credits-summary"]')).toBeTruthy();
   });
 
   it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
@@ -1220,6 +1271,8 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('.section-placeholder').length).toBe(7);
+    expect(host.querySelector('.section-placeholder-footer')).toBeTruthy();
+    expect(host.querySelector('app-footer')).toBeNull();
 
     window.dispatchEvent(new Event('beforeprint'));
     fixture.detectChanges();
@@ -1228,6 +1281,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
     expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
+    expect(host.querySelector('.section-placeholder-footer')).toBeNull();
     expect(host.querySelector('app-about')).toBeTruthy();
     expect(host.querySelector('app-experience')).toBeTruthy();
     expect(host.querySelector('app-projects')).toBeTruthy();
@@ -1235,6 +1289,8 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(host.querySelector('app-education')).toBeTruthy();
     expect(host.querySelector('app-certifications')).toBeTruthy();
     expect(host.querySelector('app-contact')).toBeTruthy();
+    expect(host.querySelector('app-footer')).toBeTruthy();
+    expect(host.querySelector('app-footer app-production-credits')).toBeTruthy();
 
     window.dispatchEvent(new Event('afterprint'));
     fixture.detectChanges();
