@@ -29,7 +29,9 @@ import {
 } from '../src/app/core/utils/profile-formatting.mjs';
 import {
   findOrphanedEditorialKeys,
+  findProjectIntegrityIssues,
   formatOrphanedEditorialKeys,
+  formatProjectIntegrityIssues,
   mergeProfileData,
 } from '../src/app/core/utils/profile-merge.mjs';
 
@@ -121,6 +123,17 @@ export function validateOrphanedEditorialKeys(synced, editorial, label) {
   return orphans;
 }
 
+export function validateProjectIntegrity(profile, label) {
+  const issues = findProjectIntegrityIssues(profile);
+  if (issues.hasIssues) {
+    const scope = label ? ` in ${label}` : '';
+    throw new Error(
+      `Project integrity validation failed${scope} (${issues.totalCount}):\n${formatProjectIntegrityIssues(issues)}`
+    );
+  }
+  return issues;
+}
+
 export function validateMergedProfile(
   syncedPath = DEFAULT_PROFILE_PATH,
   editorialPath = DEFAULT_EDITORIAL_PATH
@@ -128,7 +141,9 @@ export function validateMergedProfile(
   const synced = validateProfileFile(syncedPath);
   const editorial = validateEditorialFile(editorialPath);
   validateOrphanedEditorialKeys(synced, editorial, basename(editorialPath));
-  return parseMergedLinkedInProfile(mergeProfileData(synced, editorial));
+  const merged = parseMergedLinkedInProfile(mergeProfileData(synced, editorial));
+  validateProjectIntegrity(merged, basename(editorialPath));
+  return merged;
 }
 
 function assertNoPersonalEmail(profile) {

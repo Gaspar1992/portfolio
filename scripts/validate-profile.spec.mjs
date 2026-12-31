@@ -107,12 +107,20 @@ describe('validate-profile', () => {
     expect(masterEs?.degree).toBe('Máster Universitario');
     expect(degreeEs?.degree).toBe('Grado Universitario');
     expect(degreeEs?.activities).toBeTruthy();
-    expect(degreeEs?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    expect(degreeEs?.relatedProjectIds).toEqual([
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+    ]);
 
     const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
     const degreeEn = mergedEn.education.find((edu) => buildEducationKey(edu) === degreeKey);
     expect(degreeEn?.activities).toBeTruthy();
-    expect(degreeEn?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    expect(degreeEn?.relatedProjectIds).toEqual([
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+    ]);
     expect(mergedEs.languages.length).toBeGreaterThanOrEqual(
       editorialEs.languageEnrichments?.length ?? 3
     );
@@ -706,6 +714,10 @@ describe('validate-profile', () => {
       const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.modes.length).toBeGreaterThanOrEqual(3);
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
 
@@ -723,6 +735,13 @@ describe('validate-profile', () => {
     badSection.aboutManifesto.pillars[0].targetSection = 'nonexistent';
     expect(() => validateEditorialFile(writeTempEditorial(badSection))).toThrow(
       /aboutManifesto\.pillars\.0\.targetSection/
+    );
+
+    // Rejects empty targetSubPath
+    const emptySubPath = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    emptySubPath.aboutManifesto.pillars[2].targetSubPath = '';
+    expect(() => validateEditorialFile(writeTempEditorial(emptySubPath))).toThrow(
+      /aboutManifesto\.pillars\.2\.targetSubPath/
     );
 
     // Rejects unknown keys in aboutManifesto
@@ -775,5 +794,36 @@ describe('validate-profile', () => {
     });
     expect(shell.featuredProjects).toEqual(['Featured True']);
     expect(shell.featuredProjectsCount).toBe(1);
+  });
+
+  it('rejects duplicate merged project.id values and reports the offending ID', () => {
+    const collidingEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    collidingEditorial.projects[0].id = 'proj-vesper';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(collidingEditorial))
+    ).toThrow(/duplicate project\.id "proj-vesper"/i);
+  });
+
+  it('rejects unresolved relatedProjectIds in education and experience enrichments', () => {
+    const badEduEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badEduEditorial.educationEnrichments[0].relatedProjectIds = [
+      'proj-tradams-retrogame',
+      'proj-nonexistent-edu',
+    ];
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badEduEditorial))
+    ).toThrow(/education.*unresolved relatedProjectIds entry "proj-nonexistent-edu"/i);
+
+    const badExpEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badExpEditorial.experienceEnrichments[0].relatedProjectIds = [
+      'proj-angular-nx-platform',
+      'proj-nonexistent-exp',
+    ];
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExpEditorial))
+    ).toThrow(/experience.*unresolved relatedProjectIds entry "proj-nonexistent-exp"/i);
   });
 });

@@ -209,6 +209,7 @@ export const profileAboutManifestoPillarSchema = strictObject({
   title: nonEmptyString,
   summary: nonEmptyString,
   targetSection: aboutManifestoTargetSectionSchema,
+  targetSubPath: optional(nonEmptyString),
   ctaLabel: optional(nonEmptyString),
 });
 

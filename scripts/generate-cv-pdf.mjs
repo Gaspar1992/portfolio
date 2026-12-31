@@ -35,6 +35,8 @@ import {
  */
 import { formatUtcMonthYear } from '../src/app/core/utils/profile-formatting.mjs';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import { resolveProjectUrl } from '../src/app/core/utils/project-deep-link.mjs';
+import { isSafeHttpUrl } from '../src/app/core/utils/url-validation.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -110,12 +112,6 @@ export const resolveCvEmail = (profile) =>
   profile?.contactInfo?.email?.trim() ||
   profile?.email?.trim() ||
   null;
-
-const isSafeHttpUrl = (value) => {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  return /^https?:\/\/\S+$/i.test(trimmed);
-};
 
 export const readCanonicalPortfolioUrl = (indexHtmlPath = INDEX_HTML_PATH) => {
   try {
@@ -415,7 +411,7 @@ export function buildCvHtml(profile, locale = 'en') {
           </dl>`
         : '';
 
-      const projectUrl = isSafeHttpUrl(p.url) ? p.url.trim() : null;
+      const projectUrl = resolveProjectUrl(p, portfolioUrl, locale);
       const projectTitleHtml = projectUrl
         ? `<a class="project-link" href="${escapeHtml(projectUrl)}">${escapeHtml(p.name)}</a>`
         : escapeHtml(p.name);
@@ -1149,8 +1145,11 @@ export function getExpectedCvUrls(profile, indexHtmlPathOrLocale = INDEX_HTML_PA
     expected.add(portfolioUrl);
   }
   for (const project of profile?.projects || []) {
-    if (isFeaturedProject(project) && isSafeHttpUrl(project?.url)) {
-      expected.add(project.url.trim());
+    if (isFeaturedProject(project) && project?.name?.trim()) {
+      const projectUrl = resolveProjectUrl(project, portfolioUrl, resolvedLocale);
+      if (projectUrl) {
+        expected.add(projectUrl);
+      }
     }
   }
   return [...expected];
