@@ -92,10 +92,15 @@ test.describe('Playbill Dossier & CV Preview', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
-    // Footer Playbill button
+    // Footer Playbill button (scroll [data-testid="footer"] into view to hydrate @defer)
     const footerPlaybillBtn = page.locator('[data-testid="footer-playbill-btn"]');
+    await expect(async () => {
+      await page
+        .locator('[data-testid="footer"]')
+        .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(footerPlaybillBtn).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await footerPlaybillBtn.scrollIntoViewIfNeeded();
-    await expect(footerPlaybillBtn).toBeVisible();
     await footerPlaybillBtn.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -432,6 +437,97 @@ test.describe('Playbill Dossier & CV Preview', () => {
 
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
+    }
+  });
+
+  test('omits aria-controls on all playbill triggers before mount and sets it once mounted across Cinema, Classic, Mobile, EN, and ES', async ({
+    page,
+  }) => {
+    const playbillTriggerTestIds = [
+      'nav-cv-link',
+      'nav-drawer-cv-link',
+      'hero-cv-link',
+      'the-end-cv-link',
+      'contact-playbill-btn',
+      'footer-playbill-btn',
+    ] as const;
+
+    for (const locale of [
+      { label: 'en', route: '/' },
+      { label: 'es', route: '/?lang=es' },
+    ]) {
+      // 1. Desktop Cinema initial load
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(locale.route);
+      await page.waitForSelector('[data-testid="hero-section"]');
+
+      for (const testId of playbillTriggerTestIds) {
+        const trigger = page.locator(`[data-testid="${testId}"]`);
+        if ((await trigger.count()) > 0) {
+          await expect(trigger).not.toHaveAttribute('aria-controls');
+          await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+        }
+      }
+      await expectNoSemanticAriaViolations(page, `playbill-initial-cinema-${locale.label}`);
+
+      // 2. Desktop Classic with Contact and Footer hydrated
+      const viewToggle = page.locator('.view-mode-toggle');
+      if ((await viewToggle.getAttribute('aria-pressed')) === 'true') {
+        await viewToggle.click();
+      }
+      await page.locator('#contact').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-testid="contact-playbill-btn"]')).toBeVisible();
+      const footerPlaybillBtn = page.locator('[data-testid="footer-playbill-btn"]');
+      await expect(async () => {
+        await page
+          .locator('[data-testid="footer"]')
+          .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+        await expect(footerPlaybillBtn).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
+      await footerPlaybillBtn.scrollIntoViewIfNeeded();
+
+      for (const testId of playbillTriggerTestIds) {
+        const trigger = page.locator(`[data-testid="${testId}"]`);
+        if ((await trigger.count()) > 0) {
+          await expect(trigger).not.toHaveAttribute('aria-controls');
+          await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+        }
+      }
+      await expectNoSemanticAriaViolations(page, `playbill-initial-classic-${locale.label}`);
+
+      // 3. Open playbill from Contact and verify aria-controls mounts cleanly
+      await page.locator('[data-testid="contact-playbill-btn"]').click();
+      const dialog = page.locator('#playbill-dossier-dialog');
+      await expect(dialog).toBeVisible();
+
+      for (const testId of [
+        'nav-cv-link',
+        'hero-cv-link',
+        'contact-playbill-btn',
+        'footer-playbill-btn',
+      ]) {
+        const trigger = page.locator(`[data-testid="${testId}"]`);
+        if ((await trigger.count()) > 0) {
+          await expect(trigger).toHaveAttribute('aria-controls', 'playbill-dossier-dialog');
+        }
+      }
+      await expectNoSemanticAriaViolations(page, `playbill-open-classic-${locale.label}`);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+
+      // 4. Mobile initial load (fresh page so dialog is unmounted)
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(locale.route);
+      await page.waitForSelector('[data-testid="hero-section"]');
+
+      for (const testId of playbillTriggerTestIds) {
+        const trigger = page.locator(`[data-testid="${testId}"]`);
+        if ((await trigger.count()) > 0) {
+          await expect(trigger).not.toHaveAttribute('aria-controls');
+        }
+      }
+      await expectNoSemanticAriaViolations(page, `playbill-initial-mobile-${locale.label}`);
     }
   });
 });

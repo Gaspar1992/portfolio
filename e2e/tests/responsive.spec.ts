@@ -272,6 +272,74 @@ test.describe('Responsive Design E2E Tests', () => {
     await expect(page.locator('#about')).toBeInViewport();
   });
 
+  test('Cinema Mode hero scroll button stays unclipped from 821px to 900px in EN and ES and hides at 1280x800', async ({
+    page,
+  }) => {
+    const visibleCases = [
+      { width: 1440, height: 900 },
+      { width: 1366, height: 900 },
+      { width: 1440, height: 860 },
+      { width: 1440, height: 821 },
+      { width: 1024, height: 821 },
+    ];
+
+    for (const lang of ['en', 'es'] as const) {
+      await page.setViewportSize(visibleCases[0]);
+      await page.goto(`/?lang=${lang}`);
+      await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+      await page.waitForSelector('.cinema-screen-viewport');
+
+      const scrollBtn = page.locator('[data-testid="hero-scroll-button"]');
+      const scrollLabel = scrollBtn.locator('.scroll-label');
+
+      for (const viewport of visibleCases) {
+        await page.setViewportSize(viewport);
+        await expect(scrollBtn).toBeVisible();
+        await expect(scrollLabel).toBeVisible();
+        await expect(scrollLabel).toHaveText(lang === 'es' ? /desplazar/i : /scroll/i);
+
+        await expect
+          .poll(async () => {
+            return page.evaluate(() => {
+              const vp = document.querySelector('.cinema-screen-viewport');
+              const btn = document.querySelector('[data-testid="hero-scroll-button"]');
+              const label = btn?.querySelector('.scroll-label');
+              const actions = Array.from(
+                document.querySelectorAll('app-hero.cinema-slide .hero-actions .btn-deco')
+              );
+              if (!vp || !btn || !label || actions.length === 0) return null;
+
+              const vpRect = vp.getBoundingClientRect();
+              const btnRect = btn.getBoundingClientRect();
+              const labelRect = label.getBoundingClientRect();
+              const actionRects = actions.map((el) => el.getBoundingClientRect());
+              const minActionHeight = Math.min(...actionRects.map((r) => r.height));
+              const maxActionBottom = Math.max(...actionRects.map((r) => r.bottom));
+
+              return {
+                btnTopFits: btnRect.top >= vpRect.top,
+                btnBottomFits: btnRect.bottom <= vpRect.bottom + 0.5,
+                labelBottomFits: labelRect.bottom <= vpRect.bottom + 0.5,
+                belowActions: btnRect.top >= maxActionBottom - 0.5,
+                minActionHeightOk: minActionHeight >= 44,
+              };
+            });
+          })
+          .toEqual({
+            btnTopFits: true,
+            btnBottomFits: true,
+            labelBottomFits: true,
+            belowActions: true,
+            minActionHeightOk: true,
+          });
+      }
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+    await expect(page.locator('[data-testid="hero-scroll-button"]')).toBeHidden();
+  });
+
   test('skills section should not overflow horizontally at 390px and 320px viewports', async ({
     page,
   }) => {
@@ -865,6 +933,14 @@ test.describe('Responsive Design E2E Tests', () => {
     await page.waitForTimeout(200);
 
     const mobileMetrics = await page.evaluate(() => {
+      const nav = document.querySelector('nav.main-nav');
+      const navRect = nav?.getBoundingClientRect();
+      const reelIndicator = document.querySelector('.mobile-reel-indicator');
+      const reelIndicatorRect = reelIndicator?.getBoundingClientRect();
+      const reelText = document.querySelector('.mobile-reel-text');
+      const reelTextRect = reelText?.getBoundingClientRect();
+      const filmBadge = document.querySelector('.film-badge');
+      const filmBadgeRect = filmBadge?.getBoundingClientRect();
       const h1 = document.querySelector('h1');
       const h1Rect = h1?.getBoundingClientRect();
       const rows = Array.from(document.querySelectorAll('.section-heading-row')).map((row) => {
@@ -881,6 +957,15 @@ test.describe('Responsive Design E2E Tests', () => {
       });
       return {
         docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        navBottom: navRect?.bottom ?? 0,
+        reelIndicatorLeft: reelIndicatorRect?.left ?? -1,
+        reelIndicatorRight: reelIndicatorRect?.right ?? 999,
+        reelTextScrollWidth: reelText?.scrollWidth ?? 999,
+        reelTextClientWidth: reelText?.clientWidth ?? 0,
+        reelTextLeft: reelTextRect?.left ?? -1,
+        reelTextRight: reelTextRect?.right ?? 999,
+        filmBadgeTop: filmBadgeRect?.top ?? 0,
+        h1Top: h1Rect?.top ?? 0,
         h1Overflow: h1 ? h1.scrollWidth - h1.clientWidth : 0,
         h1Right: h1Rect?.right ?? 0,
         rows,
@@ -888,6 +973,16 @@ test.describe('Responsive Design E2E Tests', () => {
     });
 
     expect(mobileMetrics.docOverflow).toBeLessThanOrEqual(0);
+    expect(mobileMetrics.reelTextClientWidth).toBeGreaterThan(0);
+    expect(mobileMetrics.reelTextScrollWidth).toBeLessThanOrEqual(
+      mobileMetrics.reelTextClientWidth
+    );
+    expect(mobileMetrics.reelTextLeft).toBeGreaterThanOrEqual(0);
+    expect(mobileMetrics.reelTextRight).toBeLessThanOrEqual(390.5);
+    expect(mobileMetrics.reelIndicatorLeft).toBeGreaterThanOrEqual(0);
+    expect(mobileMetrics.reelIndicatorRight).toBeLessThanOrEqual(390.5);
+    expect(mobileMetrics.navBottom).toBeLessThanOrEqual(mobileMetrics.filmBadgeTop);
+    expect(mobileMetrics.navBottom).toBeLessThanOrEqual(mobileMetrics.h1Top);
     expect(mobileMetrics.h1Overflow).toBeLessThanOrEqual(1);
     expect(mobileMetrics.h1Right).toBeLessThanOrEqual(390.5);
     expect(mobileMetrics.rows.length).toBeGreaterThanOrEqual(6);

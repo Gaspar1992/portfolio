@@ -70,9 +70,10 @@
 
 .mobile-reel-text {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-align: center;
 }
 .nav-list {
   gap: 0.35rem clamp(0.1rem, -1.35rem + 1.9vw, 0.65rem);
@@ -120,14 +121,13 @@
   }
   .mobile-reel-indicator {
     display: inline-flex;
-    flex: 1 1 0;
-    max-width: max-content;
+    flex: 1 1 auto;
+    max-width: 100%;
     min-width: 44px;
     min-height: 44px;
     padding: 0.4rem 0.65rem;
     font-size: 0.62rem;
     letter-spacing: 0.1em;
-    overflow: hidden;
   }
   .nav-list {
     display: none;

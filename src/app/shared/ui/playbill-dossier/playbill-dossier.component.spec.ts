@@ -643,6 +643,14 @@ describe('PlaybillDossierComponent', () => {
     expect(nextBriefPanel?.scrollTop).toBe(0);
   });
 
+  it('tracks mounted dialog state on PlaybillDossierService across mount and destroy', () => {
+    expect(playbillService.isDialogMounted()).toBe(true);
+    expect(fixture.nativeElement.querySelector('#playbill-dossier-dialog')).toBeTruthy();
+
+    fixture.destroy();
+    expect(playbillService.isDialogMounted()).toBe(false);
+  });
+
   it('renders no header or footer elements inside the dialog across Brief and CV Preview tabs', () => {
     const host = fixture.nativeElement as HTMLElement;
     const dialog = host.querySelector<HTMLDialogElement>('#playbill-dossier-dialog');
