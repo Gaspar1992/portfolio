@@ -310,7 +310,7 @@ export async function evaluateInteractiveControlContrast(
     if (transitions.length > 0) {
       await Promise.race([
         Promise.all(transitions.map((anim) => anim.finished.catch(() => undefined))),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 600)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
       ]);
     }
 

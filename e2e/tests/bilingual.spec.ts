@@ -24,6 +24,7 @@ test.describe('Bilingual EN/ES Support', () => {
       'aria-haspopup',
       'dialog'
     );
+    await expect(page.locator('[data-testid="nav-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="nav-cv-link"]')).toContainText(
       'Preview & Download CV'
     );
@@ -32,6 +33,7 @@ test.describe('Bilingual EN/ES Support', () => {
       'aria-haspopup',
       'dialog'
     );
+    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText(
       'Preview & Download CV'
     );
@@ -54,10 +56,12 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('.film-label')).toHaveText('PRESENTA');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Ver y descargar CV');
     await expect(page.locator('[data-testid="hero-cv-link"]')).not.toContainText('(ES)');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="hero-projects-link"]')).toContainText(
       'Explorar Proyectos'
     );
     await expect(page.locator('[data-testid="nav-cv-link"]')).toContainText('Ver y descargar CV');
+    await expect(page.locator('[data-testid="nav-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('#nav-list a[href="#about"]')).toContainText('Sobre mí');
 
     // Hero proof strip keeps all 3 metrics in Spanish (matching EN year 2022)
@@ -194,6 +198,12 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="hero-proof-strip"]')).toContainText(
       'Arquitecto desde'
     );
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveRole('button');
+    await expect(page.locator('[data-testid="hero-cv-link"]')).toHaveAttribute(
+      'aria-haspopup',
+      'dialog'
+    );
+    await expect(page.locator('[data-testid="hero-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Ver y descargar CV');
     await expect(page.locator('[data-testid="footer"]')).toContainText('España');
     await expect(page).toHaveTitle(/Arquitecto Front End/);
@@ -217,6 +227,12 @@ test.describe('Bilingual EN/ES Support', () => {
       'aria-label',
       'Cerrar menú de navegación'
     );
+    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toHaveRole('button');
+    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toHaveAttribute(
+      'aria-haspopup',
+      'dialog'
+    );
+    await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="nav-drawer-cv-link"]')).toContainText(
       'Ver y descargar CV'
     );
