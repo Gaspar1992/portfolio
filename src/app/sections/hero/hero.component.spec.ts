@@ -292,7 +292,7 @@ describe('HeroComponent', () => {
     expect(cvBtn.tagName).toBe('BUTTON');
     expect(cvBtn.getAttribute('type')).toBe('button');
     expect(cvBtn.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(cvBtn.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(cvBtn.getAttribute('aria-controls')).toBeNull();
     expect(cvBtn.hasAttribute('href')).toBe(false);
     expect(cvBtn.hasAttribute('download')).toBe(false);
     expect(cvBtn.textContent).toContain('Preview & Download CV');

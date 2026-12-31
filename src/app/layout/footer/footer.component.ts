@@ -36,7 +36,7 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
             type="button"
             class="btn-deco btn-gold footer-action-btn"
             aria-haspopup="dialog"
-            aria-controls="playbill-dossier-dialog"
+            [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
             (click)="openPlaybill($event)"
             data-testid="footer-playbill-btn"
           >
@@ -168,7 +168,7 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
 })
 export class FooterComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
-  private readonly playbillService = inject(PlaybillDossierService);
+  protected readonly playbillService = inject(PlaybillDossierService);
 
   shell = inject(ProfileService).shell;
   readonly copy = inject(LocaleService).copy;

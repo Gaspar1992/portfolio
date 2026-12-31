@@ -367,7 +367,7 @@ describe('NavigationComponent', () => {
     expect(desktopCv?.tagName).toBe('BUTTON');
     expect(desktopCv?.getAttribute('type')).toBe('button');
     expect(desktopCv?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(desktopCv?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(desktopCv?.getAttribute('aria-controls')).toBeNull();
     expect(desktopCv?.hasAttribute('href')).toBe(false);
     expect(desktopCv?.hasAttribute('download')).toBe(false);
     expect(desktopCv?.textContent?.trim()).toBe('Preview & Download CV');
@@ -379,7 +379,7 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.tagName).toBe('BUTTON');
     expect(drawerCv?.getAttribute('type')).toBe('button');
     expect(drawerCv?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(drawerCv?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(drawerCv?.getAttribute('aria-controls')).toBeNull();
     expect(drawerCv?.hasAttribute('href')).toBe(false);
     expect(drawerCv?.hasAttribute('download')).toBe(false);
     expect(drawerCv?.textContent?.trim()).toBe('Preview & Download CV');
