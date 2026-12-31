@@ -40,10 +40,17 @@ const InvariantSchema = z.object({
 const SurfaceSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
+  auxiliary: z.boolean().optional().default(false),
   collisionSurface: z.boolean(),
   defaultWave: z.number().int().min(0),
   dependsOnSurfaces: z.array(z.string().min(1)).default([]),
-  filePatterns: z.array(z.string().min(1)).min(1),
+  filePatterns: z
+    .array(z.string().min(1))
+    .min(1)
+    .refine(
+      (patterns) => patterns.some((pattern) => !pattern.startsWith('!')),
+      'filePatterns must include at least one positive pattern'
+    ),
   invariants: z.array(InvariantSchema).default([]),
   reconciliation: z.object({
     deduplicateBy: z.array(z.enum(['targetFile', 'line', 'symbol', 'changeKey'])).min(1),
@@ -65,13 +72,22 @@ export const LoopSurfacesRegistrySchema = z.object({
   $schema: z.literal('loop-surfaces-v1'),
   version: z.number().int().positive(),
   repository: z.string().min(1),
+  baseBranch: z.string().min(1),
   description: z.string().min(1),
+  labels: z.object({
+    surfacePrefix: z.string().min(1),
+    overlap: z.string().min(1),
+    batchCandidate: z.string().min(1),
+    fastTrack: z.string().min(1),
+  }),
   orphanScan: z.object({
     roots: z.array(z.string().min(1)).min(1),
     ignorePatterns: z.array(z.string().min(1)).default([]),
   }),
   fastTrack: z.object({
     priorities: z.array(PrioritySchema).min(1),
+    labels: z.array(z.string().min(1)).min(1),
+    branchPrefixes: z.array(z.string().min(1)).min(1),
     bypassWaveLock: z.boolean(),
     requireManualApproval: z.boolean(),
     publishRebaseNoticeTo: z.array(PrioritySchema).default([]),
@@ -135,6 +151,47 @@ function globToRegExp(pattern) {
  */
 export function matchesGlobPattern(filePath, pattern) {
   return globToRegExp(pattern).test(normalizeRepoPath(filePath));
+}
+
+/**
+ * Checks whether a repo-relative path matches a surface's filePatterns list,
+ * supporting negated ("!") exclusion patterns.
+ */
+export function matchesSurfacePatterns(filePath, filePatterns) {
+  const normalizedPath = normalizeRepoPath(filePath);
+  if (!normalizedPath) {
+    return false;
+  }
+
+  let matchedPositive = false;
+  for (const rawPattern of filePatterns ?? []) {
+    if (rawPattern.startsWith('!')) {
+      const exclusion = rawPattern.slice(1);
+      if (exclusion && matchesGlobPattern(normalizedPath, exclusion)) {
+        return false;
+      }
+    } else if (matchesGlobPattern(normalizedPath, rawPattern)) {
+      matchedPositive = true;
+    }
+  }
+
+  return matchedPositive;
+}
+
+/**
+ * Extracts the static directory prefix before the first glob metacharacter.
+ */
+function extractGlobStaticRoot(pattern) {
+  const normalized = normalizeRepoPath(pattern);
+  const segments = normalized.split('/');
+  const staticSegments = [];
+  for (const segment of segments) {
+    if (/[*?]/.test(segment)) {
+      break;
+    }
+    staticSegments.push(segment);
+  }
+  return staticSegments.join('/') || '.';
 }
 
 /**
@@ -291,13 +348,33 @@ export function validateRegistry(rawRegistry, repoRoot = DEFAULT_REPO_ROOT) {
         matchesGlobPattern(filePath, ignorePattern)
       )
   );
+  const normalizedScanRoots = registry.orphanScan.roots.map((root) =>
+    normalizeRepoPath(root).replace(/\/+$/, '')
+  );
+  const externalFilesCache = new Map();
+
+  function getCandidateFilesForPattern(normalizedPattern) {
+    const isInsideScanRoot = normalizedScanRoots.some(
+      (root) => normalizedPattern === root || normalizedPattern.startsWith(`${root}/`)
+    );
+    if (isInsideScanRoot) {
+      return scannedFiles;
+    }
+    const staticRoot = extractGlobStaticRoot(normalizedPattern);
+    if (!externalFilesCache.has(staticRoot)) {
+      externalFilesCache.set(staticRoot, listFilesRecursively(repoRoot, staticRoot));
+    }
+    return externalFilesCache.get(staticRoot);
+  }
 
   for (const surface of registry.surfaces) {
     for (const pattern of surface.filePatterns) {
-      const normalized = normalizeRepoPath(pattern);
+      const rawPattern = pattern.startsWith('!') ? pattern.slice(1) : pattern;
+      const normalized = normalizeRepoPath(rawPattern);
       const isGlob = /[*?]/.test(normalized);
       if (isGlob) {
-        const hasMatch = scannedFiles.some((filePath) => matchesGlobPattern(filePath, normalized));
+        const candidates = getCandidateFilesForPattern(normalized);
+        const hasMatch = candidates.some((filePath) => matchesGlobPattern(filePath, normalized));
         if (!hasMatch) {
           errors.push(
             `Surface "${surface.id}" filePattern "${pattern}" does not match any existing file`
@@ -339,9 +416,7 @@ export function validateRegistry(rawRegistry, repoRoot = DEFAULT_REPO_ROOT) {
 
   for (const filePath of scannedFiles) {
     const matchingSurfaces = registry.surfaces
-      .filter((surface) =>
-        surface.filePatterns.some((pattern) => matchesGlobPattern(filePath, pattern))
-      )
+      .filter((surface) => matchesSurfacePatterns(filePath, surface.filePatterns))
       .map((surface) => surface.id);
 
     if (matchingSurfaces.length === 0) {
@@ -392,7 +467,7 @@ export function resolveTaskSurfaces(registry, task) {
   const matched = [];
   for (const surface of registry.surfaces) {
     const hits = [...files].filter((filePath) =>
-      surface.filePatterns.some((pattern) => matchesGlobPattern(filePath, pattern))
+      matchesSurfacePatterns(filePath, surface.filePatterns)
     );
     if (hits.length > 0) {
       matched.push({ surface, matchedFiles: hits });

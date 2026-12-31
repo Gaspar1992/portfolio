@@ -566,3 +566,10 @@ html.modal-scroll-locked,
   white-space: nowrap;
   border: 0;
 }
+
+/* Hide print-only dossier elements on non-print media */
+@media not print {
+  .print-only {
+    display: none !important;
+  }
+}
