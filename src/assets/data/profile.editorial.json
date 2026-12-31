@@ -22,6 +22,7 @@
         "title": "AI-Assisted Craft",
         "summary": "Versioned skills, scoped MCP tools, and review subagents.",
         "targetSection": "projects",
+        "targetSubPath": "ai-systems-mcps",
         "ctaLabel": "See AI Workflows"
       }
     ],
@@ -96,7 +97,7 @@
       ],
       "scope": "Enterprise Angular platforms, Nx monorepos, design systems, and team mentoring.",
       "impact": "Accelerated cross-team delivery consistency and established reusable AI-assisted engineering standards.",
-      "relatedProjectIds": ["proj-005", "proj-006"],
+      "relatedProjectIds": ["proj-angular-nx-platform", "proj-ai-systems-mcps"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -245,7 +246,7 @@
         "startDate": "2012-09-01"
       },
       "activities": "C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering",
-      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
+      "relatedProjectIds": ["proj-tradams-retrogame", "proj-vesper", "proj-dangerous-dave"]
     }
   ],
   "certificationEnrichments": [
@@ -390,7 +391,7 @@
   ],
   "projects": [
     {
-      "id": "proj-004",
+      "id": "proj-angular-helpers",
       "slug": "angular-helpers",
       "name": "Angular-helpers",
       "featured": true,
@@ -529,7 +530,7 @@
       "images": []
     },
     {
-      "id": "proj-005",
+      "id": "proj-angular-nx-platform",
       "slug": "angular-nx-platform",
       "name": "Angular & Nx Platform",
       "featured": true,
@@ -673,7 +674,7 @@
       "images": []
     },
     {
-      "id": "proj-006",
+      "id": "proj-ai-systems-mcps",
       "slug": "ai-systems-mcps",
       "name": "AI Systems & MCPs",
       "featured": true,

@@ -254,6 +254,8 @@
         "src/app/core/services/web-mcp.service.spec.ts",
         "src/app/core/utils/recruiter-brief.ts",
         "src/app/core/utils/recruiter-brief.spec.ts",
+        "src/app/core/utils/project-deep-link.*",
+        "src/app/core/utils/project-slug.*",
         "src/app/core/utils/architecture-brief.ts"
       ],
       "invariants": [
