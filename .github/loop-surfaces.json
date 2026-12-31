@@ -122,9 +122,11 @@
         "src/app/shared/ui/playbill-dossier/**",
         "src/app/shared/ui/playbill-trigger-button/**",
         "src/app/shared/ui/modal-dialog/**",
+        "src/app/shared/ui/web-mcp-inspector/**",
         "src/app/shared/ui/modal-scroll-lock.service.ts",
         "src/app/core/services/playbill-dossier.service.ts",
         "src/app/core/services/playbill-dossier.service.spec.ts",
+        "src/app/core/services/web-mcp-inspector.service.ts",
         "src/app/core/utils/cv-paths.ts",
         "src/app/core/directives/overlay-focus.directive.ts",
         "src/app/core/directives/overlay-focus.directive.spec.ts"

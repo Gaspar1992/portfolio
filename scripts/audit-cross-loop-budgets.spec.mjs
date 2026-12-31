@@ -13,6 +13,11 @@ import {
   normalizeComponentStylePath,
 } from './audit-cross-loop-budgets.mjs';
 
+const TEST_RATCHET_EXCEPTIONS = Object.freeze({
+  'src/app/sections/about/about.component.ts': 7_000,
+  'src/app/layout/reel-index/reel-index.component.scss': 4_300,
+});
+
 function createBaselineStats() {
   return {
     outputs: {
@@ -47,18 +52,18 @@ function createBaselineStats() {
         inputs: {},
       },
       'about.component-HASH1.css': {
-        bytes: 6_955,
+        bytes: 3_926,
         'ng-component': true,
         inputs: {
           'angular:styles/component:scss;2f46da1bc6394d25;/app/portfolio/src/app/sections/about/about.component.ts':
-            { bytesInOutput: 6_955 },
+            { bytesInOutput: 3_926 },
         },
       },
       'reel-index.component-HASH2.css': {
-        bytes: 4_232,
+        bytes: 3_765,
         'ng-component': true,
         inputs: {
-          'src/app/layout/reel-index/reel-index.component.scss': { bytesInOutput: 4_232 },
+          'src/app/layout/reel-index/reel-index.component.scss': { bytesInOutput: 3_765 },
         },
       },
       'hero.component-HASH3.css': {
@@ -81,7 +86,8 @@ function createBaselineStats() {
 }
 
 describe('audit-cross-loop-budgets', () => {
-  it('passes with baseline stats respecting initial ceiling and temporary ratchet exceptions', () => {
+  it('passes with baseline stats respecting initial ceiling and 4 kB component style budget', () => {
+    expect(COMPONENT_STYLE_RATCHET_EXCEPTIONS).toEqual({});
     const result = auditCrossLoopBudgetStats(createBaselineStats());
 
     expect(result.ok).toBe(true);
@@ -186,7 +192,9 @@ describe('audit-cross-loop-budgets', () => {
     stats.outputs['about.component-HASH1.css'].bytes = 7_120;
     stats.outputs['reel-index.component-HASH2.css'].bytes = 4_350;
 
-    const result = auditCrossLoopBudgetStats(stats);
+    const result = auditCrossLoopBudgetStats(stats, {
+      ratchetExceptions: TEST_RATCHET_EXCEPTIONS,
+    });
 
     expect(result.ok).toBe(false);
     expect(result.violations).toEqual([
@@ -194,15 +202,14 @@ describe('audit-cross-loop-budgets', () => {
         type: 'component-style-ratchet',
         filePath: 'src/app/layout/reel-index/reel-index.component.scss',
         measuredBytes: 4_350,
-        limitBytes:
-          COMPONENT_STYLE_RATCHET_EXCEPTIONS['src/app/layout/reel-index/reel-index.component.scss'],
+        limitBytes: TEST_RATCHET_EXCEPTIONS['src/app/layout/reel-index/reel-index.component.scss'],
         overByBytes: 50,
       }),
       expect.objectContaining({
         type: 'component-style-ratchet',
         filePath: 'src/app/sections/about/about.component.ts',
         measuredBytes: 7_120,
-        limitBytes: COMPONENT_STYLE_RATCHET_EXCEPTIONS['src/app/sections/about/about.component.ts'],
+        limitBytes: TEST_RATCHET_EXCEPTIONS['src/app/sections/about/about.component.ts'],
         overByBytes: 120,
       }),
     ]);
@@ -210,9 +217,12 @@ describe('audit-cross-loop-budgets', () => {
 
   it('flags ratchet hygiene failure when an excepted component drops to <= 4 kB', () => {
     const stats = createBaselineStats();
+    stats.outputs['about.component-HASH1.css'].bytes = 6_955;
     stats.outputs['reel-index.component-HASH2.css'].bytes = 3_920;
 
-    const result = auditCrossLoopBudgetStats(stats);
+    const result = auditCrossLoopBudgetStats(stats, {
+      ratchetExceptions: TEST_RATCHET_EXCEPTIONS,
+    });
 
     expect(result.ok).toBe(false);
     expect(result.violations).toEqual([]);
@@ -234,9 +244,12 @@ describe('audit-cross-loop-budgets', () => {
 
   it('flags ratchet hygiene failure when an excepted component is removed from the build', () => {
     const stats = createBaselineStats();
+    stats.outputs['reel-index.component-HASH2.css'].bytes = 4_232;
     delete stats.outputs['about.component-HASH1.css'];
 
-    const result = auditCrossLoopBudgetStats(stats);
+    const result = auditCrossLoopBudgetStats(stats, {
+      ratchetExceptions: TEST_RATCHET_EXCEPTIONS,
+    });
 
     expect(result.ok).toBe(false);
     expect(result.staleExceptions).toEqual([

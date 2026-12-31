@@ -24,6 +24,7 @@ import {
   ProfileService,
   resolveProjectSlug,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { ContactContextService } from '@core/services/contact-context.service';
@@ -217,9 +218,15 @@ type Project = PortfolioProject;
                         <app-project-adr-panel
                           class="spotlight-adr"
                           [decision]="activeAdr"
+                          [decisions]="project.decisions ?? []"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
-                          panelTestId="project-adr-panel" />
+                          [copySectionId]="project.slug ? 'projects/' + project.slug : null"
+                          [copyHashParams]="buildProjectHashParams(project)"
+                          [copyLabel]="getProjectCopyLabel(project)"
+                          copyButtonTestId="project-adr-copy-link"
+                          panelTestId="project-adr-panel"
+                          (decisionSelected)="selectDecision(project.id, $event)" />
                       }
 
                       @if (project.technologies.length > 0) {
@@ -284,6 +291,18 @@ type Project = PortfolioProject;
                             (click)="copyProjectBrief(project)"
                             data-testid="project-copy-brief">
                             <span>{{ briefCopied() ? copy().projects.briefCopied : copy().projects.copyBrief }}</span>
+                          </button>
+                        }
+
+                        @if (isWebMcpShowcaseProject(project)) {
+                          <button
+                            type="button"
+                            class="btn-deco"
+                            aria-haspopup="dialog"
+                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            (click)="openWebMcpInspector($event)"
+                            data-testid="project-inspect-webmcp-btn">
+                            <span>{{ copy().projects.inspectWebMcp }}</span>
                           </button>
                         }
                       </div>
@@ -374,6 +393,7 @@ type Project = PortfolioProject;
             [previewSrc]="lightboxPreviewSrc()"
             (closed)="closeLightbox()"
             (layerSelected)="onLightboxLayerSelected($event)"
+            (decisionSelected)="onLightboxDecisionSelected($event)"
             (nodeSelected)="onLightboxNodeSelected($event)"
             (discussRequested)="discussArchitectureFromLightbox($event)" />
         } @loading (after 150ms; minimum 150ms) {
@@ -497,6 +517,7 @@ export class ProjectsComponent {
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
   private readonly printLifecycle = inject(PrintLifecycleService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
   readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
@@ -535,6 +556,8 @@ export class ProjectsComponent {
   readonly lightboxRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
     closed: () => this.closeLightbox(),
     layerSelected: (layerId) => this.onLightboxLayerSelected(layerId as string),
+    decisionSelected: (decision) =>
+      this.onLightboxDecisionSelected(decision as ProfileProjectDecision),
     nodeSelected: (selection) =>
       this.onLightboxNodeSelected(selection as BlueprintNodeSelection | null),
     discussRequested: (project) => this.discussArchitectureFromLightbox(project as Project),
@@ -959,6 +982,18 @@ export class ProjectsComponent {
     return Array.isArray(project.layers) && project.layers.length > 0;
   }
 
+  isWebMcpShowcaseProject(project: Project): boolean {
+    return project.id === 'proj-006' || resolveProjectSlug(project) === 'ai-systems-mcps';
+  }
+
+  openWebMcpInspector(event: Event): void {
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.webMcpInspector.open({
+      initialTool: 'get_projects',
+      trigger,
+    });
+  }
+
   hasVisualDiagram(project: Project): boolean {
     return this.hasInteractiveBlueprint(project) || Boolean(project.preview);
   }
@@ -1015,6 +1050,36 @@ export class ProjectsComponent {
         ...current,
         [projectId]: null,
       }));
+    }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
+  }
+
+  selectDecision(projectId: string, decision: ProfileProjectDecision): void {
+    this.selectedDecisionByProject.update((current) => ({
+      ...current,
+      [projectId]: decision.id,
+    }));
+
+    if (decision.layerId) {
+      const previousLayerId = this.selectedLayerByProject()[projectId];
+      if (previousLayerId !== decision.layerId) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: decision.layerId,
+        }));
+      }
+
+      const activeSelection = this.selectedNodeByProject()[projectId];
+      if (activeSelection && activeSelection.layerId !== decision.layerId) {
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [projectId]: null,
+        }));
+      }
     }
 
     const activeProject = this.activeFeaturedProject();
@@ -1239,6 +1304,13 @@ export class ProjectsComponent {
     const project = this.lightboxProject();
     if (project) {
       this.selectLayer(project.id, layerId);
+    }
+  }
+
+  onLightboxDecisionSelected(decision: ProfileProjectDecision): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectDecision(project.id, decision);
     }
   }
 

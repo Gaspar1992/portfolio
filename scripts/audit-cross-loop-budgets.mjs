@@ -41,10 +41,7 @@ export const COMPONENT_STYLE_BASE_BUDGET_BYTES = 4_000; // 4.00 kB
  * Temporary, finite ratchet exception ceilings for pre-existing component style debt.
  * Remove an entry as soon as the component drops to <= 4.00 kB (4000 B).
  */
-export const COMPONENT_STYLE_RATCHET_EXCEPTIONS = Object.freeze({
-  'src/app/sections/about/about.component.ts': 7_000, // 7.00 kB (currently ~6.96 kB)
-  'src/app/layout/reel-index/reel-index.component.scss': 4_300, // 4.30 kB (currently ~4.23 kB)
-});
+export const COMPONENT_STYLE_RATCHET_EXCEPTIONS = Object.freeze({});
 
 const MAIN_CHUNK_FILENAME_PATTERN = /^(?:.*\/)?main(?:-[^/]+)?\.js$/;
 const POLYFILLS_CHUNK_FILENAME_PATTERN = /^(?:.*\/)?polyfills(?:-[^/]+)?\.js$/;

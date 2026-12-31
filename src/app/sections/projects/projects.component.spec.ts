@@ -1508,6 +1508,200 @@ describe('ProjectsComponent', () => {
     expect(component.archiveExpanded()).toBe(false);
     expect(component.isHighlighted('proj-001')).toBe(false);
   });
+
+  it('should synchronize ADR segmented bar, blueprint SVG layers, URL hash, inline copy link, and lightbox state', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+
+    try {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+
+      const projectWithThreeAdrs: LinkedInProfile['projects'][number] = {
+        ...mockProfile.projects[0],
+        id: 'proj-sync',
+        slug: 'ai-systems-mcps',
+        name: 'AI Systems & MCPs',
+        defaultLayerId: 'ai-layer-2',
+        layers: [
+          {
+            id: 'ai-layer-1',
+            order: 1,
+            code: '01',
+            title: 'Rules',
+            subtitle: 'Sub 1',
+            decisionId: 'ai-adr-01',
+            nodes: [{ title: 'NODE 1', subtitle: 'Sub' }],
+          },
+          {
+            id: 'ai-layer-2',
+            order: 2,
+            code: '02',
+            title: 'Orchestration',
+            subtitle: 'Sub 2',
+            decisionId: 'ai-adr-02',
+            nodes: [{ title: 'NODE 2', subtitle: 'Sub' }],
+          },
+          {
+            id: 'ai-layer-3',
+            order: 3,
+            code: '03',
+            title: 'Governance',
+            subtitle: 'Sub 3',
+            decisionId: 'ai-adr-03',
+          },
+        ],
+        decisions: [
+          {
+            id: 'ai-adr-01',
+            layerId: 'ai-layer-1',
+            code: 'ADR-01',
+            title: 'Rules Decision',
+            context: 'Ctx 1',
+            decision: 'Dec 1',
+            tradeoff: 'Trade 1',
+            alternatives: [],
+            evidence: 'Ev 1',
+          },
+          {
+            id: 'ai-adr-02',
+            layerId: 'ai-layer-2',
+            code: 'ADR-02',
+            title: 'Orchestration Decision',
+            context: 'Ctx 2',
+            decision: 'Dec 2',
+            tradeoff: 'Trade 2',
+            alternatives: [],
+            evidence: 'Ev 2',
+          },
+          {
+            id: 'ai-adr-03',
+            layerId: 'ai-layer-3',
+            code: 'ADR-03',
+            title: 'Governance Decision',
+            context: 'Ctx 3',
+            decision: 'Dec 3',
+            tradeoff: 'Trade 3',
+            alternatives: [],
+            evidence: 'Ev 3',
+          },
+        ],
+      };
+
+      profileService.profile.set({ ...mockProfile, projects: [projectWithThreeAdrs] });
+      fixture.detectChanges();
+
+      const inlinePanel = fixture.nativeElement.querySelector(
+        '[data-testid="project-adr-panel"]'
+      ) as HTMLElement;
+      expect(inlinePanel).toBeTruthy();
+
+      const inlineTabs: HTMLButtonElement[] = Array.from(
+        inlinePanel.querySelectorAll('[data-testid="adr-tab"]')
+      );
+      expect(inlineTabs.length).toBe(3);
+      expect(inlineTabs[1].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '2 / 3'
+      );
+
+      // Select a subnode on layer 2, then switch to ADR-01 via segmented bar -> clears subnode & syncs layer + hash
+      component.selectNode('proj-sync', { layerId: 'ai-layer-2', nodeIndex: 0 });
+      fixture.detectChanges();
+      expect(component.getActiveNode(projectWithThreeAdrs)).toEqual({
+        layerId: 'ai-layer-2',
+        nodeIndex: 0,
+      });
+
+      inlineTabs[0].click();
+      fixture.detectChanges();
+
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-01');
+      expect(component.getActiveLayer(projectWithThreeAdrs)?.id).toBe('ai-layer-1');
+      expect(component.getActiveNode(projectWithThreeAdrs)).toBeNull();
+      expect(inlineTabs[0].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '1 / 3'
+      );
+      expect(keyboardNav.activeHashParams()).toEqual({ layer: 'ai-layer-1', adr: 'ADR-01' });
+
+      // Clicking layer 3 in SVG blueprint updates active ADR tab and counter
+      const svgLayers: SVGGElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+      );
+      svgLayers[2].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-03');
+      expect(inlineTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '3 / 3'
+      );
+
+      // Inline ADR direct copy link copies exact URL with layer & adr and announces in aria-live
+      const adrCopyBtn = inlinePanel.querySelector(
+        '[data-testid="project-adr-copy-link"]'
+      ) as HTMLButtonElement | null;
+      expect(adrCopyBtn).toBeTruthy();
+      adrCopyBtn?.click();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe(
+        '#projects/ai-systems-mcps?layer=ai-layer-3&adr=ADR-03'
+      );
+      const liveStatus = inlinePanel.querySelector(
+        '[data-testid="project-adr-copy-link-status"]'
+      ) as HTMLElement | null;
+      expect(liveStatus?.getAttribute('aria-live')).toBe('polite');
+      expect(liveStatus?.textContent).toContain('AI Systems & MCPs · ADR-03');
+
+      // Open lightbox with ADR-01 active, switch to ADR-03 inside lightbox, close -> inline keeps ADR-03
+      inlineTabs[0].click();
+      fixture.detectChanges();
+      component.openLightbox(projectWithThreeAdrs, null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const lightboxAdrPanel = fixture.nativeElement.querySelector(
+        '[data-testid="diagram-lightbox-adr"]'
+      ) as HTMLElement;
+      const lightboxTabs: HTMLButtonElement[] = Array.from(
+        lightboxAdrPanel.querySelectorAll('[data-testid="adr-tab"]')
+      );
+      expect(lightboxTabs.length).toBe(3);
+      expect(lightboxTabs[0].getAttribute('aria-selected')).toBe('true');
+
+      lightboxTabs[2].click();
+      fixture.detectChanges();
+      expect(lightboxTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-03');
+      expect(component.getActiveLayer(projectWithThreeAdrs)?.id).toBe('ai-layer-3');
+
+      component.closeLightbox(false);
+      fixture.detectChanges();
+
+      expect(inlineTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '3 / 3'
+      );
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
 });
 
 describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
