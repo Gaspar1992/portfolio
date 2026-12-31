@@ -21,6 +21,55 @@
     --cinema-beam-color-spread: rgba(235, 205, 130, 0.16);
     --cinema-theater-dark: #080706;
 
+    // Auditorium surfaces, architecture & lighting tokens (Sepia defaults)
+    --cinema-room-bg: #080605;
+    --cinema-backwall-inner: #16120e;
+    --cinema-backwall-mid: #0c0907;
+    --cinema-backwall-outer: #040302;
+    --cinema-wall-edge: #100708;
+    --cinema-wall-mid: #1b0b0c;
+    --cinema-wall-far: #120708;
+    --cinema-trim-accent: #c9a962;
+    --cinema-pilaster-face: #261113;
+    --cinema-pilaster-shadow: #170a0b;
+    --cinema-pilaster-groove: rgba(5, 4, 3, 0.85);
+    --cinema-boiserie-rail: #2a1214;
+    --cinema-sconce-metal-light: #d8bc6e;
+    --cinema-sconce-metal-mid: #9a7b2d;
+    --cinema-sconce-metal-dark: #3e2f0d;
+    --cinema-sconce-cap-top: #ffe7a3;
+    --cinema-sconce-finial: #7a5f1d;
+    --cinema-sconce-highlight: #ffe8a5;
+    --cinema-sconce-glow-core: #ffd778;
+    --cinema-sconce-glow-outer: #d4af37;
+    --cinema-curtain-1: #1d0407;
+    --cinema-curtain-2: #420c13;
+    --cinema-curtain-3: #59111b;
+    --cinema-curtain-4: #240509;
+    --cinema-curtain-5: #120204;
+    --cinema-booth-port-bg: #040302;
+    --cinema-booth-lens-core: #fff0be;
+    --cinema-booth-lens-outer: #d4af37;
+    --cinema-crown-base: #1a100c;
+    --cinema-apron-footlight: #ffdc8c;
+    --cinema-apron-surface-mid: rgba(24, 12, 10, 0.6);
+    --cinema-apron-surface-bottom: #090505;
+    --cinema-apron-reflection: #ffebaf;
+    --cinema-seat-front: #070203;
+    --cinema-seat-back: #0d0405;
+    --cinema-seat-rim-front: rgba(201, 169, 98, 0.14);
+    --cinema-seat-rim-back: rgba(255, 225, 155, 0.08);
+    --cinema-depth-floor-mid: rgba(20, 15, 11, 0.3);
+    --cinema-depth-floor-bottom: rgba(6, 5, 4, 0.7);
+    --cinema-screen-glow-core: #ffebb9;
+    --cinema-screen-glow-outer: #d4af37;
+    --cinema-frame-bg: #0f0d0b;
+    --cinema-frame-border: #14100d;
+    --cinema-frame-grazing-edge: #382a1c;
+    --cinema-frame-beam-bounce: rgba(255, 230, 150, 0.38);
+    --cinema-frame-ambient-halo: rgba(212, 175, 55, 0.22);
+    --cinema-frame-ornament: var(--color-gold);
+
     // Projection beam geometry, expressed in the screen frame's own coordinates
     // (percentages of the frame box). Every beam edge is a ray that starts at the
     // vanishing point, passes through a screen corner and keeps going towards the
@@ -140,7 +189,7 @@
     .cinema-theater-room {
       position: absolute;
       inset: 0;
-      background: #080605;
+      background: var(--cinema-room-bg);
       overflow: hidden;
 
       // Pared de fondo con gradiente radial sutil centrado en la zona de proyección
@@ -149,9 +198,9 @@
         inset: 0;
         background: radial-gradient(
           ellipse 90% 80% at 34% 50%,
-          #16120e 0%,
-          #0c0907 45%,
-          #040302 100%
+          var(--cinema-backwall-inner) 0%,
+          var(--cinema-backwall-mid) 45%,
+          var(--cinema-backwall-outer) 100%
         );
         opacity: 0.98;
       }
@@ -163,7 +212,13 @@
         right: 0;
         width: 38vw;
         height: 100vh;
-        background: linear-gradient(90deg, transparent 0%, #100708 18%, #1b0b0c 58%, #120708 100%);
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          var(--cinema-wall-edge) 18%,
+          var(--cinema-wall-mid) 58%,
+          var(--cinema-wall-far) 100%
+        );
         box-shadow: inset 30px 0 60px rgba(0, 0, 0, 0.9);
         z-index: 2;
         opacity: 0.85;
@@ -176,11 +231,11 @@
             90deg,
             transparent 0px,
             transparent 88px,
-            rgba(201, 169, 98, 0.14) 89px,
-            #261113 91px,
-            #170a0b 103px,
-            rgba(201, 169, 98, 0.08) 105px,
-            rgba(5, 4, 3, 0.85) 109px,
+            color-mix(in srgb, var(--cinema-trim-accent) 14%, transparent) 89px,
+            var(--cinema-pilaster-face) 91px,
+            var(--cinema-pilaster-shadow) 103px,
+            color-mix(in srgb, var(--cinema-trim-accent) 8%, transparent) 105px,
+            var(--cinema-pilaster-groove) 109px,
             transparent 114px
           );
           opacity: 0.9;
@@ -195,23 +250,23 @@
               180deg,
               transparent 0%,
               transparent 27.5%,
-              rgba(201, 169, 98, 0.2) 28%,
-              #2a1214 28.8%,
-              rgba(201, 169, 98, 0.12) 29.3%,
+              color-mix(in srgb, var(--cinema-trim-accent) 20%, transparent) 28%,
+              var(--cinema-boiserie-rail) 28.8%,
+              color-mix(in srgb, var(--cinema-trim-accent) 12%, transparent) 29.3%,
               transparent 30%
             ),
             linear-gradient(
               180deg,
               transparent 0%,
               transparent 71.5%,
-              rgba(201, 169, 98, 0.18) 72%,
-              #2a1214 72.8%,
-              rgba(201, 169, 98, 0.1) 73.3%,
+              color-mix(in srgb, var(--cinema-trim-accent) 18%, transparent) 72%,
+              var(--cinema-boiserie-rail) 72.8%,
+              color-mix(in srgb, var(--cinema-trim-accent) 10%, transparent) 73.3%,
               transparent 74%
             );
         }
 
-        // Aplique Art Deco escalonado con halo ámbar cálido
+        // Aplique Art Deco escalonado con halo ambiental
         .theater-sconce {
           position: absolute;
           top: 38%;
@@ -229,11 +284,16 @@
             position: relative;
             width: 14px;
             height: 30px;
-            background: linear-gradient(135deg, #d8bc6e 0%, #9a7b2d 55%, #3e2f0d 100%);
-            border: 1px solid rgba(255, 232, 165, 0.4);
+            background: linear-gradient(
+              135deg,
+              var(--cinema-sconce-metal-light) 0%,
+              var(--cinema-sconce-metal-mid) 55%,
+              var(--cinema-sconce-metal-dark) 100%
+            );
+            border: 1px solid color-mix(in srgb, var(--cinema-sconce-highlight) 40%, transparent);
             box-shadow:
-              0 0 14px rgba(212, 175, 55, 0.45),
-              inset 0 2px 4px rgba(255, 245, 210, 0.35);
+              0 0 14px color-mix(in srgb, var(--cinema-sconce-glow-outer) 45%, transparent),
+              inset 0 2px 4px color-mix(in srgb, var(--cinema-sconce-highlight) 35%, transparent);
 
             &::before {
               content: "";
@@ -243,7 +303,11 @@
               transform: translateX(-50%);
               width: 22px;
               height: 8px;
-              background: linear-gradient(180deg, #ffe7a3 0%, #c9a962 100%);
+              background: linear-gradient(
+                180deg,
+                var(--cinema-sconce-cap-top) 0%,
+                var(--cinema-trim-accent) 100%
+              );
               clip-path: polygon(15% 100%, 0% 0%, 100% 0%, 85% 100%);
             }
 
@@ -255,7 +319,7 @@
               transform: translateX(-50%);
               width: 8px;
               height: 7px;
-              background: #7a5f1d;
+              background: var(--cinema-sconce-finial);
               clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
             }
           }
@@ -269,9 +333,9 @@
             height: 320px;
             background: radial-gradient(
               ellipse at center,
-              rgba(255, 215, 120, 0.16) 0%,
-              rgba(212, 175, 55, 0.06) 35%,
-              rgba(212, 175, 55, 0.015) 60%,
+              color-mix(in srgb, var(--cinema-sconce-glow-core) 16%, transparent) 0%,
+              color-mix(in srgb, var(--cinema-sconce-glow-outer) 6%, transparent) 35%,
+              color-mix(in srgb, var(--cinema-sconce-glow-outer) 1.5%, transparent) 60%,
               transparent 80%
             );
             pointer-events: none;
@@ -279,7 +343,7 @@
         }
       }
 
-      // Telones laterales de terciopelo carmesí plisado
+      // Telones laterales de terciopelo plisado
       .theater-curtain {
         position: absolute;
         top: var(--nav-height);
@@ -288,11 +352,11 @@
         z-index: 3;
         background: repeating-linear-gradient(
           90deg,
-          #1d0407 0px,
-          #420c13 14px,
-          #59111b 22px,
-          #240509 34px,
-          #120204 42px
+          var(--cinema-curtain-1) 0px,
+          var(--cinema-curtain-2) 14px,
+          var(--cinema-curtain-3) 22px,
+          var(--cinema-curtain-4) 34px,
+          var(--cinema-curtain-5) 42px
         );
       }
 
@@ -302,7 +366,7 @@
         box-shadow:
           inset -16px 0 28px rgba(0, 0, 0, 0.88),
           8px 0 24px rgba(0, 0, 0, 0.75);
-        border-right: 1px solid rgba(201, 169, 98, 0.25);
+        border-right: 1px solid color-mix(in srgb, var(--cinema-trim-accent) 25%, transparent);
       }
 
       .theater-curtain-right {
@@ -311,10 +375,10 @@
         box-shadow:
           inset 22px 0 36px rgba(0, 0, 0, 0.9),
           -10px 0 28px rgba(0, 0, 0, 0.75);
-        border-left: 1px solid rgba(201, 169, 98, 0.2);
+        border-left: 1px solid color-mix(in srgb, var(--cinema-trim-accent) 20%, transparent);
       }
 
-      // Bambalina superior de terciopelo con ribete dorado Art Deco
+      // Bambalina superior de terciopelo con ribete Art Deco
       .theater-valance {
         position: absolute;
         top: var(--nav-height);
@@ -326,13 +390,13 @@
           linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 45%, rgba(0, 0, 0, 0.65) 100%),
           repeating-linear-gradient(
             90deg,
-            #1d0407 0px,
-            #420c13 14px,
-            #59111b 22px,
-            #240509 34px,
-            #120204 42px
+            var(--cinema-curtain-1) 0px,
+            var(--cinema-curtain-2) 14px,
+            var(--cinema-curtain-3) 22px,
+            var(--cinema-curtain-4) 34px,
+            var(--cinema-curtain-5) 42px
           );
-        border-bottom: 2px solid rgba(201, 169, 98, 0.55);
+        border-bottom: 2px solid color-mix(in srgb, var(--cinema-trim-accent) 55%, transparent);
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
       }
 
@@ -347,8 +411,8 @@
         .booth-port {
           width: 38px;
           height: 22px;
-          background: #040302;
-          border: 1px solid rgba(212, 175, 55, 0.3);
+          background: var(--cinema-booth-port-bg);
+          border: 1px solid color-mix(in srgb, var(--cinema-booth-lens-outer) 30%, transparent);
           border-radius: 1px;
           box-shadow: inset 0 0 8px #000;
         }
@@ -362,8 +426,8 @@
           height: 76px;
           background: radial-gradient(
             ellipse at center,
-            rgba(255, 240, 190, 0.22) 0%,
-            rgba(212, 175, 55, 0.07) 45%,
+            color-mix(in srgb, var(--cinema-booth-lens-core) 22%, transparent) 0%,
+            color-mix(in srgb, var(--cinema-booth-lens-outer) 7%, transparent) 45%,
             transparent 80%
           );
         }
@@ -379,17 +443,22 @@
         background:
           repeating-linear-gradient(
             90deg,
-            rgba(201, 169, 98, 0.18) 0px,
-            rgba(201, 169, 98, 0.18) 12px,
+            color-mix(in srgb, var(--cinema-trim-accent) 18%, transparent) 0px,
+            color-mix(in srgb, var(--cinema-trim-accent) 18%, transparent) 12px,
             transparent 12px,
             transparent 24px
           ),
-          linear-gradient(180deg, #1a100c 0%, rgba(201, 169, 98, 0.3) 65%, transparent 100%);
+          linear-gradient(
+            180deg,
+            var(--cinema-crown-base) 0%,
+            color-mix(in srgb, var(--cinema-trim-accent) 30%, transparent) 65%,
+            transparent 100%
+          );
         opacity: 0.8;
         z-index: 3;
       }
 
-      // Base del proscenio bajo la pantalla con candilejas cálidas
+      // Base del proscenio bajo la pantalla con candilejas
       .theater-stage-apron {
         position: absolute;
         bottom: 0;
@@ -399,16 +468,21 @@
         background:
           repeating-radial-gradient(
             circle at 50% 0,
-            rgba(255, 220, 140, 0.12) 0,
-            rgba(255, 220, 140, 0.04) 14px,
+            color-mix(in srgb, var(--cinema-apron-footlight) 12%, transparent) 0,
+            color-mix(in srgb, var(--cinema-apron-footlight) 4%, transparent) 14px,
             transparent 28px
           ),
-          linear-gradient(180deg, transparent 0%, rgba(24, 12, 10, 0.6) 35%, #090505 100%);
+          linear-gradient(
+            180deg,
+            transparent 0%,
+            var(--cinema-apron-surface-mid) 35%,
+            var(--cinema-apron-surface-bottom) 100%
+          );
         background-size:
           96px 28px,
           100% 100%;
         background-repeat: repeat-x, no-repeat;
-        border-top: 2px solid rgba(201, 169, 98, 0.35);
+        border-top: 2px solid color-mix(in srgb, var(--cinema-trim-accent) 35%, transparent);
         z-index: 2;
 
         .apron-screen-reflection {
@@ -419,8 +493,8 @@
           height: 14px;
           background: radial-gradient(
             ellipse at 50% 0%,
-            rgba(255, 235, 175, 0.14) 0%,
-            rgba(255, 235, 175, 0.04) 50%,
+            color-mix(in srgb, var(--cinema-apron-reflection) 14%, transparent) 0%,
+            color-mix(in srgb, var(--cinema-apron-reflection) 4%, transparent) 50%,
             transparent 85%
           );
         }
@@ -438,14 +512,14 @@
         background:
           radial-gradient(
             ellipse 24px 30px at 28px 54px,
-            #070203 94%,
-            rgba(201, 169, 98, 0.14) 97%,
+            var(--cinema-seat-front) 94%,
+            var(--cinema-seat-rim-front) 97%,
             transparent 100%
           ),
           radial-gradient(
             ellipse 22px 24px at 56px 54px,
-            #0d0405 94%,
-            rgba(255, 225, 155, 0.08) 97%,
+            var(--cinema-seat-back) 94%,
+            var(--cinema-seat-rim-back) 97%,
             transparent 100%
           );
         background-size:
@@ -464,8 +538,8 @@
             180deg,
             transparent 0%,
             transparent 70%,
-            rgba(20, 15, 11, 0.3) 88%,
-            rgba(6, 5, 4, 0.7) 100%
+            var(--cinema-depth-floor-mid) 88%,
+            var(--cinema-depth-floor-bottom) 100%
           ),
           radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
         z-index: 1;
@@ -480,9 +554,9 @@
         height: 92vh;
         background: radial-gradient(
           ellipse 65% 60% at 44% 50%,
-          rgba(255, 235, 185, 0.04) 0%,
-          rgba(212, 175, 55, 0.016) 40%,
-          rgba(212, 175, 55, 0.005) 62%,
+          color-mix(in srgb, var(--cinema-screen-glow-core) 4%, transparent) 0%,
+          color-mix(in srgb, var(--cinema-screen-glow-outer) 1.6%, transparent) 40%,
+          color-mix(in srgb, var(--cinema-screen-glow-outer) 0.5%, transparent) 62%,
           transparent 80%
         );
         pointer-events: none;
@@ -515,17 +589,17 @@
     width: var(--cinema-screen-width);
     height: min(84vh, 880px, calc(100vh - var(--nav-height) - 1.5rem));
     position: relative;
-    background: #0f0d0b;
-    border: 10px solid #14100d;
-    border-right: 12px solid #382a1c; // El marco derecho recibe luz rasante del proyector
+    background: var(--cinema-frame-bg);
+    border: 10px solid var(--cinema-frame-border);
+    border-right: 12px solid var(--cinema-frame-grazing-edge); // El marco derecho recibe luz rasante del proyector
     border-radius: 2px;
     box-shadow:
       0 20px 70px rgba(0, 0, 0, 0.95),
-      25px 0 55px rgba(255, 230, 150, 0.38),
+      25px 0 55px var(--cinema-frame-beam-bounce),
       // Reflejo del haz golpeando la pantalla
-      0 0 45px rgba(212, 175, 55, 0.22),
+      0 0 45px var(--cinema-frame-ambient-halo),
       inset 0 0 25px rgba(0, 0, 0, 0.85);
-    outline: 2px solid rgba(201, 169, 98, 0.5);
+    outline: 2px solid color-mix(in srgb, var(--cinema-trim-accent) 50%, transparent);
     outline-offset: -4px;
     transform: rotateY(var(--cinema-screen-tilt-y)) rotateX(var(--cinema-screen-tilt-x));
     transform-origin: left center;
@@ -538,7 +612,7 @@
     &::after {
       content: "◆";
       position: absolute;
-      color: var(--color-gold);
+      color: var(--cinema-frame-ornament);
       font-size: 0.75rem;
       z-index: 20;
       opacity: 0.85;
@@ -621,16 +695,16 @@
           repeating-conic-gradient(
             from 0deg at var(--vp),
             transparent 0deg,
-            rgba(255, 236, 196, 0.045) 0.5deg,
+            color-mix(in srgb, var(--cinema-beam-color-spread) 28%, transparent) 0.5deg,
             transparent 1.2deg,
             transparent 1.6deg,
-            rgba(255, 230, 180, 0.03) 2deg,
+            color-mix(in srgb, var(--cinema-beam-color-spread) 19%, transparent) 2deg,
             transparent 2.9deg
           ),
           repeating-conic-gradient(
             from 1.3deg at var(--vp),
             transparent 0deg,
-            rgba(255, 244, 214, 0.035) 1.4deg,
+            color-mix(in srgb, var(--cinema-beam-color-core) 8%, transparent) 1.4deg,
             transparent 3.1deg,
             transparent 5.3deg
           ),
@@ -639,10 +713,10 @@
           radial-gradient(
             circle at var(--vp),
             transparent 0%,
-            rgba(255, 226, 168, 0.07) 16%,
-            rgba(255, 232, 182, 0.16) 30%,
-            rgba(255, 238, 200, 0.26) 55%,
-            rgba(255, 244, 218, 0.34) 85%
+            color-mix(in srgb, var(--cinema-beam-color-spread) 44%, transparent) 16%,
+            var(--cinema-beam-color-spread) 30%,
+            color-mix(in srgb, var(--cinema-beam-color-core) 58%, transparent) 55%,
+            color-mix(in srgb, var(--cinema-beam-color-core) 76%, transparent) 85%
           );
     }
 
@@ -670,8 +744,8 @@
       background: radial-gradient(
         circle at var(--vp),
         transparent 15%,
-        rgba(255, 248, 225, 0.25) 30%,
-        rgba(255, 252, 238, 0.45) 70%
+        color-mix(in srgb, var(--cinema-beam-color-core) 56%, transparent) 30%,
+        var(--cinema-beam-color-core) 70%
       );
     }
 
@@ -695,10 +769,26 @@
         position: absolute;
         inset: -290px -340px;
         background-image:
-          radial-gradient(1px 1px at 18% 28%, rgba(255, 248, 225, 0.9) 100%, transparent),
-          radial-gradient(1.4px 1.4px at 61% 47%, rgba(255, 240, 205, 0.8) 100%, transparent),
-          radial-gradient(1px 1px at 83% 14%, rgba(255, 250, 235, 0.7) 100%, transparent),
-          radial-gradient(1.2px 1.2px at 37% 79%, rgba(255, 236, 196, 0.75) 100%, transparent);
+          radial-gradient(
+            1px 1px at 18% 28%,
+            color-mix(in srgb, var(--cinema-beam-color-core) 50%, #fff) 100%,
+            transparent
+          ),
+          radial-gradient(
+            1.4px 1.4px at 61% 47%,
+            color-mix(in srgb, var(--cinema-beam-color-core) 60%, #fff) 100%,
+            transparent
+          ),
+          radial-gradient(
+            1px 1px at 83% 14%,
+            color-mix(in srgb, var(--cinema-beam-color-core) 70%, #fff) 100%,
+            transparent
+          ),
+          radial-gradient(
+            1.2px 1.2px at 37% 79%,
+            color-mix(in srgb, var(--cinema-beam-color-spread) 55%, #fff) 100%,
+            transparent
+          );
         background-size: 340px 290px;
 
         @media (prefers-reduced-motion: no-preference) {
@@ -1321,6 +1411,138 @@
       }
     }
 
+    @media (max-height: 920px) {
+      .hero-section {
+        padding: 0.85rem 1.25rem;
+      }
+
+      .hero-content {
+        padding: 1.25rem 1.65rem;
+        outline-offset: -8px;
+
+        &::before,
+        &::after {
+          font-size: 1rem;
+        }
+
+        &::before {
+          top: 11px;
+          left: 15px;
+        }
+
+        &::after {
+          bottom: 11px;
+          right: 15px;
+        }
+      }
+
+      .film-badge {
+        margin-bottom: 0.5rem;
+        gap: 0.25rem;
+
+        .film-year {
+          font-size: 0.78rem;
+          letter-spacing: 0.35em;
+          padding: 0.22rem 1.1rem;
+        }
+
+        .film-label {
+          font-size: 0.65rem;
+          letter-spacing: 0.5em;
+        }
+      }
+
+      .hero-title {
+        font-size: clamp(1.55rem, calc(3.5vw - 0.5rem), 2.55rem);
+        gap: 0.25rem;
+        margin-bottom: 0.45rem;
+
+        .title-accent {
+          letter-spacing: clamp(0.1em, 0.14vw, 0.16em);
+        }
+      }
+
+      .divider-deco {
+        margin-block: 0.5rem;
+
+        .divider-icon {
+          width: 30px;
+          margin-inline: 0.8rem;
+
+          span {
+            font-size: 0.85rem;
+          }
+        }
+      }
+
+      .hero-subtitle {
+        font-size: 0.92rem;
+        letter-spacing: 0.16em;
+        margin-top: 0;
+        margin-bottom: 0.35rem;
+      }
+
+      .hero-value-proposition {
+        margin-block: 0.3rem 0.4rem;
+        font-size: 0.94rem;
+        line-height: 1.42;
+      }
+
+      .hero-location {
+        font-size: 0.78rem;
+        margin-top: 0.25rem;
+        margin-bottom: 0.4rem;
+      }
+
+      .hero-proof-strip {
+        margin: 0.4rem auto 0.5rem;
+        padding: 0.45rem 0;
+
+        .hero-proof-value {
+          font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+        }
+
+        .hero-proof-label {
+          font-size: 0.56rem;
+          letter-spacing: 0.14em;
+        }
+      }
+
+      .hero-actions {
+        margin-top: 0.5rem;
+        gap: 1.25rem 0.65rem;
+
+        .btn-deco {
+          min-height: 44px;
+          padding: 0.5rem 1.1rem;
+          font-size: 0.71rem;
+          letter-spacing: 0.13em;
+        }
+      }
+
+      .scroll-indicator {
+        margin-top: 0.4rem;
+        padding: 0.25rem 0.85rem;
+        gap: 0.2rem;
+
+        .camera-focus {
+          width: 26px;
+          height: 26px;
+          margin-bottom: 0;
+        }
+
+        .recording-symbol {
+          font-size: 1rem;
+        }
+
+        .scroll-label {
+          margin-top: 0.15rem;
+          font-size: 0.65rem;
+          letter-spacing: 0.26em;
+        }
+      }
+    }
+
     @media (max-height: 820px) {
       .hero-section {
         padding: 0.75rem 1.25rem;
@@ -1729,6 +1951,54 @@
   [data-theme="noir"][data-view-mode="cinema"] {
     --cinema-beam-color-core: rgba(210, 224, 245, 0.34);
     --cinema-beam-color-spread: rgba(160, 180, 210, 0.12);
+    --cinema-theater-dark: #06070a;
+    --cinema-room-bg: #06070a;
+    --cinema-backwall-inner: #121520;
+    --cinema-backwall-mid: #0a0c13;
+    --cinema-backwall-outer: #040508;
+    --cinema-wall-edge: #0a0b10;
+    --cinema-wall-mid: #121520;
+    --cinema-wall-far: #0b0d14;
+    --cinema-trim-accent: #9aaac4;
+    --cinema-pilaster-face: #191e2d;
+    --cinema-pilaster-shadow: #0f121c;
+    --cinema-pilaster-groove: rgba(4, 5, 9, 0.85);
+    --cinema-boiserie-rail: #1b2131;
+    --cinema-sconce-metal-light: #b8c7dc;
+    --cinema-sconce-metal-mid: #64748b;
+    --cinema-sconce-metal-dark: #232b3a;
+    --cinema-sconce-cap-top: #dbe6f6;
+    --cinema-sconce-finial: #475569;
+    --cinema-sconce-highlight: #d8e4f5;
+    --cinema-sconce-glow-core: #c8daf2;
+    --cinema-sconce-glow-outer: #8da6c9;
+    --cinema-curtain-1: #0b0d14;
+    --cinema-curtain-2: #181d2b;
+    --cinema-curtain-3: #22293d;
+    --cinema-curtain-4: #10131d;
+    --cinema-curtain-5: #07080d;
+    --cinema-booth-port-bg: #040508;
+    --cinema-booth-lens-core: #d4e2f7;
+    --cinema-booth-lens-outer: #8ba4c7;
+    --cinema-crown-base: #111520;
+    --cinema-apron-footlight: #c6d8f2;
+    --cinema-apron-surface-mid: rgba(12, 15, 23, 0.65);
+    --cinema-apron-surface-bottom: #06070b;
+    --cinema-apron-reflection: #d2e1f7;
+    --cinema-seat-front: #06080d;
+    --cinema-seat-back: #0d111b;
+    --cinema-seat-rim-front: rgba(154, 170, 196, 0.16);
+    --cinema-seat-rim-back: rgba(204, 220, 242, 0.1);
+    --cinema-depth-floor-mid: rgba(10, 13, 21, 0.35);
+    --cinema-depth-floor-bottom: rgba(4, 5, 9, 0.72);
+    --cinema-screen-glow-core: #ccdcf5;
+    --cinema-screen-glow-outer: #7c96bd;
+    --cinema-frame-bg: #0c0e14;
+    --cinema-frame-border: #111520;
+    --cinema-frame-grazing-edge: #263044;
+    --cinema-frame-beam-bounce: rgba(195, 214, 242, 0.32);
+    --cinema-frame-ambient-halo: rgba(130, 158, 200, 0.2);
+    --cinema-frame-ornament: #9aaac4;
 
     &.film-container .main-nav {
       background: rgba(14, 14, 18, 0.96);
@@ -1765,24 +2035,6 @@
       .view-mode-toggle:focus-visible {
         background: var(--accent-gold);
         color: var(--surface-inverse);
-      }
-    }
-
-    .cinema-stage-environment .cinema-theater-room {
-      .theater-wall-right {
-        background: linear-gradient(90deg, transparent 0%, #0a0b10 18%, #121520 58%, #0b0d14 100%);
-      }
-
-      .theater-curtain,
-      .theater-valance {
-        background: repeating-linear-gradient(
-          90deg,
-          #0b0d14 0px,
-          #181d2b 14px,
-          #22293d 22px,
-          #10131d 34px,
-          #07080d 42px
-        );
       }
     }
 

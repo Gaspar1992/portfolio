@@ -1,4 +1,14 @@
 import { expect, test } from '@playwright/test';
+import {
+  getArchivedGeneratedProjects,
+  getFeaturedGeneratedProjects,
+} from '../helpers/profile-data';
+
+const featuredProjects = getFeaturedGeneratedProjects();
+const archivedProjects = getArchivedGeneratedProjects();
+const angularHelpersIndex = featuredProjects.findIndex((p) => p.name === 'Angular-helpers');
+const nxPlatformIndex = featuredProjects.findIndex((p) => p.name === 'Angular & Nx Platform');
+const aiSystemsIndex = featuredProjects.findIndex((p) => p.name === 'AI Systems & MCPs');
 
 /**
  * E2E Test: Featured Productions 3-Tab Reel, SVG Lightbox & Collapsible Archive
@@ -17,13 +27,19 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await projectsSection.scrollIntoViewIfNeeded();
     await expect(projectsSection).toBeVisible();
 
-    // 3 Art Deco reel tabs
+    // Art Deco reel tabs derived from generated profile data
     const tabs = projectsSection.locator('[data-testid="project-tab"]');
-    await expect(tabs).toHaveCount(3);
-    await expect(tabs.nth(0)).toContainText('01 · Angular-helpers');
-    await expect(tabs.nth(1)).toContainText('02 · Angular & Nx Platform');
-    await expect(tabs.nth(2)).toContainText('03 · AI Systems & MCPs');
+    expect(featuredProjects.length).toBeGreaterThanOrEqual(3);
+    await expect(tabs).toHaveCount(featuredProjects.length);
+    await expect(tabs.nth(angularHelpersIndex)).toContainText('Angular-helpers');
+    await expect(tabs.nth(nxPlatformIndex)).toContainText('Angular & Nx Platform');
+    await expect(tabs.nth(aiSystemsIndex)).toContainText('AI Systems & MCPs');
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+
+    if (angularHelpersIndex > 0) {
+      await tabs.nth(angularHelpersIndex).click();
+      await expect(tabs.nth(angularHelpersIndex)).toHaveAttribute('aria-selected', 'true');
+    }
 
     // Only one active spotlight panel at a time
     const spotlightCards = projectsSection.locator('[data-testid="project-card"]');
@@ -62,10 +78,15 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(githubCta).toContainText('Explore on GitHub');
     await expect(githubCta).toHaveAttribute('href', /github\.com\/Gaspar1992\/angular-helpers/);
 
-    // Keyboard tab navigation: ArrowRight -> End -> Home -> ArrowLeft
-    await tabs.nth(0).focus();
+    // Keyboard tab navigation: ArrowRight -> End -> Home
+    await tabs.nth(angularHelpersIndex).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    const nextTabIndex = (angularHelpersIndex + 1) % featuredProjects.length;
+    await expect(tabs.nth(nextTabIndex)).toHaveAttribute('aria-selected', 'true');
+    if (nxPlatformIndex !== nextTabIndex) {
+      await tabs.nth(nxPlatformIndex).click();
+      await expect(tabs.nth(nxPlatformIndex)).toHaveAttribute('aria-selected', 'true');
+    }
     await expect(page).toHaveURL(/#projects\/angular-nx-platform(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular & Nx Platform'
@@ -85,7 +106,12 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     );
 
     await page.keyboard.press('End');
-    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    const lastTabIndex = featuredProjects.length - 1;
+    await expect(tabs.nth(lastTabIndex)).toHaveAttribute('aria-selected', 'true');
+    if (aiSystemsIndex !== lastTabIndex) {
+      await tabs.nth(aiSystemsIndex).click();
+      await expect(tabs.nth(aiSystemsIndex)).toHaveAttribute('aria-selected', 'true');
+    }
     await expect(page).toHaveURL(/#projects\/ai-systems-mcps(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'AI Systems & MCPs'
@@ -99,8 +125,13 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'Discuss This Architecture'
     );
 
+    await tabs.nth(aiSystemsIndex).focus();
     await page.keyboard.press('Home');
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    if (angularHelpersIndex > 0) {
+      await tabs.nth(angularHelpersIndex).click();
+      await expect(tabs.nth(angularHelpersIndex)).toHaveAttribute('aria-selected', 'true');
+    }
     await expect(page).toHaveURL(/#projects\/angular-helpers(\?|$)/);
     await expect(spotlight.locator('[data-testid="project-name"]')).toContainText(
       'Angular-helpers'
@@ -143,7 +174,8 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(projectsSection.locator('[data-testid="projects-archive-panel"]')).toBeVisible();
 
     const archiveCards = projectsSection.locator('[data-testid="archive-project-card"]');
-    await expect(archiveCards).toHaveCount(3);
+    expect(archivedProjects.length).toBeGreaterThanOrEqual(3);
+    await expect(archiveCards).toHaveCount(archivedProjects.length);
 
     const tradamsCard = archiveCards.filter({ hasText: 'Tradams - RetroGame' });
     await expect(tradamsCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
@@ -215,7 +247,10 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await projectsNav.click();
     await page.waitForSelector('app-projects');
     await expect(page.locator('[data-testid="projects-section"]')).toBeVisible();
-    await expect(page.locator('[data-testid="project-tab"]')).toHaveCount(3);
+    await expect(page.locator('[data-testid="project-tab"]')).toHaveCount(featuredProjects.length);
+    if (angularHelpersIndex > 0) {
+      await page.locator('[data-testid="project-tab"]').nth(angularHelpersIndex).click();
+    }
     await expect(page.locator('[data-testid="project-card"]')).toHaveCount(1);
     const blueprint = page.locator('[data-testid="project-blueprint"]');
     await expect(blueprint).toBeVisible();
@@ -262,18 +297,18 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
 
     const tabs = page.locator('[data-testid="project-tab"]');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(nxPlatformIndex)).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-testid="project-name"]')).toContainText(
       'Angular & Nx Platform'
     );
     await expect(page).toHaveURL(/#projects\/angular-nx-platform$/);
     await expect(page.locator('[data-testid="project-copy-link"]')).toBeVisible();
 
-    // Direct load of #projects/ai-systems-mcps activates tab 3 and preserves hash
+    // Direct load of #projects/ai-systems-mcps activates its tab and preserves hash
     await page.goto('/#projects/ai-systems-mcps');
     await page.waitForSelector('[data-testid="projects-section"]');
     await page.locator('[data-testid="projects-section"]').scrollIntoViewIfNeeded();
-    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(aiSystemsIndex)).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-testid="project-name"]')).toContainText('AI Systems & MCPs');
     await expect(page).toHaveURL(/#projects\/ai-systems-mcps$/);
 
@@ -309,6 +344,9 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await page.waitForSelector('[data-testid="projects-section"]');
 
     const projectsSection = page.locator('[data-testid="projects-section"]');
+    if (angularHelpersIndex > 0) {
+      await projectsSection.locator('[data-testid="project-tab"]').nth(angularHelpersIndex).click();
+    }
     const blueprint = projectsSection.locator('[data-testid="project-blueprint"]');
     await expect(blueprint).toBeVisible();
 

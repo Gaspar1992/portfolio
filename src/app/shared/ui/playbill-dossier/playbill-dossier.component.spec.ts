@@ -612,4 +612,30 @@ describe('PlaybillDossierComponent', () => {
     expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(localeService.locale()).toBe('en');
   });
+
+  it('tracks mounted dialog state on PlaybillDossierService across mount and destroy', () => {
+    expect(playbillService.isDialogMounted()).toBe(true);
+    expect(fixture.nativeElement.querySelector('#playbill-dossier-dialog')).toBeTruthy();
+
+    fixture.destroy();
+    expect(playbillService.isDialogMounted()).toBe(false);
+  });
+
+  it('renders no header or footer elements inside the dialog across Brief and CV Preview tabs', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const dialog = host.querySelector<HTMLDialogElement>('#playbill-dossier-dialog');
+    expect(dialog).toBeTruthy();
+    expect(dialog?.querySelector('header')).toBeNull();
+    expect(dialog?.querySelector('footer')).toBeNull();
+    expect(dialog?.querySelector('div.modal-header')).toBeTruthy();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    expect(dialog?.querySelector('header')).toBeNull();
+    expect(dialog?.querySelector('footer')).toBeNull();
+    expect(dialog?.querySelector('div.cv-folio-card')).toBeTruthy();
+    expect(dialog?.querySelector('div.cv-folio-header')).toBeTruthy();
+    expect(dialog?.querySelector('div.cv-folio-footer')).toBeTruthy();
+  });
 });

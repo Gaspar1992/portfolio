@@ -205,7 +205,12 @@ test.describe('Bilingual EN/ES Support', () => {
     );
     await expect(page.locator('[data-testid="hero-cv-link"]')).not.toHaveAttribute('href');
     await expect(page.locator('[data-testid="hero-cv-link"]')).toContainText('Ver y descargar CV');
-    await expect(page.locator('[data-testid="footer"]')).toContainText('España');
+    const footer = page.locator('[data-testid="footer"]');
+    await expect(async () => {
+      await footer.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('app-footer')).toBeAttached({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(footer).toContainText('España');
     await expect(page).toHaveTitle(/Arquitecto Front End/);
 
     // Footer colophon keeps only Rewind Reel without duplicate recruiter brief controls
@@ -546,12 +551,17 @@ test.describe('Bilingual EN/ES Support', () => {
 
     // Switch to Classic Mode and check Footer colophon in Spanish and then English
     await page.locator('.view-mode-toggle').click();
+    const footer = page.locator('[data-testid="footer"]');
     const footerSummary = page.locator(
       '[data-testid="footer"] [data-testid="production-credits-summary"]'
     );
     const footerPanel = page.locator(
       '[data-testid="footer"] [data-testid="production-credits-panel"]'
     );
+    await expect(async () => {
+      await footer.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(footerSummary).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await footerSummary.scrollIntoViewIfNeeded();
     await expect(footerSummary).toContainText('Créditos de Producción');
     await footerSummary.click();
