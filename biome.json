@@ -29,6 +29,7 @@
               "@layout": {
                 "importNames": [
                   "CopyLinkState",
+                  "FooterComponent",
                   "KeyboardShortcutsComponent",
                   "SectionCopyLinkComponent"
                 ],

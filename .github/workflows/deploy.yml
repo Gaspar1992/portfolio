@@ -66,9 +66,6 @@ jobs:
         if: steps.cv_check.outputs.needs_regen == 'true'
         run: pnpm run generate:llms
 
-      - name: Build generated profile
-        run: pnpm run build:profile
-
       - name: Build production SPA
         run: pnpm run build:prod
 

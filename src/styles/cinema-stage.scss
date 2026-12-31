@@ -1321,6 +1321,138 @@
       }
     }
 
+    @media (max-height: 920px) {
+      .hero-section {
+        padding: 0.85rem 1.25rem;
+      }
+
+      .hero-content {
+        padding: 1.25rem 1.65rem;
+        outline-offset: -8px;
+
+        &::before,
+        &::after {
+          font-size: 1rem;
+        }
+
+        &::before {
+          top: 11px;
+          left: 15px;
+        }
+
+        &::after {
+          bottom: 11px;
+          right: 15px;
+        }
+      }
+
+      .film-badge {
+        margin-bottom: 0.5rem;
+        gap: 0.25rem;
+
+        .film-year {
+          font-size: 0.78rem;
+          letter-spacing: 0.35em;
+          padding: 0.22rem 1.1rem;
+        }
+
+        .film-label {
+          font-size: 0.65rem;
+          letter-spacing: 0.5em;
+        }
+      }
+
+      .hero-title {
+        font-size: clamp(1.55rem, calc(3.5vw - 0.5rem), 2.55rem);
+        gap: 0.25rem;
+        margin-bottom: 0.45rem;
+
+        .title-accent {
+          letter-spacing: clamp(0.1em, 0.14vw, 0.16em);
+        }
+      }
+
+      .divider-deco {
+        margin-block: 0.5rem;
+
+        .divider-icon {
+          width: 30px;
+          margin-inline: 0.8rem;
+
+          span {
+            font-size: 0.85rem;
+          }
+        }
+      }
+
+      .hero-subtitle {
+        font-size: 0.92rem;
+        letter-spacing: 0.16em;
+        margin-top: 0;
+        margin-bottom: 0.35rem;
+      }
+
+      .hero-value-proposition {
+        margin-block: 0.3rem 0.4rem;
+        font-size: 0.94rem;
+        line-height: 1.42;
+      }
+
+      .hero-location {
+        font-size: 0.78rem;
+        margin-top: 0.25rem;
+        margin-bottom: 0.4rem;
+      }
+
+      .hero-proof-strip {
+        margin: 0.4rem auto 0.5rem;
+        padding: 0.45rem 0;
+
+        .hero-proof-value {
+          font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+        }
+
+        .hero-proof-label {
+          font-size: 0.56rem;
+          letter-spacing: 0.14em;
+        }
+      }
+
+      .hero-actions {
+        margin-top: 0.5rem;
+        gap: 1.25rem 0.65rem;
+
+        .btn-deco {
+          min-height: 44px;
+          padding: 0.5rem 1.1rem;
+          font-size: 0.71rem;
+          letter-spacing: 0.13em;
+        }
+      }
+
+      .scroll-indicator {
+        margin-top: 0.4rem;
+        padding: 0.25rem 0.85rem;
+        gap: 0.2rem;
+
+        .camera-focus {
+          width: 26px;
+          height: 26px;
+          margin-bottom: 0;
+        }
+
+        .recording-symbol {
+          font-size: 1rem;
+        }
+
+        .scroll-label {
+          margin-top: 0.15rem;
+          font-size: 0.65rem;
+          letter-spacing: 0.26em;
+        }
+      }
+    }
+
     @media (max-height: 820px) {
       .hero-section {
         padding: 0.75rem 1.25rem;

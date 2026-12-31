@@ -1312,6 +1312,47 @@ export function verifyCvFreshness({
 // ========================================================================
 // 4. Renderizar con Chromium headless y exportar PDF (solo ejecución CLI)
 // ========================================================================
+const CV_PDF_OPTIONS = {
+  format: 'A4',
+  printBackground: true,
+  margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+};
+
+/**
+ * Renders one or more CV HTML documents to PDF concurrently inside a single
+ * shared Playwright BrowserContext so remote font responses are cached across
+ * locales while avoiding serial networkidle waits.
+ */
+export async function renderCvPdfs(browser, jobs, { logger = console.log } = {}) {
+  const context = await browser.newContext();
+  try {
+    const results = await Promise.allSettled(
+      jobs.map(async ({ html, path }) => {
+        const page = await context.newPage();
+        try {
+          await page.setContent(html, { waitUntil: 'load' });
+          await page.evaluate(() => document.fonts.ready);
+          await page.emulateMedia({ media: 'print' });
+          logger(`[cv-pdf] Writing ${path}`);
+          await page.pdf({
+            path,
+            ...CV_PDF_OPTIONS,
+          });
+        } finally {
+          await page.close();
+        }
+      })
+    );
+
+    const firstFailure = results.find((result) => result.status === 'rejected');
+    if (firstFailure) {
+      throw firstFailure.reason;
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function generateCvPdf() {
   const syncedProfile = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf-8'));
   const editorialProfile = JSON.parse(readFileSync(EDITORIAL_PROFILE_PATH, 'utf-8'));
@@ -1331,27 +1372,10 @@ async function generateCvPdf() {
   const browser = await chromium.launch({ executablePath, args });
 
   try {
-    const page = await browser.newPage();
-
-    await page.setContent(htmlEn, { waitUntil: 'networkidle' });
-    await page.emulateMedia({ media: 'print' });
-    console.log(`[cv-pdf] Writing ${OUTPUT_PATH}`);
-    await page.pdf({
-      path: OUTPUT_PATH,
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
-    });
-
-    await page.setContent(htmlEs, { waitUntil: 'networkidle' });
-    await page.emulateMedia({ media: 'print' });
-    console.log(`[cv-pdf] Writing ${OUTPUT_ES_PATH}`);
-    await page.pdf({
-      path: OUTPUT_ES_PATH,
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
-    });
+    await renderCvPdfs(browser, [
+      { html: htmlEn, path: OUTPUT_PATH },
+      { html: htmlEs, path: OUTPUT_ES_PATH },
+    ]);
   } finally {
     await browser.close();
   }
