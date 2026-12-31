@@ -10,7 +10,7 @@ import { PlaybillDossierService, type PlaybillTab } from '@core';
       [class]="buttonClass()"
       [attr.data-testid]="testId()"
       aria-haspopup="dialog"
-      aria-controls="playbill-dossier-dialog"
+      [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
       (click)="onActivate()"
     >
       <ng-content />
@@ -25,7 +25,7 @@ import { PlaybillDossierService, type PlaybillTab } from '@core';
   ],
 })
 export class PlaybillTriggerButtonComponent {
-  private readonly playbillService = inject(PlaybillDossierService);
+  protected readonly playbillService = inject(PlaybillDossierService);
   private readonly triggerButton = viewChild<ElementRef<HTMLButtonElement>>('triggerButton');
 
   readonly tab = input<PlaybillTab>('brief');

@@ -1,7 +1,9 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -15,6 +17,7 @@ concurrency:
 jobs:
   unit-tests:
     name: Unit Tests
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,6 +48,12 @@ jobs:
 
   build:
     needs: [unit-tests]
+    if: >-
+      always() &&
+      (
+        (github.event_name == 'workflow_dispatch' && needs.unit-tests.result == 'success') ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -53,6 +62,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -109,6 +119,9 @@ jobs:
           path: dist/portfolio/browser
 
   deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     permissions:
       pages: write
       id-token: write

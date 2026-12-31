@@ -754,7 +754,7 @@ describe('App', () => {
     expect(theEndCvBtn?.tagName).toBe('BUTTON');
     expect(theEndCvBtn?.getAttribute('type')).toBe('button');
     expect(theEndCvBtn?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(theEndCvBtn?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(theEndCvBtn?.getAttribute('aria-controls')).toBeNull();
     expect(theEndCvBtn?.hasAttribute('href')).toBe(false);
     expect(theEndCvBtn?.hasAttribute('download')).toBe(false);
     expect(theEndCvBtn?.textContent?.trim()).toBe('Preview & Download CV');
