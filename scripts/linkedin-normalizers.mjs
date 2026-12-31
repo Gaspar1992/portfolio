@@ -248,3 +248,45 @@ export function normalizeLocation(raw, fallback = {}) {
 
   return safeFallback;
 }
+
+/**
+ * Normalizes a project name into a canonical lowercase hyphenated slug,
+ * matching the convention in scripts/generate-llms-txt.mjs.
+ */
+export function slugifyProjectName(name) {
+  if (typeof name !== 'string') return '';
+  return stripAccents(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Builds a canonical deterministic project ID (`proj-<slug>`) from a project name.
+ */
+export function buildDeterministicProjectId(name) {
+  const slug = slugifyProjectName(name);
+  return `proj-${slug || 'project'}`;
+}
+
+/**
+ * Allocates a unique project ID within a sync/import batch, appending deterministic
+ * numeric suffixes (`-2`, `-3`, ...) when a normalized base ID collides.
+ */
+export function allocateUniqueProjectId(baseId, usedIds) {
+  const normalizedBase =
+    typeof baseId === 'string' && baseId.trim().length > 0 ? baseId.trim() : 'proj-project';
+  if (!(usedIds instanceof Set)) {
+    return normalizedBase;
+  }
+
+  let candidate = normalizedBase;
+  let suffix = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${normalizedBase}-${suffix}`;
+    suffix += 1;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}

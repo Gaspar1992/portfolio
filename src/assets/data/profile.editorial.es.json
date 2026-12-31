@@ -127,7 +127,7 @@
       ],
       "scope": "Plataformas Angular empresariales, monorrepos Nx, sistemas de diseño y mentoría de equipos.",
       "impact": "Aceleró la consistencia de entregas entre equipos y estableció estándares reutilizables de ingeniería asistida por IA.",
-      "relatedProjectIds": ["proj-005", "proj-006"],
+      "relatedProjectIds": ["proj-angular-nx-platform", "proj-ai-systems-mcps"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -302,7 +302,7 @@
       "degree": "Grado Universitario",
       "fieldOfStudy": "Ingeniería Multimedia, Diseño Gráfico y Programación",
       "activities": "Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software",
-      "relatedProjectIds": ["proj-001", "proj-002", "proj-003"]
+      "relatedProjectIds": ["proj-tradams-retrogame", "proj-vesper", "proj-dangerous-dave"]
     }
   ],
   "certificationEnrichments": [
@@ -450,7 +450,7 @@
   ],
   "projects": [
     {
-      "id": "proj-004",
+      "id": "proj-angular-helpers",
       "slug": "angular-helpers",
       "name": "Angular-helpers",
       "featured": true,
@@ -589,7 +589,7 @@
       "images": []
     },
     {
-      "id": "proj-005",
+      "id": "proj-angular-nx-platform",
       "slug": "angular-nx-platform",
       "name": "Plataforma Angular y Nx",
       "featured": true,
@@ -733,7 +733,7 @@
       "images": []
     },
     {
-      "id": "proj-006",
+      "id": "proj-ai-systems-mcps",
       "slug": "ai-systems-mcps",
       "name": "Sistemas de IA y MCPs",
       "featured": true,

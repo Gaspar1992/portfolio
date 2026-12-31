@@ -59,12 +59,12 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     expect(noirAxe.violations).toEqual([]);
 
     // Select featured production "Angular & Nx Platform"
-    await dialog.locator('[data-testid="reel-index-project-proj-005"]').click();
+    await dialog.locator('[data-testid="reel-index-project-proj-angular-nx-platform"]').click();
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
     await expect(page.locator('app-projects')).toBeVisible();
-    await expect(page.locator('#project-panel-proj-005')).toBeVisible();
-    await expect(page.locator('#project-panel-proj-005')).toBeFocused();
+    await expect(page.locator('#project-panel-proj-angular-nx-platform')).toBeVisible();
+    await expect(page.locator('#project-panel-proj-angular-nx-platform')).toBeFocused();
     await expect(trigger).not.toBeFocused();
 
     // Reopen via K and select skill "Architectural Design"
