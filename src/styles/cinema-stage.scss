@@ -8,28 +8,28 @@
 // Solo activo en pantallas de escritorio (>= 1024px).
 // ==============================================================================
 
-:root {
-  --cinema-camera-perspective: 1600px;
-  --cinema-screen-tilt-y: 8deg;
-  --cinema-screen-tilt-x: 1.5deg;
-  --cinema-screen-width: min(68vw, 1150px);
-  --cinema-beam-color-core: rgba(255, 248, 220, 0.45);
-  --cinema-beam-color-spread: rgba(235, 205, 130, 0.16);
-  --cinema-theater-dark: #080706;
-
-  // Projection beam geometry, expressed in the screen frame's own coordinates
-  // (percentages of the frame box). Every beam edge is a ray that starts at the
-  // vanishing point, passes through a screen corner and keeps going towards the
-  // projector, which sits behind and above the viewer's right shoulder.
-  // Moving the vanishing point down-left tilts the beam up-right.
-  --cinema-beam-vp-x: 20%;
-  --cinema-beam-vp-y: 115%;
-}
-
 // ------------------------------------------------------------------------------
 // 1. Activación del Modo Cine en Escritorio (>= 1024px)
 // ------------------------------------------------------------------------------
 @media screen and (min-width: 1024px) {
+  :root {
+    --cinema-camera-perspective: 1600px;
+    --cinema-screen-tilt-y: 8deg;
+    --cinema-screen-tilt-x: 1.5deg;
+    --cinema-screen-width: min(68vw, 1150px);
+    --cinema-beam-color-core: rgba(255, 248, 220, 0.45);
+    --cinema-beam-color-spread: rgba(235, 205, 130, 0.16);
+    --cinema-theater-dark: #080706;
+
+    // Projection beam geometry, expressed in the screen frame's own coordinates
+    // (percentages of the frame box). Every beam edge is a ray that starts at the
+    // vanishing point, passes through a screen corner and keeps going towards the
+    // projector, which sits behind and above the viewer's right shoulder.
+    // Moving the vanishing point down-left tilts the beam up-right.
+    --cinema-beam-vp-x: 20%;
+    --cinema-beam-vp-y: 115%;
+  }
+
   [data-view-mode="cinema"].film-container {
     height: 100vh;
     overflow: hidden;
