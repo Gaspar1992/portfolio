@@ -213,7 +213,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
       }
 
       @media (max-width: 480px) {
-        .hero-section { padding: calc(var(--nav-height-mobile) + 0.65rem) 1rem 1.5rem; }
+        .hero-section { padding: calc(var(--nav-height, var(--nav-height-mobile)) + 0.65rem) 1rem 1.5rem; }
         .film-badge, .hero-title, .divider-deco { margin-bottom: 0.75rem; }
         .divider-deco { margin-top: 0.75rem; }
         .divider-icon { width: 30px; }
