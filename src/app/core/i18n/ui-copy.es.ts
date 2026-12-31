@@ -60,6 +60,7 @@ export const ES_UI_COPY: UiCopy = {
     viewSkillEvidenceAriaPrefix: 'Ver evidencia de ',
     viewSkillEvidenceAriaSuffix: ' en Habilidades Técnicas',
     discussArchitecture: 'Hablar sobre esta Arquitectura',
+    inspectWebMcp: 'Inspeccionar herramientas WebMCP',
     copyBrief: 'Copiar resumen',
     briefCopied: 'Resumen copiado',
     briefCopiedStatus: 'Resumen de arquitectura copiado al portapapeles',

@@ -55,7 +55,6 @@
 
   .film-container,
   .snap-container,
-  .film-container.snap-container,
   .cinema-stage-wrapper,
   .cinema-screen-frame,
   .cinema-screen-viewport {
@@ -158,7 +157,6 @@
     padding-bottom: 0.35rem;
     margin-bottom: 0.85rem;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   h1,
@@ -168,7 +166,6 @@
     color: #111111 !important;
     text-shadow: none !important;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   p,
@@ -207,18 +204,13 @@
     box-shadow: none !important;
   }
 
-  .frame-slate {
-    background: #ffffff !important;
-    color: #111111 !important;
-    border-color: #111111 !important;
-    text-shadow: none !important;
-  }
-
+  .frame-slate,
   .slate-take,
   .slate-scene {
     background: #ffffff !important;
     color: #111111 !important;
     border-color: #111111 !important;
+    text-shadow: none !important;
   }
 
   .frame-card::before,
@@ -262,7 +254,6 @@
     text-transform: uppercase;
     color: #111111 !important;
     break-after: avoid;
-    page-break-after: avoid;
   }
 
   .archive-grid {
@@ -302,6 +293,5 @@
   .contact-card,
   .footer-section {
     break-inside: avoid;
-    page-break-inside: avoid;
   }
 }

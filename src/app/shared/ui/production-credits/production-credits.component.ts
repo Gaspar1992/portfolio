@@ -1,5 +1,5 @@
-import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
-import { LocaleService, PrintLifecycleService } from '@core';
+import { Component, ElementRef, effect, inject } from '@angular/core';
+import { LocaleService, PrintLifecycleService, WebMcpInspectorService } from '@core';
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SCROLL_BOTTOM_CLEARANCE_PX = 16;
@@ -8,7 +8,6 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
   selector: 'app-production-credits',
   template: `
     <details
-      #creditsDetails
       class="production-credits"
       data-testid="production-credits"
       (toggle)="onToggle($event)"
@@ -84,6 +83,16 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
             <span aria-hidden="true">↗</span>
             <span class="sr-only">{{ copy().footer.productionCredits.externalLinkSr }}</span>
           </a>
+          <button
+            type="button"
+            class="credit-link credit-link--btn print-hidden"
+            aria-haspopup="dialog"
+            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+            data-testid="production-credits-webmcp-btn"
+            (click)="openWebMcpInspector($event)"
+          >
+            <span>{{ copy().footer.productionCredits.inspectWebMcpLabel }}</span>
+          </button>
         </div>
       </div>
     </details>
@@ -245,6 +254,13 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         }
       }
 
+      .credit-link--btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+
       @media (max-width: 640px) {
         .production-credits-body {
           padding: 0.75rem 1rem 1rem;
@@ -277,7 +293,6 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
           color: #111111;
           border-color: #111111;
           break-inside: avoid;
-          page-break-inside: avoid;
         }
 
         .production-credits-summary,
@@ -286,17 +301,11 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         .credit-link {
           background: #ffffff;
           color: #111111;
-          transition: none;
         }
 
         .production-credits-summary {
           justify-content: center;
           cursor: default;
-        }
-
-        .summary-chevron,
-        .summary-spacer {
-          display: none;
         }
       }
     `,
@@ -305,27 +314,32 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
 export class ProductionCreditsComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly printLifecycle = inject(PrintLifecycleService);
-  private readonly creditsDetails = viewChild<ElementRef<HTMLDetailsElement>>('creditsDetails');
   private wasOpenBeforePrint: boolean | null = null;
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = inject(LocaleService).copy;
 
   constructor() {
     effect(() => {
-      const isPrinting = this.printLifecycle.isPrinting();
-      const details = this.creditsDetails()?.nativeElement;
+      const details = this.elementRef.nativeElement.querySelector('details');
       if (!details) {
         return;
       }
 
-      if (isPrinting) {
-        if (this.wasOpenBeforePrint === null) {
-          this.wasOpenBeforePrint = details.open;
-        }
+      if (this.printLifecycle.isPrinting()) {
+        this.wasOpenBeforePrint ??= details.open;
         details.open = true;
       } else if (this.wasOpenBeforePrint !== null) {
         details.open = this.wasOpenBeforePrint;
         this.wasOpenBeforePrint = null;
       }
+    });
+  }
+
+  openWebMcpInspector(event: Event): void {
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.webMcpInspector.open({
+      initialTool: 'get_projects',
+      trigger,
     });
   }
 

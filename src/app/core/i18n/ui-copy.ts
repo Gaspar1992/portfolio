@@ -122,6 +122,7 @@ export interface UiCopy {
     viewSkillEvidenceAriaPrefix: string;
     viewSkillEvidenceAriaSuffix: string;
     discussArchitecture: string;
+    inspectWebMcp: string;
     copyBrief: string;
     briefCopied: string;
     briefCopiedStatus: string;
@@ -284,6 +285,7 @@ export interface UiCopy {
       agentValue: string;
       sourceLinkLabel: string;
       llmsLinkLabel: string;
+      inspectWebMcpLabel: string;
       externalLinkSr: string;
     };
   };
