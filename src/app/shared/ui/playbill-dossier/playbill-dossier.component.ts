@@ -1,4 +1,14 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   type LinkedInProfile,
   type Locale,
@@ -86,6 +96,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
         <!-- Tab Panel: Recruiter Brief -->
         @if (activeTab() === 'brief') {
           <div
+            #activePanel
             id="playbill-panel-brief"
             class="playbill-panel"
             role="tabpanel"
@@ -276,6 +287,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
         <!-- Tab Panel: CV Preview -->
         @if (activeTab() === 'cv') {
           <div
+            #activePanel
             id="playbill-panel-cv"
             class="playbill-panel"
             role="tabpanel"
@@ -313,6 +325,7 @@ export class PlaybillDossierComponent {
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly activePanelRef = viewChild<ElementRef<HTMLElement>>('activePanel');
 
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -587,6 +600,16 @@ export class PlaybillDossierComponent {
         untracked(() => {
           void this.loadCvEditionData(edition);
         });
+      }
+    });
+
+    effect(() => {
+      const isOpen = this.playbillService.isOpen();
+      this.activeTab();
+      const panel = this.activePanelRef()?.nativeElement;
+
+      if (isOpen && panel) {
+        panel.scrollTop = 0;
       }
     });
 

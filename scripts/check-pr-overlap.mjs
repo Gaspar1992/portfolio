@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * PR surface classifier, file-overlap detector, and P0/P1 fast-track lane coordinator.
+ * PR surface classifier, wave/dependency merge coordinator, invariant checker,
+ * file-overlap detector, and P0/P1 fast-track lane coordinator.
  *
- * - Classifies changed files against `.github/pr-surfaces.json`
+ * - Classifies changed files against `.github/loop-surfaces.json`
  * - Compares the current PR against all open PRs targeting `main`
- * - Computes exact file overlap percentages and shared functional surfaces
- * - Routes P0/P1/hotfix PRs into `lane:fast-track` without batching delays
+ * - Computes exact file overlap percentages, shared functional surfaces, and pending dependencies
+ * - Evaluates architectural invariants (`requiredOperations` / `forbiddenOperations`)
+ * - Orders merge queues by fast-track lane, wave (0 -> 1 -> 2), `dependsOnSurfaces`, and priority
+ * - Routes P0/P1/hotfix PRs into `lane:fast-track` without batching delays or manual approvals
  * - Syncs structured labels (`surface:*`, `overlap:detected`, `batch:candidate`, `lane:fast-track`)
  * - Publishes or updates a single idempotent coordination comment per PR
  */
@@ -18,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-export const DEFAULT_SURFACE_CONFIG_PATH = join(__dirname, '..', '.github', 'pr-surfaces.json');
+export const DEFAULT_SURFACE_CONFIG_PATH = join(__dirname, '..', '.github', 'loop-surfaces.json');
 export const COMMENT_MARKER = '<!-- pr-surface-overlap-coordinator -->';
 export const MAX_INLINE_SHARED_FILES = 12;
 
@@ -29,7 +32,8 @@ export const PRIORITY_RANKS = Object.freeze({
   p1: 1,
   hotfix: 2,
   p2: 3,
-  normal: 4,
+  p3: 4,
+  normal: 5,
 });
 
 export function normalizeFilePath(filePath) {
@@ -87,6 +91,25 @@ export function matchesPattern(filePath, pattern) {
   return globToRegExp(pattern).test(normalizedPath);
 }
 
+export function matchesSurfacePatterns(filePath, patterns) {
+  const normalizedPath = normalizeFilePath(filePath);
+  if (!normalizedPath) return false;
+
+  let matchedPositive = false;
+  for (const rawPattern of patterns ?? []) {
+    if (rawPattern.startsWith('!')) {
+      const exclusion = rawPattern.slice(1);
+      if (exclusion && matchesPattern(normalizedPath, exclusion)) {
+        return false;
+      }
+    } else if (matchesPattern(normalizedPath, rawPattern)) {
+      matchedPositive = true;
+    }
+  }
+
+  return matchedPositive;
+}
+
 function assertNonEmptyString(value, fieldName) {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`Invalid surface config: "${fieldName}" must be a non-empty string.`);
@@ -99,6 +122,66 @@ function assertNonEmptyStringArray(value, fieldName) {
     throw new Error(`Invalid surface config: "${fieldName}" must be a non-empty string array.`);
   }
   return value.map((item, idx) => assertNonEmptyString(item, `${fieldName}[${idx}]`));
+}
+
+function assertOptionalStringArray(value, fieldName) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid surface config: "${fieldName}" must be a string array.`);
+  }
+  return value.map((item, idx) => assertNonEmptyString(item, `${fieldName}[${idx}]`));
+}
+
+function validateOperationRule(rule, fieldName) {
+  if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+    throw new Error(`Invalid surface config: "${fieldName}" must be an object.`);
+  }
+  const file = assertNonEmptyString(rule.file, `${fieldName}.file`);
+  const action = assertNonEmptyString(rule.action, `${fieldName}.action`);
+  const validated = { file, action };
+  if (rule.symbol !== undefined) {
+    validated.symbol = assertNonEmptyString(rule.symbol, `${fieldName}.symbol`);
+  }
+  if (rule.condition !== undefined) {
+    validated.condition = assertNonEmptyString(rule.condition, `${fieldName}.condition`);
+  }
+  if (rule.reason !== undefined) {
+    validated.reason = assertNonEmptyString(rule.reason, `${fieldName}.reason`);
+  }
+  return validated;
+}
+
+function validateInvariant(entry, fieldName) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    throw new Error(`Invalid surface config: "${fieldName}" must be an object.`);
+  }
+  const id = assertNonEmptyString(entry.id, `${fieldName}.id`);
+  const description = assertNonEmptyString(entry.description, `${fieldName}.description`);
+  const targetFiles = assertNonEmptyStringArray(entry.targetFiles, `${fieldName}.targetFiles`);
+  const enforcedDirection = assertNonEmptyString(
+    entry.enforcedDirection,
+    `${fieldName}.enforcedDirection`
+  );
+
+  const requiredOperations = Array.isArray(entry.requiredOperations)
+    ? entry.requiredOperations.map((op, idx) =>
+        validateOperationRule(op, `${fieldName}.requiredOperations[${idx}]`)
+      )
+    : [];
+  const forbiddenOperations = Array.isArray(entry.forbiddenOperations)
+    ? entry.forbiddenOperations.map((op, idx) =>
+        validateOperationRule(op, `${fieldName}.forbiddenOperations[${idx}]`)
+      )
+    : [];
+
+  return {
+    id,
+    description,
+    targetFiles,
+    enforcedDirection,
+    requiredOperations,
+    forbiddenOperations,
+  };
 }
 
 export function validateSurfaceConfig(rawConfig) {
@@ -136,6 +219,10 @@ export function validateSurfaceConfig(rawConfig) {
   }
 
   const fastTrack = {
+    priorities:
+      rawConfig.fastTrack.priorities !== undefined
+        ? assertNonEmptyStringArray(rawConfig.fastTrack.priorities, 'fastTrack.priorities')
+        : ['P0', 'P1'],
     labels: assertNonEmptyStringArray(rawConfig.fastTrack.labels, 'fastTrack.labels').map((item) =>
       item.toLowerCase()
     ),
@@ -143,6 +230,12 @@ export function validateSurfaceConfig(rawConfig) {
       rawConfig.fastTrack.branchPrefixes,
       'fastTrack.branchPrefixes'
     ).map((item) => item.toLowerCase()),
+    bypassWaveLock: rawConfig.fastTrack.bypassWaveLock ?? true,
+    requireManualApproval: rawConfig.fastTrack.requireManualApproval ?? false,
+    publishRebaseNoticeTo: assertOptionalStringArray(
+      rawConfig.fastTrack.publishRebaseNoticeTo ?? ['P2', 'P3'],
+      'fastTrack.publishRebaseNoticeTo'
+    ),
   };
 
   if (!Array.isArray(rawConfig.surfaces) || rawConfig.surfaces.length === 0) {
@@ -166,17 +259,126 @@ export function validateSurfaceConfig(rawConfig) {
     }
     seenIds.add(id);
 
-    const description = assertNonEmptyString(entry.description, `surfaces[${idx}].description`);
-    const patterns = assertNonEmptyStringArray(entry.patterns, `surfaces[${idx}].patterns`);
+    const name = assertNonEmptyString(entry.name ?? entry.description, `surfaces[${idx}].name`);
+    const description =
+      typeof entry.description === 'string' && entry.description.trim()
+        ? entry.description.trim()
+        : name;
 
-    return { id, description, patterns };
+    const rawPatterns = entry.filePatterns ?? entry.patterns;
+    const filePatterns = assertNonEmptyStringArray(rawPatterns, `surfaces[${idx}].filePatterns`);
+    if (!filePatterns.some((pattern) => !pattern.startsWith('!'))) {
+      throw new Error(
+        `Invalid surface config: "surfaces[${idx}].filePatterns" must include at least one positive pattern.`
+      );
+    }
+
+    let defaultWave = null;
+    if (entry.defaultWave !== undefined && entry.defaultWave !== null) {
+      if (!Number.isInteger(entry.defaultWave) || entry.defaultWave < 0) {
+        throw new Error(
+          `Invalid surface config: "surfaces[${idx}].defaultWave" must be a non-negative integer.`
+        );
+      }
+      defaultWave = entry.defaultWave;
+    }
+
+    const collisionSurface = Boolean(entry.collisionSurface);
+    const auxiliary = Boolean(entry.auxiliary);
+    const dependsOnSurfaces = assertOptionalStringArray(
+      entry.dependsOnSurfaces,
+      `surfaces[${idx}].dependsOnSurfaces`
+    );
+
+    if (entry.invariants !== undefined && !Array.isArray(entry.invariants)) {
+      throw new Error(`Invalid surface config: "surfaces[${idx}].invariants" must be an array.`);
+    }
+    const invariants = (entry.invariants ?? []).map((inv, invIdx) =>
+      validateInvariant(inv, `surfaces[${idx}].invariants[${invIdx}]`)
+    );
+
+    return {
+      id,
+      name,
+      description,
+      auxiliary,
+      collisionSurface,
+      defaultWave,
+      dependsOnSurfaces,
+      filePatterns,
+      patterns: filePatterns,
+      invariants,
+    };
   });
+
+  for (const surface of surfaces) {
+    for (const depId of surface.dependsOnSurfaces) {
+      if (!seenIds.has(depId)) {
+        throw new Error(
+          `Invalid surface config: surface "${surface.id}" depends on unknown surface "${depId}".`
+        );
+      }
+    }
+  }
+
+  const waves = [];
+  if (rawConfig.waves !== undefined) {
+    if (!Array.isArray(rawConfig.waves) || rawConfig.waves.length === 0) {
+      throw new Error('Invalid surface config: "waves" must be a non-empty array.');
+    }
+    const seenWaves = new Set();
+    for (let idx = 0; idx < rawConfig.waves.length; idx += 1) {
+      const entry = rawConfig.waves[idx];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw new Error(`Invalid surface config: "waves[${idx}]" must be an object.`);
+      }
+      if (!Number.isInteger(entry.wave) || entry.wave < 0) {
+        throw new Error(
+          `Invalid surface config: "waves[${idx}].wave" must be a non-negative integer.`
+        );
+      }
+      if (seenWaves.has(entry.wave)) {
+        throw new Error(`Invalid surface config: duplicate wave number ${entry.wave}.`);
+      }
+      seenWaves.add(entry.wave);
+
+      const id = assertNonEmptyString(entry.id, `waves[${idx}].id`);
+      const name = assertNonEmptyString(entry.name, `waves[${idx}].name`);
+      const description = typeof entry.description === 'string' ? entry.description.trim() : '';
+      const dependsOn = Array.isArray(entry.dependsOn) ? entry.dependsOn : [];
+      for (const depWave of dependsOn) {
+        if (!Number.isInteger(depWave) || depWave < 0 || depWave >= entry.wave) {
+          throw new Error(
+            `Invalid surface config: "waves[${idx}].dependsOn" contains invalid wave ${depWave}.`
+          );
+        }
+      }
+      const waveSurfaces = assertNonEmptyStringArray(entry.surfaces, `waves[${idx}].surfaces`);
+      for (const surfaceId of waveSurfaces) {
+        if (!seenIds.has(surfaceId)) {
+          throw new Error(
+            `Invalid surface config: wave ${entry.wave} references unknown surface "${surfaceId}".`
+          );
+        }
+      }
+      waves.push({
+        wave: entry.wave,
+        id,
+        name,
+        description,
+        dependsOn,
+        surfaces: waveSurfaces,
+      });
+    }
+  }
 
   return {
     version: 1,
     baseBranch,
     labels,
     fastTrack,
+    governance: rawConfig.governance ?? null,
+    waves,
     surfaces,
   };
 }
@@ -209,8 +411,9 @@ export function classifyFiles(files, config) {
   const matched = [];
 
   for (const surface of config.surfaces) {
+    const patterns = surface.filePatterns ?? surface.patterns ?? [];
     const isMatched = normalizedFiles.some((filePath) =>
-      surface.patterns.some((pattern) => matchesPattern(filePath, pattern))
+      matchesSurfacePatterns(filePath, patterns)
     );
     if (isMatched) {
       matched.push(surface.id);
@@ -275,6 +478,15 @@ export function detectPriorityLane(pr, config) {
     };
   }
 
+  if (lowerLabels.has('priority:p3')) {
+    return {
+      tier: 'p3',
+      rank: PRIORITY_RANKS.p3,
+      isFastTrack: false,
+      reason: 'label:priority:p3',
+    };
+  }
+
   return {
     tier: 'normal',
     rank: PRIORITY_RANKS.normal,
@@ -307,11 +519,171 @@ export function calculateFileOverlap(currentFiles, otherFiles) {
   };
 }
 
+function getSurfaceLookup(config) {
+  return new Map((config.surfaces ?? []).map((surface) => [surface.id, surface]));
+}
+
+export function computeEffectiveWave(surfaceIds, config) {
+  const surfaceById = getSurfaceLookup(config);
+  const matched = (surfaceIds ?? []).map((id) => surfaceById.get(id)).filter(Boolean);
+  const functionalWaves = matched
+    .filter((surface) => !surface.auxiliary && Number.isInteger(surface.defaultWave))
+    .map((surface) => surface.defaultWave);
+
+  if (functionalWaves.length > 0) {
+    return Math.min(...functionalWaves);
+  }
+
+  const auxiliaryWaves = matched
+    .filter((surface) => surface.auxiliary && Number.isInteger(surface.defaultWave))
+    .map((surface) => surface.defaultWave);
+
+  if (auxiliaryWaves.length > 0) {
+    return Math.min(...auxiliaryWaves);
+  }
+
+  return null;
+}
+
+export function evaluateInvariants(files, surfaceIds, config, edits = []) {
+  const normalizedFiles = [...new Set((files ?? []).map(normalizeFilePath).filter(Boolean))];
+  const fileSet = new Set(normalizedFiles);
+  const surfaceById = getSurfaceLookup(config);
+  const alerts = [];
+  const seenKeys = new Set();
+
+  function addAlert(alert) {
+    const key = `${alert.invariantId}::${alert.surfaceId}::${alert.reason}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    alerts.push(alert);
+  }
+
+  for (const surfaceId of surfaceIds ?? []) {
+    const surface = surfaceById.get(surfaceId);
+    if (!surface || !Array.isArray(surface.invariants) || surface.invariants.length === 0) {
+      continue;
+    }
+
+    const patterns = surface.filePatterns ?? surface.patterns ?? [];
+
+    for (const invariant of surface.invariants) {
+      const targetFiles = (invariant.targetFiles ?? []).map(normalizeFilePath);
+      const touchedTargetFiles = targetFiles.filter((filePath) => fileSet.has(filePath));
+      const touchedSurfaceTargetFiles = touchedTargetFiles.filter((filePath) =>
+        matchesSurfacePatterns(filePath, patterns)
+      );
+
+      const requiredOps = invariant.requiredOperations ?? [];
+      const forbiddenOps = invariant.forbiddenOperations ?? [];
+
+      // 1. Check requiredOperations when PR touches target files belonging to this surface
+      if (requiredOps.length > 0 && touchedSurfaceTargetFiles.length > 0) {
+        const missingRequiredFiles = [
+          ...new Set(
+            requiredOps
+              .map((op) => normalizeFilePath(op.file))
+              .filter((reqFile) => !fileSet.has(reqFile))
+          ),
+        ];
+
+        if (missingRequiredFiles.length > 0) {
+          const matchingForbidden = forbiddenOps.find(
+            (op) =>
+              op.action === 'edit-in-place-without-extraction' &&
+              fileSet.has(normalizeFilePath(op.file))
+          );
+          addAlert({
+            invariantId: invariant.id,
+            surfaceId: surface.id,
+            files: touchedSurfaceTargetFiles,
+            missingRequiredFiles,
+            enforcedDirection: invariant.enforcedDirection,
+            reason:
+              matchingForbidden?.reason ??
+              `El PR modifica ${touchedSurfaceTargetFiles.join(', ')} sin incluir los archivos requeridos por la invariante (${missingRequiredFiles.join(', ')}).`,
+          });
+        }
+      }
+
+      // 2. Check forbiddenOperations against explicit edits and file-level contradictions
+      for (const forbidden of forbiddenOps) {
+        const forbiddenFile = normalizeFilePath(forbidden.file);
+
+        for (const edit of edits ?? []) {
+          const editFile = normalizeFilePath(edit.file);
+          if (editFile !== forbiddenFile) continue;
+          if (forbidden.action !== edit.action) continue;
+          if (forbidden.symbol && forbidden.symbol !== edit.symbol) continue;
+          if (forbidden.condition === 'increasesInitialBundle' && !edit.increasesInitialBundle) {
+            continue;
+          }
+          addAlert({
+            invariantId: invariant.id,
+            surfaceId: surface.id,
+            files: [editFile],
+            missingRequiredFiles: [],
+            enforcedDirection: invariant.enforcedDirection,
+            reason: forbidden.reason ?? invariant.description,
+          });
+        }
+
+        if (!fileSet.has(forbiddenFile)) continue;
+
+        if (forbidden.action === 'inline-into-initial-styles') {
+          addAlert({
+            invariantId: invariant.id,
+            surfaceId: surface.id,
+            files: [forbiddenFile],
+            missingRequiredFiles: [],
+            enforcedDirection: invariant.enforcedDirection,
+            reason: forbidden.reason ?? invariant.description,
+          });
+        } else if (
+          forbidden.action === 'add' &&
+          forbiddenFile === 'src/app/app.html' &&
+          surface.id === 'print-stylesheet'
+        ) {
+          addAlert({
+            invariantId: invariant.id,
+            surfaceId: surface.id,
+            files: [forbiddenFile],
+            missingRequiredFiles: [],
+            enforcedDirection: invariant.enforcedDirection,
+            reason: forbidden.reason ?? invariant.description,
+          });
+        }
+      }
+    }
+  }
+
+  return alerts;
+}
+
 function normalizePullRequest(pr, config) {
   const files = [...new Set((pr?.files ?? []).map(normalizeFilePath).filter(Boolean))].sort();
   const labels = extractLabelNames(pr?.labels);
   const headRef = String(pr?.headRef ?? pr?.head?.ref ?? '').trim();
   const baseRef = String(pr?.baseRef ?? pr?.base?.ref ?? config.baseBranch).trim();
+  const surfaces = classifyFiles(files, config);
+  const surfaceById = getSurfaceLookup(config);
+  const surfaceSet = new Set(surfaces);
+
+  const collisionSurfaces = surfaces.filter((id) => surfaceById.get(id)?.collisionSurface);
+  const dependsOnSurfaces = [
+    ...new Set(
+      surfaces.flatMap((id) =>
+        (surfaceById.get(id)?.dependsOnSurfaces ?? []).filter((depId) => !surfaceSet.has(depId))
+      )
+    ),
+  ].sort();
+
+  const effectiveWave = computeEffectiveWave(surfaces, config);
+  const waveInfo =
+    effectiveWave !== null
+      ? ((config.waves ?? []).find((w) => w.wave === effectiveWave) ?? null)
+      : null;
+  const invariantAlerts = evaluateInvariants(files, surfaces, config, pr?.edits);
 
   return {
     number: Number(pr.number),
@@ -323,7 +695,12 @@ function normalizePullRequest(pr, config) {
     labels,
     files,
     fileCount: files.length,
-    surfaces: classifyFiles(files, config),
+    surfaces,
+    collisionSurfaces,
+    dependsOnSurfaces,
+    effectiveWave,
+    waveInfo,
+    invariantAlerts,
     priority: detectPriorityLane({ labels, headRef }, config),
   };
 }
@@ -334,9 +711,48 @@ function parseTimestamp(isoString) {
   return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
 }
 
+function getWaveSortKey(pr) {
+  return Number.isInteger(pr?.effectiveWave) ? pr.effectiveWave : Number.MAX_SAFE_INTEGER;
+}
+
+function prDependsOnPeer(dependentPr, providerPr) {
+  const deps = dependentPr?.dependsOnSurfaces ?? [];
+  const providerSurfaces = new Set(providerPr?.surfaces ?? []);
+  return deps.some((depId) => providerSurfaces.has(depId));
+}
+
 export function comparePrMergePriority(a, b) {
+  const aFastTrack = Boolean(a.priority?.isFastTrack);
+  const bFastTrack = Boolean(b.priority?.isFastTrack);
+
+  if (aFastTrack !== bFastTrack) {
+    return aFastTrack ? -1 : 1;
+  }
+
+  if (aFastTrack && bFastTrack && a.priority.rank !== b.priority.rank) {
+    return a.priority.rank - b.priority.rank;
+  }
+
+  const waveA = getWaveSortKey(a);
+  const waveB = getWaveSortKey(b);
+  if (waveA !== waveB) {
+    return waveA - waveB;
+  }
+
+  const aDependsOnB = prDependsOnPeer(a, b);
+  const bDependsOnA = prDependsOnPeer(b, a);
+  if (aDependsOnB !== bDependsOnA) {
+    return aDependsOnB ? 1 : -1;
+  }
+
   if (a.priority.rank !== b.priority.rank) {
     return a.priority.rank - b.priority.rank;
+  }
+
+  const aHasInvariantAlerts = (a.invariantAlerts?.length ?? 0) > 0;
+  const bHasInvariantAlerts = (b.invariantAlerts?.length ?? 0) > 0;
+  if (aHasInvariantAlerts !== bHasInvariantAlerts) {
+    return aHasInvariantAlerts ? 1 : -1;
   }
 
   const timeA = parseTimestamp(a.createdAt);
@@ -361,10 +777,50 @@ export function analyzePullRequest(currentPrInput, openPrInputs, config) {
     .filter((pr) => pr.number !== current.number && pr.baseRef === config.baseBranch);
 
   const overlaps = [];
+  const pendingDependencies = [];
+  const dependentPeers = [];
 
   for (const peer of peers) {
     const fileOverlap = calculateFileOverlap(current.files, peer.files);
     const sharedSurfaces = peer.surfaces.filter((surfaceId) => currentSurfaceSet.has(surfaceId));
+
+    const blockingSurfaces = peer.surfaces.filter((surfaceId) =>
+      current.dependsOnSurfaces.includes(surfaceId)
+    );
+    if (blockingSurfaces.length > 0) {
+      pendingDependencies.push({
+        number: peer.number,
+        title: peer.title,
+        url: peer.url,
+        createdAt: peer.createdAt,
+        fileCount: peer.fileCount,
+        surfaces: peer.surfaces,
+        dependsOnSurfaces: peer.dependsOnSurfaces,
+        effectiveWave: peer.effectiveWave,
+        invariantAlerts: peer.invariantAlerts,
+        priority: peer.priority,
+        blockingSurfaces,
+      });
+    }
+
+    const blockedByCurrentSurfaces = peer.dependsOnSurfaces.filter((surfaceId) =>
+      currentSurfaceSet.has(surfaceId)
+    );
+    if (blockedByCurrentSurfaces.length > 0) {
+      dependentPeers.push({
+        number: peer.number,
+        title: peer.title,
+        url: peer.url,
+        createdAt: peer.createdAt,
+        fileCount: peer.fileCount,
+        surfaces: peer.surfaces,
+        dependsOnSurfaces: peer.dependsOnSurfaces,
+        effectiveWave: peer.effectiveWave,
+        invariantAlerts: peer.invariantAlerts,
+        priority: peer.priority,
+        blockedByCurrentSurfaces,
+      });
+    }
 
     if (fileOverlap.sharedCount > 0 || sharedSurfaces.length > 0) {
       overlaps.push({
@@ -375,6 +831,10 @@ export function analyzePullRequest(currentPrInput, openPrInputs, config) {
         createdAt: peer.createdAt,
         fileCount: peer.fileCount,
         surfaces: peer.surfaces,
+        collisionSurfaces: peer.collisionSurfaces,
+        dependsOnSurfaces: peer.dependsOnSurfaces,
+        effectiveWave: peer.effectiveWave,
+        invariantAlerts: peer.invariantAlerts,
         priority: peer.priority,
         sharedFiles: fileOverlap.sharedFiles,
         sharedCount: fileOverlap.sharedCount,
@@ -392,6 +852,8 @@ export function analyzePullRequest(currentPrInput, openPrInputs, config) {
     }
     return comparePrMergePriority(a, b);
   });
+
+  pendingDependencies.sort(comparePrMergePriority);
 
   const hasFileOverlap = overlaps.some((peer) => peer.sharedCount > 0);
   const hasSurfaceOverlap = overlaps.some((peer) => peer.sharedSurfaces.length > 0);
@@ -415,36 +877,69 @@ export function analyzePullRequest(currentPrInput, openPrInputs, config) {
     managedLabels.push(config.labels.fastTrack);
   }
 
-  const mergeParticipants = [
-    {
-      number: current.number,
-      title: current.title,
-      url: current.url,
-      createdAt: current.createdAt,
-      fileCount: current.fileCount,
-      priority: current.priority,
-      isCurrent: true,
-    },
-    ...overlaps.map((peer) => ({
+  const participantsByNumber = new Map();
+  participantsByNumber.set(current.number, {
+    number: current.number,
+    title: current.title,
+    url: current.url,
+    createdAt: current.createdAt,
+    fileCount: current.fileCount,
+    surfaces: current.surfaces,
+    dependsOnSurfaces: current.dependsOnSurfaces,
+    effectiveWave: current.effectiveWave,
+    invariantAlerts: current.invariantAlerts,
+    priority: current.priority,
+    isCurrent: true,
+  });
+
+  for (const peer of [...overlaps, ...pendingDependencies, ...dependentPeers]) {
+    if (participantsByNumber.has(peer.number)) continue;
+    participantsByNumber.set(peer.number, {
       number: peer.number,
       title: peer.title,
       url: peer.url,
       createdAt: peer.createdAt,
       fileCount: peer.fileCount,
+      surfaces: peer.surfaces,
+      dependsOnSurfaces: peer.dependsOnSurfaces,
+      effectiveWave: peer.effectiveWave,
+      invariantAlerts: peer.invariantAlerts,
       priority: peer.priority,
       isCurrent: false,
-    })),
-  ].sort(comparePrMergePriority);
+    });
+  }
+
+  const mergeParticipants = [...participantsByNumber.values()].sort(comparePrMergePriority);
+
+  const alignedPeersOnAlertedSurfaces =
+    current.invariantAlerts.length > 0
+      ? overlaps.filter((peer) => {
+          const alertedSurfaces = new Set(current.invariantAlerts.map((a) => a.surfaceId));
+          return (
+            peer.sharedSurfaces.some((id) => alertedSurfaces.has(id)) &&
+            (peer.invariantAlerts?.length ?? 0) === 0
+          );
+        })
+      : [];
 
   let recommendation;
   if (current.priority.isFastTrack) {
     recommendation =
       lowerPriorityPeers.length > 0
-        ? `Fast-track (${current.priority.tier.toUpperCase()}): fusionar primero sin esperar agrupación. Los PRs de menor prioridad en colisión (${lowerPriorityPeers.map((p) => `#${p.number}`).join(', ')}) deberán actualizar su base tras esta fusión.`
-        : `Fast-track (${current.priority.tier.toUpperCase()}): prioridad inmediata de fusión sin retrasos de agrupación.`;
+        ? `Fast-track (${current.priority.tier.toUpperCase()}): fusionar primero sin esperar agrupación ni aprobación manual. Los PRs de menor prioridad en colisión (${lowerPriorityPeers.map((p) => `#${p.number}`).join(', ')}) deberán actualizar su base tras esta fusión.`
+        : `Fast-track (${current.priority.tier.toUpperCase()}): prioridad inmediata de fusión sin retrasos de agrupación ni bloqueo de ola.`;
   } else if (fastTrackPeers.length > 0) {
     const urgentRefs = fastTrackPeers.map((peer) => `#${peer.number}`).join(', ');
     recommendation = `Carril rápido activo en ${urgentRefs}: permite que la corrección urgente se fusione primero y actualiza/rebasea esta rama contra \`${config.baseBranch}\` después de su fusión.`;
+  } else if (current.invariantAlerts.length > 0) {
+    const invariantIds = current.invariantAlerts.map((a) => `\`${a.invariantId}\``).join(', ');
+    recommendation =
+      alignedPeersOnAlertedSurfaces.length > 0
+        ? `Contradicción detectada con invariante(s) ${invariantIds}: fusionar primero el PR alineado con la invariante (${alignedPeersOnAlertedSurfaces.map((p) => `#${p.number}`).join(', ')}) y rebasar este PR conforme a la dirección exigida.`
+        : `Contradicción detectada con invariante(s) ${invariantIds}: alinea los cambios con la dirección exigida antes de fusionar.`;
+  } else if (pendingDependencies.length > 0) {
+    const depRefs = pendingDependencies.map((p) => `#${p.number}`).join(', ');
+    recommendation = `Dependencias de ola/superficie pendientes en ${depRefs}: fusionar primero los PRs fundacionales y rebasar esta rama antes de integrar.`;
   } else if (hasFileOverlap) {
     recommendation =
       'Solapamiento directo de archivos detectado: sigue el orden de fusión sugerido o consolida los cambios de la misma superficie en un bloque coherente para evitar descartes.';
@@ -459,6 +954,11 @@ export function analyzePullRequest(currentPrInput, openPrInputs, config) {
   return {
     pr: current,
     baseBranch: config.baseBranch,
+    effectiveWave: current.effectiveWave,
+    collisionSurfaces: current.collisionSurfaces,
+    pendingDependencies,
+    dependentPeers,
+    invariantAlerts: current.invariantAlerts,
     hasFileOverlap,
     hasSurfaceOverlap,
     isBatchCandidate,
@@ -521,10 +1021,22 @@ function formatPrLink(pr) {
   return pr.url ? `[#${pr.number}](${pr.url})` : `#${pr.number}`;
 }
 
+function formatWaveBadge(effectiveWave, waveInfo = null) {
+  if (!Number.isInteger(effectiveWave)) {
+    return '_Sin ola asignada_';
+  }
+  return waveInfo?.name
+    ? `\`Wave ${effectiveWave}\` (${waveInfo.name})`
+    : `\`Wave ${effectiveWave}\``;
+}
+
 export function formatCoordinationComment(analysis) {
   const {
     pr,
     overlaps,
+    pendingDependencies = [],
+    invariantAlerts = [],
+    collisionSurfaces = [],
     hasFileOverlap,
     fastTrackPeers,
     suggestedMergeOrder,
@@ -533,17 +1045,45 @@ export function formatCoordinationComment(analysis) {
   } = analysis;
 
   const lines = [COMMENT_MARKER, '### Coordinación de superficie y solapamiento de PR', ''];
+  const collisionSet = new Set(collisionSurfaces);
 
   const surfacesText =
     pr.surfaces.length > 0
-      ? pr.surfaces.map((surfaceId) => `\`surface:${surfaceId}\``).join(', ')
+      ? pr.surfaces
+          .map((surfaceId) =>
+            collisionSet.has(surfaceId)
+              ? `\`surface:${surfaceId}\` _(alta colisión)_`
+              : `\`surface:${surfaceId}\``
+          )
+          .join(', ')
       : '_Sin superficie crítica mapeada_';
+
+  const waveText = formatWaveBadge(pr.effectiveWave, pr.waveInfo);
+  const collisionText =
+    collisionSurfaces.length > 0
+      ? collisionSurfaces.map((surfaceId) => `\`${surfaceId}\``).join(', ')
+      : '_Ninguna_';
+
+  const pendingDepsText =
+    pendingDependencies.length > 0
+      ? pendingDependencies
+          .map(
+            (dep) =>
+              `${formatPrLink(dep)} (${formatWaveBadge(dep.effectiveWave)} · ${dep.blockingSurfaces.map((s) => `\`${s}\``).join(', ')})`
+          )
+          .join(', ')
+      : pr.dependsOnSurfaces?.length > 0
+        ? `_Sin PRs abiertos bloqueando_ (depende de: ${pr.dependsOnSurfaces.map((s) => `\`${s}\``).join(', ')})`
+        : '_Ninguna_';
 
   const laneText = pr.priority.isFastTrack
     ? `**Carril rápido (\`lane:fast-track\`)** — prioridad ${formatPriorityBadge(pr.priority)} (\`${pr.priority.reason}\`)`
     : `Estándar — prioridad ${formatPriorityBadge(pr.priority)}`;
 
   lines.push(`- **Superficies detectadas:** ${surfacesText}`);
+  lines.push(`- **Ola detectada:** ${waveText}`);
+  lines.push(`- **Superficies de alta colisión:** ${collisionText}`);
+  lines.push(`- **Dependencias pendientes:** ${pendingDepsText}`);
   lines.push(`- **Carril y prioridad:** ${laneText}`);
   lines.push(`- **Archivos analizados:** ${pr.fileCount}`);
   lines.push(
@@ -558,28 +1098,52 @@ export function formatCoordinationComment(analysis) {
     lines.push('');
   }
 
-  if (overlaps.length === 0) {
+  if (invariantAlerts.length > 0) {
+    lines.push('#### Alertas de invariantes');
+    lines.push('');
+    for (const alert of invariantAlerts) {
+      const filesText = alert.files.map((filePath) => `\`${filePath}\``).join(', ');
+      const missingText =
+        alert.missingRequiredFiles.length > 0
+          ? ` — faltan archivos requeridos: ${alert.missingRequiredFiles.map((f) => `\`${f}\``).join(', ')}`
+          : '';
+      lines.push(
+        `- **\`${alert.invariantId}\`** (\`${alert.surfaceId}\` · ${filesText}${missingText}): ${alert.reason}`
+      );
+      lines.push(`  - _Dirección exigida:_ ${alert.enforcedDirection}`);
+    }
+    lines.push('');
+  }
+
+  if (overlaps.length === 0 && suggestedMergeOrder.length <= 1) {
     lines.push(`**Estado:** ${recommendation}`);
     lines.push('');
     lines.push('_Reporte automático no bloqueante generado por `scripts/check-pr-overlap.mjs`._');
     return `${lines.join('\n')}\n`;
   }
 
-  lines.push('#### PRs abiertos en solapamiento');
-  lines.push('');
-  lines.push('| PR | Prioridad | Archivos compartidos | Solapamiento | Superficies en común |');
-  lines.push('| --- | --- | --- | --- | --- |');
-
-  for (const peer of overlaps) {
-    const sharedSurfacesText =
-      peer.sharedSurfaces.length > 0
-        ? peer.sharedSurfaces.map((surfaceId) => `\`${surfaceId}\``).join(', ')
-        : '—';
+  if (overlaps.length > 0) {
+    lines.push('#### PRs abiertos en solapamiento');
+    lines.push('');
     lines.push(
-      `| ${formatPrLink(peer)} | ${formatPriorityBadge(peer.priority)} | ${peer.sharedCount}/${pr.fileCount} | ${peer.overlapPercentage.toFixed(1)}% | ${sharedSurfacesText} |`
+      '| PR | Ola | Prioridad | Archivos compartidos | Solapamiento | Superficies en común |'
     );
+    lines.push('| --- | --- | --- | --- | --- | --- |');
+
+    for (const peer of overlaps) {
+      const sharedSurfacesText =
+        peer.sharedSurfaces.length > 0
+          ? peer.sharedSurfaces.map((surfaceId) => `\`${surfaceId}\``).join(', ')
+          : '—';
+      const peerWaveText = Number.isInteger(peer.effectiveWave)
+        ? `Wave ${peer.effectiveWave}`
+        : '—';
+      lines.push(
+        `| ${formatPrLink(peer)} | ${peerWaveText} | ${formatPriorityBadge(peer.priority)} | ${peer.sharedCount}/${pr.fileCount} | ${peer.overlapPercentage.toFixed(1)}% | ${sharedSurfacesText} |`
+      );
+    }
+    lines.push('');
   }
-  lines.push('');
 
   if (hasFileOverlap) {
     lines.push('#### Archivos compartidos');
@@ -597,15 +1161,22 @@ export function formatCoordinationComment(analysis) {
     lines.push('');
   }
 
-  lines.push('#### Orden sugerido de fusión');
-  lines.push('');
-  suggestedMergeOrder.forEach((item, index) => {
-    const currentSuffix = item.isCurrent ? ' _(este PR)_' : '';
-    lines.push(
-      `${index + 1}. ${formatPrLink(item)}${currentSuffix} — ${formatPriorityBadge(item.priority)} (${item.fileCount} archivos)`
-    );
-  });
-  lines.push('');
+  if (suggestedMergeOrder.length > 1) {
+    lines.push('#### Orden sugerido de fusión');
+    lines.push('');
+    suggestedMergeOrder.forEach((item, index) => {
+      const currentSuffix = item.isCurrent ? ' _(este PR)_' : '';
+      const waveBadge = Number.isInteger(item.effectiveWave)
+        ? `\`Wave ${item.effectiveWave}\` · `
+        : '';
+      const alertSuffix =
+        (item.invariantAlerts?.length ?? 0) > 0 ? ' — ⚠️ alerta de invariante' : '';
+      lines.push(
+        `${index + 1}. ${formatPrLink(item)}${currentSuffix} — ${waveBadge}${formatPriorityBadge(item.priority)} (${item.fileCount} archivos)${alertSuffix}`
+      );
+    });
+    lines.push('');
+  }
 
   lines.push(`**Recomendación:** ${recommendation}`);
   lines.push('');

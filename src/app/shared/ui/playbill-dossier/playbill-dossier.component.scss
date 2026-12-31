@@ -29,6 +29,9 @@
 
 .playbill-inner-frame {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
   padding: 1rem 1.1rem;
   gap: 1rem;
   background: var(--surface-card);
@@ -36,6 +39,7 @@
 
 .playbill-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 1.5rem;
   border-bottom: 1px solid var(--l);
 }
@@ -69,6 +73,13 @@
 .playbill-panel,
 .playbill-brief-column {
   gap: 0.85rem;
+}
+
+.playbill-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .playbill-role-bar {
@@ -199,5 +210,16 @@
     &:first-child {
       border-top: 0;
     }
+  }
+}
+
+@media (max-width: 640px) {
+  .playbill-inner-frame {
+    padding: 0.65rem 0.75rem;
+    gap: 0.65rem;
+  }
+
+  .playbill-tabs {
+    gap: 1.1rem;
   }
 }
