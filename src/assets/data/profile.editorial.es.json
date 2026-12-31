@@ -27,6 +27,7 @@
         "title": "Oficio Asistido por IA",
         "summary": "Skills versionadas, herramientas MCP acotadas y subagentes de revisión.",
         "targetSection": "projects",
+        "targetSubPath": "ai-systems-mcps",
         "ctaLabel": "Ver Flujos de IA"
       }
     ],
