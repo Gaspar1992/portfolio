@@ -639,60 +639,112 @@ describe('App', () => {
     expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
   });
 
-  it('should render Reel Index @loading and @error fallbacks only when isReelIndexOpen() is true and wire Reload and Close actions', async () => {
+  it('should render Reel Index @loading and @error fallbacks inside ModalDialogComponent with persistent status region and focus restoration', async () => {
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isReelIndexOpen.set(false);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    const deferStatusRegion = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-defer-status"]'
+    );
+    expect(triggerBtn).toBeTruthy();
+    expect(deferStatusRegion).toBeTruthy();
+    expect(deferStatusRegion?.getAttribute('role')).toBe('status');
+    expect(deferStatusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(deferStatusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
+
     const deferBlocks = await fixture.getDeferBlocks();
     // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
     const reelIndexDefer = deferBlocks[0];
     expect(reelIndexDefer).toBeTruthy();
 
-    // While closed, @loading must not render an overlay
+    // While closed, @loading must not render open fallback content
     await reelIndexDefer.render(DeferBlockState.Loading);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
 
-    // When opened while in @loading, renders an accessible status notice
+    const loadingDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
+    expect(loadingDialog).toBeTruthy();
+    if (loadingDialog) {
+      loadingDialog.showModal = vi.fn(() => {
+        loadingDialog.open = true;
+      }) as unknown as HTMLDialogElement['showModal'];
+      loadingDialog.close = vi.fn(() => {
+        loadingDialog.open = false;
+        loadingDialog.dispatchEvent(new Event('close'));
+      }) as unknown as HTMLDialogElement['close'];
+    }
+
+    // When opened while in @loading, renders inside <dialog id="reel-index-dialog"> and announces via persistent live region
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
-    const loadingBackdrop = host.querySelector<HTMLElement>(
-      '[data-testid="reel-index-defer-loading"]'
-    );
-    const loadingCard = loadingBackdrop?.querySelector<HTMLElement>('[role="status"]');
-    expect(loadingBackdrop).toBeTruthy();
+    const loadingCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-loading"]');
     expect(loadingCard).toBeTruthy();
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingDialog?.contains(loadingCard)).toBe(true);
+    expect(loadingDialog?.getAttribute('aria-labelledby')).toBe('reel-index-defer-title');
+    expect(loadingCard?.getAttribute('role')).toBeNull();
+    expect(loadingCard?.querySelector('[role="status"]')).toBeNull();
     expect(loadingCard?.textContent).toContain('Preparing the Film Program & Reel Index…');
+    expect(deferStatusRegion?.textContent?.trim()).toBe('Preparing the Film Program & Reel Index…');
 
-    // While closed, @error must not render an overlay
-    mockKeyboardNavService.isReelIndexOpen.set(false);
+    // Escape dismisses @loading fallback and restores focus to #reelIndexTrigger
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(document.activeElement).toBe(triggerBtn);
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
+
+    // While closed, @error must not render open fallback content
     await reelIndexDefer.render(DeferBlockState.Error);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
 
-    // When opened while in @error, renders an alert card with Reload and Close actions
+    const errorDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
+    expect(errorDialog).toBeTruthy();
+    if (errorDialog) {
+      errorDialog.showModal = vi.fn(() => {
+        errorDialog.open = true;
+      }) as unknown as HTMLDialogElement['showModal'];
+      errorDialog.close = vi.fn(() => {
+        errorDialog.open = false;
+        errorDialog.dispatchEvent(new Event('close'));
+      }) as unknown as HTMLDialogElement['close'];
+    }
+
+    // When opened while in @error, renders modal dialog with aria-labelledby, aria-describedby, and Reload/Close actions
     const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
-    const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
-    const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
-    const reloadBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+    const errorCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
+    const reloadBtn = errorCard?.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-defer-reload"]'
     );
-    const closeBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+    const closeBtn = errorCard?.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-defer-close"]'
     );
+    const headerCloseBtn = errorDialog?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-header-close"]'
+    );
 
-    expect(errorBackdrop).toBeTruthy();
-    expect(errorCard).toBeTruthy();
-    expect(errorCard?.textContent).toContain('Unable to open Reel Index');
+    expect(errorDialog?.getAttribute('aria-labelledby')).toBe('reel-index-defer-title');
+    expect(errorDialog?.getAttribute('aria-describedby')).toBe('reel-index-defer-error-desc');
+    expect(errorDialog?.contains(errorCard)).toBe(true);
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorDialog?.querySelector('#reel-index-defer-title')?.textContent).toContain(
+      'Unable to open Reel Index'
+    );
+    expect(errorCard?.querySelector('#reel-index-defer-error-desc')?.textContent).toContain(
+      'The Film Program dialog could not be loaded right now.'
+    );
+    expect(document.activeElement).toBe(headerCloseBtn);
     expect(reloadBtn).toBeTruthy();
     expect(closeBtn).toBeTruthy();
 
@@ -701,9 +753,10 @@ describe('App', () => {
 
     closeBtn?.click();
     fixture.detectChanges();
-    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(2);
     expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(document.activeElement).toBe(triggerBtn);
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {

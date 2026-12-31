@@ -19,6 +19,7 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
+  OverlayFocusDirective,
   PlaybillDossierService,
   PrintLifecycleService,
   ProfileService,
@@ -73,6 +74,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     FooterComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
+    OverlayFocusDirective,
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
@@ -152,6 +154,11 @@ export class App {
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
+  private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
+  private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
+  protected readonly reelIndexDeferStatusMessage = computed(() =>
+    this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
+  );
 
   constructor() {
     effect(() => {
@@ -180,6 +187,39 @@ export class App {
           untracked(() => {
             this.requestFullProfileForHydration();
           });
+        }
+      });
+
+      effect((onCleanup) => {
+        const dialog = this.deferDialogRef()?.nativeElement;
+        if (!dialog) {
+          return;
+        }
+        if (this.isReelIndexOpen()) {
+          if (!dialog.open && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+          }
+          const ac = new AbortController();
+          const { signal } = ac;
+          dialog.addEventListener(
+            'cancel',
+            (e) => {
+              e.preventDefault();
+              this.closeReelIndex();
+            },
+            { signal }
+          );
+          dialog.addEventListener('click', (e) => e.target === dialog && this.closeReelIndex(), {
+            signal,
+          });
+          dialog.addEventListener(
+            'keydown',
+            (e) => !['Escape', 'Tab', 'k', 'K'].includes(e.key) && e.stopPropagation(),
+            { signal }
+          );
+          onCleanup(() => ac.abort());
+        } else if (dialog.open && typeof dialog.close === 'function') {
+          dialog.close();
         }
       });
     }

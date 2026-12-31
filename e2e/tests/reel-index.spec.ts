@@ -144,4 +144,86 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     await expect(page.locator('.screen-indicator')).toContainText(/REEL 04 \/ 09.*PROJECTS/i);
     await expect(page.locator('app-projects')).toBeVisible();
   });
+
+  test('keeps keyboard focus inside #reel-index-dialog on inline retry failure and success with persistent status region', async ({
+    page,
+  }) => {
+    let abortEnglish = true;
+    await page.route(/\.js(?:\?|$)/, async (route) => {
+      const url = route.request().url();
+      if (
+        url.includes('/main') ||
+        url.includes('polyfills') ||
+        url.includes('@vite') ||
+        url.includes('styles')
+      ) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const body = await response.text();
+      const isEnglishProfile =
+        body.includes('grodriguez1992') &&
+        body.includes('certifications') &&
+        !body.includes('Arquitecto Front End') &&
+        body.includes('Front End Architect');
+      if (isEnglishProfile && abortEnglish) {
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({ response, body });
+    });
+
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Persistent defer status live region exists before opening Reel Index
+    const deferStatus = page.locator('[data-testid="reel-index-defer-status"]');
+    await expect(deferStatus).toHaveCount(1);
+    await expect(deferStatus).toHaveAttribute('role', 'status');
+    await expect(deferStatus).toHaveAttribute('aria-live', 'polite');
+
+    // Open Reel Index via K shortcut while English profile chunk aborts
+    await page.keyboard.press('k');
+    const dialog = page.locator('#reel-index-dialog');
+    await expect(dialog).toBeVisible();
+
+    const productionsStatus = dialog.locator('[data-testid="reel-index-productions-status"]');
+    await expect(productionsStatus).toHaveCount(1);
+    await expect(productionsStatus).toHaveAttribute('role', 'status');
+    await expect(productionsStatus).toHaveAttribute('aria-live', 'polite');
+
+    const retryBtn = dialog.locator('[data-testid="reel-index-productions-retry"]');
+    await expect(retryBtn).toBeVisible();
+
+    // Retry while still failing: focus moves to #reel-index-productions-heading inside dialog
+    await retryBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog.locator('#reel-index-productions-heading')).toBeFocused();
+    await expect(retryBtn).toBeEnabled();
+
+    const focusAfterFailure = await page.evaluate(() => ({
+      id: document.activeElement?.id ?? '',
+      insideDialog: Boolean(document.activeElement?.closest('#reel-index-dialog')),
+    }));
+    expect(focusAfterFailure).toEqual({
+      id: 'reel-index-productions-heading',
+      insideDialog: true,
+    });
+
+    // Retry with chunk allowed: focus stays on #reel-index-productions-heading inside dialog as productions render
+    abortEnglish = false;
+    await retryBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog.locator('.reel-production-btn')).toHaveCount(3);
+
+    const focusAfterSuccess = await page.evaluate(() => ({
+      id: document.activeElement?.id ?? '',
+      insideDialog: Boolean(document.activeElement?.closest('#reel-index-dialog')),
+    }));
+    expect(focusAfterSuccess).toEqual({
+      id: 'reel-index-productions-heading',
+      insideDialog: true,
+    });
+  });
 });
