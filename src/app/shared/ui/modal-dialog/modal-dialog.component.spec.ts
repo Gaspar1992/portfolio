@@ -300,4 +300,17 @@ describe('ModalDialogComponent', () => {
       fixture.detectChanges();
     }
   });
+
+  it('should render modal header as a div without implicit header or footer landmarks inside the dialog', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    expect(dialogEl.querySelector('header')).toBeNull();
+    expect(dialogEl.querySelector('footer')).toBeNull();
+    expect(dialogEl.querySelector('div.modal-header')).toBeTruthy();
+
+    const titleEl = dialogEl.querySelector<HTMLHeadingElement>('h3#test-modal-title');
+    expect(titleEl?.textContent?.trim()).toBe('Test Modal');
+    expect(dialogEl.getAttribute('aria-labelledby')).toBe('test-modal-title');
+  });
 });
