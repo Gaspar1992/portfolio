@@ -77,48 +77,123 @@ export class OverlayFocusDirective {
       return;
     }
 
-    const focusables = Array.from(host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-      (element) => this.isElementVisibleForFocus(element, host)
-    );
-    if (focusables.length === 0) {
+    const candidates = host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+    if (candidates.length === 0) {
       return;
     }
 
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
+    const visibilityCache = new Map<HTMLElement, boolean>();
     const active = host.ownerDocument.activeElement;
+    const isActiveInsideHost = host.contains(active);
 
-    if (event.shiftKey && (active === first || !host.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || !host.contains(active))) {
+    if (event.shiftKey) {
+      if (isActiveInsideHost) {
+        const first = this.findFirstFocusable(candidates, host, visibilityCache);
+        if (!first || active !== first) {
+          return;
+        }
+      }
+
+      const last = this.findLastFocusable(candidates, host, visibilityCache);
+      if (last) {
+        event.preventDefault();
+        last.focus();
+      }
+      return;
+    }
+
+    if (isActiveInsideHost) {
+      const last = this.findLastFocusable(candidates, host, visibilityCache);
+      if (!last || active !== last) {
+        return;
+      }
+    }
+
+    const first = this.findFirstFocusable(candidates, host, visibilityCache);
+    if (first) {
       event.preventDefault();
       first.focus();
     }
   }
 
-  private isElementVisibleForFocus(element: HTMLElement, host: HTMLElement): boolean {
+  private findFirstFocusable(
+    candidates: NodeListOf<HTMLElement>,
+    host: HTMLElement,
+    visibilityCache: Map<HTMLElement, boolean>
+  ): HTMLElement | null {
+    for (let i = 0; i < candidates.length; i += 1) {
+      const candidate = candidates[i];
+      if (this.isElementVisibleForFocus(candidate, host, visibilityCache)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private findLastFocusable(
+    candidates: NodeListOf<HTMLElement>,
+    host: HTMLElement,
+    visibilityCache: Map<HTMLElement, boolean>
+  ): HTMLElement | null {
+    for (let i = candidates.length - 1; i >= 0; i -= 1) {
+      const candidate = candidates[i];
+      if (this.isElementVisibleForFocus(candidate, host, visibilityCache)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private isElementVisibleForFocus(
+    element: HTMLElement,
+    host: HTMLElement,
+    visibilityCache: Map<HTMLElement, boolean>
+  ): boolean {
+    const visited: HTMLElement[] = [];
     let current: HTMLElement | null = element;
+    let isVisible = true;
+
     while (current) {
-      if (
-        current.hasAttribute('hidden') ||
-        current.hasAttribute('inert') ||
-        current.getAttribute('aria-hidden') === 'true'
-      ) {
-        return false;
+      const cached = visibilityCache.get(current);
+      if (cached !== undefined) {
+        isVisible = cached;
+        break;
       }
 
-      if (typeof getComputedStyle === 'function') {
-        const style = getComputedStyle(current);
-        if (style.display === 'none' || style.visibility === 'hidden') {
-          return false;
-        }
+      visited.push(current);
+
+      if (!this.isNodeVisible(current)) {
+        isVisible = false;
+        break;
       }
 
       if (current === host) {
         break;
       }
       current = current.parentElement;
+    }
+
+    for (const node of visited) {
+      visibilityCache.set(node, isVisible);
+    }
+
+    return isVisible;
+  }
+
+  private isNodeVisible(element: HTMLElement): boolean {
+    if (
+      element.hasAttribute('hidden') ||
+      element.hasAttribute('inert') ||
+      element.getAttribute('aria-hidden') === 'true'
+    ) {
+      return false;
+    }
+
+    if (typeof getComputedStyle === 'function') {
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return false;
+      }
     }
 
     return true;

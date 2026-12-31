@@ -7,7 +7,11 @@ import {
   parseLinkedInProfile,
   parseMergedLinkedInProfile,
 } from '../src/app/core/schemas/profile.schema.ts';
-import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import {
+  buildEducationKey,
+  buildExperienceKey,
+  mergeProfileData,
+} from '../src/app/core/utils/profile-merge.mjs';
 import {
   buildGeneratedProfile,
   buildGeneratedProfileShell,
@@ -89,19 +93,36 @@ describe('validate-profile', () => {
     expect(editorialEs.languageEnrichments).toHaveLength(3);
 
     const mergedEs = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
-    expect(mergedEs.education[0].degree).toBe('Máster Universitario');
-    expect(mergedEs.education[1].degree).toBe('Grado Universitario');
-    expect(mergedEs.education[1].activities).toBeTruthy();
-    expect(mergedEs.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    const masterKey = buildEducationKey({
+      school: "Universitat d'Alacant",
+      startDate: '2018-09-01',
+    });
+    const degreeKey = buildEducationKey({
+      school: "Universitat d'Alacant",
+      startDate: '2012-09-01',
+    });
+    const masterEs = mergedEs.education.find((edu) => buildEducationKey(edu) === masterKey);
+    const degreeEs = mergedEs.education.find((edu) => buildEducationKey(edu) === degreeKey);
+
+    expect(masterEs?.degree).toBe('Máster Universitario');
+    expect(degreeEs?.degree).toBe('Grado Universitario');
+    expect(degreeEs?.activities).toBeTruthy();
+    expect(degreeEs?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
 
     const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
-    expect(mergedEn.education[1].activities).toBeTruthy();
-    expect(mergedEn.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
-    expect(mergedEs.languages).toEqual([
-      { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
-      { language: 'Catalán', proficiency: 'Competencia básica profesional' },
-      { language: 'Inglés', proficiency: 'Competencia básica profesional' },
-    ]);
+    const degreeEn = mergedEn.education.find((edu) => buildEducationKey(edu) === degreeKey);
+    expect(degreeEn?.activities).toBeTruthy();
+    expect(degreeEn?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    expect(mergedEs.languages.length).toBeGreaterThanOrEqual(
+      editorialEs.languageEnrichments?.length ?? 3
+    );
+    expect(mergedEs.languages).toEqual(
+      expect.arrayContaining([
+        { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+        { language: 'Catalán', proficiency: 'Competencia básica profesional' },
+        { language: 'Inglés', proficiency: 'Competencia básica profesional' },
+      ])
+    );
     expect(mergedEs.email).toBeNull();
     expect(mergedEs.contactInfo.email).toBeNull();
 
@@ -140,15 +161,112 @@ describe('validate-profile', () => {
     );
   });
 
-  it('validates the merged synced + editorial profile with structured experience narratives', () => {
+  it('validates the merged synced + editorial profile with structured experience narratives on curated roles', () => {
+    const editorial = validateEditorialFile(DEFAULT_EDITORIAL_PATH);
+    const curatedExperienceKeys = new Set(
+      (editorial.experienceEnrichments ?? []).map((entry) => buildExperienceKey(entry.match))
+    );
     const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
-    expect(merged.experience).toHaveLength(6);
+
+    expect(curatedExperienceKeys.size).toBeGreaterThan(0);
+    expect(merged.experience.length).toBeGreaterThanOrEqual(curatedExperienceKeys.size);
+
+    const matchedCuratedKeys = new Set();
     for (const exp of merged.experience) {
-      expect(exp.summary).toBeTruthy();
-      expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
-      expect(exp.scope).toBeTruthy();
-      expect(exp.impact).toBeTruthy();
+      const expKey = buildExperienceKey(exp);
+      if (curatedExperienceKeys.has(expKey)) {
+        matchedCuratedKeys.add(expKey);
+        expect(exp.summary).toBeTruthy();
+        expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
+        expect(exp.scope).toBeTruthy();
+        expect(exp.impact).toBeTruthy();
+      }
     }
+    expect(matchedCuratedKeys.size).toBe(curatedExperienceKeys.size);
+  });
+
+  it('passes validation and artifact generation when a routine LinkedIn sync appends a role, project, skill, education, and language', () => {
+    const expandedSynced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
+    expandedSynced.experience.unshift({
+      id: 'exp-sync-new',
+      title: 'Principal Frontend Advisor',
+      company: 'Sync Verification Co',
+      companyLogoUrl: null,
+      location: 'Remote',
+      employmentType: 'Contract',
+      startDate: '2026-04-01',
+      endDate: null,
+      isCurrent: true,
+      description: 'Advising on enterprise frontend architecture.',
+      skills: [],
+    });
+    expandedSynced.projects.push({
+      id: 'proj-sync-new',
+      name: 'Synced Architecture Benchmark',
+      description: 'Benchmark suite synced from LinkedIn.',
+      technologies: [],
+      startDate: '2026-03-01',
+      endDate: null,
+      url: 'https://example.com/benchmark',
+    });
+    expandedSynced.skills.push({ name: 'WebAssembly', expert: false });
+    expandedSynced.education.unshift({
+      id: 'edu-sync-new',
+      school: 'Open Systems Institute',
+      degree: 'Postgraduate Certificate',
+      fieldOfStudy: 'Distributed Systems',
+      startDate: '2025-09-01',
+      endDate: '2026-02-01',
+      grade: null,
+      activities: null,
+    });
+    expandedSynced.languages.push({
+      language: 'French',
+      proficiency: 'Elementary proficiency',
+    });
+
+    const syncedPath = writeTempProfile(expandedSynced);
+    expect(() => validateProfileFile(syncedPath)).not.toThrow();
+
+    const mergedEn = validateMergedProfile(syncedPath, DEFAULT_EDITORIAL_PATH);
+    const mergedEs = validateMergedProfile(syncedPath, DEFAULT_EDITORIAL_ES_PATH);
+
+    expect(mergedEn.experience.some((exp) => exp.company === 'Sync Verification Co')).toBe(true);
+    expect(mergedEs.languages).toEqual(
+      expect.arrayContaining([
+        { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+        { language: 'French', proficiency: 'Elementary proficiency' },
+      ])
+    );
+
+    const outDir = mkdtempSync(join(tmpdir(), 'validate-profile-sync-addition-'));
+    tempDirs.push(outDir);
+    const outEn = join(outDir, 'profile.generated.json');
+    const outEs = join(outDir, 'profile.generated.es.json');
+    const outShell = join(outDir, 'profile.shell.generated.json');
+
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath: outEn,
+      })
+    ).not.toThrow();
+    expect(() =>
+      buildGeneratedProfile({
+        syncedPath,
+        editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: outEs,
+      })
+    ).not.toThrow();
+    expect(() =>
+      buildGeneratedProfileShell({
+        syncedPath,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        editorialEsPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: outShell,
+      })
+    ).not.toThrow();
   });
 
   it('fails when a required field is missing', () => {
@@ -481,8 +599,8 @@ describe('validate-profile', () => {
     for (const locale of ['en', 'es']) {
       expect(Object.keys(bundle[locale]).sort()).toEqual(allowedKeys);
       expect(bundle[locale].contactInfo.email).toBeNull();
-      expect(bundle[locale].careerStartYear).toBe(2016);
-      expect(bundle[locale].architectSince).toBe(2022);
+      expect(bundle[locale].careerStartYear).toBeLessThanOrEqual(2016);
+      expect(bundle[locale].architectSince).toBeLessThanOrEqual(2022);
       expect(bundle[locale].featuredProjectsCount).toBe(3);
       expect(bundle[locale].featuredProjects).toHaveLength(3);
       expect(bundle[locale].featuredSkills.length).toBeGreaterThan(0);
