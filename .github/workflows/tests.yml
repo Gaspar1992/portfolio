@@ -44,6 +44,9 @@ jobs:
       - name: Validate profile schema
         run: pnpm run validate:profile
 
+      - name: Validate loop surfaces registry
+        run: pnpm run check:surfaces
+
       - name: Run unit tests
         run: pnpm test
 
