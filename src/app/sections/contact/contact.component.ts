@@ -134,7 +134,7 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                     type="button"
                     class="contact-link deco-btn"
                     aria-haspopup="dialog"
-                    aria-controls="playbill-dossier-dialog"
+                    [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
                     (click)="openPlaybill($event, 'brief')"
                     data-testid="contact-playbill-btn"
                   >
@@ -314,7 +314,7 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
-  private readonly playbillService = inject(PlaybillDossierService);
+  protected readonly playbillService = inject(PlaybillDossierService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');

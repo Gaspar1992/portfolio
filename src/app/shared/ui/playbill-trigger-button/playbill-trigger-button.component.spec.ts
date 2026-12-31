@@ -56,12 +56,20 @@ describe('PlaybillTriggerButtonComponent', () => {
     expect(button?.tagName).toBe('BUTTON');
     expect(button?.getAttribute('type')).toBe('button');
     expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(button?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+    expect(button?.getAttribute('aria-controls')).toBeNull();
     expect(button?.hasAttribute('href')).toBe(false);
     expect(button?.hasAttribute('download')).toBe(false);
     expect(button?.className).toContain('btn-deco');
     expect(button?.className).toContain('btn-gold');
     expect(button?.textContent?.trim()).toBe('Preview & Download CV');
+
+    playbillService.open({ tab: 'brief', trigger: button });
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-controls')).toBe('playbill-dossier-dialog');
+
+    playbillService.close();
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-controls')).toBeNull();
   });
 
   it('opens PlaybillDossierService with configured tab and button as focus trigger', () => {
