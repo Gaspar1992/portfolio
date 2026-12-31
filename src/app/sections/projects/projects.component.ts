@@ -24,6 +24,7 @@ import {
   ProfileService,
   resolveProjectSlug,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { ContactContextService } from '@core/services/contact-context.service';
@@ -282,6 +283,18 @@ type Project = PortfolioProject;
                             <span>{{ briefCopied() ? copy().projects.briefCopied : copy().projects.copyBrief }}</span>
                           </button>
                         }
+
+                        @if (isWebMcpShowcaseProject(project)) {
+                          <button
+                            type="button"
+                            class="btn-deco"
+                            aria-haspopup="dialog"
+                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            (click)="openWebMcpInspector($event)"
+                            data-testid="project-inspect-webmcp-btn">
+                            <span>{{ copy().projects.inspectWebMcp }}</span>
+                          </button>
+                        }
                       </div>
 
                       <span
@@ -412,6 +425,7 @@ export class ProjectsComponent {
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
   private readonly printLifecycle = inject(PrintLifecycleService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
   readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
@@ -843,6 +857,18 @@ export class ProjectsComponent {
 
   hasInteractiveBlueprint(project: Project): boolean {
     return Array.isArray(project.layers) && project.layers.length > 0;
+  }
+
+  isWebMcpShowcaseProject(project: Project): boolean {
+    return project.id === 'proj-006' || resolveProjectSlug(project) === 'ai-systems-mcps';
+  }
+
+  openWebMcpInspector(event: Event): void {
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.webMcpInspector.open({
+      initialTool: 'get_projects',
+      trigger,
+    });
   }
 
   hasVisualDiagram(project: Project): boolean {
