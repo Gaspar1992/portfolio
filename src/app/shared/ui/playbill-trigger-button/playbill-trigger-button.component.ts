@@ -19,7 +19,11 @@ import { PlaybillDossierService, type PlaybillTab } from '@core';
       [class]="buttonClass()"
       [attr.data-testid]="testId()"
       aria-haspopup="dialog"
-      [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
+      [attr.aria-controls]="
+        playbillService.isOpen() && playbillService.isDialogMounted()
+          ? 'playbill-dossier-dialog'
+          : null
+      "
       (click)="onActivate()"
     >
       <ng-content />

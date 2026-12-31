@@ -1,17 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import {
-  KeyboardNavigationService,
-  LocaleService,
-  PlaybillDossierService,
-  ProfileService,
-  UpperCasePipe,
-} from '@core';
+import { KeyboardNavigationService, LocaleService, ProfileService, UpperCasePipe } from '@core';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
 
 @Component({
   selector: 'app-footer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ProductionCreditsComponent, UpperCasePipe],
+  imports: [PlaybillTriggerButtonComponent, ProductionCreditsComponent, UpperCasePipe],
   template: `
     <footer class="footer-section" data-testid="footer">
       <div class="container">
@@ -33,16 +28,13 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
         </div>
 
         <div class="footer-actions" data-testid="footer-actions">
-          <button
-            type="button"
-            class="btn-deco btn-gold footer-action-btn"
-            aria-haspopup="dialog"
-            [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
-            (click)="openPlaybill($event)"
-            data-testid="footer-playbill-btn"
+          <app-playbill-trigger-button
+            tab="brief"
+            buttonClass="btn-deco btn-gold footer-action-btn"
+            testId="footer-playbill-btn"
           >
             <span>{{ copy().footer.openPlaybill }}</span>
-          </button>
+          </app-playbill-trigger-button>
           <button
             type="button"
             class="btn-deco footer-action-btn footer-top-btn"
@@ -93,7 +85,7 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
         margin-block-end: 1.5rem;
       }
 
-      .footer-action-btn {
+      :host ::ng-deep .footer-action-btn {
         min-height: 44px;
         padding: 0.65rem 1.25rem;
         font-size: 0.74rem;
@@ -169,7 +161,6 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
 })
 export class FooterComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
-  protected readonly playbillService = inject(PlaybillDossierService);
 
   shell = inject(ProfileService).shell;
   readonly copy = inject(LocaleService).copy;
@@ -187,12 +178,5 @@ export class FooterComponent {
 
   scrollToTop(): void {
     this.keyboardNav.navigateToSection(0);
-  }
-
-  openPlaybill(event: MouseEvent): void {
-    this.playbillService.open({
-      tab: 'brief',
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
   }
 }
