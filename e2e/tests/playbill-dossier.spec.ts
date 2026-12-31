@@ -12,11 +12,13 @@ test.describe('Playbill Dossier & CV Preview', () => {
   test('opens from Hero, tailors recruiter brief by role focus, and switches to CV Preview with EN/ES editions', async ({
     page,
   }) => {
-    const heroCvLink = page.locator('[data-testid="hero-cv-link"]');
-    await expect(heroCvLink).toHaveAttribute('href', /cv-gaspar-rodriguez\.pdf$/);
-    await expect(heroCvLink).toHaveAttribute('download', '');
+    const heroCvBtn = page.locator('[data-testid="hero-cv-link"]');
+    await expect(heroCvBtn).toHaveRole('button');
+    await expect(heroCvBtn).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(heroCvBtn).not.toHaveAttribute('href');
+    await expect(heroCvBtn).not.toHaveAttribute('download');
 
-    await heroCvLink.click();
+    await heroCvBtn.click();
 
     const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
     await expect(dialog).toBeVisible();
@@ -59,7 +61,7 @@ test.describe('Playbill Dossier & CV Preview', () => {
     // Pressing Escape closes dialog and restores focus to Hero CV trigger
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(heroCvLink).toBeFocused();
+    await expect(heroCvBtn).toBeFocused();
   });
 
   test('opens from Desktop Nav, Contact, and Footer entry points', async ({ page }) => {
