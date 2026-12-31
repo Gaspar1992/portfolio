@@ -210,32 +210,6 @@
     }
   }
 
-  .contact-brief-btn,
-  .contact-cv-btn {
-    width: 100%;
-    min-height: var(--touch-target-min);
-    justify-content: center;
-    isolation: isolate;
-
-    :is(svg, span) {
-      position: relative;
-      z-index: 1;
-    }
-  }
-
-  .contact-brief-btn {
-    padding: 0.55rem 1rem;
-    font-size: 0.74rem;
-    letter-spacing: 0.14em;
-  }
-
-  .contact-cv-btn {
-    gap: 0.45rem;
-    padding: 0.5rem 0.7rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.11em;
-  }
-
   /* Interactive skill tag button (Experience & Projects) */
   .deco-skill-btn {
     display: inline-flex;

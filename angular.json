@@ -36,6 +36,11 @@
                 "input": "src/styles/cinema-stage.scss",
                 "bundleName": "cinema-stage",
                 "inject": false
+              },
+              {
+                "input": "src/styles/print.scss",
+                "bundleName": "print",
+                "inject": false
               }
             ],
             "security": {

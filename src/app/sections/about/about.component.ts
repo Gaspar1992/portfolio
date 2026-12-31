@@ -11,6 +11,7 @@ import {
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
 import {
   SectionAsyncStateComponent,
   type SectionAsyncStateMode,
@@ -27,8 +28,9 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 ]);
 @Component({
   selector: 'app-about',
-  imports: [SectionAsyncStateComponent, SectionCopyLinkComponent],
+  imports: [DecoTagStylesComponent, SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
+    <app-deco-tag-styles />
     <section
       class="section-transition about-section"
       id="about"
@@ -307,6 +309,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       }
 
       .about-text .quote-deco {
+        position: relative;
         font-family: var(--font-heading);
         font-size: clamp(1.15rem, 2.4vw, 1.4rem);
         font-style: italic;

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Post-build script that content-hashes dist/portfolio/browser/cinema-stage.css
- * and updates the declarative link[data-cinema-stage] href in index.html.
+ * Post-build script that content-hashes non-injected media-gated stylesheets
+ * (cinema-stage.css and print.css) in dist/portfolio/browser and updates their
+ * declarative <link> hrefs in index.html.
  */
 
 import { createHash } from 'node:crypto';
@@ -14,11 +15,29 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 export const DEFAULT_DIST_DIR = join(__dirname, '..', 'dist', 'portfolio', 'browser');
-const SOURCE_CSS_FILENAME = 'cinema-stage.css';
-const HASHED_CSS_PATTERN = /^cinema-stage-[a-f0-9]+\.css$/i;
-const CINEMA_LINK_TAG_REGEX =
-  /<link\b[^>]*\bdata-cinema-stage(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>/gi;
+
+const CINEMA_STYLESHEET_CONFIG = Object.freeze({
+  label: 'Cinema stylesheet',
+  sourceFilename: 'cinema-stage.css',
+  bundlePrefix: 'cinema-stage',
+  hashedPattern: /^cinema-stage-[a-f0-9]+\.css$/i,
+  dataAttr: 'data-cinema-stage',
+  linkTagRegex: /<link\b[^>]*\bdata-cinema-stage(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>/gi,
+});
+
+const PRINT_STYLESHEET_CONFIG = Object.freeze({
+  label: 'Print stylesheet',
+  sourceFilename: 'print.css',
+  bundlePrefix: 'print',
+  hashedPattern: /^print-[a-f0-9]+\.css$/i,
+  dataAttr: 'data-print-dossier',
+  linkTagRegex: /<link\b[^>]*\bdata-print-dossier(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>/gi,
+});
+
 const HREF_ATTR_REGEX = /(\bhref\s*=\s*)(?:"([^"]*)"|'([^']*)')/i;
+const BEASTIES_PRINT_BLOCK_REGEX =
+  /(?:<style\b[^>]*>\s*@media\s+print\b[\s\S]*?<\/style>)?\s*(<link\b[^>]*\bdata-print-dossier(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>)(?:\s*<noscript>\s*<link\b[^>]*\bdata-print-dossier(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>\s*<\/noscript>)?/gi;
+const BEASTIES_MEDIA_ATTR_REGEX = /\s+data-beasties-media=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 
 /**
  * Computes a short deterministic SHA-256 content hash for the given buffer or string.
@@ -27,17 +46,13 @@ export function computeShortHash(content, length = 8) {
   return createHash('sha256').update(content).digest('hex').slice(0, length);
 }
 
-/**
- * Rewrites the href attribute on every <link ... data-cinema-stage> tag in HTML
- * (including any <noscript> fallback emitted by critical CSS inlining).
- */
-export function rewriteCinemaLinkHref(html, hashedFilename) {
+function rewriteStylesheetLinkHref(html, hashedFilename, config) {
   let matchCount = 0;
 
-  const updatedHtml = html.replace(CINEMA_LINK_TAG_REGEX, (originalTag) => {
+  const updatedHtml = html.replace(config.linkTagRegex, (originalTag) => {
     matchCount += 1;
     if (!HREF_ATTR_REGEX.test(originalTag)) {
-      throw new Error('Found <link ... data-cinema-stage> tag without an href attribute');
+      throw new Error(`Found <link ... ${config.dataAttr}> tag without an href attribute`);
     }
     return originalTag.replace(HREF_ATTR_REGEX, (_match, prefix) => {
       return `${prefix}"${hashedFilename}"`;
@@ -45,7 +60,78 @@ export function rewriteCinemaLinkHref(html, hashedFilename) {
   });
 
   if (matchCount === 0) {
-    throw new Error('Could not find <link ... data-cinema-stage> tag in index.html');
+    throw new Error(`Could not find <link ... ${config.dataAttr}> tag in index.html`);
+  }
+
+  return updatedHtml;
+}
+
+function hashStylesheetAsset(distDir, config) {
+  const cssPath = join(distDir, config.sourceFilename);
+  const indexHtmlPath = join(distDir, 'index.html');
+
+  if (!existsSync(cssPath)) {
+    throw new Error(`${config.label} not found at ${cssPath}`);
+  }
+  if (!existsSync(indexHtmlPath)) {
+    throw new Error(`index.html not found at ${indexHtmlPath}`);
+  }
+
+  const cssContent = readFileSync(cssPath);
+  const hash = computeShortHash(cssContent);
+  const hashedFilename = `${config.bundlePrefix}-${hash}.css`;
+  const hashedCssPath = join(distDir, hashedFilename);
+
+  for (const entry of readdirSync(distDir)) {
+    if (config.hashedPattern.test(entry) && entry !== hashedFilename) {
+      rmSync(join(distDir, entry), { force: true });
+    }
+  }
+
+  renameSync(cssPath, hashedCssPath);
+
+  const indexHtml = readFileSync(indexHtmlPath, 'utf8');
+  const updatedHtml =
+    config === PRINT_STYLESHEET_CONFIG
+      ? rewritePrintLinkHref(indexHtml, hashedFilename)
+      : rewriteStylesheetLinkHref(indexHtml, hashedFilename, config);
+  writeFileSync(indexHtmlPath, updatedHtml, 'utf8');
+
+  return { hash, hashedFilename, hashedCssPath, indexHtmlPath };
+}
+
+/**
+ * Rewrites the href attribute on every <link ... data-cinema-stage> tag in HTML
+ * (including any <noscript> fallback emitted by critical CSS inlining).
+ */
+export function rewriteCinemaLinkHref(html, hashedFilename) {
+  return rewriteStylesheetLinkHref(html, hashedFilename, CINEMA_STYLESHEET_CONFIG);
+}
+
+/**
+ * Rewrites the href attribute on every <link ... data-print-dossier> tag in HTML,
+ * stripping any Beasties-inlined @media print <style> block and redundant
+ * data-beasties-media/<noscript> wrapper so zero @media print rules remain inline.
+ */
+export function rewritePrintLinkHref(html, hashedFilename) {
+  let matchCount = 0;
+
+  const updatedHtml = html.replace(BEASTIES_PRINT_BLOCK_REGEX, (_fullMatch, originalTag) => {
+    matchCount += 1;
+    if (!HREF_ATTR_REGEX.test(originalTag)) {
+      throw new Error(
+        `Found <link ... ${PRINT_STYLESHEET_CONFIG.dataAttr}> tag without an href attribute`
+      );
+    }
+    return originalTag
+      .replace(BEASTIES_MEDIA_ATTR_REGEX, '')
+      .replace(HREF_ATTR_REGEX, (_match, prefix) => `${prefix}"${hashedFilename}"`);
+  });
+
+  if (matchCount === 0) {
+    throw new Error(
+      `Could not find <link ... ${PRINT_STYLESHEET_CONFIG.dataAttr}> tag in index.html`
+    );
   }
 
   return updatedHtml;
@@ -56,34 +142,24 @@ export function rewriteCinemaLinkHref(html, hashedFilename) {
  * and updates index.html to reference the hashed filename.
  */
 export function hashCinemaStylesheet(distDir = DEFAULT_DIST_DIR) {
-  const cssPath = join(distDir, SOURCE_CSS_FILENAME);
-  const indexHtmlPath = join(distDir, 'index.html');
+  return hashStylesheetAsset(distDir, CINEMA_STYLESHEET_CONFIG);
+}
 
-  if (!existsSync(cssPath)) {
-    throw new Error(`Cinema stylesheet not found at ${cssPath}`);
-  }
-  if (!existsSync(indexHtmlPath)) {
-    throw new Error(`index.html not found at ${indexHtmlPath}`);
-  }
+/**
+ * Hashes print.css in distDir, renames it to print-<hash>.css,
+ * and updates index.html to reference the hashed filename.
+ */
+export function hashPrintStylesheet(distDir = DEFAULT_DIST_DIR) {
+  return hashStylesheetAsset(distDir, PRINT_STYLESHEET_CONFIG);
+}
 
-  const cssContent = readFileSync(cssPath);
-  const hash = computeShortHash(cssContent);
-  const hashedFilename = `cinema-stage-${hash}.css`;
-  const hashedCssPath = join(distDir, hashedFilename);
-
-  for (const entry of readdirSync(distDir)) {
-    if (HASHED_CSS_PATTERN.test(entry) && entry !== hashedFilename) {
-      rmSync(join(distDir, entry), { force: true });
-    }
-  }
-
-  renameSync(cssPath, hashedCssPath);
-
-  const indexHtml = readFileSync(indexHtmlPath, 'utf8');
-  const updatedHtml = rewriteCinemaLinkHref(indexHtml, hashedFilename);
-  writeFileSync(indexHtmlPath, updatedHtml, 'utf8');
-
-  return { hash, hashedFilename, hashedCssPath, indexHtmlPath };
+/**
+ * Hashes all non-injected media-gated stylesheets (cinema-stage.css and print.css).
+ */
+export function hashMediaStylesheets(distDir = DEFAULT_DIST_DIR) {
+  const cinema = hashCinemaStylesheet(distDir);
+  const print = hashPrintStylesheet(distDir);
+  return { cinema, print };
 }
 
 function isExecutedDirectly() {
@@ -95,10 +171,15 @@ function isExecutedDirectly() {
 
 if (isExecutedDirectly()) {
   try {
-    const result = hashCinemaStylesheet();
-    console.log(`✅ Hashed cinema stylesheet: ${SOURCE_CSS_FILENAME} → ${result.hashedFilename}`);
+    const { cinema, print } = hashMediaStylesheets();
+    console.log(
+      `✅ Hashed cinema stylesheet: ${CINEMA_STYLESHEET_CONFIG.sourceFilename} → ${cinema.hashedFilename}`
+    );
+    console.log(
+      `✅ Hashed print stylesheet: ${PRINT_STYLESHEET_CONFIG.sourceFilename} → ${print.hashedFilename}`
+    );
   } catch (error) {
-    console.error(`❌ Failed to hash cinema stylesheet: ${error.message}`);
+    console.error(`❌ Failed to hash media-gated stylesheets: ${error.message}`);
     process.exit(1);
   }
 }

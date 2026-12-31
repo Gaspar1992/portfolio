@@ -39,6 +39,7 @@ import {
   resolveSkillEvidenceKeys,
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import {
   SectionAsyncStateComponent,
@@ -67,6 +68,7 @@ type Project = PortfolioProject;
   selector: 'app-projects',
   imports: [
     DateRangePipe,
+    DecoTagStylesComponent,
     DisclosurePanelComponent,
     ProjectAdrPanelComponent,
     ProjectArchiveGridComponent,
@@ -78,6 +80,7 @@ type Project = PortfolioProject;
     SectionCopyLinkComponent,
   ],
   template: `
+    <app-deco-tag-styles />
     <section
       class="section-transition projects-section"
       id="projects"
@@ -346,6 +349,7 @@ type Project = PortfolioProject;
     .project-header, .project-narrative, .project-tags { margin-bottom: 1.25rem; }
 
     .projects-marquee { gap: 1.1rem; }
+    .project-card.is-highlighted { outline: 3px solid var(--accent-gold); outline-offset: 4px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%); }
     .reel-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--cb); }
     .reel-tablist, .reel-tab, .playbill-platform { background: var(--cl); }
     .reel-tab, .project-playbill, .playbill-platform, .project-type, .narrative-label { font-family: var(--font-display); text-transform: uppercase; }
