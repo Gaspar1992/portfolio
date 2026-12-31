@@ -47,9 +47,9 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     );
     expect(loadedBefore).toEqual([]);
 
-    // Scroll to #projects, select AI Systems & MCPs (proj-006), and open the inspector
+    // Scroll to #projects, select AI Systems & MCPs (proj-ai-systems-mcps), and open the inspector
     await page.locator('#projects').scrollIntoViewIfNeeded();
-    const aiProjectTab = page.locator('#project-tab-proj-006');
+    const aiProjectTab = page.locator('#project-tab-proj-ai-systems-mcps');
     await expect(aiProjectTab).toBeVisible();
     await aiProjectTab.click();
     const projectBtn = page.locator('[data-testid="project-inspect-webmcp-btn"]');
@@ -75,7 +75,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     await page.locator('[data-testid="webmcp-run-btn"]').click();
     const jsonOutput = page.locator('[data-testid="webmcp-json-output"]');
     await expect(jsonOutput).toContainText('"items"');
-    await expect(jsonOutput).toContainText('proj-006');
+    await expect(jsonOutput).toContainText('proj-ai-systems-mcps');
 
     // Mock clipboard writeText and verify Copy JSON updates button label and aria-live region
     await page.evaluate(() => {
@@ -256,7 +256,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
   test('hides interactive WebMCP inspector triggers in print media', async ({ page }) => {
     await switchToClassicMode(page);
     await page.locator('#projects').scrollIntoViewIfNeeded();
-    await page.locator('#project-tab-proj-006').click();
+    await page.locator('#project-tab-proj-ai-systems-mcps').click();
     await expect(page.locator('[data-testid="project-inspect-webmcp-btn"]')).toBeVisible();
 
     const summary = await hydrateFooterCreditsSummary(page);

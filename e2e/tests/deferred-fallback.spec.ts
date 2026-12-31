@@ -162,8 +162,9 @@ test.describe('Deferred View Fallback E2E Tests', () => {
     await reelTrigger.click();
 
     const errorFallback = page.locator('[data-testid="reel-index-defer-error"]');
+    await expect(page.locator('#reel-index-dialog')).toBeVisible();
     await expect(errorFallback).toBeVisible();
-    await expect(errorFallback.locator('#reel-index-dialog[role="alert"]')).toBeVisible();
+    await expect(errorFallback).toHaveAttribute('role', 'alert');
 
     await page.keyboard.press('Escape');
     await expect(errorFallback).toBeHidden();

@@ -419,28 +419,38 @@
         </section>
         } }
       </div>
-      @if (isDesktopCinema()) { @if (reelIndexRetry.attempt() === 0) { @defer (when
-      isReelIndexOpen()) {
+      @if (isDesktopCinema()) {
+      <span
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="reel-index-defer-status"
+        >{{
+          reelIndexDeferStatusMessage()
+        }}</span
+      >
+      @if (reelIndexRetry.attempt() === 0) { @defer (when isReelIndexOpen()) {
       <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
-      } @loading (after 150ms; minimum 150ms) { @if (isReelIndexOpen()) {
+      } @loading (after 150ms; minimum 150ms) {
       <ng-container
-        *ngTemplateOutlet="deferredModal; context: { v: 'reel', m: 'loading' }"
+        [ngTemplateOutlet]="reelIndexDeferModal"
+        [ngTemplateOutletContext]="{ isError: false }"
       ></ng-container>
-      } } @error { @if (isReelIndexOpen()) {
+      } @error {
       <ng-container
-        *ngTemplateOutlet="deferredModal; context: { v: 'reel', m: 'error' }"
+        [ngTemplateOutlet]="reelIndexDeferModal"
+        [ngTemplateOutletContext]="{ isError: true }"
       ></ng-container>
-      } } } @else if (reelIndexRetry.component(); as comp) {
+      } } @else if (reelIndexRetry.component(); as comp) {
       <app-deferred-retry-outlet
         [component]="comp"
         [inputs]="reelIndexRetryInputs()"
       ></app-deferred-retry-outlet>
-      } @else if (isReelIndexOpen()) {
+      } @else {
       <ng-container
-        *ngTemplateOutlet="
-          deferredModal;
-          context: { v: 'reel', m: reelIndexRetry.isLoading() ? 'loading' : 'error' }
-        "
+        [ngTemplateOutlet]="reelIndexDeferModal"
+        [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
       ></ng-container>
       }
       <div
@@ -563,6 +573,76 @@
       </div>
       }
     </app-deferred-view-fallback>
+  </ng-template>
+
+  <ng-template #reelIndexDeferModal let-isError="isError">
+    <dialog
+      #deferDialog
+      id="reel-index-dialog"
+      class="rid-dialog"
+      data-testid="reel-index-dialog"
+      aria-labelledby="reel-index-defer-title"
+      [attr.aria-describedby]="isError && isReelIndexOpen() ? 'reel-index-defer-error-desc' : null"
+      [appOverlayFocus]="isReelIndexOpen"
+      [overlayTrigger]="reelIndexTriggerEl()"
+      [overlayInitialFocus]="deferCloseBtn"
+      (overlayEscape)="closeReelIndex()"
+    >
+      <div class="rid-card">
+        <div class="rid-head">
+          <h3 id="reel-index-defer-title" class="rid-title">
+            {{ isError ? copy().reelIndex.dialogErrorTitle : copy().reelIndex.title }}
+          </h3>
+          <button
+            #deferCloseBtn
+            type="button"
+            class="btn-deco"
+            [attr.aria-label]="copy().reelIndex.closeLabel"
+            data-testid="reel-index-defer-header-close"
+            (click)="closeReelIndex()"
+          >
+            <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
+          </button>
+        </div>
+        @if (isReelIndexOpen()) { @if (isError) {
+        <div role="alert" data-testid="reel-index-defer-error">
+          <p id="reel-index-defer-error-desc" class="rid-desc">
+            {{ copy().reelIndex.dialogErrorDescription }}
+          </p>
+          <div class="rid-actions">
+            <button
+              type="button"
+              class="btn-deco btn-gold"
+              data-testid="reel-index-defer-retry"
+              (click)="retryReelIndex()"
+            >
+              {{ copy().deferredFallback.retryButton }}
+            </button>
+            <button
+              type="button"
+              class="btn-deco"
+              data-testid="reel-index-defer-reload"
+              (click)="reloadPage()"
+            >
+              {{ copy().sectionState.reloadPage }}
+            </button>
+            <button
+              type="button"
+              class="btn-deco"
+              data-testid="reel-index-defer-close"
+              (click)="closeReelIndex()"
+            >
+              {{ copy().reelIndex.closeDialogButton }}
+            </button>
+          </div>
+        </div>
+        } @else {
+        <div #deferLoading data-testid="reel-index-defer-loading">
+          <p class="section-loading-caption">{{ copy().reelIndex.loadingDialog }}</p>
+        </div>
+        } }
+      </div>
+    </dialog>
   </ng-template>
 
   <ng-template #sectionLoading let-id="id" let-label="label">

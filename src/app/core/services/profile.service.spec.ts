@@ -165,7 +165,7 @@ describe('ProfileService', () => {
     expect(data.contactInfo.github).toBe('https://github.com/Gaspar1992');
     expect(data.profilePictureUrl).toBe('profile-photo-medium.webp');
     expect(data.experience[0].skills.length).toBeGreaterThan(0);
-    expect(data.projects.some((p) => p.id === 'proj-004')).toBe(true);
+    expect(data.projects.some((p) => p.id === 'proj-angular-helpers')).toBe(true);
   });
 
   it('should expose pre-merged profile identical to parseLinkedInProfile(mergeProfileData(synced, editorial))', async () => {

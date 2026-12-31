@@ -64,7 +64,9 @@ describe('ViewModeService', () => {
       });
     }
 
-    for (const el of document.querySelectorAll('link[data-cinema-stage]')) {
+    for (const el of document.querySelectorAll(
+      'link[data-cinema-stage], meta[data-cinema-stage]'
+    )) {
       el.remove();
     }
 
@@ -73,7 +75,9 @@ describe('ViewModeService', () => {
   });
 
   afterEach(() => {
-    for (const el of document.querySelectorAll('link[data-cinema-stage], base')) {
+    for (const el of document.querySelectorAll(
+      'link[data-cinema-stage], meta[data-cinema-stage], base'
+    )) {
       el.remove();
     }
     document.documentElement.removeAttribute('data-theme');
@@ -539,5 +543,79 @@ describe('ViewModeService', () => {
     expect(mobileService.isDesktopCinema()).toBe(false);
     expect(mobileService.cinemaStylesLoaded()).toBe(false);
     expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(1);
+  });
+
+  it('should resolve hashed cinema stylesheet URL from meta[name="cinema-stylesheet"][data-cinema-stage] on mode toggle', async () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.com/portfolio/';
+    document.head.appendChild(base);
+
+    const meta = document.createElement('meta');
+    meta.name = 'cinema-stylesheet';
+    meta.content = 'cinema-stage-7c59c2df.css';
+    meta.setAttribute('data-cinema-stage', '');
+    document.head.appendChild(meta);
+
+    mockStorage['portfolio_view_mode'] = 'standard';
+    const desktopQuery = createMockMediaQuery(true);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => desktopQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const desktopService = TestBed.inject(ViewModeService);
+
+    expect(desktopService.mode()).toBe('standard');
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+
+    desktopService.setMode('cinema');
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(link).toBeTruthy();
+    expect(link?.href).toBe('https://example.com/portfolio/cinema-stage-7c59c2df.css');
+    expect(link?.media).toBe('screen and (min-width: 1024px)');
+
+    link?.dispatchEvent(new Event('load'));
+    await Promise.resolve();
+
+    expect(desktopService.mode()).toBe('cinema');
+    expect(desktopService.cinemaStylesLoaded()).toBe(true);
+  });
+
+  it('should resolve hashed cinema stylesheet URL from meta[name="cinema-stylesheet"][data-cinema-stage] on mobile-to-desktop resize', async () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.com/portfolio/';
+    document.head.appendChild(base);
+
+    const meta = document.createElement('meta');
+    meta.name = 'cinema-stylesheet';
+    meta.content = 'cinema-stage-abcdef12.css';
+    meta.setAttribute('data-cinema-stage', '');
+    document.head.appendChild(meta);
+
+    const mediaQuery = createMockMediaQuery(false);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mediaQuery as unknown as MediaQueryList)
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const responsiveService = TestBed.inject(ViewModeService);
+
+    expect(document.querySelectorAll('link[data-cinema-stage]').length).toBe(0);
+
+    mediaQuery.triggerChange(true);
+    const link = document.querySelector<HTMLLinkElement>('link[data-cinema-stage]');
+    expect(link).toBeTruthy();
+    expect(link?.href).toBe('https://example.com/portfolio/cinema-stage-abcdef12.css');
+    expect(link?.media).toBe('screen and (min-width: 1024px)');
+
+    link?.dispatchEvent(new Event('load'));
+    await Promise.resolve();
+
+    expect(responsiveService.isDesktopCinema()).toBe(true);
+    expect(responsiveService.cinemaStylesLoaded()).toBe(true);
   });
 });
