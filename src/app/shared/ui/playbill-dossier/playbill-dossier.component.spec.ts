@@ -612,4 +612,12 @@ describe('PlaybillDossierComponent', () => {
     expect(downloadLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
     expect(localeService.locale()).toBe('en');
   });
+
+  it('tracks mounted dialog state on PlaybillDossierService across mount and destroy', () => {
+    expect(playbillService.isDialogMounted()).toBe(true);
+    expect(fixture.nativeElement.querySelector('#playbill-dossier-dialog')).toBeTruthy();
+
+    fixture.destroy();
+    expect(playbillService.isDialogMounted()).toBe(false);
+  });
 });

@@ -152,6 +152,8 @@ export class App {
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
+  private readonly reelIndexRef = viewChild('reelIndex');
+  protected readonly isReelIndexMounted = computed(() => Boolean(this.reelIndexRef()));
 
   constructor() {
     effect(() => {

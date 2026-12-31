@@ -424,7 +424,7 @@ describe('App', () => {
     expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8 • K • ?');
   });
 
-  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', () => {
+  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
@@ -451,6 +451,14 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    // Deferred <app-reel-index> has not mounted yet, so aria-controls must remain absent
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() present: 7 deferred sections (0..6), then Reel Index (7)
+    await deferBlocks[7].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
@@ -656,9 +664,13 @@ describe('App', () => {
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
 
-    // When opened while in @loading, renders an accessible status notice
+    // When opened while in @loading, renders an accessible status notice and omits dangling aria-controls
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
+
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
     const loadingBackdrop = host.querySelector<HTMLElement>(
       '[data-testid="reel-index-defer-loading"]'
@@ -675,11 +687,15 @@ describe('App', () => {
     await reelIndexDefer.render(DeferBlockState.Error);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
-    // When opened while in @error, renders an alert card with Reload and Close actions
+    // When opened while in @error, renders an alert card with Reload and Close actions and omits dangling aria-controls
     const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
+
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
     const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
     const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
