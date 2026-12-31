@@ -78,7 +78,7 @@ export interface PlaybillExperienceHighlight {
         </p>
       }
 
-      <header class="cv-folio-header">
+      <div class="cv-folio-header">
         <div>
           <p class="cv-folio-kicker deco-kicker deco-kicker--accent">{{ resolvedFolioCopy().playbill.cvFolioKicker }}</p>
           <h4 class="cv-folio-name">{{ fullName() }}</h4>
@@ -89,7 +89,7 @@ export interface PlaybillExperienceHighlight {
         @if (location()) {
           <span class="cv-folio-location deco-kicker deco-kicker--bronze">{{ location() }}</span>
         }
-      </header>
+      </div>
 
       @if (executiveSummary()) {
         <p class="cv-folio-summary">{{ executiveSummary() }}</p>
@@ -159,9 +159,9 @@ export interface PlaybillExperienceHighlight {
         </div>
       }
 
-      <footer class="cv-folio-footer">
+      <div class="cv-folio-footer">
         <p class="cv-folio-note">{{ resolvedFolioCopy().playbill.verifiedSourceNote }}</p>
-      </footer>
+      </div>
     </div>
   `,
   styles: [
