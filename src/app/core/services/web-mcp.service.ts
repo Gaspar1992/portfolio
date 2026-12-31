@@ -54,6 +54,14 @@ export interface WebMcpToolDefinition {
   execute: (input?: Record<string, unknown>) => Promise<WebMcpToolResult> | WebMcpToolResult;
 }
 
+export interface WebMcpToolCatalogEntry {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: WebMcpToolAnnotations;
+  readOnly: boolean;
+}
+
 export interface WebMcpModelContext {
   registerTool: (tool: WebMcpToolDefinition) => void;
   unregisterTool?: (name: string) => void;
@@ -300,6 +308,49 @@ export class WebMcpService {
 
   getRegisteredToolNames(): readonly string[] {
     return [...this.registeredToolNames];
+  }
+
+  /**
+   * Reports whether the current browser exposes a valid `modelContext` runtime.
+   */
+  hasModelContextSupport(): boolean {
+    if (this.isDestroyed || !isPlatformBrowser(this.platformId)) {
+      return false;
+    }
+    return this.resolveModelContext() !== null;
+  }
+
+  /**
+   * Returns read-only metadata for all WebMCP tools using the canonical
+   * definitions from `buildToolDefinitions()` without duplicating schemas.
+   */
+  getToolCatalog(): readonly WebMcpToolCatalogEntry[] {
+    return this.buildToolDefinitions().map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      annotations: { ...tool.annotations },
+      readOnly: tool.annotations?.readOnlyHint !== false,
+    }));
+  }
+
+  /**
+   * Executes a WebMCP tool by name using the canonical tool definitions.
+   */
+  async invokeTool(name: string, input?: Record<string, unknown>): Promise<WebMcpToolResult> {
+    if (this.isDestroyed) {
+      return this.inactiveResult();
+    }
+
+    const normalizedName = typeof name === 'string' ? name.trim() : '';
+    const tool = this.buildToolDefinitions().find((candidate) => candidate.name === normalizedName);
+    if (!tool) {
+      return toToolResult({
+        error: `Unknown WebMCP tool: "${normalizedName}"`,
+      });
+    }
+
+    return await tool.execute(input);
   }
 
   private resolveModelContext(): WebMcpModelContext | null {
