@@ -480,7 +480,7 @@ export interface BlueprintNodeSelection {
         }
 
         <line x1="32" y1="446" x2="428" y2="446" class="bp-divider" />
-        <text x="230" y="463" text-anchor="middle" class="bp-hint">
+        <text x="230" y="463" text-anchor="middle" class="bp-hint print-hidden">
           {{ copy().projects.blueprintSvgHint }}
         </text>
       </svg>
@@ -608,6 +608,14 @@ export interface BlueprintNodeSelection {
         .bp-connector.is-flow-active { stroke-dasharray: 6 4; animation: bp-signal-flow 1.4s linear infinite; animation-play-state: var(--ambient-play-state, running); }
       }
       .bp-connector--dashed { stroke-dasharray: 4 3; }
+
+      @media print {
+        .bp-layer, .bp-subnode { cursor: default; }
+        .bp-pin-circle { fill: #111111; stroke: #111111; }
+        .bp-pin-text { fill: #ffffff; }
+        .bp-layer.is-active .bp-pin-circle { fill: #ffffff; stroke: #111111; stroke-width: 1.8; }
+        .bp-layer.is-active .bp-pin-text { fill: #111111; }
+      }
     `,
   ],
 })

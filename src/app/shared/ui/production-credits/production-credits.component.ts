@@ -1,5 +1,5 @@
-import { Component, ElementRef, inject } from '@angular/core';
-import { LocaleService, WebMcpInspectorService } from '@core';
+import { Component, ElementRef, effect, inject } from '@angular/core';
+import { LocaleService, PrintLifecycleService, WebMcpInspectorService } from '@core';
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SCROLL_BOTTOM_CLEARANCE_PX = 16;
@@ -16,13 +16,13 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         class="production-credits-summary"
         data-testid="production-credits-summary"
       >
-        <span class="summary-spacer" aria-hidden="true"></span>
+        <span class="summary-spacer print-hidden" aria-hidden="true"></span>
         <span class="summary-title">
           <span aria-hidden="true">✦</span>
           <span>{{ copy().footer.productionCredits.toggleLabel }}</span>
         </span>
         <svg
-          class="summary-chevron"
+          class="summary-chevron print-hidden"
           width="18"
           height="18"
           viewBox="0 0 20 20"
@@ -85,7 +85,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
           </a>
           <button
             type="button"
-            class="credit-link credit-link--btn"
+            class="credit-link credit-link--btn print-hidden"
             aria-haspopup="dialog"
             [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
             data-testid="production-credits-webmcp-btn"
@@ -293,21 +293,19 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
           color: #111111;
           border-color: #111111;
           break-inside: avoid;
-          page-break-inside: avoid;
         }
 
         .production-credits-summary,
-        .summary-chevron,
         .credit-label,
         .credit-value,
         .credit-link {
           background: #ffffff;
           color: #111111;
-          transition: none;
         }
 
-        .credit-link--btn {
-          display: none !important;
+        .production-credits-summary {
+          justify-content: center;
+          cursor: default;
         }
       }
     `,
@@ -315,8 +313,27 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
 })
 export class ProductionCreditsComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly printLifecycle = inject(PrintLifecycleService);
+  private wasOpenBeforePrint: boolean | null = null;
   protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = inject(LocaleService).copy;
+
+  constructor() {
+    effect(() => {
+      const details = this.elementRef.nativeElement.querySelector('details');
+      if (!details) {
+        return;
+      }
+
+      if (this.printLifecycle.isPrinting()) {
+        this.wasOpenBeforePrint ??= details.open;
+        details.open = true;
+      } else if (this.wasOpenBeforePrint !== null) {
+        details.open = this.wasOpenBeforePrint;
+        this.wasOpenBeforePrint = null;
+      }
+    });
+  }
 
   openWebMcpInspector(event: Event): void {
     const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -328,7 +345,7 @@ export class ProductionCreditsComponent {
 
   onToggle(event: Event): void {
     const details = event.target as HTMLDetailsElement | null;
-    if (!details?.open || typeof window === 'undefined') {
+    if (!details?.open || this.printLifecycle.isPrinting() || typeof window === 'undefined') {
       return;
     }
 
