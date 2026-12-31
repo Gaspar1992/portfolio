@@ -2,7 +2,8 @@
 
 /**
  * Post-build script that content-hashes dist/portfolio/browser/cinema-stage.css
- * and updates the declarative link[data-cinema-stage] href in index.html.
+ * and updates the meta[data-cinema-stage] content attribute in index.html
+ * without modifying any inline script bodies (preserving autoCsp SHA-256 hashes).
  */
 
 import { createHash } from 'node:crypto';
@@ -16,9 +17,9 @@ const __dirname = dirname(__filename);
 export const DEFAULT_DIST_DIR = join(__dirname, '..', 'dist', 'portfolio', 'browser');
 const SOURCE_CSS_FILENAME = 'cinema-stage.css';
 const HASHED_CSS_PATTERN = /^cinema-stage-[a-f0-9]+\.css$/i;
-const CINEMA_LINK_TAG_REGEX =
-  /<link\b[^>]*\bdata-cinema-stage(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>/gi;
-const HREF_ATTR_REGEX = /(\bhref\s*=\s*)(?:"([^"]*)"|'([^']*)')/i;
+const CINEMA_META_TAG_REGEX =
+  /<meta\b[^>]*\bdata-cinema-stage(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?[^>]*>/gi;
+const CONTENT_ATTR_REGEX = /(\bcontent\s*=\s*)(?:"([^"]*)"|'([^']*)')/i;
 
 /**
  * Computes a short deterministic SHA-256 content hash for the given buffer or string.
@@ -28,24 +29,24 @@ export function computeShortHash(content, length = 8) {
 }
 
 /**
- * Rewrites the href attribute on every <link ... data-cinema-stage> tag in HTML
- * (including any <noscript> fallback emitted by critical CSS inlining).
+ * Rewrites the content attribute on every <meta ... data-cinema-stage> tag in HTML
+ * without touching any inline <script> bodies.
  */
-export function rewriteCinemaLinkHref(html, hashedFilename) {
+export function rewriteCinemaMetaContent(html, hashedFilename) {
   let matchCount = 0;
 
-  const updatedHtml = html.replace(CINEMA_LINK_TAG_REGEX, (originalTag) => {
+  const updatedHtml = html.replace(CINEMA_META_TAG_REGEX, (originalTag) => {
     matchCount += 1;
-    if (!HREF_ATTR_REGEX.test(originalTag)) {
-      throw new Error('Found <link ... data-cinema-stage> tag without an href attribute');
+    if (!CONTENT_ATTR_REGEX.test(originalTag)) {
+      throw new Error('Found <meta ... data-cinema-stage> tag without a content attribute');
     }
-    return originalTag.replace(HREF_ATTR_REGEX, (_match, prefix) => {
+    return originalTag.replace(CONTENT_ATTR_REGEX, (_match, prefix) => {
       return `${prefix}"${hashedFilename}"`;
     });
   });
 
   if (matchCount === 0) {
-    throw new Error('Could not find <link ... data-cinema-stage> tag in index.html');
+    throw new Error('Could not find <meta ... data-cinema-stage> tag in index.html');
   }
 
   return updatedHtml;
@@ -80,7 +81,7 @@ export function hashCinemaStylesheet(distDir = DEFAULT_DIST_DIR) {
   renameSync(cssPath, hashedCssPath);
 
   const indexHtml = readFileSync(indexHtmlPath, 'utf8');
-  const updatedHtml = rewriteCinemaLinkHref(indexHtml, hashedFilename);
+  const updatedHtml = rewriteCinemaMetaContent(indexHtml, hashedFilename);
   writeFileSync(indexHtmlPath, updatedHtml, 'utf8');
 
   return { hash, hashedFilename, hashedCssPath, indexHtmlPath };
