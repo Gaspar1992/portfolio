@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -71,7 +72,7 @@ jobs:
         run: pnpm run lint:html
 
   bundle-audit:
-    name: Bundle Audit (Deferred Chunks)
+    name: Bundle Audit (Deferred Chunks & Budgets)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -94,7 +95,9 @@ jobs:
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
 
-      - name: Build production bundle and audit deferred chunks
+      - name: Build production bundle and audit deferred chunks and budgets
+        env:
+          URGENT_FIX_BYPASS: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'urgent-fix') }}
         run: pnpm run check:bundle
 
   e2e-tests:
