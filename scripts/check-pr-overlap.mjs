@@ -1,0 +1,978 @@
+#!/usr/bin/env node
+
+/**
+ * PR surface classifier, file-overlap detector, and P0/P1 fast-track lane coordinator.
+ *
+ * - Classifies changed files against `.github/pr-surfaces.json`
+ * - Compares the current PR against all open PRs targeting `main`
+ * - Computes exact file overlap percentages and shared functional surfaces
+ * - Routes P0/P1/hotfix PRs into `lane:fast-track` without batching delays
+ * - Syncs structured labels (`surface:*`, `overlap:detected`, `batch:candidate`, `lane:fast-track`)
+ * - Publishes or updates a single idempotent coordination comment per PR
+ */
+
+import { appendFileSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+export const DEFAULT_SURFACE_CONFIG_PATH = join(__dirname, '..', '.github', 'pr-surfaces.json');
+export const COMMENT_MARKER = '<!-- pr-surface-overlap-coordinator -->';
+export const MAX_INLINE_SHARED_FILES = 12;
+
+const SURFACE_ID_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const PRIORITY_RANKS = Object.freeze({
+  p0: 0,
+  p1: 1,
+  hotfix: 2,
+  p2: 3,
+  normal: 4,
+});
+
+export function normalizeFilePath(filePath) {
+  return String(filePath ?? '')
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '');
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+}
+
+export function globToRegExp(pattern) {
+  const normalized = normalizeFilePath(pattern);
+  let regexSource = '^';
+
+  for (let i = 0; i < normalized.length; i += 1) {
+    const char = normalized[i];
+    const next = normalized[i + 1];
+    const afterNext = normalized[i + 2];
+
+    if (char === '*' && next === '*') {
+      if (afterNext === '/') {
+        regexSource += '(?:.*/)?';
+        i += 2;
+      } else {
+        regexSource += '.*';
+        i += 1;
+      }
+      continue;
+    }
+
+    if (char === '*') {
+      regexSource += '[^/]*';
+      continue;
+    }
+
+    if (char === '?') {
+      regexSource += '[^/]';
+      continue;
+    }
+
+    regexSource += escapeRegExp(char);
+  }
+
+  regexSource += '$';
+  return new RegExp(regexSource);
+}
+
+export function matchesPattern(filePath, pattern) {
+  const normalizedPath = normalizeFilePath(filePath);
+  if (!normalizedPath) return false;
+  return globToRegExp(pattern).test(normalizedPath);
+}
+
+function assertNonEmptyString(value, fieldName) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new Error(`Invalid surface config: "${fieldName}" must be a non-empty string.`);
+  }
+  return value.trim();
+}
+
+function assertNonEmptyStringArray(value, fieldName) {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`Invalid surface config: "${fieldName}" must be a non-empty string array.`);
+  }
+  return value.map((item, idx) => assertNonEmptyString(item, `${fieldName}[${idx}]`));
+}
+
+export function validateSurfaceConfig(rawConfig) {
+  if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) {
+    throw new Error('Invalid surface config: root value must be a JSON object.');
+  }
+
+  if (rawConfig.version !== 1) {
+    throw new Error('Invalid surface config: "version" must be 1.');
+  }
+
+  const baseBranch = assertNonEmptyString(rawConfig.baseBranch ?? 'main', 'baseBranch');
+
+  if (
+    !rawConfig.labels ||
+    typeof rawConfig.labels !== 'object' ||
+    Array.isArray(rawConfig.labels)
+  ) {
+    throw new Error('Invalid surface config: "labels" must be an object.');
+  }
+
+  const labels = {
+    surfacePrefix: assertNonEmptyString(rawConfig.labels.surfacePrefix, 'labels.surfacePrefix'),
+    overlap: assertNonEmptyString(rawConfig.labels.overlap, 'labels.overlap'),
+    batchCandidate: assertNonEmptyString(rawConfig.labels.batchCandidate, 'labels.batchCandidate'),
+    fastTrack: assertNonEmptyString(rawConfig.labels.fastTrack, 'labels.fastTrack'),
+  };
+
+  if (
+    !rawConfig.fastTrack ||
+    typeof rawConfig.fastTrack !== 'object' ||
+    Array.isArray(rawConfig.fastTrack)
+  ) {
+    throw new Error('Invalid surface config: "fastTrack" must be an object.');
+  }
+
+  const fastTrack = {
+    labels: assertNonEmptyStringArray(rawConfig.fastTrack.labels, 'fastTrack.labels').map((item) =>
+      item.toLowerCase()
+    ),
+    branchPrefixes: assertNonEmptyStringArray(
+      rawConfig.fastTrack.branchPrefixes,
+      'fastTrack.branchPrefixes'
+    ).map((item) => item.toLowerCase()),
+  };
+
+  if (!Array.isArray(rawConfig.surfaces) || rawConfig.surfaces.length === 0) {
+    throw new Error('Invalid surface config: "surfaces" must be a non-empty array.');
+  }
+
+  const seenIds = new Set();
+  const surfaces = rawConfig.surfaces.map((entry, idx) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`Invalid surface config: "surfaces[${idx}]" must be an object.`);
+    }
+
+    const id = assertNonEmptyString(entry.id, `surfaces[${idx}].id`);
+    if (!SURFACE_ID_REGEX.test(id)) {
+      throw new Error(
+        `Invalid surface config: "surfaces[${idx}].id" ("${id}") must be lowercase kebab-case.`
+      );
+    }
+    if (seenIds.has(id)) {
+      throw new Error(`Invalid surface config: duplicate surface id "${id}".`);
+    }
+    seenIds.add(id);
+
+    const description = assertNonEmptyString(entry.description, `surfaces[${idx}].description`);
+    const patterns = assertNonEmptyStringArray(entry.patterns, `surfaces[${idx}].patterns`);
+
+    return { id, description, patterns };
+  });
+
+  return {
+    version: 1,
+    baseBranch,
+    labels,
+    fastTrack,
+    surfaces,
+  };
+}
+
+export function loadSurfaceConfig(configPath = DEFAULT_SURFACE_CONFIG_PATH) {
+  const raw = readFileSync(configPath, 'utf8');
+  return validateSurfaceConfig(JSON.parse(raw));
+}
+
+export function extractLabelNames(labels) {
+  if (!Array.isArray(labels)) return [];
+  const names = [];
+  for (const item of labels) {
+    if (typeof item === 'string' && item.trim()) {
+      names.push(item.trim());
+    } else if (
+      item &&
+      typeof item === 'object' &&
+      typeof item.name === 'string' &&
+      item.name.trim()
+    ) {
+      names.push(item.name.trim());
+    }
+  }
+  return [...new Set(names)];
+}
+
+export function classifyFiles(files, config) {
+  const normalizedFiles = [...new Set((files ?? []).map(normalizeFilePath).filter(Boolean))];
+  const matched = [];
+
+  for (const surface of config.surfaces) {
+    const isMatched = normalizedFiles.some((filePath) =>
+      surface.patterns.some((pattern) => matchesPattern(filePath, pattern))
+    );
+    if (isMatched) {
+      matched.push(surface.id);
+    }
+  }
+
+  return matched.sort();
+}
+
+export function detectPriorityLane(pr, config) {
+  const labelNames = extractLabelNames(pr?.labels);
+  const lowerLabels = new Set(labelNames.map((label) => label.toLowerCase()));
+  const headRef = String(pr?.headRef ?? pr?.head?.ref ?? '').trim();
+  const lowerHeadRef = headRef.toLowerCase();
+
+  if (lowerLabels.has('priority:p0')) {
+    return {
+      tier: 'p0',
+      rank: PRIORITY_RANKS.p0,
+      isFastTrack: true,
+      reason: 'label:priority:p0',
+    };
+  }
+
+  if (lowerLabels.has('priority:p1')) {
+    return {
+      tier: 'p1',
+      rank: PRIORITY_RANKS.p1,
+      isFastTrack: true,
+      reason: 'label:priority:p1',
+    };
+  }
+
+  for (const fastTrackLabel of config.fastTrack.labels) {
+    if (lowerLabels.has(fastTrackLabel)) {
+      return {
+        tier: 'hotfix',
+        rank: PRIORITY_RANKS.hotfix,
+        isFastTrack: true,
+        reason: `label:${fastTrackLabel}`,
+      };
+    }
+  }
+
+  for (const prefix of config.fastTrack.branchPrefixes) {
+    if (lowerHeadRef.startsWith(prefix)) {
+      return {
+        tier: 'hotfix',
+        rank: PRIORITY_RANKS.hotfix,
+        isFastTrack: true,
+        reason: `branch:${prefix}`,
+      };
+    }
+  }
+
+  if (lowerLabels.has('priority:p2')) {
+    return {
+      tier: 'p2',
+      rank: PRIORITY_RANKS.p2,
+      isFastTrack: false,
+      reason: 'label:priority:p2',
+    };
+  }
+
+  return {
+    tier: 'normal',
+    rank: PRIORITY_RANKS.normal,
+    isFastTrack: false,
+    reason: 'default',
+  };
+}
+
+export function calculateFileOverlap(currentFiles, otherFiles) {
+  const currentSet = new Set((currentFiles ?? []).map(normalizeFilePath).filter(Boolean));
+  const otherSet = new Set((otherFiles ?? []).map(normalizeFilePath).filter(Boolean));
+
+  const sharedFiles = [...currentSet].filter((filePath) => otherSet.has(filePath)).sort();
+  const sharedCount = sharedFiles.length;
+  const currentFileCount = currentSet.size;
+  const otherFileCount = otherSet.size;
+
+  const overlapPercentage =
+    currentFileCount > 0 ? Number(((sharedCount / currentFileCount) * 100).toFixed(1)) : 0;
+  const otherOverlapPercentage =
+    otherFileCount > 0 ? Number(((sharedCount / otherFileCount) * 100).toFixed(1)) : 0;
+
+  return {
+    sharedFiles,
+    sharedCount,
+    currentFileCount,
+    otherFileCount,
+    overlapPercentage,
+    otherOverlapPercentage,
+  };
+}
+
+function normalizePullRequest(pr, config) {
+  const files = [...new Set((pr?.files ?? []).map(normalizeFilePath).filter(Boolean))].sort();
+  const labels = extractLabelNames(pr?.labels);
+  const headRef = String(pr?.headRef ?? pr?.head?.ref ?? '').trim();
+  const baseRef = String(pr?.baseRef ?? pr?.base?.ref ?? config.baseBranch).trim();
+
+  return {
+    number: Number(pr.number),
+    title: String(pr.title ?? '').trim(),
+    url: String(pr.url ?? pr.html_url ?? '').trim(),
+    headRef,
+    baseRef,
+    createdAt: String(pr.createdAt ?? pr.created_at ?? '').trim(),
+    labels,
+    files,
+    fileCount: files.length,
+    surfaces: classifyFiles(files, config),
+    priority: detectPriorityLane({ labels, headRef }, config),
+  };
+}
+
+function parseTimestamp(isoString) {
+  if (!isoString) return Number.MAX_SAFE_INTEGER;
+  const parsed = Date.parse(isoString);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+export function comparePrMergePriority(a, b) {
+  if (a.priority.rank !== b.priority.rank) {
+    return a.priority.rank - b.priority.rank;
+  }
+
+  const timeA = parseTimestamp(a.createdAt);
+  const timeB = parseTimestamp(b.createdAt);
+  if (timeA !== timeB) {
+    return timeA - timeB;
+  }
+
+  if (a.fileCount !== b.fileCount) {
+    return a.fileCount - b.fileCount;
+  }
+
+  return a.number - b.number;
+}
+
+export function analyzePullRequest(currentPrInput, openPrInputs, config) {
+  const current = normalizePullRequest(currentPrInput, config);
+  const currentSurfaceSet = new Set(current.surfaces);
+
+  const peers = (openPrInputs ?? [])
+    .map((pr) => normalizePullRequest(pr, config))
+    .filter((pr) => pr.number !== current.number && pr.baseRef === config.baseBranch);
+
+  const overlaps = [];
+
+  for (const peer of peers) {
+    const fileOverlap = calculateFileOverlap(current.files, peer.files);
+    const sharedSurfaces = peer.surfaces.filter((surfaceId) => currentSurfaceSet.has(surfaceId));
+
+    if (fileOverlap.sharedCount > 0 || sharedSurfaces.length > 0) {
+      overlaps.push({
+        number: peer.number,
+        title: peer.title,
+        url: peer.url,
+        headRef: peer.headRef,
+        createdAt: peer.createdAt,
+        fileCount: peer.fileCount,
+        surfaces: peer.surfaces,
+        priority: peer.priority,
+        sharedFiles: fileOverlap.sharedFiles,
+        sharedCount: fileOverlap.sharedCount,
+        overlapPercentage: fileOverlap.overlapPercentage,
+        otherOverlapPercentage: fileOverlap.otherOverlapPercentage,
+        sharedSurfaces,
+      });
+    }
+  }
+
+  overlaps.sort((a, b) => {
+    if (b.sharedCount !== a.sharedCount) return b.sharedCount - a.sharedCount;
+    if (b.overlapPercentage !== a.overlapPercentage) {
+      return b.overlapPercentage - a.overlapPercentage;
+    }
+    return comparePrMergePriority(a, b);
+  });
+
+  const hasFileOverlap = overlaps.some((peer) => peer.sharedCount > 0);
+  const hasSurfaceOverlap = overlaps.some((peer) => peer.sharedSurfaces.length > 0);
+  const fastTrackPeers = overlaps.filter((peer) => peer.priority.isFastTrack);
+  const lowerPriorityPeers = current.priority.isFastTrack
+    ? overlaps.filter((peer) => peer.priority.rank > current.priority.rank)
+    : [];
+  const isBatchCandidate =
+    !current.priority.isFastTrack && overlaps.some((peer) => !peer.priority.isFastTrack);
+
+  const managedLabels = current.surfaces.map(
+    (surfaceId) => `${config.labels.surfacePrefix}${surfaceId}`
+  );
+  if (hasFileOverlap) {
+    managedLabels.push(config.labels.overlap);
+  }
+  if (isBatchCandidate) {
+    managedLabels.push(config.labels.batchCandidate);
+  }
+  if (current.priority.isFastTrack) {
+    managedLabels.push(config.labels.fastTrack);
+  }
+
+  const mergeParticipants = [
+    {
+      number: current.number,
+      title: current.title,
+      url: current.url,
+      createdAt: current.createdAt,
+      fileCount: current.fileCount,
+      priority: current.priority,
+      isCurrent: true,
+    },
+    ...overlaps.map((peer) => ({
+      number: peer.number,
+      title: peer.title,
+      url: peer.url,
+      createdAt: peer.createdAt,
+      fileCount: peer.fileCount,
+      priority: peer.priority,
+      isCurrent: false,
+    })),
+  ].sort(comparePrMergePriority);
+
+  let recommendation;
+  if (current.priority.isFastTrack) {
+    recommendation =
+      lowerPriorityPeers.length > 0
+        ? `Fast-track (${current.priority.tier.toUpperCase()}): fusionar primero sin esperar agrupación. Los PRs de menor prioridad en colisión (${lowerPriorityPeers.map((p) => `#${p.number}`).join(', ')}) deberán actualizar su base tras esta fusión.`
+        : `Fast-track (${current.priority.tier.toUpperCase()}): prioridad inmediata de fusión sin retrasos de agrupación.`;
+  } else if (fastTrackPeers.length > 0) {
+    const urgentRefs = fastTrackPeers.map((peer) => `#${peer.number}`).join(', ');
+    recommendation = `Carril rápido activo en ${urgentRefs}: permite que la corrección urgente se fusione primero y actualiza/rebasea esta rama contra \`${config.baseBranch}\` después de su fusión.`;
+  } else if (hasFileOverlap) {
+    recommendation =
+      'Solapamiento directo de archivos detectado: sigue el orden de fusión sugerido o consolida los cambios de la misma superficie en un bloque coherente para evitar descartes.';
+  } else if (hasSurfaceOverlap) {
+    recommendation =
+      'Misma superficie funcional sin colisión directa de archivos: candidato a agrupación (`batch:candidate`) o fusión secuencial limpia.';
+  } else {
+    recommendation =
+      'Sin solapamientos detectados con otros PRs abiertos contra la rama base. Puede avanzar con normalidad.';
+  }
+
+  return {
+    pr: current,
+    baseBranch: config.baseBranch,
+    hasFileOverlap,
+    hasSurfaceOverlap,
+    isBatchCandidate,
+    overlaps,
+    fastTrackPeers,
+    lowerPriorityPeers,
+    suggestedMergeOrder: mergeParticipants,
+    managedLabels: [...new Set(managedLabels)],
+    recommendation,
+  };
+}
+
+export function analyzeOpenPullRequests(openPrInputs, config) {
+  const targetedPrs = (openPrInputs ?? []).filter(
+    (pr) => String(pr?.baseRef ?? pr?.base?.ref ?? config.baseBranch).trim() === config.baseBranch
+  );
+  return targetedPrs.map((pr) => analyzePullRequest(pr, targetedPrs, config));
+}
+
+export function isManagedLabel(labelName, config) {
+  const normalized = String(labelName ?? '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return false;
+
+  const managedExact = new Set([
+    config.labels.overlap.toLowerCase(),
+    config.labels.batchCandidate.toLowerCase(),
+    config.labels.fastTrack.toLowerCase(),
+  ]);
+
+  if (managedExact.has(normalized)) {
+    return true;
+  }
+
+  return normalized.startsWith(config.labels.surfacePrefix.toLowerCase());
+}
+
+export function computeLabelDiff(existingLabels, desiredManagedLabels, config) {
+  const existingNames = extractLabelNames(existingLabels);
+  const existingLower = new Set(existingNames.map((label) => label.toLowerCase()));
+  const desiredLower = new Set(desiredManagedLabels.map((label) => label.toLowerCase()));
+
+  const toAdd = desiredManagedLabels.filter((label) => !existingLower.has(label.toLowerCase()));
+  const toRemove = existingNames.filter(
+    (label) => isManagedLabel(label, config) && !desiredLower.has(label.toLowerCase())
+  );
+
+  return { toAdd, toRemove };
+}
+
+function formatPriorityBadge(priority) {
+  if (priority.isFastTrack) {
+    return `\`${priority.tier.toUpperCase()}\` (fast-track)`;
+  }
+  return `\`${priority.tier}\``;
+}
+
+function formatPrLink(pr) {
+  return pr.url ? `[#${pr.number}](${pr.url})` : `#${pr.number}`;
+}
+
+export function formatCoordinationComment(analysis) {
+  const {
+    pr,
+    overlaps,
+    hasFileOverlap,
+    fastTrackPeers,
+    suggestedMergeOrder,
+    managedLabels,
+    recommendation,
+  } = analysis;
+
+  const lines = [COMMENT_MARKER, '### Coordinación de superficie y solapamiento de PR', ''];
+
+  const surfacesText =
+    pr.surfaces.length > 0
+      ? pr.surfaces.map((surfaceId) => `\`surface:${surfaceId}\``).join(', ')
+      : '_Sin superficie crítica mapeada_';
+
+  const laneText = pr.priority.isFastTrack
+    ? `**Carril rápido (\`lane:fast-track\`)** — prioridad ${formatPriorityBadge(pr.priority)} (\`${pr.priority.reason}\`)`
+    : `Estándar — prioridad ${formatPriorityBadge(pr.priority)}`;
+
+  lines.push(`- **Superficies detectadas:** ${surfacesText}`);
+  lines.push(`- **Carril y prioridad:** ${laneText}`);
+  lines.push(`- **Archivos analizados:** ${pr.fileCount}`);
+  lines.push(
+    `- **Etiquetas gestionadas:** ${managedLabels.length > 0 ? managedLabels.map((l) => `\`${l}\``).join(', ') : '_Ninguna_'}`
+  );
+  lines.push('');
+
+  if (fastTrackPeers.length > 0 && !pr.priority.isFastTrack) {
+    lines.push(
+      `> **Aviso de carril rápido:** ${fastTrackPeers.map((p) => formatPrLink(p)).join(', ')} tiene prioridad urgente sobre archivos o superficies compartidas. Actualiza la base de este PR tras su fusión.`
+    );
+    lines.push('');
+  }
+
+  if (overlaps.length === 0) {
+    lines.push(`**Estado:** ${recommendation}`);
+    lines.push('');
+    lines.push('_Reporte automático no bloqueante generado por `scripts/check-pr-overlap.mjs`._');
+    return `${lines.join('\n')}\n`;
+  }
+
+  lines.push('#### PRs abiertos en solapamiento');
+  lines.push('');
+  lines.push('| PR | Prioridad | Archivos compartidos | Solapamiento | Superficies en común |');
+  lines.push('| --- | --- | --- | --- | --- |');
+
+  for (const peer of overlaps) {
+    const sharedSurfacesText =
+      peer.sharedSurfaces.length > 0
+        ? peer.sharedSurfaces.map((surfaceId) => `\`${surfaceId}\``).join(', ')
+        : '—';
+    lines.push(
+      `| ${formatPrLink(peer)} | ${formatPriorityBadge(peer.priority)} | ${peer.sharedCount}/${pr.fileCount} | ${peer.overlapPercentage.toFixed(1)}% | ${sharedSurfacesText} |`
+    );
+  }
+  lines.push('');
+
+  if (hasFileOverlap) {
+    lines.push('#### Archivos compartidos');
+    lines.push('');
+    for (const peer of overlaps) {
+      if (peer.sharedCount === 0) continue;
+      const visibleFiles = peer.sharedFiles.slice(0, MAX_INLINE_SHARED_FILES);
+      const remaining = peer.sharedCount - visibleFiles.length;
+      const fileList = visibleFiles.map((filePath) => `\`${filePath}\``).join(', ');
+      const suffix = remaining > 0 ? ` _(+${remaining} más)_` : '';
+      lines.push(
+        `- **Con ${formatPrLink(peer)} (${peer.sharedCount}/${pr.fileCount} · ${peer.overlapPercentage.toFixed(1)}%):** ${fileList}${suffix}`
+      );
+    }
+    lines.push('');
+  }
+
+  lines.push('#### Orden sugerido de fusión');
+  lines.push('');
+  suggestedMergeOrder.forEach((item, index) => {
+    const currentSuffix = item.isCurrent ? ' _(este PR)_' : '';
+    lines.push(
+      `${index + 1}. ${formatPrLink(item)}${currentSuffix} — ${formatPriorityBadge(item.priority)} (${item.fileCount} archivos)`
+    );
+  });
+  lines.push('');
+
+  lines.push(`**Recomendación:** ${recommendation}`);
+  lines.push('');
+  lines.push('_Reporte automático no bloqueante generado por `scripts/check-pr-overlap.mjs`._');
+
+  return `${lines.join('\n')}\n`;
+}
+
+export async function upsertCoordinationComment(client, prNumber, body) {
+  const comments = await client.listIssueComments(prNumber);
+  const existing = comments.find(
+    (comment) => typeof comment?.body === 'string' && comment.body.includes(COMMENT_MARKER)
+  );
+
+  if (existing) {
+    if (existing.body.trim() === body.trim()) {
+      return { action: 'unchanged', commentId: existing.id };
+    }
+    await client.updateIssueComment(existing.id, body);
+    return { action: 'updated', commentId: existing.id };
+  }
+
+  const created = await client.createIssueComment(prNumber, body);
+  return { action: 'created', commentId: created?.id ?? null };
+}
+
+export async function syncPullRequestLabels(
+  client,
+  prNumber,
+  existingLabels,
+  desiredManagedLabels,
+  config
+) {
+  const diff = computeLabelDiff(existingLabels, desiredManagedLabels, config);
+
+  if (diff.toAdd.length > 0) {
+    await client.addLabels(prNumber, diff.toAdd);
+  }
+
+  for (const label of diff.toRemove) {
+    await client.removeLabel(prNumber, label);
+  }
+
+  return diff;
+}
+
+function parseNextLink(linkHeader) {
+  if (!linkHeader) return null;
+  const parts = linkHeader.split(',');
+  for (const part of parts) {
+    const match = part.match(/<([^>]+)>;\s*rel="next"/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+export function createGitHubClient({
+  token,
+  repository,
+  apiBaseUrl = 'https://api.github.com',
+  fetchImpl = globalThis.fetch,
+}) {
+  if (!token) {
+    throw new Error('Missing GITHUB_TOKEN for GitHub API requests.');
+  }
+  if (!repository || !repository.includes('/')) {
+    throw new Error('Missing or invalid GITHUB_REPOSITORY (expected "owner/repo").');
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'portfolio-pr-coordination',
+  };
+
+  async function request(urlOrPath, { method = 'GET', body } = {}) {
+    const url = urlOrPath.startsWith('http')
+      ? urlOrPath
+      : `${apiBaseUrl}/repos/${repository}${urlOrPath}`;
+
+    const response = await fetchImpl(url, {
+      method,
+      headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (response.status === 204) {
+      return { data: null, nextUrl: null };
+    }
+
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+
+    if (!response.ok) {
+      const err = new Error(
+        `GitHub API ${method} ${url} failed (${response.status}): ${data?.message ?? text}`
+      );
+      err.status = response.status;
+      throw err;
+    }
+
+    return {
+      data,
+      nextUrl: parseNextLink(response.headers.get('link')),
+    };
+  }
+
+  async function paginate(path) {
+    const items = [];
+    let nextUrl = path;
+
+    while (nextUrl) {
+      const { data, nextUrl: linkNext } = await request(nextUrl);
+      if (Array.isArray(data)) {
+        items.push(...data);
+      }
+      nextUrl = linkNext;
+    }
+
+    return items;
+  }
+
+  return {
+    listOpenPullRequests(baseBranch) {
+      const query = new URLSearchParams({
+        state: 'open',
+        base: baseBranch,
+        per_page: '100',
+      });
+      return paginate(`/pulls?${query.toString()}`);
+    },
+    async getPullRequest(prNumber) {
+      const { data } = await request(`/pulls/${prNumber}`);
+      return data;
+    },
+    async listPullRequestFiles(prNumber) {
+      const files = await paginate(`/pulls/${prNumber}/files?per_page=100`);
+      return files.map((file) => file.filename).filter(Boolean);
+    },
+    listIssueComments(prNumber) {
+      return paginate(`/issues/${prNumber}/comments?per_page=100`);
+    },
+    async createIssueComment(prNumber, body) {
+      const { data } = await request(`/issues/${prNumber}/comments`, {
+        method: 'POST',
+        body: { body },
+      });
+      return data;
+    },
+    async updateIssueComment(commentId, body) {
+      const { data } = await request(`/issues/comments/${commentId}`, {
+        method: 'PATCH',
+        body: { body },
+      });
+      return data;
+    },
+    async addLabels(prNumber, labels) {
+      const { data } = await request(`/issues/${prNumber}/labels`, {
+        method: 'POST',
+        body: { labels },
+      });
+      return data;
+    },
+    async removeLabel(prNumber, labelName) {
+      try {
+        await request(`/issues/${prNumber}/labels/${encodeURIComponent(labelName)}`, {
+          method: 'DELETE',
+        });
+      } catch (err) {
+        if (err?.status === 404) return;
+        throw err;
+      }
+    },
+  };
+}
+
+export async function coordinatePullRequests({
+  client,
+  prNumber,
+  baseBranch,
+  config,
+  syncPeers = true,
+}) {
+  const effectiveConfig = baseBranch ? { ...config, baseBranch } : config;
+  const rawOpenPrs = await client.listOpenPullRequests(effectiveConfig.baseBranch);
+
+  const openPrList = [...rawOpenPrs];
+  if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
+    const currentPr = await client.getPullRequest(prNumber);
+    if (currentPr) {
+      openPrList.push(currentPr);
+    }
+  }
+
+  const hydratedPrs = await Promise.all(
+    openPrList.map(async (pr) => {
+      const files = await client.listPullRequestFiles(pr.number);
+      return {
+        number: pr.number,
+        title: pr.title,
+        url: pr.html_url ?? pr.url ?? '',
+        headRef: pr.head?.ref ?? pr.headRef ?? '',
+        baseRef: pr.base?.ref ?? pr.baseRef ?? effectiveConfig.baseBranch,
+        createdAt: pr.created_at ?? pr.createdAt ?? '',
+        labels: extractLabelNames(pr.labels),
+        files,
+      };
+    })
+  );
+
+  const targetPr = hydratedPrs.find((pr) => Number(pr.number) === Number(prNumber));
+  if (!targetPr) {
+    throw new Error(`Pull Request #${prNumber} not found.`);
+  }
+
+  const analysis = analyzePullRequest(targetPr, hydratedPrs, effectiveConfig);
+  const commentBody = formatCoordinationComment(analysis);
+
+  const labelDiff = await syncPullRequestLabels(
+    client,
+    targetPr.number,
+    targetPr.labels,
+    analysis.managedLabels,
+    effectiveConfig
+  );
+  const commentResult = await upsertCoordinationComment(client, targetPr.number, commentBody);
+
+  const peerUpdates = [];
+  if (syncPeers && analysis.overlaps.length > 0) {
+    for (const overlap of analysis.overlaps) {
+      const peerPr = hydratedPrs.find((pr) => pr.number === overlap.number);
+      if (!peerPr) continue;
+
+      const peerAnalysis = analyzePullRequest(peerPr, hydratedPrs, effectiveConfig);
+      const peerCommentBody = formatCoordinationComment(peerAnalysis);
+      const peerLabelDiff = await syncPullRequestLabels(
+        client,
+        peerPr.number,
+        peerPr.labels,
+        peerAnalysis.managedLabels,
+        effectiveConfig
+      );
+      const peerCommentResult = await upsertCoordinationComment(
+        client,
+        peerPr.number,
+        peerCommentBody
+      );
+
+      peerUpdates.push({
+        number: peerPr.number,
+        labelDiff: peerLabelDiff,
+        commentResult: peerCommentResult,
+      });
+    }
+  }
+
+  return {
+    analysis,
+    commentBody,
+    labelDiff,
+    commentResult,
+    peerUpdates,
+  };
+}
+
+function parseCliArgs(argv) {
+  const options = {
+    configPath: DEFAULT_SURFACE_CONFIG_PATH,
+    fixturePath: null,
+    prNumber: null,
+    dryRun: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--config' && argv[i + 1]) {
+      options.configPath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (arg === '--fixture' && argv[i + 1]) {
+      options.fixturePath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (arg === '--pr' && argv[i + 1]) {
+      options.prNumber = Number.parseInt(argv[i + 1], 10);
+      i += 1;
+    } else if (arg === '--dry-run') {
+      options.dryRun = true;
+    }
+  }
+
+  return options;
+}
+
+function writeStepSummary(markdown) {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
+  if (!summaryPath) return;
+  appendFileSync(summaryPath, `${markdown}\n`, 'utf8');
+}
+
+async function main() {
+  const cli = parseCliArgs(process.argv.slice(2));
+  const config = loadSurfaceConfig(cli.configPath);
+
+  if (cli.fixturePath) {
+    const fixture = JSON.parse(readFileSync(cli.fixturePath, 'utf8'));
+    const openPrs = Array.isArray(fixture) ? fixture : (fixture.pullRequests ?? []);
+    const targetNumber = cli.prNumber ?? openPrs[0]?.number;
+    const targetPr = openPrs.find((pr) => Number(pr.number) === Number(targetNumber));
+
+    if (!targetPr) {
+      throw new Error(`Fixture does not contain PR #${targetNumber}.`);
+    }
+
+    const analysis = analyzePullRequest(targetPr, openPrs, config);
+    const comment = formatCoordinationComment(analysis);
+    console.log(comment);
+    return;
+  }
+
+  const prNumber = cli.prNumber ?? Number.parseInt(process.env.PR_NUMBER ?? '', 10);
+  const repository = process.env.GITHUB_REPOSITORY?.trim();
+  const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
+  const baseBranch = process.env.BASE_BRANCH?.trim() || config.baseBranch;
+
+  if (!Number.isFinite(prNumber) || prNumber <= 0) {
+    throw new Error('PR_NUMBER environment variable (or --pr) must be a positive integer.');
+  }
+
+  if (!token || !repository) {
+    console.warn(
+      'Skipping GitHub API updates because GITHUB_TOKEN or GITHUB_REPOSITORY is not configured.'
+    );
+    return;
+  }
+
+  const client = createGitHubClient({ token, repository });
+
+  try {
+    const result = await coordinatePullRequests({
+      client,
+      prNumber,
+      baseBranch,
+      config,
+      syncPeers: !cli.dryRun,
+    });
+
+    console.log(result.commentBody);
+    writeStepSummary(result.commentBody);
+  } catch (err) {
+    if (err?.status === 403) {
+      console.warn(
+        `PR coordination lacked write permissions (likely a fork PR): ${err.message}. Continuing without blocking merge.`
+      );
+      return;
+    }
+    throw err;
+  }
+}
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) return false;
+  return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+}
+
+if (isExecutedDirectly()) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}
