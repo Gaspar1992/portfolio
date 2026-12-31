@@ -21,7 +21,7 @@
   "governance": {
     "requireManualApprovalForCompliantTasks": false,
     "preserveLoopInternalOrdering": true,
-    "ciEnforcementDeferred": true
+    "ciEnforcementDeferred": false
   },
   "waves": [
     {
