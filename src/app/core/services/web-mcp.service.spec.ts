@@ -519,7 +519,9 @@ describe('WebMcpService', () => {
 
     // Spanish locale preserves ?lang=es before canonical #projects/<slug> hash
     localeSignal.set('es');
-    const esFiltered = await fake.tools.get('get_projects')?.execute({ slugOrId: 'PROJ-004' });
+    const esFiltered = await fake.tools
+      .get('get_projects')
+      ?.execute({ slugOrId: 'PROJ-ANGULAR-HELPERS' });
     expect(esFiltered?.structuredContent['count']).toBe(1);
     const esItems = (esFiltered?.structuredContent['items'] ?? []) as Array<{ deepLink: string }>;
     expect(esItems[0].deepLink).toBe(

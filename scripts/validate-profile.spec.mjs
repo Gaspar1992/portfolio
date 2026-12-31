@@ -88,11 +88,19 @@ describe('validate-profile', () => {
     expect(mergedEs.education[0].degree).toBe('Máster Universitario');
     expect(mergedEs.education[1].degree).toBe('Grado Universitario');
     expect(mergedEs.education[1].activities).toBeTruthy();
-    expect(mergedEs.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    expect(mergedEs.education[1].relatedProjectIds).toEqual([
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+    ]);
 
     const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
     expect(mergedEn.education[1].activities).toBeTruthy();
-    expect(mergedEn.education[1].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    expect(mergedEn.education[1].relatedProjectIds).toEqual([
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+    ]);
     expect(mergedEs.languages).toEqual([
       { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
       { language: 'Catalán', proficiency: 'Competencia básica profesional' },
@@ -609,5 +617,36 @@ describe('validate-profile', () => {
     expect(() => validateEditorialFile(writeTempEditorial(badKey))).toThrow(
       /aboutManifesto|Unrecognized key/i
     );
+  });
+
+  it('rejects duplicate merged project.id values and reports the offending ID', () => {
+    const collidingEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    collidingEditorial.projects[0].id = 'proj-vesper';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(collidingEditorial))
+    ).toThrow(/duplicate project\.id "proj-vesper"/i);
+  });
+
+  it('rejects unresolved relatedProjectIds in education and experience enrichments', () => {
+    const badEduEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badEduEditorial.educationEnrichments[0].relatedProjectIds = [
+      'proj-tradams-retrogame',
+      'proj-nonexistent-edu',
+    ];
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badEduEditorial))
+    ).toThrow(/education.*unresolved relatedProjectIds entry "proj-nonexistent-edu"/i);
+
+    const badExpEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badExpEditorial.experienceEnrichments[0].relatedProjectIds = [
+      'proj-angular-nx-platform',
+      'proj-nonexistent-exp',
+    ];
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExpEditorial))
+    ).toThrow(/experience.*unresolved relatedProjectIds entry "proj-nonexistent-exp"/i);
   });
 });

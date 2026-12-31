@@ -1502,4 +1502,75 @@ describe('ProjectsComponent', () => {
     expect(component.archiveExpanded()).toBe(false);
     expect(component.isHighlighted('proj-001')).toBe(false);
   });
+
+  it('should resolve archive emblems from project fingerprints rather than hardcoded proj-001/proj-002 IDs', async () => {
+    const vaultProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        mockProfile.projects[0],
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-tradams-retrogame',
+          name: 'Tradams - RetroGame',
+          featured: false,
+          badge: 'Z80 · Amstrad CPC 464',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-vesper',
+          name: 'Vesper',
+          featured: false,
+          badge: 'C++ · OpenGL',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-dangerous-dave',
+          name: 'Dangerous Dave',
+          featured: false,
+          badge: 'C++ · SFML',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-001',
+          name: 'Unrelated Arcade Prototype',
+          featured: false,
+          badge: 'Retro Engine',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-002',
+          name: 'Another Prototype',
+          featured: false,
+          badge: 'Desktop App',
+        },
+      ],
+    };
+
+    profileService.profile.set(vaultProfile);
+    fixture.detectChanges();
+
+    const archiveToggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="projects-archive-toggle"]'
+    );
+    archiveToggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const emblemShapeFor = (id: string) => {
+      const svg = fixture.nativeElement.querySelector(
+        `#project-item-${id} [data-testid="archive-project-emblem"]`
+      );
+      if (!svg) return null;
+      if (svg.querySelector('path')) return 'chip';
+      if (svg.querySelector('circle')) return 'octahedron';
+      return 'arcade';
+    };
+
+    expect(emblemShapeFor('proj-tradams-retrogame')).toBe('chip');
+    expect(emblemShapeFor('proj-vesper')).toBe('octahedron');
+    expect(emblemShapeFor('proj-dangerous-dave')).toBe('arcade');
+    expect(emblemShapeFor('proj-001')).toBe('arcade');
+    expect(emblemShapeFor('proj-002')).toBe('arcade');
+  });
 });

@@ -109,17 +109,17 @@ describe('skill evidence coverage guard', () => {
   it('verifies key taxonomy links without removing specific project technology labels', () => {
     const aiEvidence = evidenceIndex.get(normalizeSkillName('AI'));
     expect(aiEvidence?.experiences.map((e) => e.company)).toContain('knowmad mood');
-    expect(aiEvidence?.projects.map((p) => p.id)).toEqual(['proj-006']);
+    expect(aiEvidence?.projects.map((p) => p.id)).toEqual(['proj-ai-systems-mcps']);
 
     const archEvidence = evidenceIndex.get(normalizeSkillName('Architectural Design'));
     expect(archEvidence?.experiences.length).toBe(2);
-    expect(archEvidence?.projects.map((p) => p.id)).toEqual(['proj-005']);
+    expect(archEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-nx-platform']);
 
     const browserApisEvidence = evidenceIndex.get(normalizeSkillName('Browser APIs'));
-    expect(browserApisEvidence?.projects.map((p) => p.id)).toEqual(['proj-004']);
+    expect(browserApisEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-helpers']);
 
     const appSecEvidence = evidenceIndex.get(normalizeSkillName('Application Security'));
-    expect(appSecEvidence?.projects.map((p) => p.id)).toEqual(['proj-004']);
+    expect(appSecEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-helpers']);
 
     const rxjsEvidence = evidenceIndex.get(normalizeSkillName('RxJS'));
     expect(rxjsEvidence?.experiences.length).toBeGreaterThanOrEqual(1);
@@ -127,7 +127,7 @@ describe('skill evidence coverage guard', () => {
     const nodeEvidence = evidenceIndex.get(normalizeSkillName('Node.js'));
     expect(nodeEvidence?.experiences.length).toBeGreaterThanOrEqual(1);
 
-    const proj006 = merged.projects.find((p) => p.id === 'proj-006');
-    expect(proj006?.technologies).toEqual(['AI Workflows', 'MCPs', 'Subagents', 'Custom Skills']);
+    const aiProject = merged.projects.find((p) => p.id === 'proj-ai-systems-mcps');
+    expect(aiProject?.technologies).toEqual(['AI Workflows', 'MCPs', 'Subagents', 'Custom Skills']);
   });
 });

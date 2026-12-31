@@ -378,7 +378,7 @@ describe('import-linkedin-export', () => {
 
     expect(result.projects).toHaveLength(2);
     expect(result.projects[0]).toMatchObject({
-      id: 'proj-001',
+      id: 'proj-portfolio',
       name: 'Portfolio',
       description: 'Personal site, built with Angular',
       url: 'https://gaspar.dev',
@@ -386,7 +386,7 @@ describe('import-linkedin-export', () => {
       endDate: null,
     });
     expect(result.projects[1]).toMatchObject({
-      id: 'proj-002',
+      id: 'proj-vesper',
       name: 'Vesper',
       url: 'https://example.com/vesper',
       startDate: '2016-09-01',
@@ -570,9 +570,82 @@ describe('import-linkedin-export', () => {
       { name: 'TypeScript', expert: false },
     ]);
     expect(result.projects.map((p) => ({ id: p.id, name: p.name }))).toEqual([
-      { id: 'proj-001', name: 'New Alpha' },
+      { id: 'proj-new-alpha', name: 'New Alpha' },
       { id: 'proj-custom-99', name: 'Existing Project' },
-      { id: 'proj-003', name: 'New Beta' },
+      { id: 'proj-new-beta', name: 'New Beta' },
+    ]);
+  });
+
+  it('assigns identical deterministic slug IDs on fresh imports regardless of project order', () => {
+    const forwardDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+      'Projects.json': [
+        { Name: 'Tradams - RetroGame', 'Start Date': 'Jan 2017' },
+        { Name: 'Vesper', 'Start Date': 'Sep 2016' },
+        { Name: 'Dangerous Dave', 'Start Date': 'Jun 2016' },
+      ],
+    });
+    const reversedDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+      'Projects.json': [
+        { Name: 'Dangerous Dave', 'Start Date': 'Jun 2016' },
+        { Name: 'Vesper', 'Start Date': 'Sep 2016' },
+        { Name: 'Tradams - RetroGame', 'Start Date': 'Jan 2017' },
+      ],
+    });
+
+    const forward = transformLinkedInExport({ exportDir: forwardDir });
+    const reversed = transformLinkedInExport({ exportDir: reversedDir });
+
+    const idByName = (profile) =>
+      Object.fromEntries(profile.projects.map((project) => [project.name, project.id]));
+
+    expect(idByName(forward)).toEqual({
+      'Tradams - RetroGame': 'proj-tradams-retrogame',
+      Vesper: 'proj-vesper',
+      'Dangerous Dave': 'proj-dangerous-dave',
+    });
+    expect(idByName(reversed)).toEqual(idByName(forward));
+  });
+
+  it('disambiguates duplicate normalized project names and avoids collisions when prepending or appending', () => {
+    const exportDir = createTempExportDir({
+      'Profile.json': {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+      },
+      'Projects.json': [
+        { Name: 'Prepended Showcase', 'Start Date': 'Jan 2026' },
+        { Name: 'Tradams - RetroGame', 'Start Date': 'Jan 2017' },
+        { Name: 'Vesper', 'Start Date': 'Sep 2016' },
+        { Name: 'Dangerous Dave', 'Start Date': 'Jun 2016' },
+        { Name: 'Appended Tool', 'Start Date': 'Feb 2026' },
+        { Name: 'Appended Tool!', 'Start Date': 'Mar 2026' },
+      ],
+    });
+
+    const existingProfile = {
+      projects: [
+        { id: 'proj-tradams-retrogame', name: 'Tradams - RetroGame', startDate: '2017-01-01' },
+        { id: 'proj-vesper', name: 'Vesper', startDate: '2016-09-01' },
+        { id: 'proj-dangerous-dave', name: 'Dangerous Dave', startDate: '2016-06-01' },
+      ],
+    };
+
+    const result = transformLinkedInExport({ exportDir, existingProfile });
+    expect(result.projects.map((p) => p.id)).toEqual([
+      'proj-prepended-showcase',
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+      'proj-appended-tool',
+      'proj-appended-tool-2',
     ]);
   });
 });
