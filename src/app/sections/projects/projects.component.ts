@@ -25,6 +25,7 @@ import {
   ProfileService,
   resolveProjectSlug,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { ContactContextService } from '@core/services/contact-context.service';
@@ -107,6 +108,7 @@ interface FeaturedProjectViewModel {
   readonly isHighlighted: boolean;
   readonly platform: string;
   readonly hasInteractiveBlueprint: boolean;
+  readonly isWebMcpShowcase: boolean;
   readonly hasVisualDiagram: boolean;
   readonly blueprintVariant: BlueprintVariant;
   readonly layers: readonly ProfileProjectLayer[];
@@ -340,6 +342,18 @@ interface FeaturedProjectViewModel {
                             <span>{{ briefCopied() ? copy().projects.briefCopied : copy().projects.copyBrief }}</span>
                           </button>
                         }
+
+                        @if (entry.isWebMcpShowcase) {
+                          <button
+                            type="button"
+                            class="btn-deco"
+                            aria-haspopup="dialog"
+                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            (click)="openWebMcpInspector($event)"
+                            data-testid="project-inspect-webmcp-btn">
+                            <span>{{ copy().projects.inspectWebMcp }}</span>
+                          </button>
+                        }
                       </div>
 
                       <span
@@ -469,6 +483,7 @@ export class ProjectsComponent {
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
   private readonly printLifecycle = inject(PrintLifecycleService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
   readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
@@ -1027,6 +1042,7 @@ export class ProjectsComponent {
         isHighlighted,
         platform: project.category || this.getProjectPlatform(project),
         hasInteractiveBlueprint,
+        isWebMcpShowcase: this.isWebMcpShowcaseProject(project),
         hasVisualDiagram: hasInteractiveBlueprint || Boolean(project.preview),
         blueprintVariant: bp?.blueprintVariant ?? 'nx-monorepo',
         layers: project.layers ?? EMPTY_LAYERS,
@@ -1102,6 +1118,18 @@ export class ProjectsComponent {
 
   hasInteractiveBlueprint(project: Project): boolean {
     return Array.isArray(project.layers) && project.layers.length > 0;
+  }
+
+  isWebMcpShowcaseProject(project: Project): boolean {
+    return project.id === 'proj-006' || resolveProjectSlug(project) === 'ai-systems-mcps';
+  }
+
+  openWebMcpInspector(event: Event): void {
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.webMcpInspector.open({
+      initialTool: 'get_projects',
+      trigger,
+    });
   }
 
   hasVisualDiagram(project: Project): boolean {

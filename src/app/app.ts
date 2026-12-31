@@ -26,6 +26,7 @@ import {
   type ProfileShell,
   UpperCasePipe,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
@@ -41,6 +42,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
+import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -78,6 +80,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
+    WebMcpInspectorModalComponent,
     ReelIndexComponent,
     NavigationComponent,
     NgTemplateOutlet,
@@ -139,6 +142,7 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   protected readonly playbillService = inject(PlaybillDossierService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   private readonly printLifecycle = inject(PrintLifecycleService);
   protected readonly isPrinting = this.printLifecycle.isPrinting;
   private readonly platformId = inject(PLATFORM_ID);
