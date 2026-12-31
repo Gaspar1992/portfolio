@@ -22,6 +22,7 @@
         "title": "AI-Assisted Craft",
         "summary": "Versioned skills, scoped MCP tools, and review subagents.",
         "targetSection": "projects",
+        "targetSubPath": "ai-systems-mcps",
         "ctaLabel": "See AI Workflows"
       }
     ],

@@ -725,6 +725,9 @@ describe('profile-merge and profile-sanitizer', () => {
 
       expect(mergedEs.email).toBeNull();
       expect(mergedEs.contactInfo.email).toBeNull();
+      expect(mergedEs.aboutManifesto?.pillars).toHaveLength(3);
+      expect(mergedEs.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(mergedEs.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
 
       const masterKey = buildEducationKey({
         school: "Universitat d'Alacant",
@@ -764,6 +767,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.summary).toContain('Architecture is how teams keep moving fast');
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
       expect(merged.locationDisplay).toContain('CET');
 

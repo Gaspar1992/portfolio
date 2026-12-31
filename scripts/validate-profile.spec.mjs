@@ -710,6 +710,10 @@ describe('validate-profile', () => {
       const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.modes.length).toBeGreaterThanOrEqual(3);
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
 
@@ -727,6 +731,13 @@ describe('validate-profile', () => {
     badSection.aboutManifesto.pillars[0].targetSection = 'nonexistent';
     expect(() => validateEditorialFile(writeTempEditorial(badSection))).toThrow(
       /aboutManifesto\.pillars\.0\.targetSection/
+    );
+
+    // Rejects empty targetSubPath
+    const emptySubPath = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    emptySubPath.aboutManifesto.pillars[2].targetSubPath = '';
+    expect(() => validateEditorialFile(writeTempEditorial(emptySubPath))).toThrow(
+      /aboutManifesto\.pillars\.2\.targetSubPath/
     );
 
     // Rejects unknown keys in aboutManifesto
