@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, LocaleService, ViewModeService } from '@core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  PlaybillDossierService,
+  ViewModeService,
+} from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationComponent } from './navigation.component';
 
@@ -383,6 +388,25 @@ describe('NavigationComponent', () => {
     expect(drawerCv?.hasAttribute('href')).toBe(false);
     expect(drawerCv?.hasAttribute('download')).toBe(false);
     expect(drawerCv?.textContent?.trim()).toBe('Preview & Download CV');
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+    const mobileToggle = fixture.nativeElement.querySelector(
+      '.mobile-menu-toggle'
+    ) as HTMLButtonElement | null;
+
+    desktopCv?.click();
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'cv',
+      trigger: desktopCv,
+    });
+
+    drawerCv?.click();
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'cv',
+      trigger: mobileToggle,
+    });
+    playbillService.close();
   });
 
   it('should toggle locale between EN and ES and update CV trigger labels and aria-pressed states', async () => {

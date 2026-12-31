@@ -1,6 +1,12 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { type LinkedInProfile, LOCALE_STORAGE_KEY, LocaleService, ProfileService } from '@core';
+import {
+  type LinkedInProfile,
+  LOCALE_STORAGE_KEY,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+} from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactComponent } from './contact.component';
@@ -541,12 +547,43 @@ describe('ContactComponent', () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="contact-playbill-btn"]')
-    ).toBeTruthy();
+    const playbillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-playbill-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(playbillBtn).toBeTruthy();
+    expect(playbillBtn?.closest('app-playbill-trigger-button')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="contact-email"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="contact-linkedin"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="contact-github"]')).toBeTruthy();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+    playbillBtn?.click();
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'brief',
+      trigger: playbillBtn,
+    });
+    playbillService.close();
+  });
+
+  it('should fall back focus to primaryContactAction Playbill trigger when contact heading is disconnected', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const heading = fixture.nativeElement.querySelector('#contact-title') as HTMLElement | null;
+    const playbillBtn = fixture.nativeElement.querySelector(
+      '[data-testid="contact-playbill-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(heading).toBeTruthy();
+    expect(playbillBtn).toBeTruthy();
+
+    heading?.remove();
+    const focusSpy = vi.spyOn(playbillBtn as HTMLButtonElement, 'focus');
+
+    component.clearInquiryContext();
+    fixture.detectChanges();
+
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it('should render mailto direct action in inquiry banner when email is defined and localize Spanish status', async () => {

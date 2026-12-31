@@ -28,7 +28,7 @@ export class PlaybillTriggerButtonComponent {
   protected readonly playbillService = inject(PlaybillDossierService);
   private readonly triggerButton = viewChild<ElementRef<HTMLButtonElement>>('triggerButton');
 
-  readonly tab = input<PlaybillTab>('brief');
+  readonly tab = input.required<PlaybillTab>();
   readonly fallbackTrigger = input<HTMLElement | null>(null);
   readonly buttonClass = input('');
   readonly testId = input<string | null>(null);

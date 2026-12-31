@@ -4,6 +4,7 @@ import {
   HERO_PROOF_METRIC_LABELS,
   KeyboardNavigationService,
   type LinkedInProfile,
+  PlaybillDossierService,
   ProfileService,
   type ProfileShell,
 } from '@core';
@@ -299,6 +300,15 @@ describe('HeroComponent', () => {
     expect(projectsBtn.textContent).toContain('Explore Projects');
     expect(fixture.nativeElement.querySelector('[data-testid="hero-experience-link"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="hero-contact-link"]')).toBeNull();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+    cvBtn.click();
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'cv',
+      trigger: cvBtn,
+    });
+    playbillService.close();
   });
 
   it('should align Hero CTA accessible names with visible labels without aria-label overrides', () => {

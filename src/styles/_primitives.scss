@@ -236,6 +236,38 @@
     letter-spacing: 0.11em;
   }
 
+  .contact-link {
+    min-height: var(--touch-target-min);
+    border-color: var(--border-control);
+    flex: 1;
+    gap: 0.6rem;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.13em;
+    border-block-end: 1px solid var(--border-control);
+
+    &:is(:hover, :focus-visible) {
+      border-color: var(--color-gold);
+      background: var(--color-cream-light);
+      color: var(--color-text);
+    }
+  }
+
+  .footer-action-btn {
+    min-height: 44px;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.14em;
+    gap: 0.45rem;
+    isolation: isolate;
+    scroll-margin-block: 6rem;
+
+    span:not(.sr-only) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
   /* Interactive skill tag button (Experience & Projects) */
   .deco-skill-btn {
     display: inline-flex;
