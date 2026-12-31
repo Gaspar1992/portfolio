@@ -1,4 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
+import {
+  getArchivedGeneratedProjects,
+  getFeaturedGeneratedProjects,
+} from '../helpers/profile-data';
+
+const expectedFeaturedProjectCount = getFeaturedGeneratedProjects().length;
+const expectedArchivedProjectCount = getArchivedGeneratedProjects().length;
 
 interface ContrastSample {
   readonly selector: string;
@@ -274,7 +281,7 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
         window.dispatchEvent(new Event('beforeprint'));
       });
 
-      // 1. All 7 deferred sections hydrate and 0 .section-placeholder nodes remain
+      // 1. All 7 deferred sections and footer hydrate and 0 .section-placeholder nodes remain
       const deferredSelectors = [
         'app-about',
         'app-experience',
@@ -283,6 +290,7 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
         'app-education',
         'app-certifications',
         'app-contact',
+        'app-footer',
       ] as const;
 
       for (const selector of deferredSelectors) {
@@ -290,10 +298,16 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       }
       await expect(page.locator('.section-placeholder')).toHaveCount(0);
 
-      // 2. Projects renders all 3 featured projects + 3 archived Systems Foundations Vault productions = 6 total
-      await expect(page.locator('[data-testid="project-card"]')).toHaveCount(3);
+      // 2. Projects renders all featured projects + archived Systems Foundations Vault productions
+      expect(expectedFeaturedProjectCount).toBeGreaterThanOrEqual(3);
+      expect(expectedArchivedProjectCount).toBeGreaterThanOrEqual(3);
+      await expect(page.locator('[data-testid="project-card"]')).toHaveCount(
+        expectedFeaturedProjectCount
+      );
       await expect(page.locator('app-project-archive-grid')).toBeAttached();
-      await expect(page.locator('[data-testid="archive-project-card"]')).toHaveCount(3);
+      await expect(page.locator('[data-testid="archive-project-card"]')).toHaveCount(
+        expectedArchivedProjectCount
+      );
 
       // 3. None of the audited interactive controls are visible in @media print
       const auditedHiddenSelectors = [

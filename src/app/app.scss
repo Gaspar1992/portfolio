@@ -19,6 +19,15 @@
   min-height: 45vh;
 }
 
+:where(.section-placeholder-footer) {
+  min-height: 120px;
+}
+
+.the-end-production-credits-placeholder {
+  min-height: 48px;
+  width: 100%;
+}
+
 .section-loading,
 .section-error {
   display: flex;

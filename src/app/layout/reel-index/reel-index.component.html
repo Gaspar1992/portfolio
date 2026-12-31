@@ -72,7 +72,7 @@
 
         @if (featuredProjects().length > 0) { @if (localeSwitchError()) {
         <div class="reel-index-locale-banner" role="alert" data-testid="reel-index-locale-error">
-          <p class="reel-index-locale-text">
+          <p class="reel-index-locale-text deco-kicker deco-kicker--accent">
             {{ copy().sectionState.localeSwitchBannerTitle }}
           </p>
           <button
@@ -112,7 +112,9 @@
         </ul>
         } @else if (profile() === null && profileError()) {
         <div class="reel-index-error-card" role="alert" data-testid="reel-index-productions-error">
-          <p class="reel-index-error-title">{{ copy().reelIndex.productionsErrorTitle }}</p>
+          <p class="reel-index-error-title deco-kicker deco-kicker--accent">
+            {{ copy().reelIndex.productionsErrorTitle }}
+          </p>
           <p class="reel-index-error-desc">{{ copy().reelIndex.productionsErrorDescription }}</p>
           <button
             type="button"
