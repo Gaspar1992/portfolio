@@ -414,4 +414,75 @@ describe('AboutComponent', () => {
 
     localeService.setLocale('en');
   });
+
+  it('should render pillar sub-path hrefs and forward normalized targetSubPath to keyboardNav', () => {
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const navSpy = vi.spyOn(keyboardNav, 'navigateToSectionById').mockReturnValue(true);
+
+    profileService.profile.set({
+      ...mockProfile,
+      aboutManifesto: {
+        pillars: [
+          {
+            title: 'AI-Assisted Craft',
+            summary: 'Versioned skills, scoped MCP tools, and review subagents.',
+            targetSection: 'projects',
+            targetSubPath: 'ai-systems-mcps',
+            ctaLabel: 'See AI Workflows',
+          },
+          {
+            title: 'Normalized Sub-Path',
+            summary: 'Handles surrounding whitespace and leading slashes cleanly.',
+            targetSection: 'projects',
+            targetSubPath: '  ///ai-systems-mcps  ',
+            ctaLabel: 'See Normalized Workflows',
+          },
+          {
+            title: 'Slash-Only Fallback',
+            summary: 'Falls back to bare section hash when sub-path normalizes to empty.',
+            targetSection: 'projects',
+            targetSubPath: '  ///  ',
+            ctaLabel: 'Explore Projects',
+          },
+        ],
+        collaboration: {
+          heading: 'Collaboration Model',
+          modes: ['Remote CET'],
+          ctaLabel: 'Start a Conversation',
+          targetSection: 'contact',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const pillarLinks = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="about-manifesto-link"]')
+    ) as HTMLAnchorElement[];
+    expect(pillarLinks).toHaveLength(3);
+    expect(pillarLinks[0].getAttribute('href')).toBe('#projects/ai-systems-mcps');
+    expect(pillarLinks[1].getAttribute('href')).toBe('#projects/ai-systems-mcps');
+    expect(pillarLinks[2].getAttribute('href')).toBe('#projects');
+
+    pillarLinks[0].click();
+    pillarLinks[1].click();
+    pillarLinks[2].click();
+
+    expect(navSpy).toHaveBeenNthCalledWith(
+      1,
+      'projects',
+      'smooth',
+      undefined,
+      'push',
+      'ai-systems-mcps'
+    );
+    expect(navSpy).toHaveBeenNthCalledWith(
+      2,
+      'projects',
+      'smooth',
+      undefined,
+      'push',
+      'ai-systems-mcps'
+    );
+    expect(navSpy).toHaveBeenNthCalledWith(3, 'projects');
+  });
 });

@@ -115,6 +115,25 @@ export interface OrphanedEditorialKeys {
   hasOrphans: boolean;
 }
 
+export interface DuplicateProjectIdIssue {
+  id: string;
+  names: string[];
+}
+
+export interface UnresolvedRelatedProjectIdIssue {
+  section: 'experience' | 'education';
+  ownerId: string;
+  ownerLabel: string;
+  projectId: string;
+}
+
+export interface ProjectIntegrityIssues {
+  duplicateProjectIds: DuplicateProjectIdIssue[];
+  unresolvedRelatedProjectIds: UnresolvedRelatedProjectIdIssue[];
+  totalCount: number;
+  hasIssues: boolean;
+}
+
 export function normalizeKeyPart(value: string | null | undefined): string;
 export function buildExperienceKey(exp: ExperienceMatchKey | null | undefined): string;
 export function buildEducationKey(edu: EducationMatchKey | null | undefined): string;
@@ -127,6 +146,12 @@ export function findOrphanedEditorialKeys(
 ): OrphanedEditorialKeys;
 export function formatOrphanedEditorialKeys(
   orphans: Partial<OrphanedEditorialKeys> | null | undefined
+): string;
+export function findProjectIntegrityIssues(
+  profile: LinkedInProfile | null | undefined
+): ProjectIntegrityIssues;
+export function formatProjectIntegrityIssues(
+  issues: Partial<ProjectIntegrityIssues> | null | undefined
 ): string;
 export function mergeProfileData(
   synced: LinkedInProfile,
