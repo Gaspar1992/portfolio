@@ -21,6 +21,22 @@ import { ModalDialogComponent } from '../modal-dialog/modal-dialog.component';
 import { PlaybillCvCardComponent } from './playbill-cv-card.component';
 import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
 
+const ES_PLAYBILL_FOLIO_FALLBACK: Pick<
+  UiCopy['playbill'],
+  | 'cvFolioKicker'
+  | 'keySkillsHeading'
+  | 'featuredProjectsHeading'
+  | 'experienceHighlightsHeading'
+  | 'verifiedSourceNote'
+> = {
+  cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+  keySkillsHeading: 'Competencias clave',
+  featuredProjectsHeading: 'Proyectos destacados',
+  experienceHighlightsHeading: 'Trayectoria reciente',
+  verifiedSourceNote:
+    'Generado estrictamente a partir de los datos verificados del portafolio y del manifiesto del CV.',
+};
+
 @Component({
   selector: 'app-playbill-dossier',
   imports: [ModalDialogComponent, PlaybillCvCardComponent, PlaybillCvFolioComponent],
@@ -469,7 +485,21 @@ export class PlaybillDossierComponent {
     if (localLoaded) {
       return localLoaded;
     }
-    return this.localeService.getCopyForLocale?.(edition) ?? this.copy();
+    const cached = this.localeService.getCachedCopyForLocale?.(edition);
+    if (cached) {
+      return cached;
+    }
+    const base = this.localeService.getCopyForLocale?.(edition) ?? this.copy();
+    if (edition === 'es') {
+      return {
+        ...base,
+        playbill: {
+          ...base.playbill,
+          ...ES_PLAYBILL_FOLIO_FALLBACK,
+        },
+      };
+    }
+    return base;
   });
 
   readonly cvEditionLocation = computed<string | null>(() => {
