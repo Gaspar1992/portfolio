@@ -60,6 +60,16 @@
           {{ copy().reelIndex.featuredProductionsHeading }}
         </h4>
 
+        <div
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="reel-index-productions-status"
+        >
+          {{ productionsStatusMessage() }}
+        </div>
+
         @if (featuredProjects().length > 0) { @if (localeSwitchError()) {
         <div class="reel-index-locale-banner" role="alert" data-testid="reel-index-locale-error">
           <p class="reel-index-locale-text deco-kicker deco-kicker--accent">
@@ -121,16 +131,11 @@
           </button>
         </div>
         } @else if (profile() !== null && featuredProjects().length === 0) {
-        <p class="reel-index-empty" role="status" data-testid="reel-index-productions-empty">
+        <p class="reel-index-empty" data-testid="reel-index-productions-empty">
           {{ copy().reelIndex.emptyProductions }}
         </p>
         } @else {
-        <p
-          class="reel-index-loading"
-          role="status"
-          aria-live="polite"
-          data-testid="reel-index-productions-loading"
-        >
+        <p class="reel-index-loading" data-testid="reel-index-productions-loading">
           {{ copy().reelIndex.loadingProductions }}
         </p>
         }
