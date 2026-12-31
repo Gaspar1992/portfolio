@@ -263,4 +263,24 @@ describe('FooterComponent', () => {
     expect(playbillBtn?.className).toContain('btn-gold');
     expect(playbillBtn?.className).toContain('footer-action-btn');
   });
+
+  it('should expose semantic footer landmark classes and wire Playbill trigger after hydration', () => {
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const footer = host.querySelector<HTMLElement>('footer.footer-section[data-testid="footer"]');
+    const playbillBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="footer-playbill-btn"]'
+    );
+    const creditsHost = host.querySelector<HTMLElement>(
+      'app-production-credits.footer-production-credits'
+    );
+
+    expect(footer).toBeTruthy();
+    expect(creditsHost).toBeTruthy();
+    expect(playbillBtn).toBeTruthy();
+    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(playbillBtn?.getAttribute('aria-controls')).toBeNull();
+  });
 });
