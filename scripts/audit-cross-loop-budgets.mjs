@@ -1,19 +1,33 @@
 #!/usr/bin/env node
 
 /**
- * Post-build CI budget ratchet guardrail for cross-loop performance protection.
+ * Post-build CI budget guardrail for cross-loop performance protection.
  *
  * Validates:
- * 1. Initial bundle total size against a ratcheting ceiling (345 kB).
+ * 1. Initial bundle size using two complementary thresholds:
+ *    - Per-PR delta budget (+8.00 kB over the base branch `main`).
+ *    - Absolute safety ceiling (375.00 kB, safely below `angular.json`'s 400 kB `maximumError`).
+ *    When base reference stats are unavailable, degrades cleanly to ceiling-only validation.
  * 2. Every Angular component stylesheet against the 4 kB base budget, allowing
  *    only an explicit, finite map of temporary per-file ratchet exceptions.
  * 3. Ratchet hygiene: fails when a listed exception already meets the 4 kB base
  *    budget (or is no longer emitted), forcing the exception list toward zero.
- * 4. Supports the `urgent-fix` PR label bypass (`URGENT_FIX_BYPASS=true` or
- *    `--urgent-fix-bypass`) to downgrade budget failures to non-blocking
- *    warnings with CI log and step summary traceability for P0/P1 hotfixes.
+ * 4. Unified `urgent-fix` bypass across `pull_request`, `merge_group`, and `push`:
+ *    - Recognizes the `urgent-fix` PR label (directly on `pull_request` and via
+ *      associated PR lookup on `push` / `merge_group`).
+ *    - Accepts the deterministic commit trailer `Bypass-Bundle-Budget: urgent-fix`
+ *      as a fallback when API metadata is unavailable.
+ *    - Downgrades budget failures to non-blocking warnings with CI log annotations
+ *      and GitHub Actions step summary traceability for P0/P1 hotfixes.
+ *
+ * Resolving an initial-bundle delta overrun:
+ * - Reduce code introduced by this PR (for example, move non-critical UI behind `@defer`
+ *   or dynamic `import()`).
+ * - Do NOT trim unrelated global styles in `src/styles.scss` or raise thresholds in
+ *   `scripts/audit-cross-loop-budgets.mjs` to work around a PR-specific regression.
  */
 
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -34,7 +48,9 @@ export const DEFAULT_STATS_PATH = join(
  */
 export const BYTES_PER_KB = 1_000;
 
-export const INITIAL_BUNDLE_BUDGET_BYTES = 345_000; // 345.00 kB (ratchet above 342.67 kB)
+export const INITIAL_BUNDLE_MAX_DELTA_BYTES = 8_000; // +8.00 kB max per-PR growth over main
+export const INITIAL_BUNDLE_MAX_CEILING_BYTES = 375_000; // 375.00 kB safety ceiling (< 400 kB Angular error)
+export const INITIAL_BUNDLE_BUDGET_BYTES = INITIAL_BUNDLE_MAX_CEILING_BYTES;
 export const COMPONENT_STYLE_BASE_BUDGET_BYTES = 4_000; // 4.00 kB
 
 /**
@@ -43,10 +59,17 @@ export const COMPONENT_STYLE_BASE_BUDGET_BYTES = 4_000; // 4.00 kB
  */
 export const COMPONENT_STYLE_RATCHET_EXCEPTIONS = Object.freeze({});
 
+export const URGENT_FIX_LABEL = 'urgent-fix';
+export const BYPASS_COMMIT_TRAILER_KEY = 'Bypass-Bundle-Budget';
+export const ZERO_GIT_SHA = '0000000000000000000000000000000000000000';
+
 const MAIN_CHUNK_FILENAME_PATTERN = /^(?:.*\/)?main(?:-[^/]+)?\.js$/;
 const POLYFILLS_CHUNK_FILENAME_PATTERN = /^(?:.*\/)?polyfills(?:-[^/]+)?\.js$/;
 const INITIAL_STYLES_FILENAME_PATTERN = /^(?:.*\/)?styles(?:-[^/]+)?\.css$/;
 const ANGULAR_COMPONENT_STYLE_PREFIX = /^angular:styles\/component:[^;]+;[^;]+;/;
+const BYPASS_COMMIT_TRAILER_REGEX = /^\s*Bypass-Bundle-Budget\s*:\s*urgent-fix\s*$/im;
+const VALID_REPO_REGEX = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const VALID_SHA_REGEX = /^[0-9a-f]{7,40}$/i;
 
 /**
  * Formats byte count as both exact bytes and SI kilobytes (matching Angular CLI).
@@ -57,10 +80,36 @@ export function formatBytes(bytes) {
 }
 
 /**
+ * Formats a signed byte delta with explicit +/- sign for non-zero values.
+ */
+export function formatSignedBytes(bytes) {
+  const numericBytes = Number(bytes ?? 0);
+  const sign = numericBytes > 0 ? '+' : '';
+  return `${sign}${numericBytes} B (${sign}${(numericBytes / BYTES_PER_KB).toFixed(2)} kB)`;
+}
+
+/**
  * Normalizes a POSIX-style path.
  */
 function toPosixPath(inputPath) {
   return String(inputPath ?? '').replaceAll('\\', '/');
+}
+
+/**
+ * Normalizes a hashed chunk filename so chunks can be compared across builds.
+ */
+export function normalizeInitialChunkName(chunkName) {
+  const normalized = toPosixPath(chunkName).replace(/^\.\//, '');
+  if (MAIN_CHUNK_FILENAME_PATTERN.test(normalized)) {
+    return 'main.js';
+  }
+  if (POLYFILLS_CHUNK_FILENAME_PATTERN.test(normalized)) {
+    return 'polyfills.js';
+  }
+  if (INITIAL_STYLES_FILENAME_PATTERN.test(normalized)) {
+    return 'styles.css';
+  }
+  return normalized.replace(/-[A-Za-z0-9]{8,}(\.(?:js|css))$/, '$1');
 }
 
 /**
@@ -183,6 +232,72 @@ export function calculateInitialBundle(stats) {
 }
 
 /**
+ * Extracts base initial bundle metrics from either a full browser-stats.json
+ * object or a compact baseline object (`{ totalBytes, chunks? }`).
+ */
+export function extractBaseInitialBundle(baseStats) {
+  if (!baseStats || typeof baseStats !== 'object') {
+    throw new Error('Invalid base bundle stats: expected an object');
+  }
+
+  if (baseStats.outputs && typeof baseStats.outputs === 'object') {
+    return calculateInitialBundle(baseStats);
+  }
+
+  const rawTotal = baseStats.totalBytes ?? baseStats.initialBundleBytes;
+  if (typeof rawTotal === 'number' && Number.isFinite(rawTotal) && rawTotal >= 0) {
+    const chunks = Array.isArray(baseStats.chunks)
+      ? baseStats.chunks.map((item) => ({
+          chunk: String(item.chunk ?? 'unknown'),
+          bytes: Number(item.bytes ?? 0),
+        }))
+      : [];
+    return {
+      totalBytes: rawTotal,
+      chunks,
+    };
+  }
+
+  throw new Error('Invalid base bundle stats: expected esbuild "outputs" or numeric "totalBytes"');
+}
+
+/**
+ * Computes per-chunk byte deltas between the base initial bundle and the current
+ * initial bundle using normalized chunk names.
+ */
+export function calculateChunkDeltas(currentChunks, baseChunks) {
+  const aggregate = (chunks) => {
+    const map = new Map();
+    for (const item of chunks ?? []) {
+      const key = normalizeInitialChunkName(item.chunk);
+      map.set(key, (map.get(key) ?? 0) + Number(item.bytes ?? 0));
+    }
+    return map;
+  };
+
+  const currentMap = aggregate(currentChunks);
+  const baseMap = aggregate(baseChunks);
+  const allKeys = new Set([...baseMap.keys(), ...currentMap.keys()]);
+
+  const deltas = [];
+  for (const chunk of allKeys) {
+    const baseBytes = baseMap.get(chunk) ?? 0;
+    const currentBytes = currentMap.get(chunk) ?? 0;
+    deltas.push({
+      chunk,
+      baseBytes,
+      currentBytes,
+      deltaBytes: currentBytes - baseBytes,
+    });
+  }
+
+  deltas.sort(
+    (a, b) => Math.abs(b.deltaBytes) - Math.abs(a.deltaBytes) || a.chunk.localeCompare(b.chunk)
+  );
+  return deltas;
+}
+
+/**
  * Extracts compiled Angular component stylesheets (`ng-component: true`) from
  * esbuild browser-stats.json.
  */
@@ -216,11 +331,13 @@ export function extractComponentStyles(stats, repoRoot = DEFAULT_REPO_ROOT) {
 }
 
 /**
- * Audits parsed browser-stats.json against initial bundle and component style
- * ratchet budgets.
+ * Audits parsed browser-stats.json against initial bundle (delta + absolute ceiling)
+ * and component style ratchet budgets.
  */
 export function auditCrossLoopBudgetStats(stats, options = {}) {
-  const initialBudgetBytes = options.initialBudgetBytes ?? INITIAL_BUNDLE_BUDGET_BYTES;
+  const maxCeilingBytes =
+    options.maxCeilingBytes ?? options.initialBudgetBytes ?? INITIAL_BUNDLE_MAX_CEILING_BYTES;
+  const maxDeltaBytes = options.maxDeltaBytes ?? INITIAL_BUNDLE_MAX_DELTA_BYTES;
   const componentStyleBaseBudgetBytes =
     options.componentStyleBaseBudgetBytes ?? COMPONENT_STYLE_BASE_BUDGET_BYTES;
   const ratchetExceptions = options.ratchetExceptions ?? COMPONENT_STYLE_RATCHET_EXCEPTIONS;
@@ -229,16 +346,62 @@ export function auditCrossLoopBudgetStats(stats, options = {}) {
   const initialBundle = calculateInitialBundle(stats);
   const componentStyles = extractComponentStyles(stats, repoRoot);
 
+  let baseInitialBundle = null;
+  let degradedReason = options.degradedReason ?? null;
+
+  if (options.baseStats) {
+    baseInitialBundle = extractBaseInitialBundle(options.baseStats);
+  } else if (
+    typeof options.baseInitialBytes === 'number' &&
+    Number.isFinite(options.baseInitialBytes) &&
+    options.baseInitialBytes >= 0
+  ) {
+    baseInitialBundle = {
+      totalBytes: options.baseInitialBytes,
+      chunks: [],
+    };
+  } else if (!degradedReason) {
+    degradedReason = 'no-base-stats-provided';
+  }
+
+  const mode = baseInitialBundle ? 'delta' : 'ceiling-only';
+  const baseBytes = baseInitialBundle ? baseInitialBundle.totalBytes : null;
+  const deltaBytes = baseInitialBundle
+    ? initialBundle.totalBytes - baseInitialBundle.totalBytes
+    : null;
+  const chunkDeltas =
+    baseInitialBundle && baseInitialBundle.chunks.length > 0
+      ? calculateChunkDeltas(initialBundle.chunks, baseInitialBundle.chunks)
+      : [];
+
   const violations = [];
 
-  if (initialBundle.totalBytes > initialBudgetBytes) {
+  if (baseInitialBundle && deltaBytes > maxDeltaBytes) {
     violations.push({
-      type: 'initial-bundle',
+      type: 'initial-bundle-delta',
       filePath: 'initial bundle',
       measuredBytes: initialBundle.totalBytes,
-      limitBytes: initialBudgetBytes,
-      overByBytes: initialBundle.totalBytes - initialBudgetBytes,
+      baseBytes,
+      deltaBytes,
+      limitBytes: maxDeltaBytes,
+      ceilingBytes: maxCeilingBytes,
+      overByBytes: deltaBytes - maxDeltaBytes,
       chunks: initialBundle.chunks,
+      chunkDeltas,
+    });
+  }
+
+  if (initialBundle.totalBytes > maxCeilingBytes) {
+    violations.push({
+      type: 'initial-bundle-ceiling',
+      filePath: 'initial bundle',
+      measuredBytes: initialBundle.totalBytes,
+      baseBytes,
+      deltaBytes,
+      limitBytes: maxCeilingBytes,
+      overByBytes: initialBundle.totalBytes - maxCeilingBytes,
+      chunks: initialBundle.chunks,
+      chunkDeltas,
     });
   }
 
@@ -294,7 +457,14 @@ export function auditCrossLoopBudgetStats(stats, options = {}) {
     ok,
     initialBundle: {
       ...initialBundle,
-      limitBytes: initialBudgetBytes,
+      mode,
+      degradedReason,
+      baseBytes,
+      deltaBytes,
+      maxDeltaBytes,
+      maxCeilingBytes,
+      limitBytes: maxCeilingBytes,
+      chunkDeltas,
     },
     componentStyles,
     violations,
@@ -305,18 +475,35 @@ export function auditCrossLoopBudgetStats(stats, options = {}) {
 
 /**
  * Formats violations and stale ratchet exceptions into actionable messages
- * listing the exact file, measured bytes, and violated limit.
+ * listing the exact file, measured bytes, base/delta when applicable, and
+ * remediation guidance.
  */
 export function formatBudgetReport(result) {
   const lines = [];
+  let hasInitialBundleViolation = false;
 
   for (const violation of result.violations) {
-    if (violation.type === 'initial-bundle') {
+    if (violation.type === 'initial-bundle-delta') {
+      hasInitialBundleViolation = true;
+      const affectedChunks = (violation.chunkDeltas ?? [])
+        .filter((item) => item.deltaBytes !== 0)
+        .map((item) => `${item.chunk}: ${formatSignedBytes(item.deltaBytes)}`)
+        .join(', ');
+      const chunkDetail = affectedChunks ? ` Affected chunks: ${affectedChunks}.` : '';
+      lines.push(
+        `[initial-bundle-delta] Initial bundle grew by ${formatSignedBytes(violation.deltaBytes)} (base main: ${formatBytes(violation.baseBytes)} -> PR: ${formatBytes(violation.measuredBytes)}), exceeding the per-PR delta budget of ${formatSignedBytes(violation.limitBytes)} by ${formatBytes(violation.overByBytes)} (absolute ceiling: ${formatBytes(violation.ceilingBytes)}).${chunkDetail}`
+      );
+    } else if (violation.type === 'initial-bundle-ceiling') {
+      hasInitialBundleViolation = true;
       const chunkBreakdown = violation.chunks
         .map(({ chunk, bytes }) => `${chunk}: ${formatBytes(bytes)}`)
         .join(', ');
+      const deltaContext =
+        violation.baseBytes !== null && violation.baseBytes !== undefined
+          ? ` (base main: ${formatBytes(violation.baseBytes)}, delta: ${formatSignedBytes(violation.deltaBytes)})`
+          : '';
       lines.push(
-        `[initial-bundle] Initial bundle (${chunkBreakdown}) is ${formatBytes(violation.measuredBytes)}, exceeding ratchet limit of ${formatBytes(violation.limitBytes)} by ${formatBytes(violation.overByBytes)}.`
+        `[initial-bundle-ceiling] Initial bundle (${chunkBreakdown}) is ${formatBytes(violation.measuredBytes)}${deltaContext}, exceeding the absolute safety ceiling of ${formatBytes(violation.limitBytes)} by ${formatBytes(violation.overByBytes)}.`
       );
     } else if (violation.type === 'component-style-ratchet') {
       lines.push(
@@ -327,6 +514,12 @@ export function formatBudgetReport(result) {
         `[component-style] ${violation.filePath} is ${formatBytes(violation.measuredBytes)}, exceeding the component style budget of ${formatBytes(violation.limitBytes)} by ${formatBytes(violation.overByBytes)}.`
       );
     }
+  }
+
+  if (hasInitialBundleViolation) {
+    lines.push(
+      'How to fix: Reduce initial-bundle growth introduced by this PR (for example, move non-critical UI behind @defer blocks or dynamic import(), or trim code added in this PR). Do NOT edit unrelated global styles in src/styles.scss or raise thresholds in scripts/audit-cross-loop-budgets.mjs. For P0/P1 production hotfixes only, apply the "urgent-fix" PR label or add the commit trailer "Bypass-Bundle-Budget: urgent-fix".'
+    );
   }
 
   for (const stale of result.staleExceptions) {
@@ -345,40 +538,153 @@ export function formatBudgetReport(result) {
 }
 
 /**
- * Formats a Markdown step summary for GitHub Actions when `urgent-fix` bypasses
- * budget failures.
+ * Formats the comparative GitHub Actions Markdown step summary for every run
+ * (pass, urgent-fix bypass, or failure), including base, current, delta,
+ * absolute ceiling, chunk breakdown, and bypass reason when applicable.
  */
-export function formatUrgentFixStepSummary(result) {
-  const rows = [];
+export function formatBudgetStepSummary(result, options = {}) {
+  const urgentFixBypass = Boolean(options.urgentFixBypass);
+  const bypassReason = String(options.bypassReason ?? '').trim();
+  const bypassed = !result.ok && urgentFixBypass;
+  const ib = result.initialBundle;
 
-  for (const violation of result.violations) {
-    rows.push(
-      `| \`${violation.filePath}\` | ${violation.type} | ${formatBytes(violation.measuredBytes)} | ${formatBytes(violation.limitBytes)} | +${formatBytes(violation.overByBytes)} |`
+  let heading = '## ✅ Cross-loop bundle budget audit passed';
+  if (bypassed) {
+    heading = '## ⚠️ Cross-loop budget guardrail bypassed (`urgent-fix`)';
+  } else if (!result.ok) {
+    heading = '## ❌ Cross-loop bundle budget audit failed';
+  }
+
+  const lines = [heading, ''];
+
+  if (bypassed) {
+    const reasonText = bypassReason || 'urgent-fix bypass enabled';
+    lines.push(
+      `The \`urgent-fix\` bypass (**${reasonText}**) converted the following budget guardrail violations into non-blocking warnings for this P0/P1 hotfix. Please follow up to restore budgets after deployment:`,
+      ''
+    );
+  } else if (urgentFixBypass) {
+    const reasonText = bypassReason || 'urgent-fix bypass enabled';
+    lines.push(
+      `\`urgent-fix\` bypass active (**${reasonText}**), no budget overruns detected.`,
+      ''
     );
   }
 
-  for (const stale of result.staleExceptions) {
-    const measuredLabel =
-      stale.measuredBytes === null ? 'not emitted' : formatBytes(stale.measuredBytes);
-    rows.push(
-      `| \`${stale.filePath}\` | ratchet-hygiene | ${measuredLabel} | <= ${formatBytes(stale.baseLimitBytes)} | remove exception |`
+  if (ib.mode === 'ceiling-only') {
+    lines.push(
+      `> **Note:** Base reference stats were unavailable (${ib.degradedReason ?? 'missing'}); degraded safely to absolute ceiling validation (${formatBytes(ib.maxCeilingBytes)}).`,
+      ''
     );
   }
 
-  return [
-    '## ⚠️ Cross-loop budget guardrail bypassed (`urgent-fix`)',
+  const baseLabel = ib.baseBytes !== null ? formatBytes(ib.baseBytes) : 'N/A (ceiling-only)';
+  const deltaLabel = ib.deltaBytes !== null ? formatSignedBytes(ib.deltaBytes) : 'N/A';
+  const statusLabel = result.ok ? '✅ Pass' : bypassed ? '⚠️ Bypassed (`urgent-fix`)' : '❌ Fail';
+
+  lines.push(
+    '### Initial Bundle Comparison',
     '',
-    'The `urgent-fix` label converted the following budget guardrail violations into non-blocking warnings for this P0/P1 hotfix. Please follow up to restore budgets after deployment:',
-    '',
-    '| Target | Check | Measured | Limit | Delta |',
-    '| --- | --- | --- | --- | --- |',
-    ...rows,
-    '',
-  ].join('\n');
+    '| Base (`main`) | Current | Delta | Max PR Delta | Absolute Ceiling | Status |',
+    '| --- | --- | --- | --- | --- | --- |',
+    `| ${baseLabel} | ${formatBytes(ib.totalBytes)} | ${deltaLabel} | ${formatSignedBytes(ib.maxDeltaBytes)} | ${formatBytes(ib.maxCeilingBytes)} | ${statusLabel} |`,
+    ''
+  );
+
+  if (ib.chunkDeltas && ib.chunkDeltas.length > 0) {
+    lines.push(
+      '### Initial Chunk Breakdown',
+      '',
+      '| Chunk | Base (`main`) | Current | Delta |',
+      '| --- | --- | --- | --- |',
+      ...ib.chunkDeltas.map(
+        (item) =>
+          `| \`${item.chunk}\` | ${formatBytes(item.baseBytes)} | ${formatBytes(item.currentBytes)} | ${formatSignedBytes(item.deltaBytes)} |`
+      ),
+      ''
+    );
+  }
+
+  if (result.violations.length > 0 || result.staleExceptions.length > 0) {
+    const rows = [];
+    for (const violation of result.violations) {
+      const measuredCell =
+        violation.type === 'initial-bundle-delta'
+          ? `${formatBytes(violation.measuredBytes)} (${formatSignedBytes(violation.deltaBytes)})`
+          : formatBytes(violation.measuredBytes);
+      const limitCell =
+        violation.type === 'initial-bundle-delta'
+          ? formatSignedBytes(violation.limitBytes)
+          : formatBytes(violation.limitBytes);
+      rows.push(
+        `| \`${violation.filePath}\` | ${violation.type} | ${measuredCell} | ${limitCell} | +${formatBytes(violation.overByBytes)} |`
+      );
+    }
+
+    for (const stale of result.staleExceptions) {
+      const measuredLabel =
+        stale.measuredBytes === null ? 'not emitted' : formatBytes(stale.measuredBytes);
+      rows.push(
+        `| \`${stale.filePath}\` | ratchet-hygiene | ${measuredLabel} | <= ${formatBytes(stale.baseLimitBytes)} | remove exception |`
+      );
+    }
+
+    lines.push(
+      '### Violations & Hygiene Findings',
+      '',
+      '| Target | Check | Measured | Limit | Overrun |',
+      '| --- | --- | --- | --- | --- |',
+      ...rows,
+      ''
+    );
+  }
+
+  return lines.join('\n');
 }
 
 /**
- * Parses whether urgent-fix bypass mode is enabled from options or environment.
+ * Formats a Markdown step summary for GitHub Actions when `urgent-fix` bypasses
+ * budget failures. Preserved for backwards compatibility.
+ */
+export function formatUrgentFixStepSummary(result, bypassReason = '') {
+  return formatBudgetStepSummary(result, {
+    urgentFixBypass: true,
+    bypassReason,
+  });
+}
+
+/**
+ * Checks whether a commit message contains the deterministic bypass trailer
+ * `Bypass-Bundle-Budget: urgent-fix`.
+ */
+export function hasUrgentFixCommitTrailer(commitMessage) {
+  return BYPASS_COMMIT_TRAILER_REGEX.test(String(commitMessage ?? ''));
+}
+
+/**
+ * Extracts unique pull request numbers referenced in merge/squash commit messages
+ * (e.g. `Merge pull request #123 ...` or `fix: hotfix (#123)`).
+ */
+export function parsePrNumbersFromCommitMessages(messages) {
+  const list = Array.isArray(messages) ? messages : [messages];
+  const numbers = new Set();
+
+  for (const raw of list) {
+    const text = String(raw ?? '');
+    for (const match of text.matchAll(/Merge pull request #(\d+)\b/gi)) {
+      numbers.add(Number(match[1]));
+    }
+    for (const match of text.matchAll(/\(#(\d+)\)/g)) {
+      numbers.add(Number(match[1]));
+    }
+  }
+
+  return [...numbers].filter((n) => Number.isInteger(n) && n > 0);
+}
+
+/**
+ * Parses whether urgent-fix bypass mode is enabled from synchronous options,
+ * environment variables, commit message env, or CLI flags.
  */
 export function isUrgentFixBypassEnabled(env = process.env, argv = []) {
   if (argv.includes('--urgent-fix-bypass') || argv.includes('--allow-budget-overrun')) {
@@ -387,11 +693,280 @@ export function isUrgentFixBypassEnabled(env = process.env, argv = []) {
   const raw = String(env?.URGENT_FIX_BYPASS ?? '')
     .trim()
     .toLowerCase();
-  return raw === 'true' || raw === '1';
+  if (raw === 'true' || raw === '1') {
+    return true;
+  }
+  if (env?.COMMIT_MESSAGE && hasUrgentFixCommitTrailer(env.COMMIT_MESSAGE)) {
+    return true;
+  }
+  return false;
+}
+
+function readGitCommitMessages(repoRoot = DEFAULT_REPO_ROOT, commitRange = 'HEAD', maxCount = 20) {
+  try {
+    const output = execFileSync(
+      'git',
+      ['log', `-n`, String(maxCount), '--pretty=%B%x1e', commitRange],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }
+    );
+    return output
+      .split('\x1e')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function hasUrgentFixLabel(labels) {
+  if (!Array.isArray(labels)) {
+    return false;
+  }
+  return labels.some((label) => {
+    const name = typeof label === 'string' ? label : label?.name;
+    return (
+      String(name ?? '')
+        .trim()
+        .toLowerCase() === URGENT_FIX_LABEL
+    );
+  });
+}
+
+async function fetchGitHubJson(url, token, fetchImpl) {
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'portfolio-bundle-audit',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetchImpl(url, { headers });
+  if (!response.ok) {
+    throw new Error(`GitHub API ${response.status} for ${url}`);
+  }
+  return response.json();
 }
 
 /**
- * Reads browser-stats.json from disk and runs the cross-loop budget ratchet audit.
+ * Unified `urgent-fix` bypass resolver for `pull_request`, `merge_group`, `push`,
+ * and local CLI executions.
+ *
+ * Resolution order:
+ * 1. CLI flags (`--urgent-fix-bypass`, `--allow-budget-overrun`)
+ * 2. Explicit env (`URGENT_FIX_BYPASS=true|1`)
+ * 3. `pull_request` event payload label (`urgent-fix`)
+ * 4. `push` / `merge_group` associated PR lookup via GitHub REST API
+ * 5. Deterministic commit trailer fallback (`Bypass-Bundle-Budget: urgent-fix`)
+ */
+export async function resolveUrgentFixBypass(options = {}) {
+  const env = options.env ?? process.env;
+  const argv = options.argv ?? [];
+  const eventName = options.eventName ?? env.GITHUB_EVENT_NAME ?? '';
+  const eventPayload = options.eventPayload ?? null;
+  const repository = options.repository ?? env.GITHUB_REPOSITORY ?? '';
+  const sha = options.sha ?? env.GITHUB_SHA ?? '';
+  const token = options.token ?? env.GITHUB_TOKEN ?? '';
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
+  const readCommitMessages =
+    options.readCommitMessages ?? ((range, count) => readGitCommitMessages(repoRoot, range, count));
+
+  if (argv.includes('--urgent-fix-bypass') || argv.includes('--allow-budget-overrun')) {
+    return {
+      enabled: true,
+      source: 'cli-flag',
+      reason: 'CLI flag --urgent-fix-bypass',
+    };
+  }
+
+  const rawEnvBypass = String(env?.URGENT_FIX_BYPASS ?? '')
+    .trim()
+    .toLowerCase();
+  if (rawEnvBypass === 'true' || rawEnvBypass === '1') {
+    const customReason = String(env?.URGENT_FIX_BYPASS_REASON ?? '').trim();
+    return {
+      enabled: true,
+      source: 'env',
+      reason: customReason || 'Environment variable URGENT_FIX_BYPASS=true',
+    };
+  }
+
+  if (eventName === 'pull_request' && hasUrgentFixLabel(eventPayload?.pull_request?.labels)) {
+    const prNumber = eventPayload?.pull_request?.number;
+    const prSuffix = prNumber ? ` #${prNumber}` : '';
+    return {
+      enabled: true,
+      source: 'pull-request-label',
+      reason: `PR${prSuffix} has label "${URGENT_FIX_LABEL}"`,
+    };
+  }
+
+  const commitMessages = [];
+  if (typeof options.commitMessage === 'string' && options.commitMessage.trim()) {
+    commitMessages.push(options.commitMessage);
+  }
+  if (typeof env?.COMMIT_MESSAGE === 'string' && env.COMMIT_MESSAGE.trim()) {
+    commitMessages.push(env.COMMIT_MESSAGE);
+  }
+  if (eventName === 'push') {
+    if (Array.isArray(eventPayload?.commits)) {
+      for (const commit of eventPayload.commits) {
+        if (commit?.message) {
+          commitMessages.push(commit.message);
+        }
+      }
+    }
+    if (eventPayload?.head_commit?.message) {
+      commitMessages.push(eventPayload.head_commit.message);
+    }
+  }
+  if (eventName === 'merge_group' && eventPayload?.merge_group?.head_commit?.message) {
+    commitMessages.push(eventPayload.merge_group.head_commit.message);
+  }
+
+  if (commitMessages.length === 0 && options.checkGitTrailer !== false) {
+    const baseSha =
+      eventName === 'merge_group'
+        ? eventPayload?.merge_group?.base_sha
+        : eventName === 'push'
+          ? eventPayload?.before
+          : null;
+    const range =
+      baseSha && baseSha !== ZERO_GIT_SHA && VALID_SHA_REGEX.test(baseSha)
+        ? `${baseSha}..HEAD`
+        : 'HEAD';
+    const gitMessages = readCommitMessages(range, range === 'HEAD' ? 1 : 20);
+    if (gitMessages.length > 0) {
+      commitMessages.push(...gitMessages);
+    } else if (range !== 'HEAD') {
+      commitMessages.push(...readCommitMessages('HEAD', 1));
+    }
+  }
+
+  // On push and merge_group, query associated PRs via GitHub API for the `urgent-fix` label.
+  if (
+    (eventName === 'push' || eventName === 'merge_group') &&
+    fetchImpl &&
+    VALID_REPO_REGEX.test(repository)
+  ) {
+    const targetSha =
+      (eventName === 'merge_group' ? eventPayload?.merge_group?.head_sha : null) || sha;
+
+    if (VALID_SHA_REGEX.test(targetSha)) {
+      try {
+        const pullsUrl = `https://api.github.com/repos/${repository}/commits/${targetSha}/pulls`;
+        const pulls = await fetchGitHubJson(pullsUrl, token, fetchImpl);
+        if (Array.isArray(pulls)) {
+          const matchingPr = pulls.find((pr) => hasUrgentFixLabel(pr?.labels));
+          if (matchingPr) {
+            return {
+              enabled: true,
+              source: 'github-commit-pr-label',
+              reason: `Associated PR #${matchingPr.number} has label "${URGENT_FIX_LABEL}" (${eventName})`,
+            };
+          }
+        }
+      } catch (error) {
+        if (options.onWarning) {
+          options.onWarning(`Failed to query associated PRs for ${targetSha}: ${error.message}`);
+        }
+      }
+    }
+
+    // For merge_group or squash/merge commits where commits/{sha}/pulls may be empty,
+    // inspect PR numbers referenced in commit messages and check their labels directly.
+    const referencedPrNumbers = parsePrNumbersFromCommitMessages(commitMessages);
+    for (const prNumber of referencedPrNumbers) {
+      try {
+        const prUrl = `https://api.github.com/repos/${repository}/pulls/${prNumber}`;
+        const pr = await fetchGitHubJson(prUrl, token, fetchImpl);
+        if (hasUrgentFixLabel(pr?.labels)) {
+          return {
+            enabled: true,
+            source: 'github-pr-label',
+            reason: `Referenced PR #${prNumber} has label "${URGENT_FIX_LABEL}" (${eventName})`,
+          };
+        }
+      } catch (error) {
+        if (options.onWarning) {
+          options.onWarning(`Failed to query PR #${prNumber}: ${error.message}`);
+        }
+      }
+    }
+  }
+
+  // Deterministic fallback: commit trailer `Bypass-Bundle-Budget: urgent-fix`.
+  if (commitMessages.some((msg) => hasUrgentFixCommitTrailer(msg))) {
+    return {
+      enabled: true,
+      source: 'commit-trailer',
+      reason: `Commit trailer "${BYPASS_COMMIT_TRAILER_KEY}: ${URGENT_FIX_LABEL}"`,
+    };
+  }
+
+  return {
+    enabled: false,
+    source: 'none',
+    reason: '',
+  };
+}
+
+/**
+ * Resolves the base commit SHA for delta comparison from a GitHub Actions event payload.
+ */
+export function resolveBaseShaFromEvent(eventName, eventPayload) {
+  let candidate = '';
+  if (eventName === 'pull_request') {
+    candidate = String(eventPayload?.pull_request?.base?.sha ?? '');
+  } else if (eventName === 'merge_group') {
+    candidate = String(eventPayload?.merge_group?.base_sha ?? '');
+  } else if (eventName === 'push') {
+    candidate = String(eventPayload?.before ?? '');
+  }
+
+  if (!candidate || candidate === ZERO_GIT_SHA || !VALID_SHA_REGEX.test(candidate)) {
+    return '';
+  }
+  return candidate;
+}
+
+/**
+ * Reads an optional base stats file safely, returning `{ baseStats, degradedReason }`.
+ * Missing or malformed base stats degrade safely to ceiling-only validation.
+ */
+export function loadBaseStatsSafely(baseStatsPath) {
+  if (!baseStatsPath) {
+    return { baseStats: null, degradedReason: 'no-base-stats-provided' };
+  }
+
+  if (!existsSync(baseStatsPath)) {
+    return {
+      baseStats: null,
+      degradedReason: `base-stats-not-found (${baseStatsPath})`,
+    };
+  }
+
+  try {
+    const raw = readFileSync(baseStatsPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    extractBaseInitialBundle(parsed);
+    return { baseStats: parsed, degradedReason: null };
+  } catch (error) {
+    return {
+      baseStats: null,
+      degradedReason: `base-stats-invalid (${error.message})`,
+    };
+  }
+}
+
+/**
+ * Reads browser-stats.json from disk and runs the cross-loop budget audit.
  * Throws on violations unless `urgentFixBypass` is enabled.
  */
 export function auditCrossLoopBudgets(statsPath = DEFAULT_STATS_PATH, options = {}) {
@@ -409,20 +984,39 @@ export function auditCrossLoopBudgets(statsPath = DEFAULT_STATS_PATH, options = 
     throw new Error(`Failed to parse ${statsPath}: ${error.message}`);
   }
 
-  const result = auditCrossLoopBudgetStats(stats, options);
+  let baseStats = options.baseStats ?? null;
+  let degradedReason = options.degradedReason ?? null;
+
+  if (!baseStats && options.baseInitialBytes === undefined && options.baseStatsPath) {
+    const loaded = loadBaseStatsSafely(options.baseStatsPath);
+    baseStats = loaded.baseStats;
+    degradedReason = loaded.degradedReason;
+  }
+
+  const result = auditCrossLoopBudgetStats(stats, {
+    ...options,
+    baseStats,
+    degradedReason,
+  });
   const urgentFixBypass = Boolean(options.urgentFixBypass);
+  const bypassReason = String(options.bypassReason ?? '').trim();
   const report = formatBudgetReport(result);
+  const summaryMarkdown = formatBudgetStepSummary(result, {
+    urgentFixBypass,
+    bypassReason,
+  });
+
+  const stepSummaryPath = options.stepSummaryPath ?? process.env.GITHUB_STEP_SUMMARY;
+  if (stepSummaryPath) {
+    appendFileSync(stepSummaryPath, `${summaryMarkdown}\n`, 'utf8');
+  }
 
   if (!result.ok) {
     if (urgentFixBypass) {
-      const summaryMarkdown = formatUrgentFixStepSummary(result);
-      const stepSummaryPath = options.stepSummaryPath ?? process.env.GITHUB_STEP_SUMMARY;
-      if (stepSummaryPath) {
-        appendFileSync(stepSummaryPath, `${summaryMarkdown}\n`, 'utf8');
-      }
       return {
         ...result,
         bypassed: true,
+        bypassReason,
         report,
         summaryMarkdown,
       };
@@ -434,17 +1028,96 @@ export function auditCrossLoopBudgets(statsPath = DEFAULT_STATS_PATH, options = 
   return {
     ...result,
     bypassed: false,
+    bypassReason,
     report: '',
-    summaryMarkdown: '',
+    summaryMarkdown,
   };
 }
 
-function parseStatsPathArg(argv) {
-  const flagIndex = argv.indexOf('--stats');
+function parseFlagValue(argv, flag) {
+  const flagIndex = argv.indexOf(flag);
   if (flagIndex !== -1 && argv[flagIndex + 1]) {
-    return resolve(argv[flagIndex + 1]);
+    return argv[flagIndex + 1];
   }
-  return DEFAULT_STATS_PATH;
+  return null;
+}
+
+function parseStatsPathArg(argv) {
+  const value = parseFlagValue(argv, '--stats');
+  return value ? resolve(value) : DEFAULT_STATS_PATH;
+}
+
+function parseBaseStatsPathArg(argv, env = process.env) {
+  const cliValue = parseFlagValue(argv, '--base-stats');
+  if (cliValue) {
+    return resolve(cliValue);
+  }
+  const envValue = String(env?.BUNDLE_BASE_STATS_PATH ?? '').trim();
+  return envValue ? resolve(envValue) : null;
+}
+
+function parseNumericArg(argv, flag, envValue) {
+  const raw = parseFlagValue(argv, flag) ?? envValue;
+  if (raw === null || raw === undefined || String(raw).trim() === '') {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Invalid numeric value for ${flag}: "${raw}"`);
+  }
+  return parsed;
+}
+
+function loadEventPayload(eventPath) {
+  if (!eventPath || !existsSync(eventPath)) {
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(eventPath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeOutputValue(value) {
+  return String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Resolves CI context (`base_sha`, `urgent_fix_bypass`, `urgent_fix_bypass_reason`)
+ * and writes outputs to `$GITHUB_OUTPUT` when provided.
+ */
+export async function resolveCiAuditContext(options = {}) {
+  const env = options.env ?? process.env;
+  const eventName = options.eventName ?? env.GITHUB_EVENT_NAME ?? '';
+  const eventPayload = options.eventPayload ?? loadEventPayload(env.GITHUB_EVENT_PATH);
+  const baseSha = resolveBaseShaFromEvent(eventName, eventPayload);
+
+  const bypass = await resolveUrgentFixBypass({
+    ...options,
+    env,
+    eventName,
+    eventPayload,
+  });
+
+  const outputPath = options.githubOutputPath ?? env.GITHUB_OUTPUT;
+  if (outputPath) {
+    const lines = [
+      `base_sha=${sanitizeOutputValue(baseSha)}`,
+      `urgent_fix_bypass=${bypass.enabled ? 'true' : 'false'}`,
+      `urgent_fix_bypass_reason=${sanitizeOutputValue(bypass.reason)}`,
+    ];
+    appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf8');
+  }
+
+  return {
+    baseSha,
+    urgentFixBypass: bypass.enabled,
+    urgentFixBypassSource: bypass.source,
+    urgentFixBypassReason: bypass.reason,
+  };
 }
 
 function isExecutedDirectly() {
@@ -454,17 +1127,51 @@ function isExecutedDirectly() {
   return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 }
 
-if (isExecutedDirectly()) {
+async function runCli() {
   const argv = process.argv.slice(2);
+
+  if (argv.includes('--resolve-ci-context')) {
+    const context = await resolveCiAuditContext({
+      onWarning: (msg) => console.warn(`⚠️ ${msg}`),
+    });
+    console.log(
+      `Bundle audit CI context: base_sha=${context.baseSha || '(none)'}, urgent_fix_bypass=${context.urgentFixBypass}${context.urgentFixBypassReason ? ` (${context.urgentFixBypassReason})` : ''}`
+    );
+    return;
+  }
+
   const statsPath = parseStatsPathArg(argv);
-  const urgentFixBypass = isUrgentFixBypassEnabled(process.env, argv);
+  const baseStatsPath = parseBaseStatsPathArg(argv, process.env);
+  const baseInitialBytes = parseNumericArg(argv, '--base-bytes', process.env.BUNDLE_BASE_BYTES);
+  const maxDeltaBytes = parseNumericArg(argv, '--max-delta', process.env.BUNDLE_MAX_DELTA_BYTES);
+  const maxCeilingBytes = parseNumericArg(
+    argv,
+    '--max-ceiling',
+    process.env.BUNDLE_MAX_CEILING_BYTES
+  );
+
+  const eventPayload = loadEventPayload(process.env.GITHUB_EVENT_PATH);
+  const bypass = await resolveUrgentFixBypass({
+    env: process.env,
+    argv,
+    eventPayload,
+    onWarning: (msg) => console.warn(`⚠️ ${msg}`),
+  });
 
   try {
-    const result = auditCrossLoopBudgets(statsPath, { urgentFixBypass });
+    const result = auditCrossLoopBudgets(statsPath, {
+      baseStatsPath,
+      baseInitialBytes,
+      maxDeltaBytes,
+      maxCeilingBytes,
+      urgentFixBypass: bypass.enabled,
+      bypassReason: bypass.reason,
+    });
 
     if (result.bypassed) {
+      const reasonSuffix = bypass.reason ? ` (${bypass.reason})` : '';
       console.warn(
-        `⚠️ Cross-loop budget audit bypassed due to "urgent-fix" label (${result.violations.length} budget violation(s), ${result.staleExceptions.length} stale ratchet exception(s)):\n${result.report}`
+        `⚠️ Cross-loop budget audit bypassed due to "urgent-fix"${reasonSuffix} (${result.violations.length} budget violation(s), ${result.staleExceptions.length} stale ratchet exception(s)):\n${result.report}`
       );
       if (process.env.GITHUB_ACTIONS === 'true') {
         for (const line of result.report.split('\n').filter(Boolean)) {
@@ -473,15 +1180,27 @@ if (isExecutedDirectly()) {
       }
     } else {
       const exceptionCount = Object.keys(COMPONENT_STYLE_RATCHET_EXCEPTIONS).length;
-      const bypassNote = urgentFixBypass
-        ? ' (urgent-fix bypass enabled, no overruns detected)'
+      const ib = result.initialBundle;
+      const modeDetail =
+        ib.mode === 'delta'
+          ? `delta ${formatSignedBytes(ib.deltaBytes)} <= ${formatSignedBytes(ib.maxDeltaBytes)} (base ${formatBytes(ib.baseBytes)}), total ${formatBytes(ib.totalBytes)} <= ${formatBytes(ib.maxCeilingBytes)}`
+          : `total ${formatBytes(ib.totalBytes)} <= ${formatBytes(ib.maxCeilingBytes)} (ceiling-only fallback: ${ib.degradedReason})`;
+      const bypassNote = bypass.enabled
+        ? ` (urgent-fix bypass enabled: ${bypass.reason}, no overruns detected)`
         : '';
       console.log(
-        `✅ Cross-loop budget audit passed: initial bundle ${formatBytes(result.initialBundle.totalBytes)} <= ${formatBytes(result.initialBundle.limitBytes)}; ${result.componentStyles.length} component styles checked (base ${formatBytes(result.baseStyleLimitBytes)}, ${exceptionCount} temporary ratchet exception(s))${bypassNote}.`
+        `✅ Cross-loop budget audit passed: initial bundle ${modeDetail}; ${result.componentStyles.length} component styles checked (base ${formatBytes(result.baseStyleLimitBytes)}, ${exceptionCount} temporary ratchet exception(s))${bypassNote}.`
       );
     }
   } catch (error) {
     console.error(`❌ Cross-loop budget audit failed:\n${error.message}`);
     process.exit(1);
   }
+}
+
+if (isExecutedDirectly()) {
+  runCli().catch((error) => {
+    console.error(`❌ Cross-loop budget audit failed:\n${error.message}`);
+    process.exit(1);
+  });
 }

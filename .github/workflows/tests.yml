@@ -77,10 +77,14 @@ jobs:
   bundle-audit:
     name: Bundle Audit (Deferred Chunks & Budgets)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 20
           persist-credentials: false
 
       - name: Setup pnpm
@@ -95,12 +99,46 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Resolve base reference and urgent-fix bypass
+        id: audit_context
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context
+
+      - name: Checkout base reference for delta bundle comparison
+        if: steps.audit_context.outputs.base_sha != ''
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.audit_context.outputs.base_sha }}
+          path: .bundle-base
+          persist-credentials: false
+
+      - name: Build base reference bundle stats
+        if: steps.audit_context.outputs.base_sha != ''
+        continue-on-error: true
+        run: |
+          trap 'rm -rf .bundle-base' EXIT
+          if [ -d .bundle-base ]; then
+            cd .bundle-base
+            pnpm install --frozen-lockfile
+            node scripts/generate-favicon.mjs
+            pnpm run build:prod
+            cp dist/portfolio/browser-stats.json "${RUNNER_TEMP}/base-browser-stats.json"
+          fi
+
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
 
       - name: Build production bundle and audit deferred chunks and budgets
         env:
-          URGENT_FIX_BYPASS: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'urgent-fix') }}
+          URGENT_FIX_BYPASS: ${{ steps.audit_context.outputs.urgent_fix_bypass }}
+          URGENT_FIX_BYPASS_REASON: ${{ steps.audit_context.outputs.urgent_fix_bypass_reason }}
+          BUNDLE_BASE_STATS_PATH: ${{ runner.temp }}/base-browser-stats.json
         run: pnpm run check:bundle
 
   e2e-tests:
