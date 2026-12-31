@@ -183,9 +183,8 @@ export interface PlaybillExperienceHighlight {
         align-items: center;
         justify-content: space-between;
         gap: 0.65rem 0.85rem;
-        padding: 0.55rem 0.15rem;
-        background: color-mix(in srgb, var(--surface-card), transparent 4%);
-        backdrop-filter: blur(6px);
+        padding: 0.55rem 0;
+        background: var(--surface-card);
         border-bottom: 1px solid var(--pb-line);
       }
 
@@ -340,18 +339,28 @@ export interface PlaybillExperienceHighlight {
 
       @media (max-width: 640px) {
         .cv-sticky-action-bar {
-          padding: 0.4rem 0.1rem;
-          gap: 0.45rem 0.6rem;
+          flex-wrap: nowrap;
+          padding: 0.4rem 0;
+          gap: 0.5rem;
         }
 
         .cv-edition-control {
-          gap: 0.45rem;
+          flex-shrink: 0;
+          gap: 0;
+        }
+
+        .cv-edition-label {
+          display: none;
         }
 
         .playbill-primary-btn {
-          padding: 0.5rem 0.75rem;
-          font-size: 0.68rem;
-          letter-spacing: 0.11em;
+          flex: 1 1 auto;
+          min-width: 0;
+          padding: 0.45rem 0.55rem;
+          font-size: 0.64rem;
+          letter-spacing: 0.08em;
+          text-align: center;
+          line-height: 1.25;
         }
 
         .cv-folio-card {

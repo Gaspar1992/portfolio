@@ -301,6 +301,25 @@ describe('ModalDialogComponent', () => {
     }
   });
 
+  it('should reset .modal-body scrollTop to 0 when reopened', () => {
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    const modalBody = dialogEl.querySelector('.modal-body') as HTMLElement;
+    expect(modalBody).toBeTruthy();
+
+    modalBody.scrollTop = 240;
+    expect(modalBody.scrollTop).toBe(240);
+
+    host.isOpen.set(false);
+    fixture.detectChanges();
+
+    host.isOpen.set(true);
+    fixture.detectChanges();
+
+    expect(modalBody.scrollTop).toBe(0);
+  });
+
   it('should render modal header as a div without implicit header or footer landmarks inside the dialog', () => {
     host.isOpen.set(true);
     fixture.detectChanges();

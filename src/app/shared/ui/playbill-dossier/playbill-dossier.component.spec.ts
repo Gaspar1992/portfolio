@@ -820,6 +820,36 @@ describe('PlaybillDossierComponent', () => {
     expect(fallbackTitles).toEqual(['Plataforma Angular y Nx', 'Sistemas de IA y MCPs']);
   });
 
+  it('resets active panel scrollTop to 0 when switching between Recruiter Brief and CV Preview tabs', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const briefPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-brief"]');
+    expect(briefPanel).toBeTruthy();
+
+    if (briefPanel) {
+      briefPanel.scrollTop = 180;
+      expect(briefPanel.scrollTop).toBe(180);
+    }
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const cvPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-cv"]');
+    expect(cvPanel).toBeTruthy();
+    expect(cvPanel?.scrollTop).toBe(0);
+
+    if (cvPanel) {
+      cvPanel.scrollTop = 320;
+      expect(cvPanel.scrollTop).toBe(320);
+    }
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-brief"]')?.click();
+    fixture.detectChanges();
+
+    const nextBriefPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-brief"]');
+    expect(nextBriefPanel).toBeTruthy();
+    expect(nextBriefPanel?.scrollTop).toBe(0);
+  });
+
   it('keeps a single persistent status live region and scopes lang to UI locale during loading and to edition after load', async () => {
     let resolveEsProfile!: (value: LinkedInProfile | null) => void;
     const pendingEsProfile = new Promise<LinkedInProfile | null>((resolve) => {
