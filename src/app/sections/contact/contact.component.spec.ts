@@ -1199,4 +1199,30 @@ describe('ContactComponent', () => {
     const projectUrl = new URL(writeText.mock.calls[2][0] as string);
     expect(projectUrl.hash).toBe('#contact');
   });
+
+  it('should render contact-playbill-btn via PlaybillTriggerButtonComponent and preserve #primaryContactAction focus fallback', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const triggerHost = host.querySelector('app-playbill-trigger-button');
+    const playbillBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="contact-playbill-btn"]'
+    );
+
+    expect(triggerHost).toBeTruthy();
+    expect(playbillBtn).toBeTruthy();
+    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(playbillBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(playbillBtn?.className).toContain('contact-link');
+    expect(playbillBtn?.className).toContain('deco-btn');
+
+    // Remove heading so focusAfterClearingInquiryContext falls back to #primaryContactAction
+    const heading = host.querySelector('#contact-title');
+    heading?.remove();
+    const focusSpy = vi.spyOn(playbillBtn as HTMLButtonElement, 'focus');
+
+    component.clearInquiryContext();
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+  });
 });

@@ -159,8 +159,12 @@ export class App {
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
+  private readonly reelIndexRef = viewChild('reelIndex');
   private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
   private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
+  protected readonly isReelIndexMounted = computed(() =>
+    Boolean(this.reelIndexRef() || this.deferDialogRef())
+  );
   protected readonly reelIndexDeferStatusMessage = computed(() =>
     this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
   );

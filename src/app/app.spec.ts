@@ -475,7 +475,7 @@ describe('App', () => {
     expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8 • K • ?');
   });
 
-  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', () => {
+  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
@@ -502,6 +502,14 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    // Deferred <app-reel-index> has not mounted yet, so aria-controls must remain absent
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() present: 7 deferred sections (0..6), deferred Footer (7), then Reel Index (8)
+    await deferBlocks[8].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
@@ -721,6 +729,7 @@ describe('App', () => {
 
     const loadingDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
     expect(loadingDialog).toBeTruthy();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
     if (loadingDialog) {
       loadingDialog.showModal = vi.fn(() => {
         loadingDialog.open = true;
@@ -731,10 +740,11 @@ describe('App', () => {
       }) as unknown as HTMLDialogElement['close'];
     }
 
-    // When opened while in @loading, renders inside <dialog id="reel-index-dialog"> and announces via persistent live region
+    // When opened while in @loading, renders inside <dialog id="reel-index-dialog">, binds aria-controls, and announces via persistent live region
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     const loadingCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-loading"]');
     expect(loadingCard).toBeTruthy();
     expect(loadingDialog?.contains(loadingCard)).toBe(true);
@@ -756,6 +766,7 @@ describe('App', () => {
     await reelIndexDefer.render(DeferBlockState.Error);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
     const errorDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
     expect(errorDialog).toBeTruthy();
@@ -769,11 +780,12 @@ describe('App', () => {
       }) as unknown as HTMLDialogElement['close'];
     }
 
-    // When opened while in @error, renders modal dialog with aria-labelledby, aria-describedby, and Reload/Close actions
+    // When opened while in @error, renders modal dialog with aria-labelledby, aria-describedby, aria-controls, and Reload/Close actions
     const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     const errorCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
     const reloadBtn = errorCard?.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-defer-reload"]'
