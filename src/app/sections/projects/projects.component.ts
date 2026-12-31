@@ -210,9 +210,15 @@ type Project = PortfolioProject;
                         <app-project-adr-panel
                           class="spotlight-adr"
                           [decision]="activeAdr"
+                          [decisions]="project.decisions ?? []"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
-                          panelTestId="project-adr-panel" />
+                          [copySectionId]="project.slug ? 'projects/' + project.slug : null"
+                          [copyHashParams]="buildProjectHashParams(project)"
+                          [copyLabel]="getProjectCopyLabel(project)"
+                          copyButtonTestId="project-adr-copy-link"
+                          panelTestId="project-adr-panel"
+                          (decisionSelected)="selectDecision(project.id, $event)" />
                       }
 
                       @if (project.technologies.length > 0) {
@@ -332,6 +338,7 @@ type Project = PortfolioProject;
           [previewSrc]="lightboxPreviewSrc()"
           (closed)="closeLightbox()"
           (layerSelected)="onLightboxLayerSelected($event)"
+          (decisionSelected)="onLightboxDecisionSelected($event)"
           (nodeSelected)="onLightboxNodeSelected($event)"
           (discussRequested)="discussArchitectureFromLightbox($event)" />
       }
@@ -905,6 +912,36 @@ export class ProjectsComponent {
     }
   }
 
+  selectDecision(projectId: string, decision: ProfileProjectDecision): void {
+    this.selectedDecisionByProject.update((current) => ({
+      ...current,
+      [projectId]: decision.id,
+    }));
+
+    if (decision.layerId) {
+      const previousLayerId = this.selectedLayerByProject()[projectId];
+      if (previousLayerId !== decision.layerId) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: decision.layerId,
+        }));
+      }
+
+      const activeSelection = this.selectedNodeByProject()[projectId];
+      if (activeSelection && activeSelection.layerId !== decision.layerId) {
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [projectId]: null,
+        }));
+      }
+    }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
+  }
+
   selectNode(projectId: string, selection: BlueprintNodeSelection | null): void {
     if (selection) {
       if (this.selectedLayerByProject()[projectId] !== selection.layerId) {
@@ -1121,6 +1158,13 @@ export class ProjectsComponent {
     const project = this.lightboxProject();
     if (project) {
       this.selectLayer(project.id, layerId);
+    }
+  }
+
+  onLightboxDecisionSelected(decision: ProfileProjectDecision): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectDecision(project.id, decision);
     }
   }
 

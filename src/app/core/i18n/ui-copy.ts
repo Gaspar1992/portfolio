@@ -128,6 +128,9 @@ export interface UiCopy {
     briefCopyErrorStatus: string;
     layerLabelPrefix: string;
     layerSelectedSuffix: string;
+    adrSelectorAriaLabel: string;
+    adrCounterAriaPrefix: string;
+    adrCounterAriaOf: string;
     adrContext: string;
     adrDecision: string;
     adrTradeoff: string;
