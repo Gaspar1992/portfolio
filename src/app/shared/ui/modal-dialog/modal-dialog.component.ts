@@ -41,7 +41,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       (keydown)="onDialogKeydown($event)"
     >
       <div class="modal-frame">
-        <header class="modal-header">
+        <div class="modal-header">
           <div class="modal-heading">
             @if (kicker()) {
               <span class="modal-kicker">{{ kicker() }}</span>
@@ -64,7 +64,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
           >
             <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
           </button>
-        </header>
+        </div>
 
         <div class="modal-body">
           <ng-content />

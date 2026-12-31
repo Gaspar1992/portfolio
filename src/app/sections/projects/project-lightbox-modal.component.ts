@@ -53,6 +53,7 @@ import type { PortfolioProject } from './project-link-helpers';
             <div class="lightbox-adr-column">
               <app-project-adr-panel
                 [decision]="activeDecision()"
+                [decisions]="modalProject.decisions ?? []"
                 [layer]="activeLayer()"
                 [artifacts]="modalProject.artifacts ?? []"
                 [copySectionId]="'projects/' + getProjectSlug(modalProject)"
@@ -60,7 +61,8 @@ import type { PortfolioProject } from './project-link-helpers';
                 [copyLabel]="adrCopyLabel()"
                 copyButtonTestId="lightbox-adr-copy-link"
                 [expanded]="true"
-                panelTestId="diagram-lightbox-adr" />
+                panelTestId="diagram-lightbox-adr"
+                (decisionSelected)="decisionSelected.emit($event)" />
 
               <div class="lightbox-actions">
                 <button
@@ -157,6 +159,7 @@ export class ProjectLightboxModalComponent {
 
   readonly closed = output<void>();
   readonly layerSelected = output<string>();
+  readonly decisionSelected = output<ProfileProjectDecision>();
   readonly nodeSelected = output<BlueprintNodeSelection | null>();
   readonly discussRequested = output<PortfolioProject>();
 

@@ -109,6 +109,45 @@ test.describe('Accessibility E2E Tests', () => {
     await expect(footer).toBeVisible();
   });
 
+  test('should not expose banner or contentinfo landmarks inside open modal dialogs', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Open Keyboard Shortcuts dialog and verify zero banner/contentinfo landmarks inside
+    const keyboardToggle = page.locator('button.keyboard-toggle');
+    await expect(keyboardToggle).toBeVisible();
+    await keyboardToggle.click();
+
+    const keyboardPanel = page.locator('#keyboard-panel');
+    await expect(keyboardPanel).toBeVisible();
+    await expect(keyboardPanel.getByRole('banner')).toHaveCount(0);
+    await expect(keyboardPanel.getByRole('contentinfo')).toHaveCount(0);
+    await expect(keyboardPanel.getByRole('heading', { level: 3 })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(keyboardPanel).not.toBeVisible();
+
+    // Open Playbill Dossier dialog, switch to CV Preview tab, and verify zero banner/contentinfo landmarks inside
+    const heroCvBtn = page.locator('[data-testid="hero-cv-link"]');
+    await expect(heroCvBtn).toBeVisible();
+    await heroCvBtn.click();
+
+    const playbillDialog = page.locator('#playbill-dossier-dialog');
+    await expect(playbillDialog).toBeVisible();
+
+    await page.locator('[data-testid="playbill-tab-cv"]').click();
+    await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+
+    await expect(playbillDialog.getByRole('banner')).toHaveCount(0);
+    await expect(playbillDialog.getByRole('contentinfo')).toHaveCount(0);
+    await expect(playbillDialog.getByRole('heading', { level: 3 })).toBeVisible();
+    await expect(playbillDialog.getByRole('heading', { level: 4 })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(playbillDialog).not.toBeVisible();
+  });
+
   test('should have alt text for images', async ({ page }) => {
     const images = await page.locator('img').all();
 
@@ -957,6 +996,15 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await firstDisclosureToggle.click();
     await expect(firstDisclosureToggle).toHaveAttribute('aria-expanded', 'true');
 
+    // Hydrate deferred footer before reading .footer-top-btn border color
+    await expect(async () => {
+      await page
+        .locator('[data-testid="footer"]')
+        .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('app-footer .footer-top-btn')).toBeAttached({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await projectsSection.scrollIntoViewIfNeeded();
+
     const sepiaProjectsBorders = await page.evaluate(() => {
       const tablist = document.querySelector('#projects .reel-tablist');
       const secondTab = document.querySelector('#projects .reel-tab + .reel-tab');
@@ -1094,6 +1142,15 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await projectsSection.scrollIntoViewIfNeeded();
     await firstBlueprintSubnode.click();
     await expect(blueprintCloseBtn).toBeVisible();
+
+    // Hydrate deferred footer before reading .footer-top-btn border color
+    await expect(async () => {
+      await page
+        .locator('[data-testid="footer"]')
+        .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('app-footer .footer-top-btn')).toBeAttached({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await projectsSection.scrollIntoViewIfNeeded();
 
     const noirBorders = await page.evaluate(() => {
       const disclosurePanel = document.querySelector('#experience .disclosure-panel');
@@ -1791,7 +1848,10 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
         containerSelector = '#the-end';
       } else {
         const footer = page.locator('[data-testid="footer"]');
-        await footer.scrollIntoViewIfNeeded();
+        await expect(async () => {
+          await footer.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+          await expect(page.locator('app-footer')).toBeAttached({ timeout: 1000 });
+        }).toPass({ timeout: 10_000 });
         await expect(footer).toBeVisible();
         containerSelector = '[data-testid="footer"]';
       }

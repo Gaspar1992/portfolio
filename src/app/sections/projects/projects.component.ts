@@ -67,6 +67,7 @@ type Project = PortfolioProject;
 
 const EMPTY_HASH_PARAMS: Readonly<Record<string, string>> = Object.freeze({});
 const EMPTY_LAYERS: readonly ProfileProjectLayer[] = Object.freeze([]);
+const EMPTY_DECISIONS: readonly ProfileProjectDecision[] = Object.freeze([]);
 const EMPTY_ARTIFACTS: Readonly<NonNullable<Project['artifacts']>> = Object.freeze([]);
 
 interface ProjectTechMetadata {
@@ -112,11 +113,13 @@ interface FeaturedProjectViewModel {
   readonly hasVisualDiagram: boolean;
   readonly blueprintVariant: BlueprintVariant;
   readonly layers: readonly ProfileProjectLayer[];
+  readonly decisions: readonly ProfileProjectDecision[];
   readonly artifacts: Readonly<NonNullable<Project['artifacts']>>;
   readonly activeLayer: ProfileProjectLayer | null;
   readonly activeLayerId: string | null;
   readonly activeDecision: ProfileProjectDecision | null;
   readonly activeNode: BlueprintNodeSelection | null;
+  readonly copySectionId: string | null;
   readonly hashParams: Readonly<Record<string, string>>;
   readonly copyLabel: string;
   readonly previewSrc: string;
@@ -273,9 +276,15 @@ interface FeaturedProjectViewModel {
                         <app-project-adr-panel
                           class="spotlight-adr"
                           [decision]="activeAdr"
+                          [decisions]="entry.decisions"
                           [layer]="entry.activeLayer"
                           [artifacts]="entry.artifacts"
-                          panelTestId="project-adr-panel" />
+                          [copySectionId]="entry.copySectionId"
+                          [copyHashParams]="entry.hashParams"
+                          [copyLabel]="entry.copyLabel"
+                          copyButtonTestId="project-adr-copy-link"
+                          panelTestId="project-adr-panel"
+                          (decisionSelected)="selectDecision(project.id, $event)" />
                       }
 
                       @if (entry.technologies.length > 0) {
@@ -407,6 +416,7 @@ interface FeaturedProjectViewModel {
           [previewSrc]="lightboxPreviewSrc()"
           (closed)="closeLightbox()"
           (layerSelected)="onLightboxLayerSelected($event)"
+          (decisionSelected)="onLightboxDecisionSelected($event)"
           (nodeSelected)="onLightboxNodeSelected($event)"
           (discussRequested)="discussArchitectureFromLightbox($event)" />
       }
@@ -1046,11 +1056,13 @@ export class ProjectsComponent {
         hasVisualDiagram: hasInteractiveBlueprint || Boolean(project.preview),
         blueprintVariant: bp?.blueprintVariant ?? 'nx-monorepo',
         layers: project.layers ?? EMPTY_LAYERS,
+        decisions: project.decisions ?? EMPTY_DECISIONS,
         artifacts: project.artifacts ?? EMPTY_ARTIFACTS,
         activeLayer: bp?.activeLayer ?? null,
         activeLayerId: bp?.activeLayer?.id ?? null,
         activeDecision: bp?.activeDecision ?? null,
         activeNode: bp?.activeNode ?? null,
+        copySectionId: project.slug ? `projects/${project.slug}` : null,
         hashParams: bp?.hashParams ?? EMPTY_HASH_PARAMS,
         copyLabel: bp?.copyLabel ?? project.name,
         previewSrc: project.preview
@@ -1188,6 +1200,36 @@ export class ProjectsComponent {
         ...current,
         [projectId]: null,
       }));
+    }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
+  }
+
+  selectDecision(projectId: string, decision: ProfileProjectDecision): void {
+    this.selectedDecisionByProject.update((current) => ({
+      ...current,
+      [projectId]: decision.id,
+    }));
+
+    if (decision.layerId) {
+      const previousLayerId = this.selectedLayerByProject()[projectId];
+      if (previousLayerId !== decision.layerId) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: decision.layerId,
+        }));
+      }
+
+      const activeSelection = this.selectedNodeByProject()[projectId];
+      if (activeSelection && activeSelection.layerId !== decision.layerId) {
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [projectId]: null,
+        }));
+      }
     }
 
     const activeProject = this.activeFeaturedProject();
@@ -1412,6 +1454,13 @@ export class ProjectsComponent {
     const project = this.lightboxProject();
     if (project) {
       this.selectLayer(project.id, layerId);
+    }
+  }
+
+  onLightboxDecisionSelected(decision: ProfileProjectDecision): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectDecision(project.id, decision);
     }
   }
 

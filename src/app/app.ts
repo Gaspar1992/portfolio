@@ -28,7 +28,8 @@ import {
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
-import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { FooterComponent } from '@layout/footer/footer.component';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
 import { ReelIndexComponent } from '@layout/reel-index/reel-index.component';
 import { AboutComponent } from '@sections/about/about.component';

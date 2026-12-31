@@ -50,7 +50,6 @@ import {
               <li class="cert-list-item">
                 <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                   <div class="cert-medallion" aria-hidden="true">
-                    <div class="star-shape"></div>
                     <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                   </div>
                   <div class="cert-info">
@@ -95,7 +94,6 @@ import {
                   <li class="cert-list-item">
                     <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
                       <div class="cert-medallion" aria-hidden="true">
-                        <div class="star-shape"></div>
                         <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                       </div>
                       <div class="cert-info">
@@ -140,7 +138,6 @@ import {
                   [attr.aria-labelledby]="'honor-' + $index"
                   data-testid="honor-card">
                   <div class="cert-medallion" aria-hidden="true">
-                    <div class="star-shape"></div>
                     <span class="medallion-text">★</span>
                   </div>
                   <div class="cert-info">
@@ -186,35 +183,34 @@ import {
     }
 
     .cert-medallion {
-      width: 54px;
-      height: 54px;
+      width: 52px;
+      height: 52px;
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      filter: drop-shadow(0 2px 8px rgba(0,0,0,0.2));
-      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border-radius: 50%;
+      background: var(--color-black);
+      border: 2px solid var(--color-gold);
+      box-shadow:
+        0 0 0 3px var(--color-cream-dark),
+        0 0 0 5px var(--color-gold-dark),
+        0 4px 10px rgba(0, 0, 0, 0.18);
+      transition: transform 0.3s ease;
+    }
+
+    .cert-medallion::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--color-gold), transparent 55%);
+      pointer-events: none;
     }
 
     .cert-item:hover .cert-medallion {
-      transform: scale(1.1) rotate(5deg);
-    }
-
-    .star-shape {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      background: var(--color-gold);
-      clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-    }
-
-    .star-shape::after {
-      content: '';
-      position: absolute;
-      inset: 6px;
-      background: var(--color-black);
-      clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+      transform: scale(1.06);
     }
 
     .medallion-text {
@@ -224,7 +220,8 @@ import {
       font-family: var(--font-display);
       font-size: 0.65rem;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      line-height: 1;
+      letter-spacing: 0.06em;
       text-shadow: 0 0 10px rgba(180, 140, 60, 0.4);
     }
 
@@ -296,8 +293,13 @@ import {
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .cert-medallion,
       .cert-link {
         transition: none;
+      }
+
+      .cert-item:hover .cert-medallion {
+        transform: none;
       }
     }
 

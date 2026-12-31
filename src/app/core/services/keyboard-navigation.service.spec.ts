@@ -3499,6 +3499,337 @@ describe('KeyboardNavigationService', () => {
       vi.useRealTimers();
     }
   });
+
+  it('should disconnect MutationObserver once after all 8 standard sections hydrate and ignore post-hydration DOM mutations', async () => {
+    const standardSectionIds = [
+      'hero',
+      'about',
+      'experience',
+      'projects',
+      'skills',
+      'education',
+      'certifications',
+      'contact',
+    ];
+    const NativeMutationObserver = globalThis.MutationObserver;
+    const trackedObservers: {
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class SpyMutationObserver {
+      private readonly native: MutationObserver;
+      observe = vi.fn((target: Node, options?: MutationObserverInit) => {
+        this.native.observe(target, options);
+      });
+      disconnect = vi.fn(() => {
+        this.native.disconnect();
+      });
+      constructor(cb: MutationCallback) {
+        this.native = new NativeMutationObserver(cb);
+        trackedObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', SpyMutationObserver);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi.fn((cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.stubGlobal('requestAnimationFrame', rafSpy);
+
+    const flushRaf = () => {
+      while (rafCallbacks.length > 0) {
+        const cb = rafCallbacks.shift();
+        cb?.(performance.now());
+      }
+    };
+
+    // Start with only hero hydrated; remaining 7 sections are missing
+    const hero = document.createElement('section');
+    hero.id = 'hero';
+    document.body.appendChild(hero);
+
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+
+    expect(trackedObservers.length).toBe(1);
+    expect(trackedObservers[0].observe).toHaveBeenCalledTimes(1);
+    expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+    // Hydrate the remaining 7 standard sections
+    for (const id of standardSectionIds.slice(1)) {
+      const section = document.createElement('section');
+      section.id = id;
+      document.body.appendChild(section);
+    }
+
+    // Wait for native MutationObserver microtask delivery and flush rAF
+    await Promise.resolve();
+    flushRaf();
+
+    expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+
+    // Post-hydration DOM mutations must schedule zero rAF passes and zero getElementById scans
+    rafSpy.mockClear();
+    const getElementByIdSpy = vi.spyOn(document, 'getElementById');
+
+    const dynamicNode = document.createElement('div');
+    dynamicNode.textContent = 'post-hydration update';
+    document.body.appendChild(dynamicNode);
+    await Promise.resolve();
+    flushRaf();
+
+    expect(rafSpy).not.toHaveBeenCalled();
+    expect(getElementByIdSpy).not.toHaveBeenCalled();
+
+    // Teardown must not call disconnect() a second time
+    TestBed.resetTestingModule();
+    expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep MutationObserver active for placeholders and disconnect once after all 9 Desktop Cinema sections hydrate', () => {
+    const baseSectionIds = [
+      'hero',
+      'about',
+      'experience',
+      'projects',
+      'skills',
+      'education',
+      'certifications',
+      'contact',
+    ];
+    const trackedObservers: {
+      callback: MutationCallback;
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(public callback: MutationCallback) {
+        trackedObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi.fn((cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.stubGlobal('requestAnimationFrame', rafSpy);
+
+    const flushRaf = () => {
+      while (rafCallbacks.length > 0) {
+        const cb = rafCallbacks.shift();
+        cb?.(performance.now());
+      }
+    };
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+
+    // Hydrate first 5 sections; keep education as .section-placeholder, certifications as .section-loading,
+    // and contact inside a .section-placeholder wrapper
+    for (const id of baseSectionIds.slice(0, 5)) {
+      const section = document.createElement('section');
+      section.id = id;
+      viewport.appendChild(section);
+    }
+
+    const educationPlaceholder = document.createElement('section');
+    educationPlaceholder.id = 'education';
+    educationPlaceholder.className = 'section-placeholder';
+    viewport.appendChild(educationPlaceholder);
+
+    const certLoading = document.createElement('section');
+    certLoading.id = 'certifications';
+    certLoading.className = 'section-loading';
+    viewport.appendChild(certLoading);
+
+    const contactWrapper = document.createElement('div');
+    contactWrapper.className = 'section-placeholder';
+    const contactInsideWrapper = document.createElement('section');
+    contactInsideWrapper.id = 'contact';
+    contactWrapper.appendChild(contactInsideWrapper);
+    viewport.appendChild(contactWrapper);
+
+    document.body.appendChild(viewport);
+
+    viewModeService.mode.set('cinema');
+    flushRenderAndEffects();
+
+    expect(trackedObservers.length).toBe(1);
+    expect(trackedObservers[0].observe).toHaveBeenCalledTimes(1);
+    expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+    // Even if the-end is added, placeholders/loading/wrapper must keep observer active
+    const theEnd = document.createElement('section');
+    theEnd.id = 'the-end';
+    viewport.appendChild(theEnd);
+
+    trackedObservers[0].callback([], {} as MutationObserver);
+    flushRaf();
+    expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+    // Replace education and certifications placeholders; contact wrapper still keeps observer active
+    const hydratedEducation = document.createElement('section');
+    hydratedEducation.id = 'education';
+    educationPlaceholder.replaceWith(hydratedEducation);
+
+    const hydratedCert = document.createElement('section');
+    hydratedCert.id = 'certifications';
+    certLoading.replaceWith(hydratedCert);
+
+    trackedObservers[0].callback([], {} as MutationObserver);
+    flushRaf();
+    expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+    // Replace contact wrapper with hydrated contact -> all 9 Desktop Cinema sections are now hydrated
+    const hydratedContact = document.createElement('section');
+    hydratedContact.id = 'contact';
+    contactWrapper.replaceWith(hydratedContact);
+
+    trackedObservers[0].callback([], {} as MutationObserver);
+    flushRaf();
+    expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+
+    // Subsequent mutations must not schedule rAF or scan getElementById
+    rafSpy.mockClear();
+    const getElementByIdSpy = vi.spyOn(document, 'getElementById');
+    trackedObservers[0].callback([], {} as MutationObserver);
+    expect(rafSpy).not.toHaveBeenCalled();
+    expect(getElementByIdSpy).not.toHaveBeenCalled();
+  });
+
+  it('should skip attaching MutationObserver when all active sections are already hydrated and re-attach on mode or breakpoint switches when unhydrated', () => {
+    const standardSectionIds = [
+      'hero',
+      'about',
+      'experience',
+      'projects',
+      'skills',
+      'education',
+      'certifications',
+      'contact',
+    ];
+    const trackedObservers: {
+      callback: MutationCallback;
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class TrackingMutationObserver {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(public callback: MutationCallback) {
+        trackedObservers.push(this);
+      }
+    }
+    vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    for (const id of standardSectionIds) {
+      const section = document.createElement('section');
+      section.id = id;
+      viewport.appendChild(section);
+    }
+    document.body.appendChild(viewport);
+
+    // Standard mode with all 8 sections already hydrated -> skip attaching MutationObserver
+    viewModeService.mode.set('standard');
+    flushRenderAndEffects();
+    expect(trackedObservers.length).toBe(0);
+
+    // Switch to Desktop Cinema mode (requires 9th 'the-end' section, which is missing) -> attaches fresh observer
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    expect(trackedObservers.length).toBe(1);
+    expect(trackedObservers[0].observe).toHaveBeenCalledTimes(1);
+    expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+    // Cross 1024px breakpoint down to mobile (8 sections, all already hydrated) -> disconnects cinema observer, skips attaching new one
+    triggerMediaQueryChange(false);
+    TestBed.flushEffects();
+    expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+    expect(trackedObservers.length).toBe(1);
+
+    // Cross 1024px breakpoint back to desktop (9 sections, 'the-end' still missing) -> re-attaches fresh observer
+    triggerMediaQueryChange(true);
+    TestBed.flushEffects();
+    expect(trackedObservers.length).toBe(2);
+    expect(trackedObservers[1].observe).toHaveBeenCalledTimes(1);
+    expect(trackedObservers[1].disconnect).not.toHaveBeenCalled();
+  });
+
+  it('should disconnect MutationObserver once during clearPendingNavigation recovery when all sections are hydrated', () => {
+    vi.useFakeTimers();
+    try {
+      const standardSectionIds = [
+        'hero',
+        'about',
+        'experience',
+        'projects',
+        'skills',
+        'education',
+        'certifications',
+        'contact',
+      ];
+      const trackedObservers: {
+        callback: MutationCallback;
+        observe: ReturnType<typeof vi.fn>;
+        disconnect: ReturnType<typeof vi.fn>;
+      }[] = [];
+
+      class TrackingMutationObserver {
+        observe = vi.fn();
+        disconnect = vi.fn();
+        constructor(public callback: MutationCallback) {
+          trackedObservers.push(this);
+        }
+      }
+      vi.stubGlobal('MutationObserver', TrackingMutationObserver);
+
+      for (const id of standardSectionIds.slice(0, 7)) {
+        const section = document.createElement('section');
+        section.id = id;
+        const heading = document.createElement('h2');
+        heading.textContent = id;
+        section.appendChild(heading);
+        document.body.appendChild(section);
+      }
+
+      viewModeService.mode.set('standard');
+      flushRenderAndEffects();
+
+      expect(trackedObservers.length).toBe(1);
+      expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+      // Navigate to 'about' (has heading so pendingFocusSectionId is null) to start pending navigation
+      service.navigateToSectionById('about', 'instant');
+
+      // Hydrate the final 'contact' section and queue a mutation rAF without flushing it yet
+      const contact = document.createElement('section');
+      contact.id = 'contact';
+      document.body.appendChild(contact);
+      trackedObservers[0].callback([], {} as MutationObserver);
+      expect(trackedObservers[0].disconnect).not.toHaveBeenCalled();
+
+      // Pending navigation timeout triggers clearPendingNavigation() recovery pass before rAF runs
+      vi.advanceTimersByTime(1000);
+      expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+
+      // Teardown must not call disconnect() a second time
+      TestBed.resetTestingModule();
+      expect(trackedObservers[0].disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('KeyboardNavigationService lazy controller loading', () => {

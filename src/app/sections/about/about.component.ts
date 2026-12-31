@@ -126,7 +126,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
               }
 
               <ul
-                class="about-tags"
+                class="about-tags deco-list"
                 [attr.aria-label]="copy().about.topSkillsAriaLabel"
                 data-testid="about-skills"
               >
@@ -134,13 +134,13 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                   <li class="about-tag-item">
                     <button
                       type="button"
-                      class="tag-deco about-skill-btn"
+                      class="tag-deco deco-skill-btn"
                       [attr.aria-label]="formatSkillLabel(skill.name) + copy().about.skillEvidenceAriaSuffix"
                       (click)="selectSkill(skill.name)"
                       data-testid="about-skill-tag"
                     >
                       <span>{{ formatSkillLabel(skill.name) }}</span>
-                      <span class="about-skill-arrow" aria-hidden="true">→</span>
+                      <span class="tag-arrow" aria-hidden="true">→</span>
                     </button>
                   </li>
                 }
@@ -160,8 +160,10 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                   @for (pillar of manifesto.pillars; track pillar.title) {
                     <article class="manifesto-pillar" data-testid="about-manifesto-pillar">
                       <div class="manifesto-pillar-body">
-                        <h3 class="manifesto-pillar-title">
-                          <span class="manifesto-pillar-numeral" aria-hidden="true"
+                        <h3 class="manifesto-pillar-title deco-kicker">
+                          <span
+                            class="manifesto-pillar-numeral deco-kicker--accent"
+                            aria-hidden="true"
                             >{{ getRomanNumeral($index) }} ·
                           </span>
                           <span>{{ pillar.title }}</span>
@@ -169,7 +171,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                         <p class="manifesto-pillar-summary">{{ pillar.summary }}</p>
                       </div>
                       <a
-                        class="manifesto-pillar-link"
+                        class="manifesto-pillar-link deco-kicker deco-kicker--accent"
                         [href]="'#' + pillar.targetSection"
                         [attr.aria-label]="getPillarLinkAriaLabel(pillar)"
                         (click)="navigateToSection($event, pillar.targetSection)"
@@ -192,8 +194,13 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                 data-testid="about-collaboration"
               >
                 <div class="about-collaboration-copy">
-                  <h3 class="about-collaboration-heading">{{ collaboration.heading }}</h3>
-                  <ul class="about-collaboration-modes" data-testid="about-collaboration-modes">
+                  <h3 class="about-collaboration-heading deco-kicker deco-kicker--accent">
+                    {{ collaboration.heading }}
+                  </h3>
+                  <ul
+                    class="about-collaboration-modes deco-list"
+                    data-testid="about-collaboration-modes"
+                  >
                     @for (mode of collaboration.modes; track mode) {
                       <li class="about-collaboration-mode">{{ mode }}</li>
                     }
@@ -220,8 +227,11 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
   `,
   styles: [
     `
-      .about-shell {
-        position: relative;
+      :host {
+        --b: var(--border-control-gold);
+        --ip: var(--ink-primary);
+        --s: var(--surface-elevated);
+        --t: var(--transition-fast);
       }
 
       .about-card {
@@ -239,15 +249,9 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: center top;
+        object-position: top;
         display: block;
         filter: sepia(0.42) saturate(0.7) contrast(1.05) brightness(0.98);
-      }
-
-      @media (prefers-reduced-motion: no-preference) {
-        .portrait-image {
-          transition: filter 0.35s ease;
-        }
       }
 
       .portrait-frame {
@@ -255,138 +259,80 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         width: 180px;
         height: 270px;
         overflow: hidden;
-        border: 3px solid var(--color-black);
-        padding: 4px;
-        background: var(--color-white);
-        box-shadow:
-          0 0 0 1px var(--color-gold),
-          inset 0 0 20px rgba(0, 0, 0, 0.1);
-      }
 
-      .portrait-frame::after {
-        content: "";
-        position: absolute;
-        inset: 4px;
-        pointer-events: none;
-        background: radial-gradient(
-          ellipse at center,
-          transparent 52%,
-          rgba(42, 30, 14, 0.28) 100%
-        );
-      }
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 4px;
+          pointer-events: none;
+          background: radial-gradient(transparent 52%, rgba(42, 30, 14, 0.28));
+        }
 
-      .portrait-frame:hover .portrait-image,
-      .portrait-frame:focus .portrait-image,
-      .portrait-frame:focus-within .portrait-image {
-        filter: none;
+        &:is(:hover, :focus-within) .portrait-image {
+          filter: none;
+        }
       }
 
       .portrait-placeholder {
         width: 100%;
         height: 100%;
-        background: linear-gradient(
-          135deg,
-          var(--color-cream-dark),
-          var(--color-cream)
-        );
+        background: linear-gradient(135deg, var(--color-cream-dark), var(--color-cream));
         display: grid;
         place-items: center;
       }
 
       .portrait-initials {
-        font-family: var(--font-display);
-        font-size: 3rem;
-        font-weight: 900;
+        font: 900 3rem / 1 var(--font-display);
         color: var(--color-gold);
       }
 
       .about-summary {
         font-size: 1.05rem;
         line-height: 1.75;
-        color: var(--color-text);
-        margin-block-end: 1rem;
+        margin-bottom: 1rem;
       }
 
-      .about-text .quote-deco {
-        font-family: var(--font-heading);
-        font-size: clamp(1.15rem, 2.4vw, 1.4rem);
-        font-style: italic;
-        line-height: 1.55;
-        text-align: start;
-        color: var(--ink-primary);
-        border-inline-start: 2px solid var(--border-control-gold);
+      .quote-deco {
+        font: italic clamp(1.15rem, 2.4vw, 1.4rem) / 1.55 var(--font-heading);
+        text-align: left;
+        color: var(--ip);
+        border-left: 2px solid var(--b);
         padding: 0.25rem 0 0.25rem 1.4rem;
-        margin-block: 0 1.25rem;
-      }
+        margin: 0 0 1.25rem;
 
-      .about-text .quote-deco::before {
-        position: static;
-        display: block;
-        content: "“";
-        font-family: var(--font-display);
-        font-size: 2.5rem;
-        line-height: 0.7;
-        margin-block-end: 0.35rem;
-        color: var(--accent-gold);
-        opacity: 0.65;
-      }
+        &::before {
+          position: static;
+          display: block;
+          content: "“";
+          font: italic 2.5rem / 0.7 var(--font-display);
+          margin-bottom: 0.35rem;
+          color: var(--accent-gold);
+          opacity: 0.65;
+        }
 
-      .about-text .quote-deco::after {
-        content: none;
+        &::after {
+          content: none;
+        }
       }
 
       .about-narrative {
         font-size: 1.02rem;
         line-height: 1.75;
         color: var(--ink-secondary);
-        margin-block-end: 1.25rem;
+        margin-bottom: 1.25rem;
       }
 
       .about-tags {
-        list-style: none;
-        padding: 0;
-        margin: 1.5rem 0 0;
+        margin-top: 1.5rem;
         display: flex;
         flex-wrap: wrap;
         gap: 0.1rem;
       }
 
-      .about-tag-item {
-        display: inline-flex;
-      }
-
-      .about-skill-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        cursor: pointer;
-        appearance: none;
-
-        &:focus-visible {
-          outline: 2px solid var(--accent-gold-strong);
-          outline-offset: 2px;
-        }
-
-        &:hover .about-skill-arrow,
-        &:focus-visible .about-skill-arrow {
-          transform: translateX(2px);
-          opacity: 1;
-        }
-      }
-
-      .about-skill-arrow {
-        font-size: 0.72rem;
-        line-height: 1;
-        opacity: 0.72;
-        transition:
-          transform var(--transition-fast),
-          opacity var(--transition-fast);
-      }
-
       .about-manifesto {
-        margin-block-start: clamp(2rem, 4vw, 2.75rem);
-        padding-block-start: clamp(1.75rem, 3.5vw, 2.5rem);
-        border-block-start: 1px solid var(--border-control-gold);
+        margin-top: clamp(2rem, 4vw, 2.75rem);
+        padding-top: clamp(1.75rem, 3.5vw, 2.5rem);
+        border-top: 1px solid var(--b);
       }
 
       .manifesto-pillars-grid {
@@ -401,35 +347,23 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         justify-content: space-between;
         gap: 1.25rem;
         padding: 1.4rem 1.35rem;
-        background: var(--surface-elevated);
-        border: 1px solid var(--border-control-gold);
-      }
-
-      .manifesto-pillar-body {
-        min-width: 0;
+        background: var(--s);
+        border: 1px solid var(--b);
       }
 
       .manifesto-pillar-title {
-        font-family: var(--font-display);
         font-size: 0.95rem;
-        font-weight: 600;
         letter-spacing: 0.08em;
         line-height: 1.45;
-        text-transform: uppercase;
-        color: var(--ink-primary);
-        margin-block-end: 0.65rem;
-      }
-
-      .manifesto-pillar-numeral {
-        color: var(--ink-accent);
+        color: var(--ip);
+        margin-bottom: 0.65rem;
       }
 
       .manifesto-pillar-summary {
-        font-family: var(--font-body);
         font-size: 0.92rem;
         line-height: 1.65;
         color: var(--ink-secondary);
-        margin-block-end: 0;
+        margin: 0;
       }
 
       .manifesto-pillar-link {
@@ -437,46 +371,29 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
         align-items: center;
         gap: 0.45rem;
         width: fit-content;
-        font-family: var(--font-display);
         font-size: 0.74rem;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--ink-accent);
-        text-decoration: none;
-        border-block-end: 1px solid var(--border-control-gold);
-        padding-block-end: 0.2rem;
+        border-bottom: 1px solid var(--b);
+        padding-bottom: 0.2rem;
         transition:
-          color var(--transition-fast),
-          border-color var(--transition-fast);
+          color var(--t),
+          border-color var(--t);
 
-        &:hover,
-        &:focus-visible {
-          color: var(--ink-primary);
-          border-block-end-color: var(--ink-primary);
-        }
-
-        &:focus-visible {
-          outline: var(--focus-ring-width) solid var(--focus-ring-color);
-          outline-offset: var(--focus-ring-offset);
-        }
-
-        &:hover .manifesto-link-arrow,
-        &:focus-visible .manifesto-link-arrow {
-          transform: translateX(3px);
+        &:is(:hover, :focus-visible) {
+          color: var(--ip);
+          border-color: var(--ip);
         }
       }
 
       .manifesto-link-arrow {
         font-size: 0.85em;
         line-height: 1;
-        transition: transform var(--transition-fast);
+        transition: transform var(--t);
       }
 
       .about-collaboration {
-        margin-block-start: clamp(2rem, 4vw, 2.5rem);
-        padding-block-start: clamp(1.5rem, 3vw, 2rem);
-        border-block-start: 1px solid var(--border-control-gold);
+        margin-top: clamp(2rem, 4vw, 2.5rem);
+        padding-top: clamp(1.5rem, 3vw, 2rem);
+        border-top: 1px solid var(--b);
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -490,118 +407,72 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       }
 
       .about-collaboration-heading {
-        font-family: var(--font-display);
         font-size: 0.85rem;
-        font-weight: 600;
         letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: var(--ink-accent);
-        margin-block-end: 0.45rem;
+        margin-bottom: 0.45rem;
       }
 
       .about-collaboration-modes {
-        list-style: none;
-        padding: 0;
-        margin: 0;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem 0;
-        font-family: var(--font-body);
-        font-size: 1rem;
-        line-height: 1.6;
-        color: var(--ink-primary);
-      }
-
-      .about-collaboration-mode {
-        display: inline-flex;
-        align-items: center;
-
-        & + &::before {
-          content: "·";
-          margin-inline: 0.6rem;
-          color: var(--accent-gold);
-        }
+        color: var(--ip);
       }
 
       .about-collaboration-cta {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
         gap: 0.55rem;
         padding: 0.85rem 1.5rem;
         font-size: 0.78rem;
         letter-spacing: 0.14em;
-        border: 1.5px solid var(--ink-primary);
-        background: var(--surface-elevated);
-        color: var(--ink-primary);
-        flex-shrink: 0;
-        text-decoration: none;
+        border: 1.5px solid var(--ip);
+        background: var(--s);
+        color: var(--ip);
+        flex: none;
 
-        &:hover,
-        &:focus-visible {
-          background: var(--ink-primary);
-          color: var(--surface-elevated);
-          border-color: var(--ink-primary);
+        &:is(:hover, :focus-visible) {
+          background: var(--ip);
+          color: var(--s);
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .portrait-image {
+          transition: filter 0.35s ease;
         }
 
-        &:focus-visible {
-          outline: var(--focus-ring-width) solid var(--focus-ring-color);
-          outline-offset: var(--focus-ring-offset);
-        }
-
-        &:hover .manifesto-link-arrow,
-        &:focus-visible .manifesto-link-arrow {
+        a:is(:hover, :focus-visible) .manifesto-link-arrow {
           transform: translateX(3px);
         }
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        .about-skill-btn,
-        .about-skill-btn:hover,
-        .about-skill-arrow,
-        .about-skill-btn:hover .about-skill-arrow,
-        .about-skill-btn:focus-visible .about-skill-arrow,
-        .manifesto-pillar-link,
-        .manifesto-link-arrow,
-        .manifesto-pillar-link:hover .manifesto-link-arrow,
-        .manifesto-pillar-link:focus-visible .manifesto-link-arrow,
-        .about-collaboration-cta,
-        .about-collaboration-cta:hover .manifesto-link-arrow,
-        .about-collaboration-cta:focus-visible .manifesto-link-arrow {
-          transform: none;
-          transition: none;
+      @container section-container (width > 720px) {
+        .about-collaboration-mode:not(:first-child)::before {
+          content: "·";
+          margin: 0 0.6rem;
+          color: var(--accent-gold);
         }
       }
 
       @container section-container (max-width: 720px) {
-        .about-content {
-          grid-template-columns: 1fr;
-        }
-        .about-portrait {
-          margin-inline: auto;
-        }
+        .about-content,
         .manifesto-pillars-grid {
           grid-template-columns: 1fr;
         }
+        .about-portrait {
+          margin: 0 auto;
+        }
         .about-collaboration {
           flex-direction: column;
-          align-items: flex-start;
+          align-items: stretch;
         }
         .about-collaboration-copy {
-          flex: 0 0 auto;
-          width: 100%;
+          flex: none;
         }
         .about-collaboration-modes {
           flex-direction: column;
           align-items: flex-start;
           gap: 0.35rem;
-        }
-        .about-collaboration-mode + .about-collaboration-mode::before {
-          content: none;
-        }
-        .about-collaboration-cta {
-          width: 100%;
         }
       }
     `,
