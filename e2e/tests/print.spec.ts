@@ -274,7 +274,7 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
         window.dispatchEvent(new Event('beforeprint'));
       });
 
-      // 1. All 7 deferred sections hydrate and 0 .section-placeholder nodes remain
+      // 1. All 7 deferred sections and footer hydrate and 0 .section-placeholder nodes remain
       const deferredSelectors = [
         'app-about',
         'app-experience',
@@ -283,6 +283,7 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
         'app-education',
         'app-certifications',
         'app-contact',
+        'app-footer',
       ] as const;
 
       for (const selector of deferredSelectors) {
