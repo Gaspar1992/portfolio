@@ -161,6 +161,7 @@ export class KeyboardNavigationService {
   private initialHashRafId: number | null = null;
   private mutationFlushRafId: number | null = null;
   private activeIntersectionObserver: IntersectionObserver | null = null;
+  private activeMutationObserverDisconnect: (() => void) | null = null;
   private readonly pendingMutationRecords: MutationRecord[] = [];
 
   private readonly hasRendered = signal(false);
@@ -285,7 +286,7 @@ export class KeyboardNavigationService {
       const isDesktop = this.isDesktopViewport();
       const activeSectionIds = this.sectionIds();
 
-      const { observer, mutationObserver, windowScrollCleanup } = untracked(() => {
+      const { observer, disconnectMutationObserver, windowScrollCleanup } = untracked(() => {
         const maxIndex = Math.max(0, activeSectionIds.length - 1);
         if (this.currentSectionIndex() > maxIndex) {
           this.currentSectionIndex.set(maxIndex);
@@ -325,7 +326,7 @@ export class KeyboardNavigationService {
         this.cinemaController?.detachObservers();
         windowScrollCleanup?.();
         observer?.disconnect();
-        mutationObserver?.disconnect();
+        disconnectMutationObserver();
         this.observedSections.clear();
         this.intersectionEntries.clear();
         this.clearPendingNavigation();
@@ -581,7 +582,7 @@ export class KeyboardNavigationService {
     }
   }
 
-  private isPlaceholderElement(element: HTMLElement | null): boolean {
+  private isPlaceholderElement(element: Element | null): boolean {
     if (!element) {
       return false;
     }
@@ -598,6 +599,16 @@ export class KeyboardNavigationService {
       return true;
     }
     return false;
+  }
+
+  private areAllActiveSectionsHydrated(): boolean {
+    for (const sectionId of this.sectionIds()) {
+      const element = this.observedSections.get(sectionId);
+      if (!element?.isConnected || this.isPlaceholderElement(element)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private isSectionPlaceholder(sectionId: string): boolean {
@@ -707,6 +718,9 @@ export class KeyboardNavigationService {
         if (pendingFocusEl) {
           this.tryCompletePendingFocus(pendingFocusEl);
         }
+      }
+      if (this.areAllActiveSectionsHydrated() && this.pendingFocusSectionId === null) {
+        this.activeMutationObserverDisconnect?.();
       }
     }
   }
@@ -857,13 +871,14 @@ export class KeyboardNavigationService {
     isDesktop: boolean
   ): {
     observer: IntersectionObserver | null;
-    mutationObserver: MutationObserver | null;
+    disconnectMutationObserver: () => void;
     windowScrollCleanup: (() => void) | null;
   } {
+    const noopDisconnect = () => {};
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       return {
         observer: null,
-        mutationObserver: null,
+        disconnectMutationObserver: noopDisconnect,
         windowScrollCleanup: null,
       };
     }
@@ -931,6 +946,20 @@ export class KeyboardNavigationService {
     this.activeIntersectionObserver = observer;
     this.observeAvailableSections(observer);
 
+    let mutationObserver: MutationObserver | null = null;
+    let mutationObserverDisconnected = false;
+    const disconnectMutationObserver = () => {
+      if (!mutationObserver || mutationObserverDisconnected) {
+        return;
+      }
+      mutationObserverDisconnected = true;
+      mutationObserver.disconnect();
+      if (this.activeMutationObserverDisconnect === disconnectMutationObserver) {
+        this.activeMutationObserverDisconnect = null;
+      }
+      this.pendingMutationRecords.length = 0;
+    };
+
     const flushMutationPass = () => {
       this.mutationFlushRafId = null;
       const batchedRecords = this.pendingMutationRecords.splice(0);
@@ -954,33 +983,44 @@ export class KeyboardNavigationService {
       if (this.isDesktopCinema()) {
         this.scheduleActiveSlideOverflowUpdate();
       }
+      if (this.areAllActiveSectionsHydrated() && this.pendingFocusSectionId === null) {
+        disconnectMutationObserver();
+      }
     };
 
-    const mutationRoot =
-      this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body;
-    const mutationObserver =
-      typeof MutationObserver !== 'undefined' && mutationRoot
-        ? new MutationObserver((records) => {
-            if (records.length > 0) {
-              this.pendingMutationRecords.push(...records);
-            }
-            if (typeof requestAnimationFrame !== 'function') {
-              flushMutationPass();
-              return;
-            }
-            if (this.mutationFlushRafId !== null) {
-              return;
-            }
-            this.mutationFlushRafId = requestAnimationFrame(flushMutationPass);
-          })
-        : null;
+    const shouldObserveMutations =
+      !this.areAllActiveSectionsHydrated() || this.pendingFocusSectionId !== null;
+    const mutationRoot = shouldObserveMutations
+      ? (this.document.querySelector<HTMLElement>('.cinema-screen-viewport') ?? this.document.body)
+      : null;
 
-    mutationObserver?.observe(mutationRoot, {
-      childList: true,
-      subtree: true,
-    });
+    if (shouldObserveMutations && typeof MutationObserver !== 'undefined' && mutationRoot) {
+      mutationObserver = new MutationObserver((records) => {
+        if (mutationObserverDisconnected) {
+          return;
+        }
+        if (records.length > 0) {
+          this.pendingMutationRecords.push(...records);
+        }
+        if (typeof requestAnimationFrame !== 'function') {
+          flushMutationPass();
+          return;
+        }
+        if (this.mutationFlushRafId !== null) {
+          return;
+        }
+        this.mutationFlushRafId = requestAnimationFrame(flushMutationPass);
+      });
+      this.activeMutationObserverDisconnect = disconnectMutationObserver;
+      mutationObserver.observe(mutationRoot, {
+        childList: true,
+        subtree: true,
+      });
+    } else {
+      this.activeMutationObserverDisconnect = null;
+    }
 
-    return { observer, mutationObserver, windowScrollCleanup };
+    return { observer, disconnectMutationObserver, windowScrollCleanup };
   }
 
   private observeAvailableSections(observer: IntersectionObserver): void {
