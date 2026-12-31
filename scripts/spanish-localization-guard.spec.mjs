@@ -135,6 +135,12 @@ describe('Spanish skill localization and editorial parity guard', () => {
     expect(bodyEs).toContain('Skills Personalizadas');
     expect(bodyEs).toContain('Plataforma Angular y Nx');
     expect(bodyEs).toContain('Sistemas de IA y MCPs');
+    expect(bodyEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform"'
+    );
+    expect(bodyEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps"'
+    );
 
     // Untranslated English conceptual skills and featured project titles must not leak
     const forbiddenLeaks = [
@@ -230,5 +236,31 @@ describe('Spanish skill localization and editorial parity guard', () => {
         }
       }
     }
+
+    const fullStaffEs = buildRecruiterBriefPreview(mergedEs, 'es', null, 'staff-engineering');
+    expect(fullStaffEs.links.filter((l) => l.id.startsWith('project:'))).toEqual([
+      {
+        id: 'project:angular-nx-platform',
+        label: 'Plataforma Angular y Nx',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+      },
+      {
+        id: 'project:angular-helpers',
+        label: 'Angular-helpers',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers',
+      },
+      {
+        id: 'project:ai-systems-mcps',
+        label: 'Sistemas de IA y MCPs',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
+      },
+    ]);
+    expect(fullStaffEs.plainText).toContain(
+      'Plataforma Angular y Nx: https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform'
+    );
+
+    const shellStaffEs = buildRecruiterBriefPreview(shellEs, 'es', null, 'staff-engineering');
+    expect(shellStaffEs.links.some((l) => l.id.startsWith('project:'))).toBe(false);
+    expect(shellStaffEs.plainText).not.toContain('#projects/');
   });
 });

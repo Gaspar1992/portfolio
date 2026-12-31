@@ -17,6 +17,7 @@ import {
   formatUtcMonthYear,
 } from '../src/app/core/utils/profile-formatting.mjs';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
+import { buildProjectDeepLink } from '../src/app/core/utils/project-deep-link.mjs';
 import { isSafeHttpUrl, isSafeRelativeAssetPath } from '../src/app/core/utils/url-validation.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -98,17 +99,6 @@ function buildAbsoluteUrl(baseUrl, path) {
     base.pathname = `${base.pathname}/`;
   }
   return new URL(path.replace(/^\/+/, ''), base).toString();
-}
-
-function slugifyProject(project) {
-  if (typeof project?.slug === 'string' && project.slug.trim()) {
-    return project.slug.trim();
-  }
-  return String(project?.name ?? project?.id ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 function formatDateRange(startDate, endDate, isCurrent) {
@@ -243,10 +233,7 @@ export function buildLlmsTxt(profile, options = {}) {
       const technologies = Array.isArray(project?.technologies)
         ? project.technologies.map(cleanInlineText).filter(Boolean)
         : [];
-      const slug = slugifyProject(project);
-      const deepLink = slug
-        ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}#projects/${encodeURIComponent(slug)}`
-        : null;
+      const deepLink = buildProjectDeepLink(baseUrl, project);
       const url = sanitizeSafeHttpUrl(project?.url);
 
       const parts = [];

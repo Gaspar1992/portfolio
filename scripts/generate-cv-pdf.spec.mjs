@@ -182,9 +182,15 @@ describe('generate-cv-pdf', () => {
       expect(html).toContain(`<li>${skill}</li>`);
     }
 
-    // Selected Productions with clickable project link on Page 1
+    // Selected Productions with clickable project links on Page 1
     expect(html).toContain('<h2>Selected Productions</h2>');
     expect(html).toContain('href="https://github.com/Gaspar1992/angular-helpers"');
+    expect(html).toContain(
+      'href="https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform"'
+    );
+    expect(html).toContain(
+      'href="https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps"'
+    );
     expect(html).toContain('Angular-helpers');
     expect(html).toContain('Angular &amp; Nx Platform');
     expect(html).toContain('AI Systems &amp; MCPs');
@@ -322,17 +328,21 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps',
       ])
     );
     expect(repoCheck.pdfInspectionEs.pageCount).toBe(2);
     expect(repoCheck.pdfInspectionEs.hasOrphanFinalPage).toBe(false);
-    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(4);
+    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(6);
     expect(repoCheck.pdfInspectionEs.links).toEqual(
       expect.arrayContaining([
         'https://linkedin.com/in/grodriguez1992',
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/?lang=es',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
       ])
     );
     expect(repoCheck.expectedManifest.featuredProjects).toEqual([
@@ -357,6 +367,8 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps',
       ];
 
       // 1. Stale manifest hash
@@ -407,6 +419,12 @@ describe('generate-cv-pdf', () => {
       expect(noLinksCheck.errors).toContain(
         'CV PDF is missing clickable link annotation for https://github.com/Gaspar1992/angular-helpers'
       );
+      expect(noLinksCheck.errors).toContain(
+        'CV PDF is missing clickable link annotation for https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform'
+      );
+      expect(noLinksCheck.errors).toContain(
+        'CV PDF is missing clickable link annotation for https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -440,6 +458,12 @@ describe('generate-cv-pdf', () => {
     expect(htmlEs).toContain('<dt>Impacto</dt>');
     expect(htmlEs).toContain('Arquitecto Front End');
     expect(htmlEs).toContain('href="https://gaspar1992.github.io/portfolio/?lang=es"');
+    expect(htmlEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform"'
+    );
+    expect(htmlEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps"'
+    );
 
     // Ensure no hardcoded English labels leak into Spanish HTML body
     const bodyEs = htmlEs.slice(htmlEs.indexOf('<body>'));
@@ -471,6 +495,8 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/?lang=es',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
       ];
 
       const staleEsManifest = {
