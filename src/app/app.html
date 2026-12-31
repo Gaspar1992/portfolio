@@ -487,6 +487,11 @@
   <app-playbill-dossier></app-playbill-dossier>
   }
 
+  <!-- WebMCP Live Inspector (deferred until opened) -->
+  @defer (when webMcpInspector.hasOpened()) {
+  <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
+  }
+
   <ng-template #reelIndexDeferModal let-isError="isError">
     <dialog
       #deferDialog

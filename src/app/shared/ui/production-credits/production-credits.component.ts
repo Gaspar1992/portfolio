@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject } from '@angular/core';
-import { LocaleService } from '@core';
+import { LocaleService, WebMcpInspectorService } from '@core';
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SCROLL_BOTTOM_CLEARANCE_PX = 16;
@@ -83,6 +83,16 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
             <span aria-hidden="true">↗</span>
             <span class="sr-only">{{ copy().footer.productionCredits.externalLinkSr }}</span>
           </a>
+          <button
+            type="button"
+            class="credit-link credit-link--btn"
+            aria-haspopup="dialog"
+            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+            data-testid="production-credits-webmcp-btn"
+            (click)="openWebMcpInspector($event)"
+          >
+            <span>{{ copy().footer.productionCredits.inspectWebMcpLabel }}</span>
+          </button>
         </div>
       </div>
     </details>
@@ -244,6 +254,13 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         }
       }
 
+      .credit-link--btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+
       @media (max-width: 640px) {
         .production-credits-body {
           padding: 0.75rem 1rem 1rem;
@@ -288,13 +305,26 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
           color: #111111;
           transition: none;
         }
+
+        .credit-link--btn {
+          display: none !important;
+        }
       }
     `,
   ],
 })
 export class ProductionCreditsComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = inject(LocaleService).copy;
+
+  openWebMcpInspector(event: Event): void {
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.webMcpInspector.open({
+      initialTool: 'get_projects',
+      trigger,
+    });
+  }
 
   onToggle(event: Event): void {
     const details = event.target as HTMLDetailsElement | null;

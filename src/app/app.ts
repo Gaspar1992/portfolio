@@ -26,6 +26,7 @@ import {
   type ProfileShell,
   UpperCasePipe,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { FooterComponent, NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
@@ -41,6 +42,7 @@ import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
+import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -78,6 +80,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
+    WebMcpInspectorModalComponent,
     ReelIndexComponent,
     NavigationComponent,
     NgTemplateOutlet,
@@ -139,6 +142,7 @@ export class App {
   private titleService = inject(Title);
   private metaService = inject(Meta);
   protected readonly playbillService = inject(PlaybillDossierService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   private readonly printLifecycle = inject(PrintLifecycleService);
   protected readonly isPrinting = this.printLifecycle.isPrinting;
   private readonly platformId = inject(PLATFORM_ID);
@@ -196,30 +200,29 @@ export class App {
           return;
         }
         if (this.isReelIndexOpen()) {
-          if (!dialog.open && typeof dialog.showModal === 'function') {
-            dialog.showModal();
+          if (!dialog.open) {
+            dialog.showModal?.();
           }
           const ac = new AbortController();
-          const { signal } = ac;
+          const opt = { signal: ac.signal };
+          const close = () => this.closeReelIndex();
           dialog.addEventListener(
             'cancel',
             (e) => {
               e.preventDefault();
-              this.closeReelIndex();
+              close();
             },
-            { signal }
+            opt
           );
-          dialog.addEventListener('click', (e) => e.target === dialog && this.closeReelIndex(), {
-            signal,
-          });
+          dialog.addEventListener('click', (e) => e.target === dialog && close(), opt);
           dialog.addEventListener(
             'keydown',
-            (e) => !['Escape', 'Tab', 'k', 'K'].includes(e.key) && e.stopPropagation(),
-            { signal }
+            (e) => !/^(Escape|Tab|k|K)$/.test(e.key) && e.stopPropagation(),
+            opt
           );
           onCleanup(() => ac.abort());
-        } else if (dialog.open && typeof dialog.close === 'function') {
-          dialog.close();
+        } else if (dialog.open) {
+          dialog.close?.();
         }
       });
     }
@@ -389,20 +392,18 @@ export class App {
 
     this.titleService.setTitle(title);
 
-    this.metaService.updateTag({ name: 'description', content: description });
-    this.metaService.updateTag({
-      name: 'language',
-      content: locale === 'es' ? 'Spanish' : 'English',
-    });
-    this.metaService.updateTag({ property: 'og:title', content: title });
-    this.metaService.updateTag({ property: 'og:description', content: description });
-    this.metaService.updateTag({ property: 'og:url', content: portfolioUrl });
-    this.metaService.updateTag({
-      property: 'og:locale',
-      content: locale === 'es' ? 'es_ES' : 'en_US',
-    });
-    this.metaService.updateTag({ name: 'twitter:title', content: title });
-    this.metaService.updateTag({ name: 'twitter:description', content: description });
+    for (const [attr, key, content] of [
+      ['name', 'description', description],
+      ['name', 'language', locale === 'es' ? 'Spanish' : 'English'],
+      ['property', 'og:title', title],
+      ['property', 'og:description', description],
+      ['property', 'og:url', portfolioUrl],
+      ['property', 'og:locale', locale === 'es' ? 'es_ES' : 'en_US'],
+      ['name', 'twitter:title', title],
+      ['name', 'twitter:description', description],
+    ] as const) {
+      this.metaService.updateTag({ [attr]: key, content });
+    }
 
     this.updateJsonLdMetadata(headline, description, locale);
   }
@@ -437,14 +438,7 @@ export class App {
       if (changed) {
         script.textContent = JSON.stringify(parsed, null, 2).replace(
           /[<>&\u2028\u2029]/g,
-          (ch) =>
-            ({
-              '<': '\\u003c',
-              '>': '\\u003e',
-              '&': '\\u0026',
-              '\u2028': '\\u2028',
-              '\u2029': '\\u2029',
-            })[ch] ?? ch
+          (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
         );
       }
     } catch {
