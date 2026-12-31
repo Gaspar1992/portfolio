@@ -643,6 +643,137 @@ describe('PlaybillDossierComponent', () => {
     expect(nextBriefPanel?.scrollTop).toBe(0);
   });
 
+  it('keeps a single persistent status live region and scopes lang to UI locale during loading and to edition after load', async () => {
+    let resolveEsProfile!: (value: LinkedInProfile | null) => void;
+    const pendingEsProfile = new Promise<LinkedInProfile | null>((resolve) => {
+      resolveEsProfile = resolve;
+    });
+
+    const mockEsProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Resumen ejecutivo en español para el folio del CV.',
+      featuredSkills: ['Angular'],
+      industry: 'Technology',
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = () => mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi.fn((loc: string) =>
+      loc === 'es' ? pendingEsProfile : Promise.resolve(null)
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+    });
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    const statusRegion = host.querySelector('[data-testid="playbill-cv-edition-status"]');
+
+    // Idle state: live region is mounted outside .cv-folio-card, empty, and tagged with UI locale
+    expect(statusRegion).toBeTruthy();
+    expect(folioCard?.contains(statusRegion)).toBe(false);
+    expect(statusRegion?.classList.contains('sr-only')).toBe(true);
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.getAttribute('lang')).toBe('en');
+    expect(statusRegion?.textContent?.trim()).toBe('');
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+
+    // Loading state: switching to ES keeps .cv-folio-card and loading notice in UI locale ('en')
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    const loadingNotice = host.querySelector('[data-testid="playbill-cv-edition-loading"]');
+    expect(loadingNotice).toBeTruthy();
+    expect(loadingNotice?.getAttribute('lang')).toBe('en');
+    expect(loadingNotice?.getAttribute('role')).toBeNull();
+    expect(loadingNotice?.getAttribute('aria-live')).toBeNull();
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
+    expect(statusRegion?.getAttribute('lang')).toBe('en');
+    expect(statusRegion?.textContent?.trim()).toBe(
+      localeService.copy().playbill.cvEditionLoadingNotice
+    );
+
+    // Loaded state: .cv-folio-card switches to 'es' and persistent live region clears back to empty
+    resolveEsProfile(mockEsProfile);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+    });
+
+    expect(folioCard?.getAttribute('lang')).toBe('es');
+    expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
+    expect(statusRegion?.textContent?.trim()).toBe('');
+  });
+
+  it('keeps .cv-folio-card and fallback notice in UI locale and announces fallback via the persistent status region', async () => {
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = () => mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi
+      .fn()
+      .mockRejectedValue(new Error('Network offline'));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    const statusRegion = host.querySelector('[data-testid="playbill-cv-edition-status"]');
+    expect(statusRegion).toBeTruthy();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(fallbackNotice?.getAttribute('lang')).toBe('en');
+    expect(fallbackNotice?.getAttribute('role')).toBeNull();
+    expect(fallbackNotice?.getAttribute('aria-live')).toBeNull();
+
+    // Persistent status region remains the exact same DOM node with UI-locale fallback announcement
+    expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.getAttribute('lang')).toBe('en');
+    expect(statusRegion?.textContent?.trim()).toBe(
+      localeService.copy().playbill.cvEditionFallbackNotice
+    );
+  });
+
   it('tracks mounted dialog state on PlaybillDossierService across mount and destroy', () => {
     expect(playbillService.isDialogMounted()).toBe(true);
     expect(fixture.nativeElement.querySelector('#playbill-dossier-dialog')).toBeTruthy();

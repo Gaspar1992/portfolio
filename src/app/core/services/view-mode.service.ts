@@ -19,6 +19,7 @@ const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 const CINEMA_STYLESHEET_MEDIA = 'screen and (min-width: 1024px)';
 const CINEMA_STYLESHEET_FILE = 'cinema-stage.css';
 const CINEMA_STYLESHEET_SELECTOR = 'link[data-cinema-stage]';
+const CINEMA_STYLESHEET_META_SELECTOR = 'meta[name="cinema-stylesheet"][data-cinema-stage]';
 
 @Injectable({
   providedIn: 'root',
@@ -259,7 +260,11 @@ export class ViewModeService {
   }
 
   private resolveCinemaStylesheetUrl(): string {
-    const stylesheetHref = this.cinemaStylesheetHref ?? CINEMA_STYLESHEET_FILE;
+    const metaHref = this.document?.head
+      ?.querySelector<HTMLMetaElement>(CINEMA_STYLESHEET_META_SELECTOR)
+      ?.getAttribute('content')
+      ?.trim();
+    const stylesheetHref = this.cinemaStylesheetHref ?? (metaHref || CINEMA_STYLESHEET_FILE);
     try {
       if (this.document?.baseURI) {
         return new URL(stylesheetHref, this.document.baseURI).href;

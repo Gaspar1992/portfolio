@@ -50,12 +50,20 @@ export interface PlaybillExperienceHighlight {
       </a>
     </div>
 
-    <div class="cv-folio-card" [attr.lang]="cvEdition()">
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      [attr.lang]="uiLocale()"
+      data-testid="playbill-cv-edition-status"
+    >{{ statusMessage() }}</div>
+
+    <div class="cv-folio-card" [attr.lang]="folioContentLang()">
       @if (isLoading()) {
         <p
           class="cv-folio-status cv-folio-status--loading"
-          role="status"
-          aria-live="polite"
+          [attr.lang]="uiLocale()"
           data-testid="playbill-cv-edition-loading"
         >
           {{ copy().playbill.cvEditionLoadingNotice }}
@@ -63,8 +71,7 @@ export interface PlaybillExperienceHighlight {
       } @else if (hasLoadError()) {
         <p
           class="cv-folio-status cv-folio-status--fallback"
-          role="status"
-          aria-live="polite"
+          [attr.lang]="uiLocale()"
           data-testid="playbill-cv-edition-fallback"
         >
           {{ copy().playbill.cvEditionFallbackNotice }}
@@ -366,6 +373,7 @@ export interface PlaybillExperienceHighlight {
 export class PlaybillCvFolioComponent {
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
+  readonly uiLocale = this.localeService.locale;
 
   readonly folioCopy = input<UiCopy | null>(null);
   readonly fullName = input<string | undefined>(undefined);
@@ -383,6 +391,18 @@ export class PlaybillCvFolioComponent {
   readonly hasLoadError = input<boolean>(false);
 
   readonly resolvedFolioCopy = computed(() => this.folioCopy() ?? this.copy());
+  readonly folioContentLang = computed<Locale>(() =>
+    this.isLoading() || this.hasLoadError() ? this.uiLocale() : this.cvEdition()
+  );
+  readonly statusMessage = computed(() => {
+    if (this.isLoading()) {
+      return this.copy().playbill.cvEditionLoadingNotice;
+    }
+    if (this.hasLoadError()) {
+      return this.copy().playbill.cvEditionFallbackNotice;
+    }
+    return '';
+  });
 
   readonly editionSelected = output<Locale>();
 }

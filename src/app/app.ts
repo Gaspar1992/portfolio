@@ -19,6 +19,7 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
+  OverlayFocusDirective,
   PlaybillDossierService,
   PrintLifecycleService,
   ProfileService,
@@ -76,6 +77,7 @@ function isModelContextCandidate(candidate: unknown): boolean {
     FooterComponent,
     SectionIndicatorComponent,
     KeyboardShortcutsComponent,
+    OverlayFocusDirective,
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
@@ -158,7 +160,14 @@ export class App {
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
   private readonly reelIndexRef = viewChild('reelIndex');
-  protected readonly isReelIndexMounted = computed(() => Boolean(this.reelIndexRef()));
+  private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
+  private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
+  protected readonly isReelIndexMounted = computed(() =>
+    Boolean(this.reelIndexRef() || this.deferDialogRef())
+  );
+  protected readonly reelIndexDeferStatusMessage = computed(() =>
+    this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
+  );
 
   constructor() {
     effect(() => {
@@ -187,6 +196,38 @@ export class App {
           untracked(() => {
             this.requestFullProfileForHydration();
           });
+        }
+      });
+
+      effect((onCleanup) => {
+        const dialog = this.deferDialogRef()?.nativeElement;
+        if (!dialog) {
+          return;
+        }
+        if (this.isReelIndexOpen()) {
+          if (!dialog.open) {
+            dialog.showModal?.();
+          }
+          const ac = new AbortController();
+          const opt = { signal: ac.signal };
+          const close = () => this.closeReelIndex();
+          dialog.addEventListener(
+            'cancel',
+            (e) => {
+              e.preventDefault();
+              close();
+            },
+            opt
+          );
+          dialog.addEventListener('click', (e) => e.target === dialog && close(), opt);
+          dialog.addEventListener(
+            'keydown',
+            (e) => !/^(Escape|Tab|k|K)$/.test(e.key) && e.stopPropagation(),
+            opt
+          );
+          onCleanup(() => ac.abort());
+        } else if (dialog.open) {
+          dialog.close?.();
         }
       });
     }
@@ -356,20 +397,18 @@ export class App {
 
     this.titleService.setTitle(title);
 
-    this.metaService.updateTag({ name: 'description', content: description });
-    this.metaService.updateTag({
-      name: 'language',
-      content: locale === 'es' ? 'Spanish' : 'English',
-    });
-    this.metaService.updateTag({ property: 'og:title', content: title });
-    this.metaService.updateTag({ property: 'og:description', content: description });
-    this.metaService.updateTag({ property: 'og:url', content: portfolioUrl });
-    this.metaService.updateTag({
-      property: 'og:locale',
-      content: locale === 'es' ? 'es_ES' : 'en_US',
-    });
-    this.metaService.updateTag({ name: 'twitter:title', content: title });
-    this.metaService.updateTag({ name: 'twitter:description', content: description });
+    for (const [attr, key, content] of [
+      ['name', 'description', description],
+      ['name', 'language', locale === 'es' ? 'Spanish' : 'English'],
+      ['property', 'og:title', title],
+      ['property', 'og:description', description],
+      ['property', 'og:url', portfolioUrl],
+      ['property', 'og:locale', locale === 'es' ? 'es_ES' : 'en_US'],
+      ['name', 'twitter:title', title],
+      ['name', 'twitter:description', description],
+    ] as const) {
+      this.metaService.updateTag({ [attr]: key, content });
+    }
 
     this.updateJsonLdMetadata(headline, description, locale);
   }
@@ -404,14 +443,7 @@ export class App {
       if (changed) {
         script.textContent = JSON.stringify(parsed, null, 2).replace(
           /[<>&\u2028\u2029]/g,
-          (ch) =>
-            ({
-              '<': '\\u003c',
-              '>': '\\u003e',
-              '&': '\\u0026',
-              '\u2028': '\\u2028',
-              '\u2029': '\\u2029',
-            })[ch] ?? ch
+          (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
         );
       }
     } catch {
