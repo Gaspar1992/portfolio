@@ -52,6 +52,56 @@ const PROPER_NOUNS_PRESERVED_IN_ES = [
   'Tailwind CSS',
 ];
 
+function collectCuratedSkillKeys(editorial) {
+  const keys = new Set();
+  for (const name of editorial?.featuredSkills ?? []) {
+    const key = normalizeSkillName(name);
+    if (key) keys.add(key);
+  }
+  if (Array.isArray(editorial?.skills)) {
+    for (const item of editorial.skills) {
+      const key = normalizeSkillName(item?.name);
+      if (key) keys.add(key);
+    }
+  } else if (editorial?.skills && typeof editorial.skills === 'object') {
+    for (const name of Object.keys(editorial.skills)) {
+      const key = normalizeSkillName(name);
+      if (key) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+function buildEvidenceIndex(profile) {
+  const evidenceIndex = new Map();
+  const record = (key, kind, id) => {
+    let entry = evidenceIndex.get(key);
+    if (!entry) {
+      entry = { experiences: new Set(), projects: new Set() };
+      evidenceIndex.set(key, entry);
+    }
+    entry[kind].add(id);
+  };
+
+  for (const exp of profile.experience ?? []) {
+    for (const skill of exp.skills ?? []) {
+      for (const key of resolveSkillEvidenceKeys(skill)) {
+        record(key, 'experiences', exp.id);
+      }
+    }
+  }
+  for (const project of profile.projects ?? []) {
+    const tags = [...(project.technologies ?? []), ...(project.relatedSkills ?? [])];
+    for (const tag of tags) {
+      for (const key of resolveSkillEvidenceKeys(tag)) {
+        record(key, 'projects', project.id);
+      }
+    }
+  }
+
+  return evidenceIndex;
+}
+
 describe('Spanish skill localization and editorial parity guard', () => {
   const synced = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf8'));
   const editorialEn = JSON.parse(readFileSync(EDITORIAL_EN_PATH, 'utf8'));
@@ -82,32 +132,10 @@ describe('Spanish skill localization and editorial parity guard', () => {
     }
   });
 
-  it('preserves canonical evidence matching for all Spanish merged featured and catalog skills', () => {
-    const evidenceIndex = new Map();
-    const record = (key, kind, id) => {
-      let entry = evidenceIndex.get(key);
-      if (!entry) {
-        entry = { experiences: new Set(), projects: new Set() };
-        evidenceIndex.set(key, entry);
-      }
-      entry[kind].add(id);
-    };
-
-    for (const exp of mergedEs.experience ?? []) {
-      for (const skill of exp.skills ?? []) {
-        for (const key of resolveSkillEvidenceKeys(skill)) {
-          record(key, 'experiences', exp.id);
-        }
-      }
-    }
-    for (const project of mergedEs.projects ?? []) {
-      const tags = [...(project.technologies ?? []), ...(project.relatedSkills ?? [])];
-      for (const tag of tags) {
-        for (const key of resolveSkillEvidenceKeys(tag)) {
-          record(key, 'projects', project.id);
-        }
-      }
-    }
+  it('preserves canonical evidence matching for all Spanish merged featured and editorially curated skills', () => {
+    const evidenceIndex = buildEvidenceIndex(mergedEs);
+    const curatedSkillKeys = collectCuratedSkillKeys(editorialEs);
+    expect(curatedSkillKeys.size).toBeGreaterThan(0);
 
     for (const featured of mergedEs.featuredSkills ?? []) {
       const entry = evidenceIndex.get(normalizeSkillName(featured));
@@ -115,7 +143,12 @@ describe('Spanish skill localization and editorial parity guard', () => {
       expect(entry?.projects.size).toBeGreaterThan(0);
     }
 
-    for (const skill of mergedEs.skills ?? []) {
+    const curatedCatalogSkills = (mergedEs.skills ?? []).filter((skill) =>
+      curatedSkillKeys.has(normalizeSkillName(skill.name))
+    );
+    expect(curatedCatalogSkills.length).toBeGreaterThan(0);
+
+    for (const skill of curatedCatalogSkills) {
       const entry = evidenceIndex.get(normalizeSkillName(skill.name));
       expect((entry?.experiences.size ?? 0) + (entry?.projects.size ?? 0)).toBeGreaterThan(0);
     }
@@ -232,5 +265,61 @@ describe('Spanish skill localization and editorial parity guard', () => {
         }
       }
     }
+  });
+
+  it('keeps Spanish evidence and localization guards green when a routine sync appends uncurated items', () => {
+    const expandedSynced = structuredClone(synced);
+    expandedSynced.experience.unshift({
+      id: 'exp-sync-new',
+      title: 'Principal Frontend Advisor',
+      company: 'Sync Verification Co',
+      companyLogoUrl: null,
+      location: 'Remote',
+      employmentType: 'Contract',
+      startDate: '2026-04-01',
+      endDate: null,
+      isCurrent: true,
+      description: 'Advising on enterprise frontend architecture.',
+      skills: [],
+    });
+    expandedSynced.projects.push({
+      id: 'proj-sync-new',
+      name: 'Synced Telemetry Lab',
+      description: 'Experimental telemetry dashboard synced from LinkedIn.',
+      technologies: [],
+      startDate: '2026-03-01',
+      endDate: null,
+      url: null,
+    });
+    expandedSynced.skills.push({ name: 'WebAssembly', expert: false });
+    expandedSynced.education.unshift({
+      id: 'edu-sync-new',
+      school: 'Open Systems Institute',
+      degree: 'Postgraduate Certificate',
+      fieldOfStudy: 'Distributed Systems',
+      startDate: '2025-09-01',
+      endDate: '2026-02-01',
+      grade: null,
+      activities: null,
+    });
+    expandedSynced.languages.push({
+      language: 'French',
+      proficiency: 'Elementary proficiency',
+    });
+
+    const expandedMergedEs = mergeProfileData(expandedSynced, editorialEs);
+    const curatedSkillKeys = collectCuratedSkillKeys(editorialEs);
+    const evidenceIndex = buildEvidenceIndex(expandedMergedEs);
+
+    for (const skill of expandedMergedEs.skills ?? []) {
+      if (!curatedSkillKeys.has(normalizeSkillName(skill.name))) continue;
+      const entry = evidenceIndex.get(normalizeSkillName(skill.name));
+      expect((entry?.experiences.size ?? 0) + (entry?.projects.size ?? 0)).toBeGreaterThan(0);
+    }
+
+    const htmlEs = buildCvHtml(expandedMergedEs, 'es');
+    const bodyEs = htmlEs.slice(htmlEs.indexOf('<body>'));
+    expect(bodyEs).toContain('Diseño Arquitectónico');
+    expect(bodyEs).not.toContain('Architectural Design');
   });
 });

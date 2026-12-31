@@ -278,8 +278,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 keyboard shortcuts component + 1 playbill dossier component
-    expect(deferBlocks.length).toBe(9);
+    // 7 below-the-fold sections + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
+    expect(deferBlocks.length).toBe(10);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -297,6 +297,7 @@ describe('App', () => {
       'app-contact',
       'app-keyboard-shortcuts',
       'app-playbill-dossier',
+      'app-web-mcp-inspector-modal',
     ];
     for (const selector of deferredSelectors) {
       expect(host.querySelector(selector)).toBeNull();

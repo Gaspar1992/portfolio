@@ -59,6 +59,43 @@ function buildEvidenceIndex(profile) {
   return index;
 }
 
+function collectCuratedSkillKeys(editorial) {
+  const keys = new Set();
+  for (const name of editorial?.featuredSkills ?? []) {
+    const key = normalizeSkillName(name);
+    if (key) keys.add(key);
+  }
+  if (Array.isArray(editorial?.skills)) {
+    for (const item of editorial.skills) {
+      const key = normalizeSkillName(item?.name);
+      if (key) keys.add(key);
+    }
+  } else if (editorial?.skills && typeof editorial.skills === 'object') {
+    for (const name of Object.keys(editorial.skills)) {
+      const key = normalizeSkillName(name);
+      if (key) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+function findUnlinkedCuratedSkills(mergedProfile, editorialProfile, index) {
+  const curatedSkillKeys = collectCuratedSkillKeys(editorialProfile);
+  const unlinkedSkills = [];
+  for (const skill of mergedProfile.skills ?? []) {
+    const key = normalizeSkillName(skill.name);
+    if (!curatedSkillKeys.has(key)) continue;
+    const evidence = index.get(key) ?? {
+      experiences: [],
+      projects: [],
+    };
+    if (evidence.experiences.length === 0 && evidence.projects.length === 0) {
+      unlinkedSkills.push(skill.name);
+    }
+  }
+  return unlinkedSkills;
+}
+
 describe('skill evidence coverage guard', () => {
   const synced = JSON.parse(readFileSync(SYNCED_PROFILE_PATH, 'utf8'));
   const editorial = JSON.parse(readFileSync(EDITORIAL_PROFILE_PATH, 'utf8'));
@@ -89,21 +126,16 @@ describe('skill evidence coverage guard', () => {
     expect(missingExperiences).toEqual([]);
   });
 
-  it('links every catalog skill to at least 1 role or 1 project', () => {
-    expect(merged.skills.length).toBeGreaterThan(0);
+  it('links every featured and editorially curated catalog skill to at least 1 role or 1 project', () => {
+    const curatedSkillKeys = collectCuratedSkillKeys(editorial);
+    expect(curatedSkillKeys.size).toBeGreaterThan(0);
 
-    const unlinkedSkills = [];
-    for (const skill of merged.skills) {
-      const evidence = evidenceIndex.get(normalizeSkillName(skill.name)) ?? {
-        experiences: [],
-        projects: [],
-      };
-      if (evidence.experiences.length === 0 && evidence.projects.length === 0) {
-        unlinkedSkills.push(skill.name);
-      }
-    }
+    const curatedCatalogSkills = merged.skills.filter((skill) =>
+      curatedSkillKeys.has(normalizeSkillName(skill.name))
+    );
+    expect(curatedCatalogSkills.length).toBeGreaterThan(0);
 
-    expect(unlinkedSkills).toEqual([]);
+    expect(findUnlinkedCuratedSkills(merged, editorial, evidenceIndex)).toEqual([]);
   });
 
   it('verifies key taxonomy links without removing specific project technology labels', () => {
@@ -112,7 +144,7 @@ describe('skill evidence coverage guard', () => {
     expect(aiEvidence?.projects.map((p) => p.id)).toEqual(['proj-ai-systems-mcps']);
 
     const archEvidence = evidenceIndex.get(normalizeSkillName('Architectural Design'));
-    expect(archEvidence?.experiences.length).toBe(2);
+    expect(archEvidence?.experiences.length).toBeGreaterThanOrEqual(2);
     expect(archEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-nx-platform']);
 
     const browserApisEvidence = evidenceIndex.get(normalizeSkillName('Browser APIs'));
@@ -129,5 +161,52 @@ describe('skill evidence coverage guard', () => {
 
     const aiProject = merged.projects.find((p) => p.id === 'proj-ai-systems-mcps');
     expect(aiProject?.technologies).toEqual(['AI Workflows', 'MCPs', 'Subagents', 'Custom Skills']);
+  });
+
+  it('allows newly synced uncurated skills while still catching unlinked curated skills', () => {
+    const expandedSynced = structuredClone(synced);
+    expandedSynced.skills.push({ name: 'WebAssembly', expert: false });
+    expandedSynced.experience.unshift({
+      id: 'exp-sync-new',
+      title: 'Principal Frontend Advisor',
+      company: 'Sync Verification Co',
+      companyLogoUrl: null,
+      location: 'Remote',
+      employmentType: 'Contract',
+      startDate: '2026-04-01',
+      endDate: null,
+      isCurrent: true,
+      description: 'Advising on enterprise frontend architecture.',
+      skills: [],
+    });
+    expandedSynced.projects.push({
+      id: 'proj-sync-new',
+      name: 'Synced Telemetry Lab',
+      description: 'Experimental telemetry dashboard synced from LinkedIn.',
+      technologies: [],
+      startDate: '2026-03-01',
+      endDate: null,
+      url: null,
+    });
+
+    const expandedMerged = mergeProfileData(expandedSynced, editorial);
+    const expandedIndex = buildEvidenceIndex(expandedMerged);
+    expect(findUnlinkedCuratedSkills(expandedMerged, editorial, expandedIndex)).toEqual([]);
+
+    // Removing all evidence for a curated skill must still be detected
+    const brokenMerged = structuredClone(merged);
+    for (const exp of brokenMerged.experience) {
+      exp.skills = exp.skills.filter((s) => normalizeSkillName(s) !== 'rxjs');
+    }
+    for (const project of brokenMerged.projects) {
+      project.technologies = (project.technologies ?? []).filter(
+        (t) => normalizeSkillName(t) !== 'rxjs'
+      );
+      project.relatedSkills = (project.relatedSkills ?? []).filter(
+        (t) => normalizeSkillName(t) !== 'rxjs'
+      );
+    }
+    const brokenIndex = buildEvidenceIndex(brokenMerged);
+    expect(findUnlinkedCuratedSkills(brokenMerged, editorial, brokenIndex)).toContain('RxJS');
   });
 });

@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { loadGeneratedProfile } from '../helpers/profile-data';
+
+const generatedProfile = loadGeneratedProfile();
+const knowmadExperience = generatedProfile.experience.find((exp) => exp.company === 'knowmad mood');
+const knowmadExperienceId = knowmadExperience?.id ?? 'exp-001';
 
 test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () => {
   test('should open Angular cross-evidence panel and jump to highlighted Experience and Projects', async ({
@@ -390,9 +395,16 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await page.goto('/#experience');
 
     const experienceItems = page.locator('[data-testid="experience-item"]');
-    await expect(experienceItems).toHaveCount(6);
+    const expectedExperienceCount = generatedProfile.experience.length;
+    expect(expectedExperienceCount).toBeGreaterThanOrEqual(1);
+    await expect(experienceItems).toHaveCount(expectedExperienceCount);
 
-    const take01 = page.locator('#experience-item-exp-001');
+    const currentRoles = page.locator('[data-testid="experience-item"].is-current');
+    const expectedCurrentCount = generatedProfile.experience.filter((exp) => exp.isCurrent).length;
+    expect(expectedCurrentCount).toBeGreaterThanOrEqual(1);
+    await expect(currentRoles).toHaveCount(expectedCurrentCount);
+
+    const take01 = page.locator(`#experience-item-${knowmadExperienceId}`);
     await expect(take01).toHaveClass(/is-current/);
     await expect(take01.locator('[data-testid="experience-current-badge"]')).toHaveText(
       'HEADLINER · CURRENT ROLE'
@@ -404,16 +416,27 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
     await expect(take01.locator('[data-testid="experience-scope"]')).toBeVisible();
     await expect(take01.locator('[data-testid="experience-impact"]')).toBeVisible();
 
-    // Previous roles (TAKE 02 to TAKE 06) remain collapsed by default
-    for (let i = 1; i < 6; i++) {
-      const prevRole = experienceItems.nth(i);
+    // Non-current roles remain collapsed by default
+    const previousRoles = page.locator('[data-testid="experience-item"]:not(.is-current)');
+    const expectedPreviousCount = generatedProfile.experience.filter(
+      (exp) => !exp.isCurrent
+    ).length;
+    expect(expectedPreviousCount).toBeGreaterThanOrEqual(1);
+    await expect(previousRoles).toHaveCount(expectedPreviousCount);
+
+    let collapsedToggleCount = 0;
+    for (let i = 0; i < expectedPreviousCount; i++) {
+      const prevRole = previousRoles.nth(i);
       await expect(prevRole.locator('[data-testid="experience-current-badge"]')).toHaveCount(0);
-      await expect(prevRole.locator('[data-testid="experience-notes-toggle"]')).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      );
       await expect(prevRole.locator('[data-testid="experience-notes-panel"]')).toHaveCount(0);
+
+      const notesToggle = prevRole.locator('[data-testid="experience-notes-toggle"]');
+      if ((await notesToggle.count()) > 0) {
+        await expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
+        collapsedToggleCount += 1;
+      }
     }
+    expect(collapsedToggleCount).toBeGreaterThanOrEqual(1);
 
     // Related Productions chips on TAKE 01
     const relatedChips = take01.locator('[data-testid="experience-related-project-chip"]');

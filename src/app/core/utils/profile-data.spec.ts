@@ -725,13 +725,30 @@ describe('profile-merge and profile-sanitizer', () => {
 
       expect(mergedEs.email).toBeNull();
       expect(mergedEs.contactInfo.email).toBeNull();
-      expect(mergedEs.education[0].degree).toBe('Máster Universitario');
-      expect(mergedEs.education[1].degree).toBe('Grado Universitario');
-      expect(mergedEs.languages).toEqual([
-        { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
-        { language: 'Catalán', proficiency: 'Competencia básica profesional' },
-        { language: 'Inglés', proficiency: 'Competencia básica profesional' },
-      ]);
+
+      const masterKey = buildEducationKey({
+        school: "Universitat d'Alacant",
+        startDate: '2018-09-01',
+      });
+      const degreeKey = buildEducationKey({
+        school: "Universitat d'Alacant",
+        startDate: '2012-09-01',
+      });
+      const masterEs = mergedEs.education.find((edu) => buildEducationKey(edu) === masterKey);
+      const degreeEs = mergedEs.education.find((edu) => buildEducationKey(edu) === degreeKey);
+
+      expect(masterEs?.degree).toBe('Máster Universitario');
+      expect(degreeEs?.degree).toBe('Grado Universitario');
+      expect(mergedEs.languages.length).toBeGreaterThanOrEqual(
+        editorialEsProfileData.languageEnrichments.length
+      );
+      expect(mergedEs.languages).toEqual(
+        expect.arrayContaining([
+          { language: 'Español', proficiency: 'Competencia bilingüe o nativa' },
+          { language: 'Catalán', proficiency: 'Competencia básica profesional' },
+          { language: 'Inglés', proficiency: 'Competencia básica profesional' },
+        ])
+      );
     });
 
     it('merges committed synced and editorial files with all curated data intact', () => {
@@ -749,27 +766,49 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
       expect(merged.locationDisplay).toContain('CET');
-      expect(merged.experience.length).toBe(6);
+
+      const curatedExperienceKeys = new Set(
+        (editorialProfileData.experienceEnrichments ?? []).map((entry) =>
+          buildExperienceKey(entry.match)
+        )
+      );
+      expect(curatedExperienceKeys.size).toBeGreaterThan(0);
+      expect(merged.experience.length).toBeGreaterThanOrEqual(curatedExperienceKeys.size);
+
+      const matchedCuratedExperienceKeys = new Set<string>();
       for (const exp of merged.experience) {
-        expect(exp.skills.length).toBeGreaterThan(0);
         expect(exp.skills).not.toContain('IA');
         expect(exp.skills).not.toContain('Cascading Style Sheets (CSS)');
         expect(exp.skills).not.toContain('Front-end Engineering');
         expect(exp.skills.filter((s) => s === 'Front-End Development').length).toBeLessThanOrEqual(
           1
         );
-        expect(typeof exp.summary).toBe('string');
-        expect(exp.summary?.length).toBeGreaterThan(0);
-        expect(Array.isArray(exp.highlights)).toBe(true);
-        expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
-        expect(typeof exp.scope).toBe('string');
-        expect(exp.scope?.length).toBeGreaterThan(0);
-        expect(typeof exp.impact).toBe('string');
-        expect(exp.impact?.length).toBeGreaterThan(0);
+
+        const expKey = buildExperienceKey(exp);
+        if (curatedExperienceKeys.has(expKey)) {
+          matchedCuratedExperienceKeys.add(expKey);
+          expect(exp.skills.length).toBeGreaterThan(0);
+          expect(typeof exp.summary).toBe('string');
+          expect(exp.summary?.length).toBeGreaterThan(0);
+          expect(Array.isArray(exp.highlights)).toBe(true);
+          expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
+          expect(typeof exp.scope).toBe('string');
+          expect(exp.scope?.length).toBeGreaterThan(0);
+          expect(typeof exp.impact).toBe('string');
+          expect(exp.impact?.length).toBeGreaterThan(0);
+        }
       }
-      expect(merged.experience[0].skills).toContain('AI');
-      expect(merged.experience[0].skills).toContain('CSS');
-      expect(merged.experience[0].relatedProjectIds).toEqual([
+      expect(matchedCuratedExperienceKeys.size).toBe(curatedExperienceKeys.size);
+
+      const knowmadKey = buildExperienceKey({
+        company: 'knowmad mood',
+        startDate: '2022-07-01',
+      });
+      const knowmadRole = merged.experience.find((exp) => buildExperienceKey(exp) === knowmadKey);
+      expect(knowmadRole).toBeDefined();
+      expect(knowmadRole?.skills).toContain('AI');
+      expect(knowmadRole?.skills).toContain('CSS');
+      expect(knowmadRole?.relatedProjectIds).toEqual([
         'proj-angular-nx-platform',
         'proj-ai-systems-mcps',
       ]);
@@ -798,10 +837,16 @@ describe('profile-merge and profile-sanitizer', () => {
         "Universitat d'Alacant"
       );
       expect(merged.projects.find((p) => p.name === 'Tradams - RetroGame')?.images?.length).toBe(1);
-      expect(merged.education[1].activities).toBe(
+
+      const degreeKey = buildEducationKey({
+        school: "Universitat d'Alacant",
+        startDate: '2012-09-01',
+      });
+      const degreeEn = merged.education.find((edu) => buildEducationKey(edu) === degreeKey);
+      expect(degreeEn?.activities).toBe(
         'C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering'
       );
-      expect(merged.education[1].relatedProjectIds).toEqual([
+      expect(degreeEn?.relatedProjectIds).toEqual([
         'proj-tradams-retrogame',
         'proj-vesper',
         'proj-dangerous-dave',
@@ -811,14 +856,91 @@ describe('profile-merge and profile-sanitizer', () => {
         syncedProfileData as LinkedInProfile,
         editorialEsProfileData as ProfileEditorialOverrides
       );
-      expect(mergedEs.education[1].activities).toBe(
+      const degreeEs = mergedEs.education.find((edu) => buildEducationKey(edu) === degreeKey);
+      expect(degreeEs?.activities).toBe(
         'Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software'
       );
-      expect(mergedEs.education[1].relatedProjectIds).toEqual([
+      expect(degreeEs?.relatedProjectIds).toEqual([
         'proj-tradams-retrogame',
         'proj-vesper',
         'proj-dangerous-dave',
       ]);
+    });
+
+    it('keeps curated invariants intact when a routine LinkedIn sync adds a role, project, skill, education, and language', () => {
+      const expandedSynced: LinkedInProfile = structuredClone(syncedProfileData as LinkedInProfile);
+      expandedSynced.experience.unshift({
+        id: 'exp-new-sync',
+        title: 'Principal Frontend Advisor',
+        company: 'New Sync Advisory',
+        companyLogoUrl: null,
+        location: 'Remote',
+        employmentType: 'Contract',
+        startDate: '2026-04-01',
+        endDate: null,
+        isCurrent: true,
+        description: 'Advising on modular frontend architecture',
+        skills: [],
+      });
+      expandedSynced.projects.push({
+        id: 'proj-new-sync',
+        name: 'Synced Telemetry Lab',
+        description: 'Experimental telemetry dashboard synced from LinkedIn.',
+        technologies: [],
+        startDate: '2026-03-01',
+        endDate: null,
+        url: 'https://example.com/telemetry-lab',
+      });
+      expandedSynced.skills.push({ name: 'WebAssembly', expert: false });
+      expandedSynced.education.unshift({
+        id: 'edu-new-sync',
+        school: 'Open Systems Institute',
+        degree: 'Postgraduate Certificate',
+        fieldOfStudy: 'Distributed Systems',
+        startDate: '2025-09-01',
+        endDate: '2026-02-01',
+        grade: null,
+        activities: null,
+      });
+      expandedSynced.languages.push({
+        language: 'French',
+        proficiency: 'Elementary proficiency',
+      });
+
+      for (const editorial of [
+        editorialProfileData as ProfileEditorialOverrides,
+        editorialEsProfileData as ProfileEditorialOverrides,
+      ]) {
+        const orphans = findOrphanedEditorialKeys(expandedSynced, editorial);
+        expect(orphans.hasOrphans).toBe(false);
+        expect(orphans.totalCount).toBe(0);
+
+        const merged = mergeProfileData(expandedSynced, editorial);
+        const curatedExperienceKeys = new Set(
+          (editorial.experienceEnrichments ?? []).map((entry) => buildExperienceKey(entry.match))
+        );
+        expect(merged.experience.length).toBe(syncedProfileData.experience.length + 1);
+
+        const newRole = merged.experience.find((exp) => exp.company === 'New Sync Advisory');
+        expect(newRole).toBeDefined();
+        expect(newRole?.skills).toEqual([]);
+        expect(newRole?.summary).toBeUndefined();
+
+        for (const exp of merged.experience) {
+          if (curatedExperienceKeys.has(buildExperienceKey(exp))) {
+            expect(exp.skills.length).toBeGreaterThan(0);
+            expect(exp.summary?.length).toBeGreaterThan(0);
+            expect(exp.highlights?.length).toBeGreaterThanOrEqual(2);
+            expect(exp.scope?.length).toBeGreaterThan(0);
+            expect(exp.impact?.length).toBeGreaterThan(0);
+          }
+        }
+
+        expect(merged.projects.some((p) => p.name === 'Synced Telemetry Lab')).toBe(true);
+        expect(merged.skills.some((s) => s.name === 'WebAssembly')).toBe(true);
+        expect(merged.education.some((e) => e.school === 'Open Systems Institute')).toBe(true);
+        expect(merged.languages.some((l) => l.language === 'French')).toBe(true);
+      }
     });
 
     it('merges and deduplicates relatedProjectIds in educationEnrichments', () => {

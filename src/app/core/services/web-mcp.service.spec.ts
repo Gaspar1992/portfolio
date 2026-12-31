@@ -691,4 +691,38 @@ describe('WebMcpService', () => {
       'WebMCP service is no longer active.'
     );
   });
+
+  it('exposes public getToolCatalog(), invokeTool(), and hasModelContextSupport() without modelContext', async () => {
+    const { service } = setupService();
+
+    expect(service.hasModelContextSupport()).toBe(false);
+
+    const catalog = service.getToolCatalog();
+    expect(catalog.map((tool) => tool.name)).toEqual([
+      'get_profile_summary',
+      'get_experience',
+      'get_skills',
+      'get_projects',
+      'get_contact_channels',
+      'prepare_contact_inquiry',
+    ]);
+    expect(catalog.filter((tool) => tool.readOnly).length).toBe(5);
+    expect(catalog.find((tool) => tool.name === 'prepare_contact_inquiry')?.readOnly).toBe(false);
+
+    const summaryResult = await service.invokeTool('get_profile_summary');
+    expect(summaryResult.structuredContent['fullName']).toBe('Gaspar Rodríguez Valero');
+
+    const projectsResult = await service.invokeTool('get_projects', { featured: true });
+    expect(projectsResult.structuredContent['count']).toBe(1);
+
+    const draftResult = await service.invokeTool('prepare_contact_inquiry', {
+      topic: 'ai',
+      navigateToContact: false,
+    });
+    expect(draftResult.structuredContent['topic']).toBe('ai');
+    expect(typeof draftResult.structuredContent['subject']).toBe('string');
+
+    const unknownResult = await service.invokeTool('non_existent_tool');
+    expect(unknownResult.structuredContent['error']).toContain('Unknown WebMCP tool');
+  });
 });
