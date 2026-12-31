@@ -39,6 +39,11 @@ import {
   resolveSkillEvidenceKeys,
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import {
   SectionAsyncStateComponent,
@@ -67,6 +72,8 @@ type Project = PortfolioProject;
   selector: 'app-projects',
   imports: [
     DateRangePipe,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
     DisclosurePanelComponent,
     ProjectAdrPanelComponent,
     ProjectArchiveGridComponent,
@@ -307,10 +314,44 @@ type Project = PortfolioProject;
               [expanded]="isArchivePanelExpanded()"
               (expandedChange)="archiveExpanded.set($event)">
               <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
-              @defer (when archiveExpanded() || isPrinting()) {
-                <app-project-archive-grid
-                  [projects]="archivedProjects()"
-                  [highlightedProjectId]="deepLinkedArchiveProjectId()" />
+              @if (archiveRetry.attempt() === 0) {
+                @defer (when archiveExpanded() || isPrinting()) {
+                  <app-project-archive-grid
+                    [projects]="archivedProjects()"
+                    [highlightedProjectId]="deepLinkedArchiveProjectId()" />
+                } @loading (after 150ms; minimum 150ms) {
+                  @if (archiveExpanded() && !isPrinting()) {
+                    <app-deferred-view-fallback
+                      mode="loading"
+                      layout="inline"
+                      testIdPrefix="project-archive-defer"
+                      [kicker]="copy().projects.archiveTitle"
+                      [description]="copy().projects.archiveLoading" />
+                  }
+                } @error {
+                  @if (archiveExpanded() && !isPrinting()) {
+                    <app-deferred-view-fallback
+                      mode="error"
+                      layout="inline"
+                      testIdPrefix="project-archive-defer"
+                      [kicker]="copy().projects.archiveTitle"
+                      [title]="copy().projects.archiveErrorTitle"
+                      (retry)="retryArchiveGrid()"
+                      (reload)="reloadPage()" />
+                  }
+                }
+              } @else if (archiveRetry.component(); as comp) {
+                <app-deferred-retry-outlet [component]="comp" [inputs]="archiveRetryInputs()" />
+              } @else if (archiveExpanded() && !isPrinting()) {
+                <app-deferred-view-fallback
+                  [mode]="archiveRetry.isLoading() ? 'loading' : 'error'"
+                  layout="inline"
+                  testIdPrefix="project-archive-defer"
+                  [kicker]="copy().projects.archiveTitle"
+                  [title]="copy().projects.archiveErrorTitle"
+                  [description]="archiveRetry.isLoading() ? copy().projects.archiveLoading : ''"
+                  (retry)="retryArchiveGrid()"
+                  (reload)="reloadPage()" />
               }
             </app-disclosure-panel>
           }
@@ -318,22 +359,70 @@ type Project = PortfolioProject;
         }
       </div>
 
-      @defer (when isLightboxOpen()) {
-        <app-project-lightbox-modal
-          [project]="lightboxProject()"
-          [open]="isLightboxOpen()"
+      @if (lightboxRetry.attempt() === 0) {
+        @defer (when isLightboxOpen()) {
+          <app-project-lightbox-modal
+            [project]="lightboxProject()"
+            [open]="isLightboxOpen()"
+            [triggerElement]="lightboxTrigger()"
+            [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+            [activeLayer]="lightboxActiveLayer()"
+            [activeDecision]="lightboxActiveDecision()"
+            [activeNode]="lightboxActiveNode()"
+            [blueprintVariant]="lightboxBlueprintVariant()"
+            [isInteractive]="isLightboxInteractive()"
+            [previewSrc]="lightboxPreviewSrc()"
+            (closed)="closeLightbox()"
+            (layerSelected)="onLightboxLayerSelected($event)"
+            (nodeSelected)="onLightboxNodeSelected($event)"
+            (discussRequested)="discussArchitectureFromLightbox($event)" />
+        } @loading (after 150ms; minimum 150ms) {
+          @if (isLightboxOpen()) {
+            <app-deferred-view-fallback
+              mode="loading"
+              containerId="diagram-lightbox"
+              testIdPrefix="project-lightbox-defer"
+              [kicker]="copy().projects.lightboxKicker"
+              [description]="copy().projects.lightboxLoading"
+              [triggerElement]="lightboxTrigger()"
+              [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+              (closed)="closeLightbox()" />
+          }
+        } @error {
+          @if (isLightboxOpen()) {
+            <app-deferred-view-fallback
+              mode="error"
+              containerId="diagram-lightbox"
+              testIdPrefix="project-lightbox-defer"
+              [kicker]="copy().projects.lightboxKicker"
+              [title]="copy().projects.lightboxErrorTitle"
+              [closeLabel]="copy().projects.lightboxCloseLabel"
+              [triggerElement]="lightboxTrigger()"
+              [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+              (retry)="retryLightbox()"
+              (reload)="reloadPage()"
+              (closed)="closeLightbox()" />
+          }
+        }
+      } @else if (lightboxRetry.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          [inputs]="lightboxRetryInputs()"
+          [outputs]="lightboxRetryOutputs" />
+      } @else if (isLightboxOpen()) {
+        <app-deferred-view-fallback
+          [mode]="lightboxRetry.isLoading() ? 'loading' : 'error'"
+          containerId="diagram-lightbox"
+          testIdPrefix="project-lightbox-defer"
+          [kicker]="copy().projects.lightboxKicker"
+          [title]="copy().projects.lightboxErrorTitle"
+          [description]="lightboxRetry.isLoading() ? copy().projects.lightboxLoading : ''"
+          [closeLabel]="copy().projects.lightboxCloseLabel"
           [triggerElement]="lightboxTrigger()"
           [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
-          [activeLayer]="lightboxActiveLayer()"
-          [activeDecision]="lightboxActiveDecision()"
-          [activeNode]="lightboxActiveNode()"
-          [blueprintVariant]="lightboxBlueprintVariant()"
-          [isInteractive]="isLightboxInteractive()"
-          [previewSrc]="lightboxPreviewSrc()"
-          (closed)="closeLightbox()"
-          (layerSelected)="onLightboxLayerSelected($event)"
-          (nodeSelected)="onLightboxNodeSelected($event)"
-          (discussRequested)="discussArchitectureFromLightbox($event)" />
+          (retry)="retryLightbox()"
+          (reload)="reloadPage()"
+          (closed)="closeLightbox()" />
       }
     </section>
   `,
@@ -421,6 +510,35 @@ export class ProjectsComponent {
   private isDestroyed = false;
 
   readonly archiveExpanded = signal(false);
+  readonly archiveRetry = new DeferredViewRetry(() =>
+    import('./project-archive-grid.component').then((m) => m.ProjectArchiveGridComponent)
+  );
+  readonly lightboxRetry = new DeferredViewRetry(() =>
+    import('./project-lightbox-modal.component').then((m) => m.ProjectLightboxModalComponent)
+  );
+  readonly archiveRetryInputs = computed(() => ({
+    projects: this.archivedProjects(),
+    highlightedProjectId: this.deepLinkedArchiveProjectId(),
+  }));
+  readonly lightboxRetryInputs = computed(() => ({
+    project: this.lightboxProject(),
+    open: this.isLightboxOpen(),
+    triggerElement: this.lightboxTrigger(),
+    restoreFocusOnClose: this.lightboxRestoreFocusOnClose(),
+    activeLayer: this.lightboxActiveLayer(),
+    activeDecision: this.lightboxActiveDecision(),
+    activeNode: this.lightboxActiveNode(),
+    blueprintVariant: this.lightboxBlueprintVariant(),
+    isInteractive: this.isLightboxInteractive(),
+    previewSrc: this.lightboxPreviewSrc(),
+  }));
+  readonly lightboxRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    closed: () => this.closeLightbox(),
+    layerSelected: (layerId) => this.onLightboxLayerSelected(layerId as string),
+    nodeSelected: (selection) =>
+      this.onLightboxNodeSelected(selection as BlueprintNodeSelection | null),
+    discussRequested: (project) => this.discussArchitectureFromLightbox(project as Project),
+  };
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
   readonly selectedDecisionByProject = signal<Record<string, string | null>>({});
@@ -1133,6 +1251,20 @@ export class ProjectsComponent {
 
   toggleArchive(): void {
     this.archiveExpanded.update((expanded) => !expanded);
+  }
+
+  retryArchiveGrid(): void {
+    void this.archiveRetry.retry();
+  }
+
+  retryLightbox(): void {
+    void this.lightboxRetry.retry();
+  }
+
+  reloadPage(): void {
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
+    }
   }
 
   navigateToContact(params?: HashParamInput | null): void {

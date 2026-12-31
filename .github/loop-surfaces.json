@@ -125,6 +125,7 @@
         "src/app/shared/ui/modal-scroll-lock.service.ts",
         "src/app/core/services/playbill-dossier.service.ts",
         "src/app/core/services/playbill-dossier.service.spec.ts",
+        "src/app/core/utils/cv-paths.ts",
         "src/app/core/directives/overlay-focus.directive.ts",
         "src/app/core/directives/overlay-focus.directive.spec.ts"
       ],
@@ -350,6 +351,7 @@
         "src/app/app.html",
         "src/app/app.scss",
         "src/app/app.spec.ts",
+        "src/app/shared/ui/deferred-view-fallback/**",
         "src/app/app.config.ts",
         "src/app/app.config.spec.ts",
         "src/app/layout/navigation/**",

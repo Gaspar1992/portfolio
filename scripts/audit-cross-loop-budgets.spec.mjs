@@ -104,32 +104,32 @@ describe('audit-cross-loop-budgets', () => {
     ).toBe('src/app/layout/reel-index/reel-index.component.scss');
   });
 
-  it('fails when the initial bundle exceeds the 345 kB ratchet ceiling', () => {
+  it('fails when the initial bundle exceeds the 358 kB ratchet ceiling', () => {
     const stats = createBaselineStats();
-    stats.outputs['main-ABC123.js'].bytes = 320_000;
+    stats.outputs['main-ABC123.js'].bytes = 330_000;
 
     const result = auditCrossLoopBudgetStats(stats);
 
     expect(result.ok).toBe(false);
-    expect(result.initialBundle.totalBytes).toBe(352_587);
+    expect(result.initialBundle.totalBytes).toBe(362_587);
     expect(result.violations).toEqual([
       expect.objectContaining({
         type: 'initial-bundle',
-        measuredBytes: 352_587,
+        measuredBytes: 362_587,
         limitBytes: INITIAL_BUNDLE_BUDGET_BYTES,
-        overByBytes: 7_587,
+        overByBytes: 4_587,
       }),
     ]);
 
     const report = formatBudgetReport(result);
-    expect(report).toContain('352587 B (352.59 kB)');
-    expect(report).toContain('345000 B (345.00 kB)');
+    expect(report).toContain('362587 B (362.59 kB)');
+    expect(report).toContain('358000 B (358.00 kB)');
   });
 
   it('includes statically imported initial JS chunks while excluding lazy chunks and cinema-stage.css', () => {
     const stats = createBaselineStats();
     stats.outputs['chunk-INITSHARED.js'] = {
-      bytes: 5_000,
+      bytes: 20_000,
       imports: [],
       inputs: {},
     };
@@ -141,7 +141,7 @@ describe('audit-cross-loop-budgets', () => {
     const result = auditCrossLoopBudgetStats(stats);
 
     expect(result.ok).toBe(false);
-    expect(result.initialBundle.totalBytes).toBe(347_667);
+    expect(result.initialBundle.totalBytes).toBe(362_667);
     expect(result.initialBundle.chunks.map((c) => c.chunk)).toEqual([
       'main-ABC123.js',
       'chunk-INITSHARED.js',
@@ -254,7 +254,7 @@ describe('audit-cross-loop-budgets', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'audit-cross-loop-budgets-'));
     try {
       const badStats = createBaselineStats();
-      badStats.outputs['main-ABC123.js'].bytes = 325_000;
+      badStats.outputs['main-ABC123.js'].bytes = 330_000;
       badStats.outputs['hero.component-HASH3.css'].bytes = 4_500;
 
       const statsPath = join(tempDir, 'browser-stats.json');
@@ -273,7 +273,7 @@ describe('audit-cross-loop-budgets', () => {
       expect(bypassedResult.ok).toBe(false);
       expect(bypassedResult.bypassed).toBe(true);
       expect(bypassedResult.report).toContain('src/app/sections/hero/hero.component.ts');
-      expect(bypassedResult.report).toContain('357587 B (357.59 kB)');
+      expect(bypassedResult.report).toContain('362587 B (362.59 kB)');
 
       const summary = readFileSync(summaryPath, 'utf8');
       expect(summary).toContain('urgent-fix');

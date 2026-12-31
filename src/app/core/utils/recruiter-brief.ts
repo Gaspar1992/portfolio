@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
+import { getCvPathForLocale } from './cv-paths';
 import {
   computeShellHeroProofMetrics,
   HERO_PROOF_METRIC_LABELS,
@@ -11,7 +12,7 @@ import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
-export { getPortfolioUrl, type HeroProofMetric };
+export { getCvPathForLocale, getPortfolioUrl, type HeroProofMetric };
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
 
@@ -49,10 +50,6 @@ export interface RecruiterBriefPreview {
 
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
-
-export function getCvPathForLocale(locale: Locale = 'en'): string {
-  return locale === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf';
-}
 
 const ROLE_FOCUS_LABELS: Record<Locale, Record<RecruiterRoleFocus, string>> = {
   en: {

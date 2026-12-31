@@ -8,7 +8,26 @@ export interface UiShellCopy {
   footer: UiCopy['footer'];
   sectionIndicator: UiCopy['sectionIndicator'];
   sectionState: UiCopy['sectionState'];
-  keyboardShortcuts: Pick<UiCopy['keyboardShortcuts'], 'showAriaLabel' | 'hideAriaLabel'>;
+  deferredFallback: UiCopy['deferredFallback'];
+  playbill: Pick<
+    UiCopy['playbill'],
+    | 'kicker'
+    | 'closeAriaLabel'
+    | 'downloadCvEn'
+    | 'downloadCvEs'
+    | 'loadingDialog'
+    | 'dialogErrorTitle'
+    | 'dialogErrorDescription'
+  >;
+  keyboardShortcuts: Pick<
+    UiCopy['keyboardShortcuts'],
+    | 'showAriaLabel'
+    | 'hideAriaLabel'
+    | 'title'
+    | 'closeLabel'
+    | 'loadingDialog'
+    | 'dialogErrorTitle'
+  >;
   reelIndex: Pick<
     UiCopy['reelIndex'],
     | 'openTriggerSr'
@@ -137,9 +156,29 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
       'Se muestra temporalmente la versión cargada anteriormente. Reintenta para cargar esta sección en español.',
     localeSwitchRetryButton: 'Reintentar',
   },
+  deferredFallback: {
+    errorDescription: 'No se pudo cargar esta vista ahora. Reintenta o recarga la página.',
+    retryButton: 'Reintentar',
+    reloadPage: 'Recargar página',
+    closeButton: 'Cerrar',
+  },
+  playbill: {
+    kicker: 'Playbill para Recruiter',
+    closeAriaLabel: 'Cerrar dossier Playbill para recruiter',
+    downloadCvEn: 'Descargar CV (PDF EN)',
+    downloadCvEs: 'Descargar CV (PDF ES)',
+    loadingDialog: 'Preparando el Playbill para Recruiter…',
+    dialogErrorTitle: 'No se pudo abrir el Playbill',
+    dialogErrorDescription:
+      'No se pudo cargar el dossier interactivo ahora. Reintenta, recarga o descarga los PDF del CV abajo.',
+  },
   keyboardShortcuts: {
     showAriaLabel: 'Mostrar atajos de teclado',
     hideAriaLabel: 'Ocultar atajos de teclado',
+    title: 'Teclado',
+    closeLabel: 'Cerrar atajos de teclado',
+    loadingDialog: 'Cargando atajos de teclado…',
+    dialogErrorTitle: 'No se pudieron abrir los atajos de teclado',
   },
   reelIndex: {
     openTriggerSr: 'Abrir Programa de Proyección e Índice de Carretes',

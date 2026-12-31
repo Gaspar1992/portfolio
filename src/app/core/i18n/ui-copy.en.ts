@@ -163,6 +163,12 @@ export const EN_UI_COPY: UiCopy = {
     viewProject: 'View Project',
     academicArchive: 'Academic Archive',
     archivePlatform: 'ARCHIVE',
+    archiveLoading: 'Loading archived productions…',
+    archiveErrorTitle: 'Unable to load Systems Foundations Vault',
+    lightboxLoading: 'Loading architecture diagram…',
+    lightboxErrorTitle: 'Unable to open Architecture Diagram',
+    subnodeLoading: 'Loading subnode details…',
+    subnodeErrorTitle: 'Unable to load subnode details',
   },
   skills: {
     title: 'Technical Repertoire',
@@ -324,6 +330,10 @@ export const EN_UI_COPY: UiCopy = {
     focusLabel: 'Focus:',
     keySkillsLabel: 'Key Skills:',
     linksAriaLabel: 'Verified candidate links',
+    loadingDialog: 'Preparing the Recruiter Playbill…',
+    dialogErrorTitle: 'Unable to open Recruiter Playbill',
+    dialogErrorDescription:
+      'The interactive dossier could not be loaded right now. Retry, reload, or download the CV PDFs directly below.',
   },
   keyboardShortcuts: {
     showAriaLabel: 'Show keyboard shortcuts',
@@ -353,6 +363,8 @@ export const EN_UI_COPY: UiCopy = {
     pauseEffects: 'Pause effects',
     togglePanel: 'Toggle panel',
     closePanel: 'Close panel',
+    loadingDialog: 'Loading keyboard shortcuts…',
+    dialogErrorTitle: 'Unable to open Keyboard Shortcuts',
   },
   sectionIndicator: {
     ariaLabel: 'Current section',
@@ -409,5 +421,11 @@ export const EN_UI_COPY: UiCopy = {
     localeSwitchBannerDescription:
       'Showing the previously loaded version for now. Retry to load this section in English.',
     localeSwitchRetryButton: 'Retry',
+  },
+  deferredFallback: {
+    errorDescription: 'This view could not be loaded right now. Retry or reload the page.',
+    retryButton: 'Retry',
+    reloadPage: 'Reload page',
+    closeButton: 'Close',
   },
 };

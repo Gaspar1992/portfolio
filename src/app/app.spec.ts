@@ -12,6 +12,7 @@ import {
   type LinkedInProfile,
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PlaybillDossierService,
   ProfileService,
   type ProfileShell,
   type ThemeMode,
@@ -704,6 +705,106 @@ describe('App', () => {
     expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
     expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+  });
+
+  it('should render Keyboard Shortcuts @loading and @error fallbacks, expose #keyboard-panel, and restore toggle visibility and focus on close', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const kbDefer = deferBlocks[1];
+    expect(kbDefer).toBeTruthy();
+
+    await kbDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="keyboard-shortcuts-defer-loading"]')).toBeNull();
+
+    mockKeyboardNavService.isKeyboardPanelOpen.set(true);
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="keyboard-shortcuts-defer-loading"] #keyboard-panel'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+
+    await kbDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>(
+      '[data-testid="keyboard-shortcuts-defer-error"]'
+    );
+    const errorCard = errorWrap?.querySelector<HTMLElement>('#keyboard-panel');
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to open Keyboard Shortcuts');
+    expect(errorWrap?.querySelector('[data-testid="keyboard-shortcuts-defer-retry"]')).toBeTruthy();
+    expect(
+      errorWrap?.querySelector('[data-testid="keyboard-shortcuts-defer-reload"]')
+    ).toBeTruthy();
+
+    const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
+    expect(toggleBtn?.classList.contains('hidden')).toBe(true);
+    const focusSpy = vi.spyOn(toggleBtn!, 'focus');
+
+    errorWrap
+      ?.querySelector<HTMLButtonElement>('[data-testid="keyboard-shortcuts-defer-close"]')
+      ?.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
+    expect(toggleBtn?.classList.contains('hidden')).toBe(false);
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-testid="keyboard-shortcuts-defer-error"]')).toBeNull();
+  });
+
+  it('should render Playbill Dossier @loading and @error fallbacks with direct EN and ES CV download links', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const playbillDefer = deferBlocks[2];
+    expect(playbillDefer).toBeTruthy();
+
+    await playbillDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="playbill-defer-loading"]')).toBeNull();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    playbillService.open({ tab: 'cv' });
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="playbill-defer-loading"] #playbill-dossier-dialog'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+
+    await playbillDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>('[data-testid="playbill-defer-error"]');
+    const errorCard = errorWrap?.querySelector<HTMLElement>('#playbill-dossier-dialog');
+    const enLink = errorWrap?.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-defer-cv-en"]'
+    );
+    const esLink = errorWrap?.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-defer-cv-es"]'
+    );
+
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to open Recruiter Playbill');
+    expect(enLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(esLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(errorWrap?.querySelector('[data-testid="playbill-defer-retry"]')).toBeTruthy();
+    expect(errorWrap?.querySelector('[data-testid="playbill-defer-reload"]')).toBeTruthy();
+
+    errorWrap?.querySelector<HTMLButtonElement>('[data-testid="playbill-defer-close"]')?.click();
+    fixture.detectChanges();
+    expect(playbillService.isOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="playbill-defer-error"]')).toBeNull();
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {

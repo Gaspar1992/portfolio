@@ -100,6 +100,12 @@ export const ES_UI_COPY: UiCopy = {
     viewProject: 'Ver Proyecto',
     academicArchive: 'Archivo Académico',
     archivePlatform: 'ARCHIVO',
+    archiveLoading: 'Cargando proyectos archivados…',
+    archiveErrorTitle: 'No se pudo cargar la Bóveda de Sistemas',
+    lightboxLoading: 'Cargando diagrama de arquitectura…',
+    lightboxErrorTitle: 'No se pudo abrir el diagrama de arquitectura',
+    subnodeLoading: 'Cargando detalle del subnodo…',
+    subnodeErrorTitle: 'No se pudo cargar el detalle del subnodo',
   },
   skills: {
     title: 'Habilidades Técnicas',
@@ -202,9 +208,8 @@ export const ES_UI_COPY: UiCopy = {
   },
   footer: ES_UI_SHELL_COPY.footer,
   playbill: {
-    kicker: 'Playbill para Recruiter',
+    ...ES_UI_SHELL_COPY.playbill,
     titleSuffix: 'Dossier Ejecutivo',
-    closeAriaLabel: 'Cerrar dossier Playbill para recruiter',
     tabsAriaLabel: 'Secciones del dossier',
     briefTabLabel: 'Resumen Recruiter',
     cvTabLabel: 'Vista Previa CV',
@@ -223,8 +228,6 @@ export const ES_UI_COPY: UiCopy = {
     featuredProjectsHeading: 'Proyectos destacados',
     editionLabel: 'Edición',
     editionGroupAriaLabel: 'Edición de idioma del CV',
-    downloadCvEn: 'Descargar CV (PDF EN)',
-    downloadCvEs: 'Descargar CV (PDF ES)',
     cvFolioKicker: 'Curriculum Vitae — Edición Folio',
     cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
     cvEditionFallbackNotice:
@@ -242,8 +245,6 @@ export const ES_UI_COPY: UiCopy = {
     ...ES_UI_SHELL_COPY.keyboardShortcuts,
     kicker: 'Controles de Proyección',
     standardKicker: 'Controles de Teclado',
-    title: 'Teclado',
-    closeLabel: 'Cerrar atajos de teclado',
     singleKeyLabel: 'Atajos de una tecla',
     singleKeyDescPrefix: 'Activar 1–',
     onLabel: 'SÍ',
@@ -300,4 +301,5 @@ export const ES_UI_COPY: UiCopy = {
     present: 'Actualidad',
   },
   sectionState: ES_UI_SHELL_COPY.sectionState,
+  deferredFallback: ES_UI_SHELL_COPY.deferredFallback,
 };
