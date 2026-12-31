@@ -563,6 +563,10 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       await expect(contactSection).toBeVisible();
 
       const footer = page.locator('[data-testid="footer"]');
+      await expect(async () => {
+        await footer.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+        await expect(page.locator('app-footer')).toBeAttached({ timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
       await expect(footer).toBeVisible();
 
       const metrics = await page.evaluate(() => {
