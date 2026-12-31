@@ -1,0 +1,491 @@
+{
+  "$schema": "loop-surfaces-v1",
+  "version": 1,
+  "repository": "Gaspar1992/portfolio",
+  "description": "Versioned functional surface registry and wave-based reconciliation contract for coordinating parallel improvement loops without duplicates, architectural contradictions, or manual approval bottlenecks.",
+  "orphanScan": {
+    "roots": ["src"],
+    "ignorePatterns": [
+      "src/assets/data/profile.generated.json",
+      "src/assets/data/profile.generated.es.json",
+      "src/assets/data/profile.shell.generated.json"
+    ]
+  },
+  "fastTrack": {
+    "priorities": ["P0", "P1"],
+    "bypassWaveLock": true,
+    "requireManualApproval": false,
+    "publishRebaseNoticeTo": ["P2", "P3"],
+    "preserveLoopInternalPriority": true
+  },
+  "governance": {
+    "requireManualApprovalForCompliantTasks": false,
+    "preserveLoopInternalOrdering": true,
+    "ciEnforcementDeferred": true
+  },
+  "waves": [
+    {
+      "wave": 0,
+      "id": "wave-0-foundational-schema",
+      "name": "Foundational Schema & Stable IDs",
+      "description": "Executes foundational profile schema and stable identifier migrations (e.g., bfc905ba migrating proj-00N to stable slugs across profile.synced.json, profile.editorial*.json, and relatedProjectIds) before downstream cards or deep links.",
+      "dependsOn": [],
+      "surfaces": ["profile-data-schema"]
+    },
+    {
+      "wave": 1,
+      "id": "wave-1-unified-architecture",
+      "name": "Unified Architecture & High-Collision Blocks",
+      "description": "Applies unified architectural blocks after Wave 0 merges, reconciling Print Stylesheet extraction, deduplicated Playbill CV / Modal Dialog edits, Projects / Blueprints / Recruiter Brief updates, App Shell, and i18n.",
+      "dependsOn": [0],
+      "surfaces": [
+        "print-stylesheet",
+        "playbill-cv-modal-dialog",
+        "projects-blueprints-recruiter-brief",
+        "app-shell-navigation-theme",
+        "i18n-localization"
+      ]
+    },
+    {
+      "wave": 2,
+      "id": "wave-2-compatible-enhancements",
+      "name": "Compatible Surface Enhancements",
+      "description": "Groups compatible enhancements across Reel Index, Cinema Mode, and remaining portfolio sections after Wave 1 stabilizes.",
+      "dependsOn": [1],
+      "surfaces": [
+        "reel-index",
+        "cinema-mode",
+        "hero-about-experience",
+        "skills-contact-interactive"
+      ]
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "profile-data-schema",
+      "name": "Profile Data & Schema / LinkedIn Sync",
+      "collisionSurface": false,
+      "defaultWave": 0,
+      "dependsOnSurfaces": [],
+      "filePatterns": [
+        "src/assets/data/profile.synced.json",
+        "src/assets/data/profile.editorial.json",
+        "src/assets/data/profile.editorial.es.json",
+        "src/app/core/schemas/**",
+        "src/app/core/services/profile.service.ts",
+        "src/app/core/services/profile.service.spec.ts",
+        "src/app/core/services/linkedin-sync.spec.ts",
+        "src/app/core/utils/profile-*.mjs",
+        "src/app/core/utils/profile-*.d.mts",
+        "src/app/core/utils/profile-*.spec.ts",
+        "src/app/core/utils/skill-display-labels.*",
+        "src/app/core/utils/skill-slug.ts",
+        "src/app/core/utils/url-validation.*",
+        "src/app/core/utils/portfolio-url.ts",
+        "src/app/core/pipes/**",
+        "src/app/core/index.ts"
+      ],
+      "invariants": [
+        {
+          "id": "stable-project-ids-wave-0",
+          "description": "Migrating positional proj-00N identifiers to stable slugs across profile.synced.json, profile.editorial*.json, and relatedProjectIds must land in Wave 0 before downstream Projects, Blueprints, Recruiter Brief, or Playbill changes.",
+          "targetFiles": [
+            "src/assets/data/profile.synced.json",
+            "src/assets/data/profile.editorial.json",
+            "src/assets/data/profile.editorial.es.json",
+            "src/app/core/schemas/profile.schema.ts"
+          ],
+          "enforcedDirection": "Run schema and stable slug ID migrations (such as bfc905ba) in Wave 0 before dependent UI blocks in Wave 1.",
+          "forbiddenOperations": [
+            {
+              "file": "src/assets/data/profile.synced.json",
+              "symbol": "relatedProjectIds",
+              "action": "introduce-positional-proj-id",
+              "reason": "Positional proj-00N identifiers are deprecated in favor of stable slugs migrated in Wave 0 (bfc905ba)."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "playbill-cv-modal-dialog",
+      "name": "Playbill CV / Modal Dialog",
+      "collisionSurface": true,
+      "defaultWave": 1,
+      "dependsOnSurfaces": ["profile-data-schema"],
+      "filePatterns": [
+        "src/app/shared/ui/playbill-dossier/**",
+        "src/app/shared/ui/playbill-trigger-button/**",
+        "src/app/shared/ui/modal-dialog/**",
+        "src/app/shared/ui/modal-scroll-lock.service.ts",
+        "src/app/core/services/playbill-dossier.service.ts",
+        "src/app/core/services/playbill-dossier.service.spec.ts",
+        "src/app/core/directives/overlay-focus.directive.ts",
+        "src/app/core/directives/overlay-focus.directive.spec.ts"
+      ],
+      "invariants": [
+        {
+          "id": "playbill-cv-edition-shell-deduplication",
+          "description": "Edits to cvEditionFeaturedProjects in playbill-dossier.component.ts (line 517) replacing this.profileService.shell() with getShellForLocale(this.cvEdition()) must be deduplicated into a single unified block across LinkedIn Sync and Product Excellence.",
+          "targetFiles": [
+            "src/app/shared/ui/playbill-dossier/playbill-dossier.component.ts",
+            "src/app/shared/ui/modal-dialog/modal-dialog.component.ts"
+          ],
+          "enforcedDirection": "Read getShellForLocale(this.cvEdition()) in cvEditionFeaturedProjects and keep modal-dialog deferred out of the initial bundle.",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/shared/ui/modal-dialog/modal-dialog.component.ts",
+              "symbol": "@shared/ui",
+              "action": "hoist-to-initial-bundle",
+              "condition": "increasesInitialBundle",
+              "reason": "ModalDialogComponent is a deferred-only module audited by scripts/audit-deferred-bundle.mjs."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol", "changeKey"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "reel-index",
+      "name": "Reel Index",
+      "collisionSurface": true,
+      "defaultWave": 2,
+      "dependsOnSurfaces": ["app-shell-navigation-theme"],
+      "filePatterns": [
+        "src/app/layout/reel-index/**",
+        "src/app/layout/section-indicator/**",
+        "src/app/layout/section-copy-link/**",
+        "src/app/core/services/section-highlight.service.ts",
+        "src/app/core/services/section-highlight.service.spec.ts",
+        "src/app/core/utils/hash-navigation.ts"
+      ],
+      "invariants": [
+        {
+          "id": "reel-index-compatible-wave-2",
+          "description": "Compatible accessibility, navigation, and highlight improvements to Reel Index and Section Copy Link are consolidated in Wave 2 while preserving SectionCopyLinkComponent as deferred-only.",
+          "targetFiles": [
+            "src/app/layout/reel-index/reel-index.component.ts",
+            "src/app/layout/section-copy-link/section-copy-link.component.ts"
+          ],
+          "enforcedDirection": "Consolidate compatible Reel Index enhancements in Wave 2 and keep section-copy-link deferred.",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/layout/section-copy-link/section-copy-link.component.ts",
+              "symbol": "@layout",
+              "action": "hoist-to-initial-bundle",
+              "condition": "increasesInitialBundle",
+              "reason": "SectionCopyLinkComponent is a deferred-only module audited by scripts/audit-deferred-bundle.mjs."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol", "changeKey"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "cinema-mode",
+      "name": "Cinema Mode",
+      "collisionSurface": true,
+      "defaultWave": 2,
+      "dependsOnSurfaces": ["app-shell-navigation-theme"],
+      "filePatterns": [
+        "src/styles/cinema-stage.scss",
+        "src/styles/film-grain.png",
+        "src/styles/_noir-theme.scss",
+        "src/app/core/services/view-mode.service.ts",
+        "src/app/core/services/view-mode.service.spec.ts",
+        "src/app/core/services/cinema-navigation.controller.ts",
+        "src/app/core/services/keyboard-navigation.service.ts",
+        "src/app/core/services/keyboard-navigation.service.spec.ts",
+        "src/app/core/services/keyboard-shortcut.controller.ts",
+        "src/app/layout/keyboard-shortcuts/**"
+      ],
+      "invariants": [
+        {
+          "id": "cinema-stage-external-bundle",
+          "description": "Cinema Mode styles remain in the external non-injected cinema-stage bundle in angular.json and KeyboardShortcutsComponent stays in a dedicated lazy chunk.",
+          "targetFiles": [
+            "src/styles/cinema-stage.scss",
+            "src/app/layout/keyboard-shortcuts/keyboard-shortcuts.component.ts",
+            "angular.json"
+          ],
+          "enforcedDirection": "Keep cinema-stage.scss as inject:false in angular.json and preserve KeyboardShortcutsComponent lazy chunk.",
+          "forbiddenOperations": [
+            {
+              "file": "src/styles.scss",
+              "symbol": "styles/cinema-stage",
+              "action": "inline-into-initial-styles",
+              "reason": "cinema-stage.scss must remain an on-demand stylesheet outside src/styles.scss."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol", "changeKey"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "projects-blueprints-recruiter-brief",
+      "name": "Projects / Blueprints / Recruiter Brief",
+      "collisionSurface": true,
+      "defaultWave": 1,
+      "dependsOnSurfaces": ["profile-data-schema"],
+      "filePatterns": [
+        "src/app/sections/projects/**",
+        "src/app/core/services/recruiter-brief.service.ts",
+        "src/app/core/services/recruiter-brief.service.spec.ts",
+        "src/app/core/services/web-mcp.service.ts",
+        "src/app/core/services/web-mcp.service.spec.ts",
+        "src/app/core/utils/recruiter-brief.ts",
+        "src/app/core/utils/recruiter-brief.spec.ts",
+        "src/app/core/utils/architecture-brief.ts"
+      ],
+      "invariants": [
+        {
+          "id": "projects-wait-for-stable-ids",
+          "description": "Changes to project cards, blueprints, deep links, and Recruiter Brief wait for Wave 0 stable slug ID migration (bfc905ba) and keep RecruiterBriefService and WebMcpService deferred.",
+          "targetFiles": [
+            "src/app/sections/projects/projects.component.ts",
+            "src/app/sections/projects/project-blueprint.component.ts",
+            "src/app/core/services/recruiter-brief.service.ts",
+            "src/app/core/services/web-mcp.service.ts"
+          ],
+          "enforcedDirection": "Consume stable project slug IDs after Wave 0 and preserve deferred chunk isolation for RecruiterBriefService and WebMcpService.",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/core/services/recruiter-brief.service.ts",
+              "symbol": "@core",
+              "action": "hoist-to-initial-bundle",
+              "condition": "increasesInitialBundle",
+              "reason": "RecruiterBriefService is a deferred-only module audited by scripts/audit-deferred-bundle.mjs."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol", "changeKey"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "print-stylesheet",
+      "name": "Print Stylesheet",
+      "collisionSurface": true,
+      "defaultWave": 1,
+      "dependsOnSurfaces": ["app-shell-navigation-theme"],
+      "filePatterns": [
+        "src/styles/_print.scss",
+        "src/app/core/services/print-lifecycle.service.ts",
+        "src/app/core/services/print-lifecycle.service.spec.ts"
+      ],
+      "invariants": [
+        {
+          "id": "print-stylesheet-external-bundle",
+          "description": "Extract src/styles/_print.scss out of src/styles.scss into an independent media=\"print\" bundle configured in angular.json, and prohibit adding PrintDossierChromeComponent to src/app/app.html if it increases the initial bundle.",
+          "targetFiles": [
+            "src/styles/_print.scss",
+            "src/styles.scss",
+            "angular.json",
+            "src/index.html",
+            "src/app/app.html"
+          ],
+          "enforcedDirection": "Remove @use \"styles/print\" from src/styles.scss, register a dedicated print stylesheet bundle in angular.json loaded with media=\"print\", and keep PrintDossierChromeComponent out of src/app/app.html when it increases the initial bundle.",
+          "requiredOperations": [
+            {
+              "file": "src/styles.scss",
+              "symbol": "@use \"styles/print\"",
+              "action": "remove"
+            },
+            {
+              "file": "angular.json",
+              "symbol": "src/styles/_print.scss",
+              "action": "extract-bundle"
+            }
+          ],
+          "forbiddenOperations": [
+            {
+              "file": "src/app/app.html",
+              "symbol": "PrintDossierChromeComponent",
+              "action": "add",
+              "condition": "increasesInitialBundle",
+              "reason": "Adding PrintDossierChromeComponent in src/app/app.html contradicts the initial-bundle reduction invariant for Print Stylesheet."
+            },
+            {
+              "file": "src/styles/_print.scss",
+              "action": "edit-in-place-without-extraction",
+              "reason": "Editing src/styles/_print.scss in place while leaving @use \"styles/print\" in src/styles.scss contradicts the external print bundle extraction invariant (10b2b3b9)."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol", "changeKey"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
+      }
+    },
+    {
+      "id": "app-shell-navigation-theme",
+      "name": "App Shell / Navigation / Global Styles",
+      "collisionSurface": false,
+      "defaultWave": 1,
+      "dependsOnSurfaces": [],
+      "filePatterns": [
+        "src/app/app.ts",
+        "src/app/app.html",
+        "src/app/app.scss",
+        "src/app/app.spec.ts",
+        "src/app/app.config.ts",
+        "src/app/app.config.spec.ts",
+        "src/app/layout/navigation/**",
+        "src/app/layout/footer/**",
+        "src/app/layout/index.ts",
+        "src/index.html",
+        "src/main.ts",
+        "src/dev-compiler.ts",
+        "src/dev-compiler.prod.ts",
+        "src/test-setup.ts",
+        "src/styles.scss",
+        "src/styles/_variables.scss",
+        "src/styles/_mixins.scss",
+        "src/styles/_primitives.scss",
+        "src/styles/_animations.scss"
+      ],
+      "invariants": [
+        {
+          "id": "app-shell-initial-bundle-budget",
+          "description": "Root shell templates and global styles must preserve initial bundle budgets and avoid eager imports of deferred-only components.",
+          "targetFiles": ["src/app/app.html", "src/app/app.ts", "src/styles.scss"],
+          "enforcedDirection": "Keep src/app/app.html lean and defer non-critical overlays and print chrome.",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/app.html",
+              "symbol": "PrintDossierChromeComponent",
+              "action": "add",
+              "condition": "increasesInitialBundle",
+              "reason": "Root app shell must not eagerly mount PrintDossierChromeComponent when it increases the initial bundle."
+            }
+          ]
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "i18n-localization",
+      "name": "Localization & Bilingual Shell",
+      "collisionSurface": false,
+      "defaultWave": 1,
+      "dependsOnSurfaces": ["profile-data-schema"],
+      "filePatterns": [
+        "src/app/core/i18n/**",
+        "src/app/core/services/locale.service.ts",
+        "src/app/core/services/locale.service.spec.ts",
+        "src/app/shared/ui/locale-toggle-group/**",
+        "src/app/shared/ui/section-async-state/**"
+      ],
+      "invariants": [
+        {
+          "id": "spanish-copy-lazy-loaded",
+          "description": "Full Spanish UI copy (ui-copy.es.ts) remains lazily loaded via LocaleService without hoisting into the initial English bundle.",
+          "targetFiles": [
+            "src/app/core/i18n/ui-copy.es.ts",
+            "src/app/core/services/locale.service.ts"
+          ],
+          "enforcedDirection": "Preserve dynamic import of ui-copy.es.ts and keep ui-copy-shell.es.ts minimal.",
+          "forbiddenOperations": []
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "hero-about-experience",
+      "name": "Hero / About / Experience / Education / Certifications",
+      "collisionSurface": false,
+      "defaultWave": 2,
+      "dependsOnSurfaces": ["profile-data-schema"],
+      "filePatterns": [
+        "src/app/sections/hero/**",
+        "src/app/sections/about/**",
+        "src/app/sections/experience/**",
+        "src/app/sections/education/**",
+        "src/app/sections/certifications/**",
+        "src/app/sections/index.ts",
+        "src/app/core/utils/hero-proof-metrics.ts",
+        "src/app/shared/ui/production-credits/**"
+      ],
+      "invariants": [
+        {
+          "id": "experience-related-projects-stable-ids",
+          "description": "Experience related project references resolve against stable project slug IDs established in Wave 0.",
+          "targetFiles": [
+            "src/app/sections/experience/experience-related-projects.component.ts",
+            "src/app/sections/hero/hero.component.ts"
+          ],
+          "enforcedDirection": "Resolve experience-to-project links using stable slugs after Wave 0.",
+          "forbiddenOperations": []
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "skills-contact-interactive",
+      "name": "Skills / Contact / Interactive Disclosures",
+      "collisionSurface": false,
+      "defaultWave": 2,
+      "dependsOnSurfaces": ["profile-data-schema"],
+      "filePatterns": [
+        "src/app/sections/skills/**",
+        "src/app/sections/contact/**",
+        "src/app/core/services/contact-context.service.ts",
+        "src/app/core/services/contact-context.service.spec.ts",
+        "src/app/core/utils/contact-correspondence.ts",
+        "src/app/core/utils/contact-correspondence.spec.ts",
+        "src/app/shared/ui/disclosure-panel/**"
+      ],
+      "invariants": [
+        {
+          "id": "skills-contact-deferred-isolation",
+          "description": "ContactContextService, contact-correspondence, and DisclosurePanelComponent remain deferred-only modules.",
+          "targetFiles": [
+            "src/app/core/services/contact-context.service.ts",
+            "src/app/shared/ui/disclosure-panel/disclosure-panel.component.ts"
+          ],
+          "enforcedDirection": "Import deferred contact and disclosure modules directly from their module paths.",
+          "forbiddenOperations": []
+        }
+      ],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile", "symbol"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    }
+  ]
+}
