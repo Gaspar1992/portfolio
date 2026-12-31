@@ -167,6 +167,7 @@ export class App {
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
+  private readonly reelIndexRef = viewChild('reelIndex');
   private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
   protected readonly keyboardToggleEl = computed(
     () => this.keyboardToggleRef()?.nativeElement ?? null
@@ -179,6 +180,9 @@ export class App {
   }));
   protected readonly reelIndexRetry = new DeferredViewRetry(() =>
     import('@layout/reel-index/reel-index.component').then((m) => m.ReelIndexComponent)
+  );
+  protected readonly isReelIndexMounted = computed(() =>
+    Boolean(this.reelIndexRef() || this.reelIndexRetry.component())
   );
   protected readonly keyboardShortcutsRetry = new DeferredViewRetry(() =>
     import('@layout/keyboard-shortcuts/keyboard-shortcuts.component').then(
