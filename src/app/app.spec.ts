@@ -278,8 +278,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
-    expect(deferBlocks.length).toBe(10);
+    // 7 below-the-fold sections + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
+    expect(deferBlocks.length).toBe(11);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -295,6 +295,7 @@ describe('App', () => {
       'app-projects',
       'app-certifications',
       'app-contact',
+      'app-footer',
       'app-keyboard-shortcuts',
       'app-playbill-dossier',
       'app-web-mcp-inspector-modal',
@@ -332,17 +333,66 @@ describe('App', () => {
     }
   });
 
-  it('should render footer as a top-level landmark outside main inside .film-container', () => {
+  it('should render footer as a top-level landmark outside main inside .film-container before and after hydration', async () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
 
-    const container = fixture.nativeElement.querySelector('.film-container');
-    const main = container.querySelector('main');
-    const footer = container.querySelector('footer[data-testid="footer"]');
+    const container = fixture.nativeElement.querySelector('.film-container') as HTMLElement;
+    const main = container.querySelector('main') as HTMLElement;
+    const placeholderFooter = container.querySelector<HTMLElement>(
+      ':scope > footer.footer-section.section-placeholder-footer[data-testid="footer"]'
+    );
 
-    expect(footer).toBeTruthy();
-    expect(main.contains(footer)).toBe(false);
+    expect(placeholderFooter).toBeTruthy();
+    expect(main.contains(placeholderFooter)).toBe(false);
+    expect(container.querySelector(':scope > app-footer')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // Index 7 is the deferred <app-footer> (after the 7 below-the-fold sections)
+    await deferBlocks[7].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    const hydratedFooter = container.querySelector('footer[data-testid="footer"]');
+    expect(hydratedFooter).toBeTruthy();
+    expect(main.contains(hydratedFooter)).toBe(false);
     expect(container.querySelector(':scope > app-footer')).toBeTruthy();
+    expect(container.querySelector('.section-placeholder-footer')).toBeNull();
+  });
+
+  it('should defer <app-production-credits> in #the-end with a non-italic placeholder and prefetch on the-end', async () => {
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const theEnd = host.querySelector<HTMLElement>('#the-end');
+    expect(theEnd).toBeTruthy();
+    expect(theEnd?.querySelector('app-production-credits')).toBeNull();
+
+    const placeholder = theEnd?.querySelector<HTMLElement>(
+      '.the-end-production-credits.the-end-production-credits-placeholder'
+    );
+    expect(placeholder).toBeTruthy();
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+
+    const shouldPrefetch = (
+      component as unknown as { shouldPrefetchSection: (id: string) => boolean }
+    ).shouldPrefetchSection.bind(component);
+    expect(shouldPrefetch('the-end')).toBe(false);
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['the-end']));
+    fixture.detectChanges();
+    expect(shouldPrefetch('the-end')).toBe(true);
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // In Desktop Cinema Mode with shell(), index 7 is #the-end <app-production-credits>
+    await deferBlocks[7].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    expect(theEnd?.querySelector('app-production-credits')).toBeTruthy();
+    expect(theEnd?.querySelector('.the-end-production-credits-placeholder')).toBeNull();
+    expect(theEnd?.querySelector('[data-testid="production-credits-summary"]')).toBeTruthy();
   });
 
   it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
@@ -425,7 +475,7 @@ describe('App', () => {
     expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8 • K • ?');
   });
 
-  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', () => {
+  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
@@ -452,6 +502,14 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    // Deferred <app-reel-index> has not mounted yet, so aria-controls must remain absent
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() present: 7 deferred sections (0..6), deferred Footer (7), then Reel Index (8)
+    await deferBlocks[8].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
@@ -657,9 +715,13 @@ describe('App', () => {
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
 
-    // When opened while in @loading, renders an accessible status notice
+    // When opened while in @loading, renders an accessible status notice and omits dangling aria-controls
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
+
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
     const loadingBackdrop = host.querySelector<HTMLElement>(
       '[data-testid="reel-index-defer-loading"]'
@@ -676,11 +738,15 @@ describe('App', () => {
     await reelIndexDefer.render(DeferBlockState.Error);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
-    // When opened while in @error, renders an alert card with Reload and Close actions
+    // When opened while in @error, renders an alert card with Reload and Close actions and omits dangling aria-controls
     const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
+
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(host.querySelector('#reel-index-dialog')).toBeNull();
 
     const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
     const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
@@ -1221,6 +1287,8 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('.section-placeholder').length).toBe(7);
+    expect(host.querySelector('.section-placeholder-footer')).toBeTruthy();
+    expect(host.querySelector('app-footer')).toBeNull();
 
     window.dispatchEvent(new Event('beforeprint'));
     fixture.detectChanges();
@@ -1229,6 +1297,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
     expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
+    expect(host.querySelector('.section-placeholder-footer')).toBeNull();
     expect(host.querySelector('app-about')).toBeTruthy();
     expect(host.querySelector('app-experience')).toBeTruthy();
     expect(host.querySelector('app-projects')).toBeTruthy();
@@ -1236,6 +1305,8 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(host.querySelector('app-education')).toBeTruthy();
     expect(host.querySelector('app-certifications')).toBeTruthy();
     expect(host.querySelector('app-contact')).toBeTruthy();
+    expect(host.querySelector('app-footer')).toBeTruthy();
+    expect(host.querySelector('app-footer app-production-credits')).toBeTruthy();
 
     window.dispatchEvent(new Event('afterprint'));
     fixture.detectChanges();

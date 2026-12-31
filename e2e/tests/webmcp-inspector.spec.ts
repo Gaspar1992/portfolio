@@ -14,6 +14,17 @@ async function switchToClassicMode(page: Page): Promise<void> {
   }
 }
 
+async function hydrateFooterCreditsSummary(page: Page) {
+  const footer = page.locator('[data-testid="footer"]');
+  const summary = page.locator('footer [data-testid="production-credits-summary"]');
+  await expect(async () => {
+    await footer.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect(summary).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await summary.scrollIntoViewIfNeeded();
+  return summary;
+}
+
 test.describe('WebMCP Live Tool Inspector Modal', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -123,8 +134,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
   }) => {
     await switchToClassicMode(page);
 
-    const summary = page.locator('footer [data-testid="production-credits-summary"]');
-    await summary.scrollIntoViewIfNeeded();
+    const summary = await hydrateFooterCreditsSummary(page);
     await summary.click();
     await expect(page.locator('footer [data-testid="production-credit-agent"]')).toContainText(
       '6 WebMCP Tools'
@@ -148,8 +158,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     await switchToClassicMode(page);
 
     // 1. Sepia + EN
-    const summary = page.locator('footer [data-testid="production-credits-summary"]');
-    await summary.scrollIntoViewIfNeeded();
+    const summary = await hydrateFooterCreditsSummary(page);
     await summary.click();
 
     const footerTrigger = page.locator('footer [data-testid="production-credits-webmcp-btn"]');
@@ -217,8 +226,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     await page.waitForSelector('[data-testid="hero-section"]');
     await switchToClassicMode(page);
 
-    const esSummary = page.locator('footer [data-testid="production-credits-summary"]');
-    await esSummary.scrollIntoViewIfNeeded();
+    const esSummary = await hydrateFooterCreditsSummary(page);
     await esSummary.click();
     await expect(page.locator('footer [data-testid="production-credit-agent"]')).toContainText(
       '6 herramientas WebMCP'
@@ -251,8 +259,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     await page.locator('#project-tab-proj-006').click();
     await expect(page.locator('[data-testid="project-inspect-webmcp-btn"]')).toBeVisible();
 
-    const summary = page.locator('footer [data-testid="production-credits-summary"]');
-    await summary.scrollIntoViewIfNeeded();
+    const summary = await hydrateFooterCreditsSummary(page);
     await summary.click();
     await expect(
       page.locator('footer [data-testid="production-credits-webmcp-btn"]')

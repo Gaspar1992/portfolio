@@ -346,4 +346,76 @@ describe('CertificationsComponent', () => {
       'Dean List Honor'
     );
   });
+
+  it('should render circular medallions with 3-letter codes and no star-shape in featured, archived, and honor cards', () => {
+    const curatedCerts = [
+      {
+        ...mockProfile.certifications[0],
+        id: 'cert-featured-aws',
+        issuingOrganization: 'Amazon Web Services',
+        featured: true,
+      },
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-featured-udemy',
+        issuingOrganization: 'Udemy',
+        featured: true,
+      },
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-archived-uni',
+        issuingOrganization: "Universitat d'Alacant",
+        featured: false,
+      },
+    ];
+    profileService.profile.set({
+      ...mockProfile,
+      certifications: curatedCerts,
+      honors: [{ title: 'Dean List Honor', description: 'Top 5% of graduating class.' }],
+    });
+    fixture.detectChanges();
+
+    const featuredCards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="certifications-list"] [data-testid="certification-card"]'
+    );
+    expect(featuredCards.length).toBe(2);
+    expect(
+      Array.from(featuredCards).map((card) =>
+        (card as HTMLElement).querySelector('.cert-medallion .medallion-text')?.textContent?.trim()
+      )
+    ).toEqual(['AWS', 'UDE']);
+    for (const card of Array.from(featuredCards) as HTMLElement[]) {
+      expect(card.querySelector('.cert-medallion')?.getAttribute('aria-hidden')).toBe('true');
+      expect(card.querySelector('.star-shape')).toBeNull();
+    }
+
+    const archiveToggle = fixture.nativeElement.querySelector(
+      '[data-testid="certifications-archive-toggle"]'
+    ) as HTMLButtonElement;
+    archiveToggle.click();
+    fixture.detectChanges();
+
+    const archivedCards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="certifications-archive"] [data-testid="certification-card"]'
+    );
+    expect(archivedCards.length).toBe(1);
+    expect(archivedCards[0].querySelector('.cert-medallion')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+    expect(
+      archivedCards[0].querySelector('.cert-medallion .medallion-text')?.textContent?.trim()
+    ).toBe('UNI');
+    expect(archivedCards[0].querySelector('.star-shape')).toBeNull();
+
+    const honorCards = fixture.nativeElement.querySelectorAll('[data-testid="honor-card"]');
+    expect(honorCards.length).toBe(1);
+    expect(honorCards[0].querySelector('.cert-medallion')?.getAttribute('aria-hidden')).toBe(
+      'true'
+    );
+    expect(
+      honorCards[0].querySelector('.cert-medallion .medallion-text')?.textContent?.trim()
+    ).toBe('★');
+    expect(honorCards[0].querySelector('.star-shape')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.star-shape')).toBeNull();
+  });
 });

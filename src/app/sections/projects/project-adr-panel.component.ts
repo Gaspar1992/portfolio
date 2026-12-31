@@ -1,4 +1,12 @@
-import { Component, computed, inject, input } from '@angular/core';
+import {
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  viewChildren,
+} from '@angular/core';
 import {
   type HashParamInput,
   LocaleService,
@@ -16,93 +24,131 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       <section
         class="adr-panel"
         [class.adr-panel--expanded]="expanded()"
-        aria-live="polite"
-        aria-atomic="true"
         [attr.data-testid]="panelTestId()">
-        <header class="adr-header">
-          <h4 class="adr-title" data-testid="adr-title">
-            {{ adr.code }} · {{ adr.title }}
-          </h4>
-          <div class="adr-header-actions">
-            @if (layer(); as activeLayer) {
-              <span class="adr-layer-badge" data-testid="adr-layer-label">
-                {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
-              </span>
+        @if (hasDecisionSelector()) {
+          <div
+            class="adr-tablist"
+            role="tablist"
+            [attr.aria-label]="copy().projects.adrSelectorAriaLabel"
+            data-testid="adr-tablist">
+            @for (item of decisions(); track item.id; let i = $index) {
+              @let isSelected = item.id === adr.id;
+              <button
+                #adrTab
+                type="button"
+                role="tab"
+                class="adr-tab"
+                [class.active]="isSelected"
+                [id]="tabId(item.id)"
+                [attr.aria-selected]="isSelected"
+                [attr.aria-controls]="isSelected ? panelContentId(adr) : null"
+                [attr.tabindex]="isSelected ? 0 : -1"
+                [attr.title]="item.code + ' · ' + item.title"
+                (click)="selectDecision(item)"
+                (keydown)="onTabKeydown($event, i)"
+                data-testid="adr-tab">
+                {{ item.code }}
+              </button>
             }
-            @if (copySectionId(); as sectionId) {
-              <app-section-copy-link
-                [sectionId]="sectionId"
-                [hashParams]="copyHashParams()"
-                [sectionLabel]="resolvedCopyLabel()"
-                [buttonTestId]="copyButtonTestId()" />
-            }
-          </div>
-        </header>
-
-        <dl class="adr-details" data-testid="adr-details">
-          @if (expanded()) {
-            <div class="adr-row">
-              <dt>{{ copy().projects.adrContext }}</dt>
-              <dd>{{ adr.context }}</dd>
-            </div>
-          }
-          <div class="adr-row">
-            <dt>{{ copy().projects.adrDecision }}</dt>
-            <dd>{{ adr.decision }}</dd>
-          </div>
-          <div class="adr-row">
-            <dt>{{ copy().projects.adrTradeoff }}</dt>
-            <dd>{{ adr.tradeoff }}</dd>
-          </div>
-          @if (expanded() && adr.alternatives.length > 0) {
-            <div class="adr-row">
-              <dt>{{ copy().projects.adrAlternatives }}</dt>
-              <dd>{{ adr.alternatives.join(' · ') }}</dd>
-            </div>
-          }
-          <div class="adr-row">
-            <dt>{{ copy().projects.adrEvidence }}</dt>
-            <dd>
-              {{ adr.evidence }}
-              @if (adr.evidenceUrl) {
-                <a
-                  [href]="adr.evidenceUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="adr-evidence-link">
-                  {{ copy().projects.adrVerifySource }}
-                </a>
-              }
-            </dd>
-          </div>
-        </dl>
-
-        @if (expanded() && artifacts().length > 0) {
-          <div class="adr-artifacts" data-testid="adr-artifacts">
-            <h5 class="adr-artifacts-heading">{{ copy().projects.adrArtifactsHeading }}</h5>
-            <ul class="adr-artifacts-list" role="list">
-              @for (artifact of artifacts(); track artifact.label) {
-                <li class="adr-artifact-item">
-                  <strong>{{ artifact.label }}:</strong> {{ artifact.summary }}
-                  @if (artifact.url) {
-                    <a
-                      [href]="artifact.url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="adr-evidence-link">
-                      {{ copy().projects.adrOpenArtifact }}<span class="sr-only">: {{ artifact.label }}</span>
-                    </a>
-                  } @else if (artifact.proofBadge) {
-                    <span class="adr-artifact-badge">{{ artifact.proofBadge }}</span>
-                  }
-                  @if (artifact.specNote) {
-                    <code class="adr-artifact-spec">{{ artifact.specNote }}</code>
-                  }
-                </li>
-              }
-            </ul>
           </div>
         }
+
+        <div
+          class="adr-body"
+          [id]="panelContentId(adr)"
+          [attr.role]="hasDecisionSelector() ? 'tabpanel' : null"
+          [attr.aria-labelledby]="hasDecisionSelector() ? tabId(adr.id) : null">
+          <header class="adr-header">
+            <h4 class="adr-title" data-testid="adr-title">
+              {{ adr.code }} · {{ adr.title }}
+            </h4>
+            <div class="adr-header-actions">
+              @if (decisionCounterText(); as counterText) {
+                <span class="adr-counter" data-testid="adr-counter">
+                  <span class="sr-only">{{ decisionCounterAriaLabel() }}</span>
+                  <span aria-hidden="true">{{ counterText }}</span>
+                </span>
+              }
+              @if (layer(); as activeLayer) {
+                <span class="adr-layer-badge" data-testid="adr-layer-label">
+                  {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
+                </span>
+              }
+              @if (copySectionId(); as sectionId) {
+                <app-section-copy-link
+                  [sectionId]="sectionId"
+                  [hashParams]="copyHashParams()"
+                  [sectionLabel]="resolvedCopyLabel()"
+                  [buttonTestId]="copyButtonTestId()" />
+              }
+            </div>
+          </header>
+
+          <dl class="adr-details" aria-live="polite" aria-atomic="true" data-testid="adr-details">
+            @if (expanded()) {
+              <div class="adr-row">
+                <dt>{{ copy().projects.adrContext }}</dt>
+                <dd>{{ adr.context }}</dd>
+              </div>
+            }
+            <div class="adr-row">
+              <dt>{{ copy().projects.adrDecision }}</dt>
+              <dd>{{ adr.decision }}</dd>
+            </div>
+            <div class="adr-row">
+              <dt>{{ copy().projects.adrTradeoff }}</dt>
+              <dd>{{ adr.tradeoff }}</dd>
+            </div>
+            @if (expanded() && adr.alternatives.length > 0) {
+              <div class="adr-row">
+                <dt>{{ copy().projects.adrAlternatives }}</dt>
+                <dd>{{ adr.alternatives.join(' · ') }}</dd>
+              </div>
+            }
+            <div class="adr-row">
+              <dt>{{ copy().projects.adrEvidence }}</dt>
+              <dd>
+                {{ adr.evidence }}
+                @if (adr.evidenceUrl) {
+                  <a
+                    [href]="adr.evidenceUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="adr-evidence-link">
+                    {{ copy().projects.adrVerifySource }}
+                  </a>
+                }
+              </dd>
+            </div>
+          </dl>
+
+          @if (expanded() && artifacts().length > 0) {
+            <div class="adr-artifacts" data-testid="adr-artifacts">
+              <h5 class="adr-artifacts-heading">{{ copy().projects.adrArtifactsHeading }}</h5>
+              <ul class="adr-artifacts-list" role="list">
+                @for (artifact of artifacts(); track artifact.label) {
+                  <li class="adr-artifact-item">
+                    <strong>{{ artifact.label }}:</strong> {{ artifact.summary }}
+                    @if (artifact.url) {
+                      <a
+                        [href]="artifact.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="adr-evidence-link">
+                        {{ copy().projects.adrOpenArtifact }}<span class="sr-only">: {{ artifact.label }}</span>
+                      </a>
+                    } @else if (artifact.proofBadge) {
+                      <span class="adr-artifact-badge">{{ artifact.proofBadge }}</span>
+                    }
+                    @if (artifact.specNote) {
+                      <code class="adr-artifact-spec">{{ artifact.specNote }}</code>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
       </section>
     }
   `,
@@ -115,11 +161,58 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       .adr-panel {
         border: 1px solid color-mix(in srgb, var(--color-gold), transparent 35%);
         background: var(--surface-elevated);
-        padding: 0.9rem 1rem;
       }
 
       .adr-panel--expanded {
         height: 100%;
+      }
+
+      .adr-tablist {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        border-bottom: 1px solid var(--border-control-gold);
+      }
+
+      .adr-tab {
+        appearance: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 0.55rem 0.5rem;
+        background: var(--surface-elevated);
+        color: var(--ink-primary);
+        font: 700 0.68rem/1.2 var(--font-display);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        text-align: center;
+        cursor: pointer;
+        transition: background-color var(--transition-fast), color var(--transition-fast);
+
+        &:hover {
+          background: var(--surface-subtle);
+        }
+
+        &.active {
+          background: var(--surface-inverse);
+          color: var(--color-on-dark);
+          border-bottom-color: var(--color-gold);
+        }
+
+        &:focus-visible {
+          outline: var(--focus-ring-width, 3px) solid var(--focus-ring-color, var(--color-gold));
+          outline-offset: -3px;
+        }
+      }
+
+      .adr-tab + .adr-tab {
+        border-left: 1px solid var(--border-control-gold);
+      }
+
+      .adr-body {
+        padding: 0.9rem 1rem;
+      }
+
+      .adr-panel--expanded .adr-body {
         padding: 1.05rem 1.15rem;
       }
 
@@ -151,12 +244,21 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         color: var(--ink-primary);
       }
 
+      .adr-counter,
       .adr-layer-badge {
         font-family: var(--font-display);
         font-size: 0.62rem;
         font-weight: 600;
         letter-spacing: 0.12em;
         text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .adr-counter {
+        color: var(--ink-muted);
+      }
+
+      .adr-layer-badge {
         color: var(--ink-accent);
       }
 
@@ -249,12 +351,26 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
         line-height: 1.4;
         overflow-wrap: anywhere;
       }
+
+      @media (max-width: 1024px), (pointer: coarse) {
+        .adr-tab {
+          min-width: var(--touch-target-min, 44px);
+          min-height: var(--touch-target-min, 44px);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .adr-tab {
+          transition: none;
+        }
+      }
     `,
   ],
 })
 export class ProjectAdrPanelComponent {
   readonly copy = inject(LocaleService).copy;
   readonly decision = input<ProfileProjectDecision | null>(null);
+  readonly decisions = input<ReadonlyArray<ProfileProjectDecision>>([]);
   readonly layer = input<ProfileProjectLayer | null>(null);
   readonly artifacts = input<ReadonlyArray<ProfileProjectArtifact>>([]);
   readonly expanded = input<boolean>(false);
@@ -264,10 +380,83 @@ export class ProjectAdrPanelComponent {
   readonly copyLabel = input<string | null>(null);
   readonly copyButtonTestId = input<string>('adr-copy-link');
 
+  readonly decisionSelected = output<ProfileProjectDecision>();
+
+  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('adrTab');
+
+  readonly hasDecisionSelector = computed(() => this.decisions().length > 1);
+
+  readonly activeDecisionIndex = computed(() => {
+    const active = this.decision();
+    if (!active) return -1;
+    return this.decisions().findIndex((item) => item.id === active.id);
+  });
+
+  readonly decisionCounterText = computed<string | null>(() => {
+    const total = this.decisions().length;
+    const index = this.activeDecisionIndex();
+    if (total <= 1 || index < 0) return null;
+    return `${index + 1} / ${total}`;
+  });
+
+  readonly decisionCounterAriaLabel = computed<string>(() => {
+    const total = this.decisions().length;
+    const index = this.activeDecisionIndex();
+    if (total <= 1 || index < 0) return '';
+    const t = this.copy().projects;
+    return `${t.adrCounterAriaPrefix}${index + 1}${t.adrCounterAriaOf}${total}`;
+  });
+
   readonly resolvedCopyLabel = computed(() => {
     const custom = this.copyLabel()?.trim();
     if (custom) return custom;
     const adr = this.decision();
     return adr ? `${adr.code} · ${adr.title}` : this.copy().projects.title;
   });
+
+  tabId(decisionId: string): string {
+    return `${this.panelTestId()}-tab-${decisionId}`;
+  }
+
+  panelContentId(adr: ProfileProjectDecision): string {
+    return `${this.panelTestId()}-content-${adr.id}`;
+  }
+
+  selectDecision(decision: ProfileProjectDecision, focusTab = false): void {
+    this.decisionSelected.emit(decision);
+    if (focusTab) {
+      const targetIndex = this.decisions().findIndex((item) => item.id === decision.id);
+      if (targetIndex >= 0) {
+        queueMicrotask(() => {
+          this.tabButtons()[targetIndex]?.nativeElement.focus();
+        });
+      }
+    }
+  }
+
+  onTabKeydown(event: KeyboardEvent, index: number): void {
+    const items = this.decisions();
+    const count = items.length;
+    if (count <= 1) return;
+
+    let targetIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      targetIndex = (index + 1) % count;
+    } else if (event.key === 'ArrowLeft') {
+      targetIndex = (index - 1 + count) % count;
+    } else if (event.key === 'Home') {
+      targetIndex = 0;
+    } else if (event.key === 'End') {
+      targetIndex = count - 1;
+    }
+
+    if (targetIndex !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      const target = items[targetIndex];
+      if (target) {
+        this.selectDecision(target, true);
+      }
+    }
+  }
 }

@@ -15,9 +15,14 @@ export interface OpenPlaybillOptions {
 export class PlaybillDossierService {
   readonly isOpen = signal(false);
   readonly hasOpened = signal(false);
+  readonly isDialogMounted = signal(false);
   readonly activeTab = signal<PlaybillTab>('brief');
   readonly roleFocus = signal<RecruiterRoleFocus>('frontend-architecture');
   readonly triggerElement = signal<HTMLElement | null>(null);
+
+  setDialogMounted(mounted: boolean): void {
+    this.isDialogMounted.set(mounted);
+  }
 
   open(options: OpenPlaybillOptions = {}): void {
     if (options.tab) {
