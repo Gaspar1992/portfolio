@@ -17,14 +17,13 @@ import {
   detectPriorityLane,
   extractLabelNames,
   loadSurfaceConfig,
-  matchesPattern,
+  matchesSurfacePatterns,
   normalizeFilePath,
 } from './check-pr-overlap.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-export const DEFAULT_PR_SURFACES_PATH = join(__dirname, '..', '.github', 'pr-surfaces.json');
 export const DEFAULT_LOOP_SURFACES_PATH = join(__dirname, '..', '.github', 'loop-surfaces.json');
 export const BATCH_COMMENT_MARKER = '<!-- pr-batch-wave-planner -->';
 
@@ -40,18 +39,6 @@ export const BATCH_LABELS = Object.freeze({
   finalCrossCutting: 'wave:final-cross-cutting',
   contradictionBlocked: 'contradiction:blocked',
   blockPrefix: 'batch:block-',
-});
-
-const PR_TO_LOOP_SURFACE_ALIAS = Object.freeze({
-  'app-shell': 'app-shell-navigation-theme',
-  navigation: 'app-shell-navigation-theme',
-  i18n: 'i18n-localization',
-  hero: 'hero-about-experience',
-  projects: 'projects-blueprints-recruiter-brief',
-  contact: 'skills-contact-interactive',
-  'print-stylesheet': 'print-stylesheet',
-  'playbill-cv-modal-dialog': 'playbill-cv-modal-dialog',
-  'cinema-mode': 'cinema-mode',
 });
 
 const DEDICATED_WAVE1_COLLISION_SURFACES = new Set([
@@ -85,16 +72,12 @@ const SURFACE_DISPLAY_NAMES = Object.freeze({
 });
 
 /**
- * Loads and unifies `.github/pr-surfaces.json` with `.github/loop-surfaces.json`
- * so PR classification, waves, collision flags, fast-track rules, and architectural
- * invariants share a single consistent contract.
+ * Loads the unified `.github/loop-surfaces.json` registry so PR classification,
+ * waves, collision flags, fast-track rules, and architectural invariants share
+ * a single consistent contract.
  */
-export function loadUnifiedSurfaceRegistry(
-  prSurfacesPath = DEFAULT_PR_SURFACES_PATH,
-  loopSurfacesPath = DEFAULT_LOOP_SURFACES_PATH
-) {
-  const prConfig = loadSurfaceConfig(prSurfacesPath);
-  const loopConfig = JSON.parse(readFileSync(loopSurfacesPath, 'utf8'));
+export function loadUnifiedSurfaceRegistry(loopSurfacesPath = DEFAULT_LOOP_SURFACES_PATH) {
+  const loopConfig = loadSurfaceConfig(loopSurfacesPath);
 
   if (!loopConfig || !Array.isArray(loopConfig.surfaces) || !Array.isArray(loopConfig.waves)) {
     throw new Error(`Invalid loop surfaces registry at ${loopSurfacesPath}.`);
@@ -102,42 +85,19 @@ export function loadUnifiedSurfaceRegistry(
 
   const unifiedSurfaces = new Map();
 
-  // Seed from loop-surfaces.json (authoritative for waves, collisionSurface, invariants)
   for (const loopSurface of loopConfig.surfaces) {
+    const auxiliary = Boolean(loopSurface.auxiliary);
     unifiedSurfaces.set(loopSurface.id, {
       id: loopSurface.id,
       name: loopSurface.name,
+      auxiliary,
       collisionSurface: Boolean(loopSurface.collisionSurface),
       defaultWave: Number(loopSurface.defaultWave ?? 2),
       dependsOnSurfaces: [...(loopSurface.dependsOnSurfaces ?? [])],
-      patterns: [...(loopSurface.filePatterns ?? [])],
+      patterns: [...(loopSurface.filePatterns ?? loopSurface.patterns ?? [])],
       invariants: [...(loopSurface.invariants ?? [])],
-      source: 'loop-surfaces',
+      source: auxiliary ? 'auxiliary' : 'loop-surfaces',
     });
-  }
-
-  // Merge patterns from pr-surfaces.json into matching loop surfaces or add non-src surfaces
-  for (const prSurface of prConfig.surfaces) {
-    const mappedLoopId = PR_TO_LOOP_SURFACE_ALIAS[prSurface.id];
-    if (mappedLoopId && unifiedSurfaces.has(mappedLoopId)) {
-      const target = unifiedSurfaces.get(mappedLoopId);
-      const mergedPatterns = new Set([...target.patterns, ...prSurface.patterns]);
-      target.patterns = [...mergedPatterns];
-      continue;
-    }
-
-    if (!unifiedSurfaces.has(prSurface.id)) {
-      unifiedSurfaces.set(prSurface.id, {
-        id: prSurface.id,
-        name: prSurface.description,
-        collisionSurface: false,
-        defaultWave: 2,
-        dependsOnSurfaces: [],
-        patterns: [...prSurface.patterns],
-        invariants: [],
-        source: 'pr-surfaces',
-      });
-    }
   }
 
   const invariants = [];
@@ -152,11 +112,11 @@ export function loadUnifiedSurfaceRegistry(
   }
 
   return {
-    baseBranch: prConfig.baseBranch,
-    labels: prConfig.labels,
+    baseBranch: loopConfig.baseBranch,
+    labels: loopConfig.labels,
     fastTrack: {
-      labels: [...prConfig.fastTrack.labels],
-      branchPrefixes: [...prConfig.fastTrack.branchPrefixes],
+      labels: [...loopConfig.fastTrack.labels],
+      branchPrefixes: [...loopConfig.fastTrack.branchPrefixes],
       priorities: [...(loopConfig.fastTrack?.priorities ?? ['P0', 'P1'])],
       bypassWaveLock: Boolean(loopConfig.fastTrack?.bypassWaveLock ?? true),
       requireManualApproval: Boolean(loopConfig.fastTrack?.requireManualApproval ?? false),
@@ -172,7 +132,6 @@ export function loadUnifiedSurfaceRegistry(
       ciEnforcementDeferred: Boolean(loopConfig.governance?.ciEnforcementDeferred ?? false),
     },
     waves: [...loopConfig.waves].sort((a, b) => a.wave - b.wave),
-    prSurfaces: prConfig.surfaces,
     surfaces: [...unifiedSurfaces.values()],
     surfaceById: unifiedSurfaces,
     invariants,
@@ -270,12 +229,13 @@ export function classifyUnifiedSurfaces(files, registry) {
 
   for (const surface of registry.surfaces) {
     const matchedFiles = normalizedFiles.filter((filePath) =>
-      surface.patterns.some((pattern) => matchesPattern(filePath, pattern))
+      matchesSurfacePatterns(filePath, surface.patterns)
     );
     if (matchedFiles.length > 0) {
       matches.push({
         id: surface.id,
         name: surface.name,
+        auxiliary: Boolean(surface.auxiliary),
         collisionSurface: surface.collisionSurface,
         defaultWave: surface.defaultWave,
         source: surface.source,
@@ -883,9 +843,7 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
       continue;
     }
 
-    const functionalSurfaceCount = pr.surfaceMatches.filter(
-      (surface) => surface.source === 'loop-surfaces'
-    ).length;
+    const functionalSurfaceCount = pr.surfaceMatches.filter((surface) => !surface.auxiliary).length;
     const isCrossCutting =
       pr.fileCount > maxCrossCuttingFiles || functionalSurfaceCount > maxCrossCuttingSurfaces;
 
@@ -1608,7 +1566,6 @@ export async function executeBatchPlanInGitHub({
 
 function parseCliArgs(argv) {
   const options = {
-    prSurfacesPath: DEFAULT_PR_SURFACES_PATH,
     loopSurfacesPath: DEFAULT_LOOP_SURFACES_PATH,
     fixturePath: null,
     prNumber: null,
@@ -1618,10 +1575,7 @@ function parseCliArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--pr-surfaces' && argv[i + 1]) {
-      options.prSurfacesPath = resolve(argv[i + 1]);
-      i += 1;
-    } else if (arg === '--loop-surfaces' && argv[i + 1]) {
+    if (arg === '--loop-surfaces' && argv[i + 1]) {
       options.loopSurfacesPath = resolve(argv[i + 1]);
       i += 1;
     } else if (arg === '--fixture' && argv[i + 1]) {
@@ -1648,7 +1602,7 @@ function writeStepSummary(markdown) {
 
 async function main() {
   const cli = parseCliArgs(process.argv.slice(2));
-  const registry = loadUnifiedSurfaceRegistry(cli.prSurfacesPath, cli.loopSurfacesPath);
+  const registry = loadUnifiedSurfaceRegistry(cli.loopSurfacesPath);
 
   if (cli.fixturePath) {
     const fixture = JSON.parse(readFileSync(cli.fixturePath, 'utf8'));

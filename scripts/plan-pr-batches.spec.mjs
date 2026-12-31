@@ -8,7 +8,6 @@ import {
   buildCollisionGraph,
   computeBatchLabelDiff,
   DEFAULT_LOOP_SURFACES_PATH,
-  DEFAULT_PR_SURFACES_PATH,
   detectRecentMergeDuplicates,
   evaluateContradictionGate,
   executeBatchPlanInGitHub,
@@ -310,15 +309,19 @@ function buildActive14PrWaveFixture() {
 }
 
 describe('unified surface registry and CI governance activation', () => {
-  it('unifies .github/pr-surfaces.json with .github/loop-surfaces.json and activates CI enforcement', () => {
-    const registry = loadUnifiedSurfaceRegistry(
-      DEFAULT_PR_SURFACES_PATH,
-      DEFAULT_LOOP_SURFACES_PATH
-    );
+  it('loads the unified .github/loop-surfaces.json registry and activates CI enforcement', () => {
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
 
-    const prSurfaceIds = registry.prSurfaces.map((s) => s.id);
-    expect(prSurfaceIds).toEqual(
-      expect.arrayContaining(['print-stylesheet', 'playbill-cv-modal-dialog', 'cinema-mode'])
+    const surfaceIds = registry.surfaces.map((s) => s.id);
+    expect(surfaceIds).toEqual(
+      expect.arrayContaining([
+        'print-stylesheet',
+        'playbill-cv-modal-dialog',
+        'cinema-mode',
+        'e2e',
+        'scripts',
+        'workflows',
+      ])
     );
 
     expect(registry.governance.ciEnforcementDeferred).toBe(false);
