@@ -1,5 +1,5 @@
-import { Component, ElementRef, inject } from '@angular/core';
-import { LocaleService } from '@core';
+import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
+import { LocaleService, PrintLifecycleService } from '@core';
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SCROLL_BOTTOM_CLEARANCE_PX = 16;
@@ -8,6 +8,7 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
   selector: 'app-production-credits',
   template: `
     <details
+      #creditsDetails
       class="production-credits"
       data-testid="production-credits"
       (toggle)="onToggle($event)"
@@ -16,13 +17,13 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         class="production-credits-summary"
         data-testid="production-credits-summary"
       >
-        <span class="summary-spacer" aria-hidden="true"></span>
+        <span class="summary-spacer print-hidden" aria-hidden="true"></span>
         <span class="summary-title">
           <span aria-hidden="true">✦</span>
           <span>{{ copy().footer.productionCredits.toggleLabel }}</span>
         </span>
         <svg
-          class="summary-chevron"
+          class="summary-chevron print-hidden"
           width="18"
           height="18"
           viewBox="0 0 20 20"
@@ -280,7 +281,6 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
         }
 
         .production-credits-summary,
-        .summary-chevron,
         .credit-label,
         .credit-value,
         .credit-link {
@@ -288,17 +288,50 @@ const SCROLL_BOTTOM_CLEARANCE_PX = 16;
           color: #111111;
           transition: none;
         }
+
+        .production-credits-summary {
+          justify-content: center;
+          cursor: default;
+        }
+
+        .summary-chevron,
+        .summary-spacer {
+          display: none;
+        }
       }
     `,
   ],
 })
 export class ProductionCreditsComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly printLifecycle = inject(PrintLifecycleService);
+  private readonly creditsDetails = viewChild<ElementRef<HTMLDetailsElement>>('creditsDetails');
+  private wasOpenBeforePrint: boolean | null = null;
   readonly copy = inject(LocaleService).copy;
+
+  constructor() {
+    effect(() => {
+      const isPrinting = this.printLifecycle.isPrinting();
+      const details = this.creditsDetails()?.nativeElement;
+      if (!details) {
+        return;
+      }
+
+      if (isPrinting) {
+        if (this.wasOpenBeforePrint === null) {
+          this.wasOpenBeforePrint = details.open;
+        }
+        details.open = true;
+      } else if (this.wasOpenBeforePrint !== null) {
+        details.open = this.wasOpenBeforePrint;
+        this.wasOpenBeforePrint = null;
+      }
+    });
+  }
 
   onToggle(event: Event): void {
     const details = event.target as HTMLDetailsElement | null;
-    if (!details?.open || typeof window === 'undefined') {
+    if (!details?.open || this.printLifecycle.isPrinting() || typeof window === 'undefined') {
       return;
     }
 

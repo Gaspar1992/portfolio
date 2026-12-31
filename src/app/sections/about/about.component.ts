@@ -139,7 +139,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                       data-testid="about-skill-tag"
                     >
                       <span>{{ formatSkillLabel(skill.name) }}</span>
-                      <span class="about-skill-arrow" aria-hidden="true">→</span>
+                      <span class="about-skill-arrow print-hidden" aria-hidden="true">→</span>
                     </button>
                   </li>
                 }
@@ -168,7 +168,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                         <p class="manifesto-pillar-summary">{{ pillar.summary }}</p>
                       </div>
                       <a
-                        class="manifesto-pillar-link"
+                        class="manifesto-pillar-link print-hidden"
                         [href]="'#' + pillar.targetSection"
                         [attr.aria-label]="getPillarLinkAriaLabel(pillar)"
                         (click)="navigateToSection($event, pillar.targetSection)"
@@ -199,7 +199,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                   </ul>
                 </div>
                 <a
-                  class="btn-deco about-collaboration-cta"
+                  class="btn-deco about-collaboration-cta print-hidden"
                   [href]="'#' + collaboration.targetSection"
                   [attr.aria-label]="getCollaborationCtaAriaLabel(collaboration.ctaLabel, collaboration.targetSection)"
                   (click)="navigateToSection($event, collaboration.targetSection)"

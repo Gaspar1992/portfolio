@@ -237,4 +237,35 @@ describe('FooterComponent', () => {
     localeService.setLocale('en');
     fixture.detectChanges();
   });
+
+  it('should expand Production Credits on beforeprint and restore prior open state on afterprint', () => {
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const details = host.querySelector<HTMLDetailsElement>('[data-testid="production-credits"]');
+    expect(details).toBeTruthy();
+    expect(details?.open).toBe(false);
+
+    // Initially closed -> expands on beforeprint -> closes on afterprint
+    window.dispatchEvent(new Event('beforeprint'));
+    fixture.detectChanges();
+    expect(details?.open).toBe(true);
+
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(details?.open).toBe(false);
+
+    // Initially open -> stays open on beforeprint -> stays open on afterprint
+    if (details) {
+      details.open = true;
+    }
+    window.dispatchEvent(new Event('beforeprint'));
+    fixture.detectChanges();
+    expect(details?.open).toBe(true);
+
+    window.dispatchEvent(new Event('afterprint'));
+    fixture.detectChanges();
+    expect(details?.open).toBe(true);
+  });
 });

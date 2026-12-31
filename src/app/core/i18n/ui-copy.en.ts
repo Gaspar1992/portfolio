@@ -266,6 +266,9 @@ export const EN_UI_COPY: UiCopy = {
       'Unable to copy automatically. Opening LinkedIn — you can copy the draft shown above.',
     draftResetStatus: 'Correspondence draft reset to Architecture Advisory',
     openPlaybill: 'Recruiter Playbill',
+    printLinksAriaLabel: 'Direct contact links',
+    printLinkedInLabel: 'LinkedIn',
+    printGitHubLabel: 'GitHub',
   },
   footer: {
     estLabel: 'Est.',

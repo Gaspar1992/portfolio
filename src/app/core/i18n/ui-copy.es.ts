@@ -199,6 +199,9 @@ export const ES_UI_COPY: UiCopy = {
       'No se pudo copiar automáticamente. Abriendo LinkedIn; puedes copiar el borrador visible arriba.',
     draftResetStatus: 'Borrador reiniciado a Consultoría de Arquitectura',
     openPlaybill: 'Dossier Playbill',
+    printLinksAriaLabel: 'Enlaces de contacto directo',
+    printLinkedInLabel: 'LinkedIn',
+    printGitHubLabel: 'GitHub',
   },
   footer: ES_UI_SHELL_COPY.footer,
   playbill: {

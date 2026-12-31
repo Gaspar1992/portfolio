@@ -126,7 +126,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
                     <span class="hero-proof-label deco-kicker deco-kicker--bronze"
                       >@if (metric.leadingText) {{{ metric.leadingText }} }<span
                         class="hero-proof-label-tail"
-                        >{{ metric.trailingWord }}<span class="hero-proof-arrow" aria-hidden="true">↗</span></span
+                        >{{ metric.trailingWord }}<span class="hero-proof-arrow print-hidden" aria-hidden="true">↗</span></span
                       ></span
                     >
                     <span class="sr-only"> — {{ getProofMetricActionSr(metric.id) }}</span>
