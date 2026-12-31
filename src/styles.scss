@@ -683,7 +683,7 @@
     --perf: linear-gradient(
       to bottom,
       transparent 0 0.6rem,
-      var(--color-cream) 0.6rem 1.5rem,
+      var(--film-sprocket-fill) 0.6rem 1.5rem,
       transparent 1.5rem 2.4rem
     );
     position: relative;
@@ -703,6 +703,12 @@
   }
 
   @container section-container (max-width: 720px) {
+    .film-reel {
+      flex-wrap: wrap;
+      gap: 0.35rem 0.75rem;
+      letter-spacing: 0.12em;
+    }
+
     .film-strip {
       padding: 1.5rem 2.2rem;
       background-size:
@@ -713,6 +719,7 @@
 
     .reel-label {
       font-size: 0.55rem;
+      white-space: nowrap;
     }
   }
 

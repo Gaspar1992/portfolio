@@ -194,7 +194,7 @@ describe('FooterComponent', () => {
     expect(panel?.textContent).toContain('Angular 22 Zoneless · Auto CSP');
     expect(panel?.textContent).toContain('Sepia & Film Noir · 19 light-dark() Tokens');
     expect(panel?.textContent).toContain('WCAG AA · Playwright & axe-core');
-    expect(panel?.textContent).toContain('llms.txt · 5 WebMCP Tools');
+    expect(panel?.textContent).toContain('llms.txt · 6 WebMCP Tools');
 
     const repoLink = host.querySelector<HTMLAnchorElement>(
       '[data-testid="production-credits-repo-link"]'
@@ -209,6 +209,12 @@ describe('FooterComponent', () => {
     expect(llmsLink?.getAttribute('href')).toBe('llms.txt');
     expect(llmsLink?.getAttribute('target')).toBe('_blank');
     expect(llmsLink?.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const inspectBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="production-credits-webmcp-btn"]'
+    );
+    expect(inspectBtn?.textContent).toContain('Inspect 6 WebMCP Tools');
+    expect(inspectBtn?.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
   it('should localize Production Credits copy when switching between EN and ES', () => {
@@ -230,9 +236,10 @@ describe('FooterComponent', () => {
     expect(summary?.textContent).toContain('Créditos de Producción');
     expect(panel?.textContent).toContain('Sepia y Film Noir · 19 tokens light-dark()');
     expect(panel?.textContent).toContain('WCAG AA · Playwright y axe-core');
-    expect(panel?.textContent).toContain('llms.txt · 5 herramientas WebMCP');
+    expect(panel?.textContent).toContain('llms.txt · 6 herramientas WebMCP');
     expect(panel?.textContent).toContain('Ver código fuente (Gaspar1992/portfolio)');
     expect(panel?.textContent).toContain('Manifiesto de Agentes (llms.txt)');
+    expect(panel?.textContent).toContain('Inspeccionar 6 herramientas WebMCP');
 
     localeService.setLocale('en');
     fixture.detectChanges();

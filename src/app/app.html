@@ -499,6 +499,11 @@
   <app-playbill-dossier></app-playbill-dossier>
   }
 
+  <!-- WebMCP Live Inspector (deferred until opened) -->
+  @defer (when webMcpInspector.hasOpened()) {
+  <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
+  }
+
   <ng-template #sectionLoading let-id="id" let-label="label">
     <section
       class="cinema-slide section-loading"
