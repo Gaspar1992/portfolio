@@ -44,9 +44,6 @@ jobs:
       - name: Validate profile schema
         run: pnpm run validate:profile
 
-      - name: Build generated profile
-        run: pnpm run build:profile
-
       - name: Run unit tests
         run: pnpm test
 

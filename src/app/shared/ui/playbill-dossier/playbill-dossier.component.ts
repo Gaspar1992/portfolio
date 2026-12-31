@@ -596,6 +596,8 @@ export class PlaybillDossierComponent {
   );
 
   constructor() {
+    this.playbillService.setDialogMounted(true);
+
     effect(() => {
       const isOpen = this.playbillService.isOpen();
       const activeLocale = this.localeService.locale();
@@ -626,6 +628,7 @@ export class PlaybillDossierComponent {
 
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
+      this.playbillService.setDialogMounted(false);
       this.clearCopyTimers();
     });
   }
