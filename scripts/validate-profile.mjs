@@ -18,9 +18,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseLinkedInProfile,
+  parseMergedLinkedInProfile,
   parseProfileEditorial,
   parseProfileShellBundle,
 } from '../src/app/core/schemas/profile.schema.ts';
+import { isFeaturedProject } from '../src/app/core/utils/profile-curation.mjs';
 import {
   isArchitectRoleTitle,
   parseValidUtcYear,
@@ -96,6 +98,12 @@ export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   return parseLinkedInProfile(parsed);
 }
 
+export function validateGeneratedProfileFile(filePath = DEFAULT_GENERATED_PATH) {
+  const raw = readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw);
+  return parseMergedLinkedInProfile(parsed);
+}
+
 export function validateEditorialFile(filePath = DEFAULT_EDITORIAL_PATH) {
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
@@ -120,7 +128,7 @@ export function validateMergedProfile(
   const synced = validateProfileFile(syncedPath);
   const editorial = validateEditorialFile(editorialPath);
   validateOrphanedEditorialKeys(synced, editorial, basename(editorialPath));
-  return parseLinkedInProfile(mergeProfileData(synced, editorial));
+  return parseMergedLinkedInProfile(mergeProfileData(synced, editorial));
 }
 
 function assertNoPersonalEmail(profile) {
@@ -160,7 +168,7 @@ export function deriveProfileShell(profile) {
   const architectSince = architectYears.length > 0 ? Math.min(...architectYears) : null;
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredProjectItems = projects.filter((proj) => proj.featured === true);
+  const featuredProjectItems = projects.filter((proj) => isFeaturedProject(proj));
   const featuredProjects = featuredProjectItems
     .map((proj) => (typeof proj.name === 'string' ? proj.name.trim() : ''))
     .filter(Boolean);
@@ -341,7 +349,9 @@ export function main(args = process.argv.slice(2)) {
 
   if (args[0] && !args[0].startsWith('--')) {
     const targetPath = resolve(args[0]);
-    const profile = validateProfileFile(targetPath);
+    const profile = basename(targetPath).includes('.generated.')
+      ? validateGeneratedProfileFile(targetPath)
+      : validateProfileFile(targetPath);
     console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
     return profile;
   }

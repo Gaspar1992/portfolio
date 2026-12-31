@@ -35,6 +35,7 @@ import {
 } from '@core/utils/architecture-brief';
 import {
   formatSkillDisplayLabel,
+  isFeaturedProject,
   normalizeSkillName,
   resolveSkillEvidenceKeys,
 } from '@core/utils/profile-curation.mjs';
@@ -762,7 +763,7 @@ export class ProjectsComponent {
   });
 
   readonly featuredProjects = computed<Project[]>(() =>
-    this.sortedProjects().filter((project) => project.featured !== false)
+    this.sortedProjects().filter((project) => isFeaturedProject(project))
   );
 
   readonly activeTabIndex = computed<number>(() => {
@@ -789,7 +790,7 @@ export class ProjectsComponent {
   readonly isArchivePanelExpanded = computed(() => this.archiveExpanded() || this.isPrinting());
 
   readonly archivedProjects = computed<Project[]>(() =>
-    this.sortedProjects().filter((project) => project.featured === false)
+    this.sortedProjects().filter((project) => !isFeaturedProject(project))
   );
 
   readonly archiveYearRange = computed<string>(() => {

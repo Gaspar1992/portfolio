@@ -6,7 +6,11 @@
  * such as scripts/generate-cv-pdf.mjs.
  */
 
-import { normalizeSkillDisplayLabel, normalizeSkillName } from './profile-curation.mjs';
+import {
+  isFeaturedProject,
+  normalizeSkillDisplayLabel,
+  normalizeSkillName,
+} from './profile-curation.mjs';
 
 export function normalizeKeyPart(value) {
   if (typeof value !== 'string') return '';
@@ -375,7 +379,11 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
     const baseRelatedSkills = Array.isArray(cloned.relatedSkills) ? cloned.relatedSkills : [];
 
     if (!enrichment) {
-      const result = { ...cloned, technologies: [...baseTech] };
+      const result = {
+        ...cloned,
+        technologies: [...baseTech],
+        featured: isFeaturedProject(cloned),
+      };
       if (baseRelatedSkills.length > 0) {
         result.relatedSkills = mergeUniqueStrings(baseRelatedSkills, []);
       }
@@ -410,9 +418,8 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
       merged.description = enrichment.description;
     }
 
-    if (enrichment.featured !== undefined) {
-      merged.featured = Boolean(enrichment.featured);
-    }
+    merged.featured =
+      enrichment.featured !== undefined ? Boolean(enrichment.featured) : isFeaturedProject(cloned);
 
     if (enrichment.badge !== undefined) {
       merged.badge = enrichment.badge;
@@ -476,6 +483,7 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
     if (Array.isArray(cloned.relatedSkills)) {
       cloned.relatedSkills = mergeUniqueStrings(cloned.relatedSkills, []);
     }
+    cloned.featured = isFeaturedProject(cloned);
     appendedEditorial.push(cloned);
   }
 

@@ -7,6 +7,7 @@ import {
   type HeroProofMetric,
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
+import { isFeaturedProject } from './profile-curation.mjs';
 import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
@@ -241,7 +242,7 @@ export function computeHeroProofMetrics(
   }
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredCount = projects.filter((proj) => proj.featured === true).length;
+  const featuredCount = projects.filter((proj) => isFeaturedProject(proj)).length;
   if (featuredCount > 0) {
     metrics.push({
       id: 'featured-productions',
@@ -358,7 +359,7 @@ function resolveRoleHeadline(
 function resolveFeaturedProjectNames(profile: ProfileSummarySource): string[] {
   if ('projects' in profile && Array.isArray(profile.projects)) {
     return profile.projects
-      .filter((project) => project.featured === true)
+      .filter((project) => isFeaturedProject(project))
       .map((project) => project.name.trim())
       .filter((name) => name.length > 0);
   }

@@ -12,6 +12,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isFeaturedProject } from '../src/app/core/utils/profile-curation.mjs';
 import {
   formatLocationDisplay,
   formatUtcMonthYear,
@@ -230,7 +231,7 @@ export function buildLlmsTxt(profile, options = {}) {
   // Featured Projects
   const projects = Array.isArray(profile?.projects) ? profile.projects : [];
   if (projects.length > 0) {
-    const featuredProjects = projects.filter((project) => project?.featured);
+    const featuredProjects = projects.filter((project) => isFeaturedProject(project));
     const list = featuredProjects.length > 0 ? featuredProjects : projects;
 
     lines.push('', '## Featured Projects');

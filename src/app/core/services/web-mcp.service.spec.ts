@@ -689,4 +689,75 @@ describe('WebMcpService', () => {
       'WebMCP service is no longer active.'
     );
   });
+
+  it('serializes and filters projects consistently when featured is true, false, or undefined', async () => {
+    const profileWithMixedFeatured: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-true',
+          slug: 'featured-true',
+          name: 'Featured True Project',
+          description: 'Curated',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          slug: 'featured-false',
+          name: 'Featured False Project',
+          description: 'Archived',
+          url: null,
+          technologies: ['C++'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          slug: 'featured-undef',
+          name: 'Featured Undefined Project',
+          description: 'Synced without featured flag',
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: '2025-01-01',
+          endDate: null,
+        },
+      ],
+    };
+
+    const { service, document } = setupService({ profile: profileWithMixedFeatured });
+    const fake = createFakeModelContext();
+    Object.defineProperty(document, 'modelContext', {
+      value: fake.context,
+      configurable: true,
+    });
+    cleanupTargets.push(() => {
+      delete (document as Document & { modelContext?: WebMcpModelContext }).modelContext;
+    });
+
+    expect(service.registerTools()).toBe(true);
+
+    const allResult = await fake.tools.get('get_projects')?.execute({});
+    const allItems = allResult?.structuredContent['items'] as Array<{
+      id: string;
+      featured: boolean;
+    }>;
+    expect(allItems.map((item) => ({ id: item.id, featured: item.featured }))).toEqual([
+      { id: 'proj-true', featured: true },
+      { id: 'proj-false', featured: false },
+      { id: 'proj-undef', featured: false },
+    ]);
+
+    const featuredOnly = await fake.tools.get('get_projects')?.execute({ featured: true });
+    const featuredItems = featuredOnly?.structuredContent['items'] as Array<{ id: string }>;
+    expect(featuredItems.map((item) => item.id)).toEqual(['proj-true']);
+
+    const nonFeaturedOnly = await fake.tools.get('get_projects')?.execute({ featured: false });
+    const nonFeaturedItems = nonFeaturedOnly?.structuredContent['items'] as Array<{ id: string }>;
+    expect(nonFeaturedItems.map((item) => item.id)).toEqual(['proj-false', 'proj-undef']);
+  });
 });
