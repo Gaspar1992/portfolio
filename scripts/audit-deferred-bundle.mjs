@@ -22,6 +22,7 @@ export const DEFERRED_ONLY_MODULES = Object.freeze([
   'src/app/layout/footer/footer.component.ts',
   'src/app/layout/section-copy-link/section-copy-link.component.ts',
   'src/app/shared/ui/modal-dialog/modal-dialog.component.ts',
+  'src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts',
   'src/app/shared/ui/disclosure-panel/disclosure-panel.component.ts',
   'src/app/shared/ui/production-credits/production-credits.component.ts',
   'src/app/shared/ui/modal-scroll-lock.service.ts',
