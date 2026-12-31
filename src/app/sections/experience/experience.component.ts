@@ -217,6 +217,19 @@ const INITIAL_VISIBLE_SKILLS = 5;
     `
     :host { --g: var(--color-gold); --ag: var(--accent-gold); --ags: var(--accent-gold-strong); }
 
+    .frame-slate {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.45rem 0.75rem; padding: 0.35rem 0.8rem;
+      background: linear-gradient(135deg, var(--color-black) 50%, var(--film-slate-stripe) 50%) 0 0 / 0.6rem 0.6rem;
+      border: 2px solid var(--g); border-block-end: 0; font: 0.7rem / 1.2 var(--font-display); letter-spacing: 0.2em; color: var(--color-on-dark); text-shadow: 1px 1px 0 var(--color-black);
+    }
+    .slate-take, .slate-scene { background: #0d0d0dd9; padding: 0.1rem 0.5rem; border: 1px solid var(--color-gold-light); white-space: nowrap; }
+    .slate-left, .slate-headliner-badge { display: inline-flex; align-items: center; }
+    .slate-left { flex-wrap: wrap; gap: 0.65rem; }
+    .slate-headliner-badge {
+      padding: 0.14rem 0.55rem; background: var(--accent-gold-fill); color: var(--ink-on-accent);
+      border: 1px solid var(--ags); font: 700 0.56rem / 1.25 var(--font-display); letter-spacing: 0.18em; text-transform: uppercase;
+    }
+
     .timeline-list-item { margin-bottom: 1.5rem; &:last-child { margin-bottom: 0; } }
 
     .reel-frame {
@@ -259,6 +272,11 @@ const INITIAL_VISIBLE_SKILLS = 5;
     .timeline-tag-item { display: inline-flex; align-items: center; }
 
     @container section-container (max-width: 720px) {
+      .frame-slate { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem 0.75rem; padding: 0.45rem 0.65rem; letter-spacing: 0.14em; }
+      .slate-left { display: contents; }
+      .slate-take { grid-column: 1; grid-row: 1; justify-self: start; }
+      .slate-scene { grid-column: 2; grid-row: 1; justify-self: end; }
+      .slate-headliner-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
       .frame-card { padding: 1rem; &::before, &::after { display: none; } }
     }
 
