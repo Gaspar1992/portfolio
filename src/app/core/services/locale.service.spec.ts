@@ -361,6 +361,12 @@ describe('LocaleService', () => {
 
     await expect(service.loadCopyForLocale('es')).rejects.toThrow('ChunkLoadError');
     expect(service.locale()).toBe('en');
-    expect(service.getCopyForLocale('es').hero.presents).toBe('PRESENTA');
+    const esFallback = service.getCopyForLocale('es');
+    expect(esFallback.hero.presents).toBe('PRESENTA');
+    expect(esFallback.playbill.cvFolioKicker).toBe('Curriculum Vitae — Edición Folio');
+    expect(esFallback.playbill.keySkillsHeading).toBe('Competencias clave');
+    expect(esFallback.playbill.featuredProjectsHeading).toBe('Proyectos destacados');
+    expect(esFallback.playbill.experienceHighlightsHeading).toBe('Trayectoria reciente');
+    expect(esFallback.playbill.verifiedSourceNote).toContain('datos verificados del portafolio');
   });
 });

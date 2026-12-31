@@ -297,6 +297,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
               [isLoading]="cvEditionLoading()"
               [hasLoadError]="cvEditionError()"
               (editionSelected)="setCvEdition($event)"
+              (retryEditionLoad)="retryCvEditionLoad()"
             />
           </div>
         }
@@ -324,6 +325,7 @@ export class PlaybillDossierComponent {
   readonly inquiryContext = this.contactContextService.context;
 
   readonly cvEdition = signal<Locale>(this.localeService.locale());
+  private readonly cvEditionRetryNonce = signal(0);
   private readonly cvEditionFullProfiles = signal<Partial<Record<Locale, LinkedInProfile>>>({});
   private readonly cvEditionUiCopies = signal<Partial<Record<Locale, UiCopy>>>({});
   readonly cvEditionLoading = signal(false);
@@ -514,7 +516,11 @@ export class PlaybillDossierComponent {
       }));
     }
 
-    const shellProjects = this.profileService.shell()?.featuredProjects ?? [];
+    const edition = this.cvEdition();
+    const shellProjects =
+      this.profileService.getShellForLocale?.(edition)?.featuredProjects ??
+      this.profileService.shell()?.featuredProjects ??
+      [];
     return shellProjects.map((manifestName) => {
       const matched = profileProjects.find(
         (item) => item.name.trim().toLowerCase() === manifestName.toLowerCase()
@@ -579,6 +585,7 @@ export class PlaybillDossierComponent {
       const isOpen = this.playbillService.isOpen();
       const tab = this.activeTab();
       const edition = this.cvEdition();
+      this.cvEditionRetryNonce();
 
       if (isOpen && tab === 'cv') {
         untracked(() => {
@@ -625,7 +632,20 @@ export class PlaybillDossierComponent {
   }
 
   setCvEdition(edition: Locale): void {
+    if (this.cvEdition() === edition) {
+      if (this.cvEditionError() && !this.cvEditionLoading()) {
+        this.cvEditionRetryNonce.update((nonce) => nonce + 1);
+      }
+      return;
+    }
     this.cvEdition.set(edition);
+  }
+
+  retryCvEditionLoad(): void {
+    if (this.cvEditionLoading()) {
+      return;
+    }
+    this.cvEditionRetryNonce.update((nonce) => nonce + 1);
   }
 
   async copyBrief(): Promise<void> {

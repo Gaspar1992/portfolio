@@ -202,6 +202,7 @@ export const ES_UI_COPY: UiCopy = {
   },
   footer: ES_UI_SHELL_COPY.footer,
   playbill: {
+    ...ES_UI_SHELL_COPY.playbill,
     kicker: 'Playbill para Recruiter',
     titleSuffix: 'Dossier Ejecutivo',
     closeAriaLabel: 'Cerrar dossier Playbill para recruiter',
@@ -220,19 +221,13 @@ export const ES_UI_COPY: UiCopy = {
     copyInquiryOnlyButton: 'Copiar solo consulta',
     inquiryCopiedButton: 'Consulta copiada',
     cvCardHeading: 'Curriculum Vitae',
-    featuredProjectsHeading: 'Proyectos destacados',
     editionLabel: 'Edición',
     editionGroupAriaLabel: 'Edición de idioma del CV',
     downloadCvEn: 'Descargar CV (PDF EN)',
     downloadCvEs: 'Descargar CV (PDF ES)',
-    cvFolioKicker: 'Curriculum Vitae — Edición Folio',
     cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
     cvEditionFallbackNotice:
       'No se pudieron cargar los detalles completos de esta edición. Se muestra el resumen — la descarga del PDF sigue disponible.',
-    keySkillsHeading: 'Competencias clave',
-    experienceHighlightsHeading: 'Trayectoria reciente',
-    verifiedSourceNote:
-      'Generado estrictamente a partir de los datos verificados del portafolio y del manifiesto del CV.',
     locationLabel: 'Ubicación:',
     focusLabel: 'Enfoque:',
     keySkillsLabel: 'Habilidades clave:',

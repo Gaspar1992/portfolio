@@ -26,6 +26,14 @@ export interface UiShellCopy {
     | 'recruiterBriefCopiedStatus'
     | 'recruiterBriefCopyErrorStatus'
   >;
+  playbill: Pick<
+    UiCopy['playbill'],
+    | 'cvFolioKicker'
+    | 'keySkillsHeading'
+    | 'featuredProjectsHeading'
+    | 'experienceHighlightsHeading'
+    | 'verifiedSourceNote'
+  >;
 }
 
 export const ES_UI_SHELL_COPY: UiShellCopy = {
@@ -156,5 +164,13 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     recruiterBriefCopied: 'Resumen copiado',
     recruiterBriefCopiedStatus: 'Resumen para selección copiado al portapapeles',
     recruiterBriefCopyErrorStatus: 'No se pudo copiar el resumen para selección',
+  },
+  playbill: {
+    cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+    keySkillsHeading: 'Competencias clave',
+    featuredProjectsHeading: 'Proyectos destacados',
+    experienceHighlightsHeading: 'Trayectoria reciente',
+    verifiedSourceNote:
+      'Generado estrictamente a partir de los datos verificados del portafolio y del manifiesto del CV.',
   },
 };
