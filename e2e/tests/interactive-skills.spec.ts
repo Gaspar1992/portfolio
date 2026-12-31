@@ -367,7 +367,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#experience');
       await assertCardTopVisible('#experience-item-exp-004');
 
-      // Return to Skills and jump to featured project (proj-005)
+      // Return to Skills and jump to featured project (proj-angular-nx-platform)
       if (scenario.mode === 'mobile') {
         const reelIndicator = page.locator('[data-testid="mobile-reel-indicator"]');
         await reelIndicator.click();
@@ -384,7 +384,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
         .click();
 
       await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#projects/);
-      await assertCardTopVisible('#project-panel-proj-005');
+      await assertCardTopVisible('#project-panel-proj-angular-nx-platform');
     });
   }
 
@@ -450,7 +450,7 @@ test.describe('Interactive Skills Cross-Evidence, Hash Sync & Mobile Reel', () =
       .poll(() => page.evaluate(() => window.location.hash))
       .toBe('#projects/angular-nx-platform');
 
-    const nxPanel = page.locator('#project-panel-proj-005');
+    const nxPanel = page.locator('#project-panel-proj-angular-nx-platform');
     await expect(nxPanel).toBeVisible();
     await expect(nxPanel).toHaveClass(/is-highlighted/);
 

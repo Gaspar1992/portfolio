@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
+import {
+  allocateUniqueProjectId,
+  buildDeterministicProjectId,
+  normalizeLocation,
+  parseLinkedInDate,
+  slugifyProjectName,
+} from './linkedin-normalizers.mjs';
 import {
   mapApifyProfile,
   normalizeCertifications,
@@ -230,5 +236,32 @@ describe('sync-linkedin-apify normalizers', () => {
       country: 'Spain',
       countryCode: 'ES',
     });
+  });
+});
+
+describe('deterministic project slug IDs', () => {
+  it('slugifies project names consistently with punctuation, casing, and diacritics', () => {
+    assert.equal(slugifyProjectName('Tradams - RetroGame'), 'tradams-retrogame');
+    assert.equal(slugifyProjectName('Vesper'), 'vesper');
+    assert.equal(slugifyProjectName('Dangerous Dave'), 'dangerous-dave');
+    assert.equal(slugifyProjectName('Angular & Nx Platform'), 'angular-nx-platform');
+    assert.equal(slugifyProjectName('Diseño & Café App!'), 'diseno-cafe-app');
+    assert.equal(slugifyProjectName('   !!!   '), '');
+  });
+
+  it('builds canonical proj-<slug> IDs with safe fallback for non-alphanumeric names', () => {
+    assert.equal(buildDeterministicProjectId('Tradams - RetroGame'), 'proj-tradams-retrogame');
+    assert.equal(buildDeterministicProjectId('Vesper'), 'proj-vesper');
+    assert.equal(buildDeterministicProjectId('Dangerous Dave'), 'proj-dangerous-dave');
+    assert.equal(buildDeterministicProjectId('!!!'), 'proj-project');
+    assert.equal(buildDeterministicProjectId(''), 'proj-project');
+  });
+
+  it('disambiguates duplicate IDs in a batch using deterministic numeric suffixes', () => {
+    const usedIds = new Set();
+    assert.equal(allocateUniqueProjectId('proj-vesper', usedIds), 'proj-vesper');
+    assert.equal(allocateUniqueProjectId('proj-vesper', usedIds), 'proj-vesper-2');
+    assert.equal(allocateUniqueProjectId('proj-vesper', usedIds), 'proj-vesper-3');
+    assert.equal(allocateUniqueProjectId('proj-dangerous-dave', usedIds), 'proj-dangerous-dave');
   });
 });

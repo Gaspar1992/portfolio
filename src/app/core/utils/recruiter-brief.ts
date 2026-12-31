@@ -1,5 +1,5 @@
 import type { Locale } from '../i18n/ui-copy';
-import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
+import type { LinkedInProfile, ProfileProject, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
 import {
   computeShellHeroProofMetrics,
@@ -8,6 +8,7 @@ import {
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
 import { isArchitectRoleTitle } from './profile-formatting.mjs';
+import { buildProjectDeepLink, resolveProjectSlug } from './project-deep-link.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
@@ -22,8 +23,16 @@ export interface RecruiterRoleOption {
   label: string;
 }
 
+export type RecruiterBriefLinkId =
+  | 'linkedin'
+  | 'github'
+  | 'website'
+  | 'portfolio'
+  | 'cv'
+  | `project:${string}`;
+
 export interface RecruiterBriefLink {
-  id: 'linkedin' | 'github' | 'website' | 'portfolio' | 'cv';
+  id: RecruiterBriefLinkId;
   label: string;
   url: string;
 }
@@ -355,6 +364,44 @@ function resolveRoleHeadline(
     : `${fullName} — ${roleLabel}`;
 }
 
+function matchesProjectKeywords(project: ProfileProject, pattern: RegExp): boolean {
+  const haystack = [
+    project.name,
+    project.slug ?? '',
+    project.category ?? '',
+    ...(project.technologies ?? []),
+  ].join(' ');
+  return pattern.test(haystack);
+}
+
+function selectRoleFocusedFeaturedProjects(
+  profile: ProfileSummarySource,
+  roleFocus?: RecruiterRoleFocus
+): ProfileProject[] {
+  if (!('projects' in profile) || !Array.isArray(profile.projects)) {
+    return [];
+  }
+
+  const featured = profile.projects.filter(
+    (project) => project.featured === true && project.name.trim().length > 0
+  );
+
+  if (featured.length <= 1 || !roleFocus || roleFocus === 'frontend-architecture') {
+    return featured;
+  }
+
+  const priorityPattern =
+    roleFocus === 'ai-mcp-systems'
+      ? /\b(?:ai|ia|mcps?)\b/i
+      : /\b(?:platform|plataforma|nx|monorepo|architecture|arquitectura)\b/i;
+
+  const prioritized = featured.filter((project) =>
+    matchesProjectKeywords(project, priorityPattern)
+  );
+  const remaining = featured.filter((project) => !matchesProjectKeywords(project, priorityPattern));
+  return [...prioritized, ...remaining];
+}
+
 function resolveFeaturedProjectNames(profile: ProfileSummarySource): string[] {
   if ('projects' in profile && Array.isArray(profile.projects)) {
     return profile.projects
@@ -485,6 +532,21 @@ export function buildRecruiterBriefPreview(
     }
     links.push({ id: 'portfolio', label: labels.portfolio, url: labels.portfolioUrl });
     links.push({ id: 'cv', label: 'CV (PDF)', url: labels.cvUrl });
+
+    const featuredProjects = selectRoleFocusedFeaturedProjects(profile, roleFocus);
+    const seenProjectSlugs = new Set<string>();
+    for (const project of featuredProjects) {
+      const slug = resolveProjectSlug(project);
+      if (!slug || seenProjectSlugs.has(slug)) continue;
+      const deepLink = buildProjectDeepLink(labels.portfolioUrl, project, locale);
+      if (!deepLink || !isSafeHttpUrl(deepLink)) continue;
+      seenProjectSlugs.add(slug);
+      links.push({
+        id: `project:${slug}`,
+        label: project.name.trim(),
+        url: deepLink,
+      });
+    }
 
     for (const link of links) {
       lines.push(`${link.label}: ${link.url}`);

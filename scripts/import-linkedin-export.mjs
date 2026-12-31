@@ -19,7 +19,12 @@ import { fileURLToPath } from 'node:url';
 import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import { isSafeHttpUrl } from '../src/app/core/utils/url-validation.mjs';
-import { normalizeLocation, parseLinkedInDate } from './linkedin-normalizers.mjs';
+import {
+  allocateUniqueProjectId,
+  buildDeterministicProjectId,
+  normalizeLocation,
+  parseLinkedInDate,
+} from './linkedin-normalizers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -448,6 +453,7 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
           .filter((c) => c.name);
 
   // Transformar proyectos
+  const usedProjectIds = new Set();
   const projectsList =
     projects === null
       ? (existingProfile?.projects ?? [])
@@ -480,9 +486,11 @@ export function transformLinkedInExport({ exportDir = EXPORT_DIR, existingProfil
             const endDate = parseLinkedInDate(
               proj['End Date'] || proj['Finished On'] || proj.endDate || proj.finishedOn
             );
+            const baseId = existingProject?.id ?? buildDeterministicProjectId(name);
+            const id = allocateUniqueProjectId(baseId, usedProjectIds);
 
             const normalizedProject = {
-              id: existingProject?.id ?? `proj-${String(index + 1).padStart(3, '0')}`,
+              id,
               name,
               description:
                 proj.Description ||

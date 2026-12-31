@@ -165,6 +165,16 @@ describe('recruiter-brief utilities', () => {
       expect(brief).toContain(
         'CV (PDF): https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf'
       );
+      expect(brief).toContain(
+        'Angular-helpers: https://gaspar1992.github.io/portfolio/#projects/angular-helpers'
+      );
+      expect(brief).toContain(
+        'Angular & Nx Platform: https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform'
+      );
+      expect(brief).toContain(
+        'AI Systems & MCPs: https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+      );
+      expect(brief).not.toContain('Legacy Project');
     });
 
     it('filters out unsafe non-HTTP(S) links', () => {
@@ -228,7 +238,7 @@ describe('recruiter-brief utilities', () => {
       );
     });
 
-    it('produces identical proof metrics and recruiter brief from ProfileShell without scanning experience or projects', () => {
+    it('produces identical proof metrics from ProfileShell and keeps localized Portfolio link without inventing project slugs', () => {
       const shell: ProfileShell = {
         firstName: baseProfile.firstName,
         lastName: baseProfile.lastName,
@@ -253,8 +263,25 @@ describe('recruiter-brief utilities', () => {
       expect(computeHeroProofMetrics(shell, refDate, 'es')).toEqual(
         computeHeroProofMetrics(baseProfile, refDate, 'es')
       );
-      expect(buildRecruiterBrief(shell, 'en')).toBe(buildRecruiterBrief(baseProfile, 'en'));
-      expect(buildRecruiterBrief(shell, 'es')).toBe(buildRecruiterBrief(baseProfile, 'es'));
+
+      const shellEn = buildRecruiterBriefPreview(shell, 'en');
+      const fullEn = buildRecruiterBriefPreview(baseProfile, 'en');
+      expect(shellEn.headline).toBe(fullEn.headline);
+      expect(shellEn.location).toBe(fullEn.location);
+      expect(shellEn.focus).toBe(fullEn.focus);
+      expect(shellEn.skills).toEqual(fullEn.skills);
+      expect(shellEn.links.some((l) => l.id === 'portfolio')).toBe(true);
+      expect(shellEn.links.some((l) => l.id.startsWith('project:'))).toBe(false);
+      expect(shellEn.plainText).not.toContain('#projects/');
+
+      const shellEs = buildRecruiterBriefPreview(shell, 'es');
+      expect(shellEs.links.find((l) => l.id === 'portfolio')).toEqual({
+        id: 'portfolio',
+        label: 'Portafolio',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es',
+      });
+      expect(shellEs.links.some((l) => l.id.startsWith('project:'))).toBe(false);
+      expect(shellEs.plainText).not.toContain('#projects/');
 
       const emptyShell: ProfileShell = {
         ...shell,
@@ -436,6 +463,34 @@ describe('recruiter-brief utilities', () => {
         label: 'Portafolio',
         url: 'https://gaspar1992.github.io/portfolio/?lang=es',
       });
+
+      // Role-focused project deep links: ai-mcp-systems prioritizes AI Systems & MCPs first
+      const aiProjectLinks = preview.links.filter((l) => l.id.startsWith('project:'));
+      expect(aiProjectLinks.map((l) => l.id)).toEqual([
+        'project:ai-systems-mcps',
+        'project:angular-helpers',
+        'project:angular-nx-platform',
+      ]);
+      expect(aiProjectLinks[0].url).toBe(
+        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+      );
+
+      // staff-engineering prioritizes Angular & Nx Platform first
+      const staffPreview = buildRecruiterBriefPreview(baseProfile, 'en', null, 'staff-engineering');
+      const staffProjectLinks = staffPreview.links.filter((l) => l.id.startsWith('project:'));
+      expect(staffProjectLinks.map((l) => l.id)).toEqual([
+        'project:angular-nx-platform',
+        'project:angular-helpers',
+        'project:ai-systems-mcps',
+      ]);
+
+      // ES preview preserves ?lang=es#projects/<slug> on all project links
+      const esProjectLinks = esPreview.links.filter((l) => l.id.startsWith('project:'));
+      expect(esProjectLinks.map((l) => l.url)).toEqual([
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+      ]);
     });
 
     it('includes active inquiryContext in both structured preview and plainText', () => {

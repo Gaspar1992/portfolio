@@ -976,4 +976,59 @@ describe('sync-linkedin-apify', () => {
     expect(report.errors[0]).not.toContain('\n');
     expect(report.errors[0]).not.toContain('`');
   });
+
+  it('assigns deterministic slug IDs when appending or prepending projects and disambiguates duplicate normalized names', () => {
+    const existingProjects = [
+      {
+        id: 'proj-tradams-retrogame',
+        name: 'Tradams - RetroGame',
+        description: null,
+        url: null,
+        technologies: [],
+        startDate: '2017-01-01',
+        endDate: '2018-01-01',
+      },
+      {
+        id: 'proj-vesper',
+        name: 'Vesper',
+        description: null,
+        url: null,
+        technologies: [],
+        startDate: '2016-09-01',
+        endDate: '2017-06-01',
+      },
+      {
+        id: 'proj-dangerous-dave',
+        name: 'Dangerous Dave',
+        description: null,
+        url: null,
+        technologies: [],
+        startDate: '2016-06-01',
+        endDate: '2016-07-01',
+      },
+    ];
+
+    const normalized = normalizeProjects(
+      [
+        { title: 'Prepended Architecture Lab', startDate: '2026-01-01' },
+        { title: 'Tradams - RetroGame', startDate: '2017-01-01' },
+        { title: 'Vesper', startDate: '2016-09-01' },
+        { title: 'Dangerous Dave', startDate: '2016-06-01' },
+        { title: 'Appended CLI', startDate: '2026-02-01' },
+        { title: 'Appended   CLI!', startDate: '2026-03-01' },
+      ],
+      existingProjects
+    );
+
+    const ids = normalized.map((project) => project.id);
+    expect(ids).toEqual([
+      'proj-prepended-architecture-lab',
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+      'proj-appended-cli',
+      'proj-appended-cli-2',
+    ]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });

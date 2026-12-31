@@ -112,7 +112,7 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     const archiveToggle = projectsSection.locator('[data-testid="projects-archive-toggle"]');
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true');
 
-    const tradamsCard = projectsSection.locator('#project-item-proj-001');
+    const tradamsCard = projectsSection.locator('#project-item-proj-tradams-retrogame');
     await expect(tradamsCard).toBeVisible();
     await expect(tradamsCard).toHaveClass(/is-highlighted/);
 
@@ -233,7 +233,7 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     await expect(projectsSection).toBeVisible({ timeout: 15000 });
     const archiveToggle = projectsSection.locator('[data-testid="projects-archive-toggle"]');
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true');
-    const tradamsCard = projectsSection.locator('#project-item-proj-001');
+    const tradamsCard = projectsSection.locator('#project-item-proj-tradams-retrogame');
     await expect(tradamsCard).toBeVisible();
     await expect(tradamsCard).toHaveClass(/is-highlighted/);
 
