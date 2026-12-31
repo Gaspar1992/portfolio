@@ -249,7 +249,7 @@
   ],
   "projects": [
     {
-      "id": "proj-001",
+      "id": "proj-tradams-retrogame",
       "name": "Tradams - RetroGame",
       "description": "Video game project for Amstrad CPC 464. Genre: Roguelike, Dungeon Crawl, Shooter, Action-Adventure. Developed in Assembly language and Machine language using CPCTelera game engine.",
       "technologies": [],
@@ -258,7 +258,7 @@
       "url": "https://www.youtube.com/watch?v=Xv-AejgvziU"
     },
     {
-      "id": "proj-002",
+      "id": "proj-vesper",
       "name": "Vesper",
       "description": "Third-person video game where the protagonist rescues his friends from monsters. University project demonstrating Game Programming knowledge using C++ and OpenGL.",
       "technologies": [],
@@ -267,7 +267,7 @@
       "url": null
     },
     {
-      "id": "proj-003",
+      "id": "proj-dangerous-dave",
       "name": "Dangerous Dave",
       "description": "First Video Game project at University. Recreation of the original Dangerous Dave game, implementing the first two levels and part of the third level.",
       "technologies": [],

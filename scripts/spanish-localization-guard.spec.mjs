@@ -168,6 +168,12 @@ describe('Spanish skill localization and editorial parity guard', () => {
     expect(bodyEs).toContain('Skills Personalizadas');
     expect(bodyEs).toContain('Plataforma Angular y Nx');
     expect(bodyEs).toContain('Sistemas de IA y MCPs');
+    expect(bodyEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform"'
+    );
+    expect(bodyEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps"'
+    );
 
     // Untranslated English conceptual skills and featured project titles must not leak
     const forbiddenLeaks = [
@@ -197,7 +203,7 @@ describe('Spanish skill localization and editorial parity guard', () => {
   it('removes duplicate 03 · prefixes from nx-layer-3 in both locales and eliminates Spanglish blueprint/ADR leaks in es', () => {
     const findNxLayer3 = (editorial) =>
       editorial.projects
-        ?.find((project) => project.id === 'proj-005')
+        ?.find((project) => project.id === 'proj-angular-nx-platform')
         ?.layers?.find((layer) => layer.id === 'nx-layer-3');
 
     const enLayer3 = findNxLayer3(editorialEn);
@@ -206,12 +212,14 @@ describe('Spanish skill localization and editorial parity guard', () => {
     expect(enLayer3?.nodes?.[0]?.title).toBe('SHARED UI');
     expect(esLayer3?.nodes?.[0]?.title).toBe('UI COMPARTIDA');
 
-    const proj005Es = editorialEs.projects.find((project) => project.id === 'proj-005');
-    const proj006Es = editorialEs.projects.find((project) => project.id === 'proj-006');
-    expect(proj005Es?.name).toBe('Plataforma Angular y Nx');
-    expect(proj006Es?.name).toBe('Sistemas de IA y MCPs');
+    const nxProjEs = editorialEs.projects.find(
+      (project) => project.id === 'proj-angular-nx-platform'
+    );
+    const aiProjEs = editorialEs.projects.find((project) => project.id === 'proj-ai-systems-mcps');
+    expect(nxProjEs?.name).toBe('Plataforma Angular y Nx');
+    expect(aiProjEs?.name).toBe('Sistemas de IA y MCPs');
 
-    const serializedFeaturedEs = JSON.stringify([proj005Es, proj006Es]);
+    const serializedFeaturedEs = JSON.stringify([nxProjEs, aiProjEs]);
     for (const forbidden of [
       'PLAN Y BUILD',
       'VERIFY Y AUDIT',
@@ -263,6 +271,32 @@ describe('Spanish skill localization and editorial parity guard', () => {
         }
       }
     }
+
+    const fullStaffEs = buildRecruiterBriefPreview(mergedEs, 'es', null, 'staff-engineering');
+    expect(fullStaffEs.links.filter((l) => l.id.startsWith('project:'))).toEqual([
+      {
+        id: 'project:angular-nx-platform',
+        label: 'Plataforma Angular y Nx',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+      },
+      {
+        id: 'project:angular-helpers',
+        label: 'Angular-helpers',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers',
+      },
+      {
+        id: 'project:ai-systems-mcps',
+        label: 'Sistemas de IA y MCPs',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
+      },
+    ]);
+    expect(fullStaffEs.plainText).toContain(
+      'Plataforma Angular y Nx: https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform'
+    );
+
+    const shellStaffEs = buildRecruiterBriefPreview(shellEs, 'es', null, 'staff-engineering');
+    expect(shellStaffEs.links.some((l) => l.id.startsWith('project:'))).toBe(false);
+    expect(shellStaffEs.plainText).not.toContain('#projects/');
   });
 
   it('keeps Spanish evidence and localization guards green when a routine sync appends uncurated items', () => {

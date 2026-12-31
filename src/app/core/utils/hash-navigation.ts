@@ -1,4 +1,10 @@
 import type { ProfileProject } from '../schemas/profile.schema';
+import {
+  resolveProjectSlug as resolveSharedProjectSlug,
+  slugifyHashSegment,
+} from './project-slug.mjs';
+
+export { slugifyHashSegment };
 
 export type HashParamValue = string | null | undefined;
 export type HashParamInput = Readonly<Record<string, HashParamValue>>;
@@ -110,24 +116,8 @@ export function formatSectionHash(
 }
 
 /**
- * Converts a display string into a deterministic ASCII kebab-case hash segment.
- */
-export function slugifyHashSegment(raw: string): string {
-  if (!raw) return '';
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-/**
  * Resolves a stable slug for any featured or archived project.
  */
 export function resolveProjectSlug(project: Pick<ProfileProject, 'id' | 'name' | 'slug'>): string {
-  const explicit = project.slug?.trim();
-  if (explicit) return explicit.toLowerCase();
-  const fromName = slugifyHashSegment(project.name);
-  return fromName || project.id.toLowerCase();
+  return resolveSharedProjectSlug(project);
 }
