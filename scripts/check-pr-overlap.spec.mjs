@@ -444,9 +444,7 @@ describe('GitHub workflow guardrails', () => {
   it('configures PR-level concurrency cancellation in .github/workflows/tests.yml', () => {
     const testsWorkflow = readFileSync(join(REPO_ROOT, '.github/workflows/tests.yml'), 'utf8');
     expect(testsWorkflow).toContain('concurrency:');
-    expect(testsWorkflow).toContain(
-      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
-    );
+    expect(testsWorkflow).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
   });
 
   it('configures minimal permissions and SHA-pinned actions in .github/workflows/pr-coordination.yml', () => {
