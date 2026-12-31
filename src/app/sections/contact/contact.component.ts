@@ -12,8 +12,6 @@ import {
   formatLocationDisplay,
   type HashParamInput,
   LocaleService,
-  PlaybillDossierService,
-  type PlaybillTab,
   ProfileService,
   resolveProjectSlug,
 } from '@core';
@@ -25,11 +23,16 @@ import {
   DEFAULT_CONTACT_TOPIC,
 } from '@core/utils/contact-correspondence';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ContactInquiryBannerComponent } from './contact-inquiry-banner.component';
 
 @Component({
   selector: 'app-contact',
-  imports: [SectionCopyLinkComponent, ContactInquiryBannerComponent],
+  imports: [
+    SectionCopyLinkComponent,
+    ContactInquiryBannerComponent,
+    PlaybillTriggerButtonComponent,
+  ],
   template: `
     <section
       #contactSection
@@ -129,17 +132,14 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
                 data-testid="contact-methods"
               >
                 <li class="contact-method-item">
-                  <button
+                  <app-playbill-trigger-button
                     #primaryContactAction
-                    type="button"
-                    class="contact-link deco-btn"
-                    aria-haspopup="dialog"
-                    [attr.aria-controls]="playbillService.isOpen() ? 'playbill-dossier-dialog' : null"
-                    (click)="openPlaybill($event, 'brief')"
-                    data-testid="contact-playbill-btn"
+                    tab="brief"
+                    buttonClass="contact-link deco-btn"
+                    testId="contact-playbill-btn"
                   >
                     <span>{{ copy().contact.openPlaybill }}</span>
-                  </button>
+                  </app-playbill-trigger-button>
                 </li>
 
                 @if (mailtoHref(); as mailto) {
@@ -282,14 +282,14 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
       .contact-methods { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.65rem; }
       .contact-method-item { display: flex; align-items: stretch; gap: 0.4rem; min-width: 0; }
 
-      .contact-link,
+      :host ::ng-deep .contact-link,
       .contact-copy-btn {
         min-height: var(--touch-target-min);
         border-color: var(--bc);
         &:is(:hover, :focus-visible) { border-color: var(--g); background: var(--color-cream-light); color: var(--color-text); }
       }
 
-      .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
+      :host ::ng-deep .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
       .contact-copy-btn { min-width: var(--touch-target-min); color: var(--color-gold-text); padding: 0 0.65rem; }
 
       .contact-icon {
@@ -314,12 +314,11 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
-  protected readonly playbillService = inject(PlaybillDossierService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');
   private readonly primaryContactAction =
-    viewChild<ElementRef<HTMLElement>>('primaryContactAction');
+    viewChild<PlaybillTriggerButtonComponent>('primaryContactAction');
   private readonly contactSection = viewChild<ElementRef<HTMLElement>>('contactSection');
   private copyResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -444,13 +443,6 @@ export class ContactComponent {
     this.contactContextService.resetTopic();
     this.focusAfterClearingInquiryContext();
     this.announceInquiryBriefStatus(this.copy().contact.draftResetStatus);
-  }
-
-  openPlaybill(event: MouseEvent, tab: PlaybillTab = 'brief'): void {
-    this.playbillService.open({
-      tab,
-      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-    });
   }
 
   clearInquiryContext(): void {

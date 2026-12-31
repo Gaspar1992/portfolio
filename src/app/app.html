@@ -89,7 +89,7 @@
           type="button"
           class="screen-indicator"
           [attr.aria-expanded]="isReelIndexOpen()"
-          [attr.aria-controls]="isReelIndexOpen() ? 'reel-index-dialog' : null"
+          [attr.aria-controls]="isReelIndexOpen() && isReelIndexMounted() ? 'reel-index-dialog' : null"
           data-testid="reel-index-trigger"
           (mouseenter)="prefetchReelIndexData()"
           (focus)="prefetchReelIndexData()"
@@ -420,7 +420,7 @@
         } }
       </div>
       @if (isDesktopCinema()) { @defer (when isReelIndexOpen()) {
-      <app-reel-index [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
+      <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
       } @loading (after 150ms; minimum 150ms) { @if (isReelIndexOpen()) {
       <div class="reel-index-defer-backdrop" data-testid="reel-index-defer-loading">
         <div class="reel-index-defer-card" role="status" aria-live="polite">
