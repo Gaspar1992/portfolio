@@ -3,6 +3,7 @@ import { LocaleService, PrintLifecycleService, WebMcpInspectorService } from '@c
 
 const REDUCED_MOTION_MEDIA_QUERY = '(prefers-reduced-motion: reduce)';
 const SCROLL_BOTTOM_CLEARANCE_PX = 16;
+const SCROLL_TOP_CLEARANCE_PX = 12;
 
 @Component({
   selector: 'app-production-credits',
@@ -360,7 +361,20 @@ export class ProductionCreditsComponent {
       return;
     }
 
-    const desiredScroll = detailsRect.bottom - viewportRect.bottom + SCROLL_BOTTOM_CLEARANCE_PX;
+    let desiredScroll = detailsRect.bottom - viewportRect.bottom + SCROLL_BOTTOM_CLEARANCE_PX;
+
+    const endSlide = this.elementRef.nativeElement.closest<HTMLElement>('.cinema-the-end-slide');
+    const endTitle = endSlide?.querySelector<HTMLElement>('.the-end-title');
+    if (endTitle) {
+      const titleRect = endTitle.getBoundingClientRect();
+      const maxScroll = Math.max(0, titleRect.top - viewportRect.top - SCROLL_TOP_CLEARANCE_PX);
+      desiredScroll = Math.min(desiredScroll, maxScroll);
+    }
+
+    if (desiredScroll <= 0) {
+      return;
+    }
+
     const prefersReducedMotion =
       typeof window.matchMedia === 'function' &&
       window.matchMedia(REDUCED_MOTION_MEDIA_QUERY).matches;
