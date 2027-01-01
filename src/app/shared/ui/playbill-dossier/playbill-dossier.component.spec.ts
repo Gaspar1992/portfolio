@@ -613,6 +613,213 @@ describe('PlaybillDossierComponent', () => {
     expect(localeService.locale()).toBe('en');
   });
 
+  it('falls back to synced role description and omits false Present or empty periods for non-current roles', () => {
+    const mockSyncedProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-04-01T00:00:00Z', profileId: 'gaspar-synced' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+      summary: 'Architectural leadership summary.',
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-synced-1',
+          title: 'Lead Frontend Engineer',
+          company: 'Acme Corp',
+          companyLogoUrl: null,
+          location: 'Remote',
+          employmentType: 'Full-time',
+          startDate: '2020-03-01',
+          endDate: null,
+          isCurrent: false,
+          description: 'Built modular Angular workspaces.\n\n- Reduced build times by 40%',
+          skills: ['Angular'],
+        },
+        {
+          id: 'exp-synced-2',
+          title: 'Senior Developer',
+          company: 'Beta Labs',
+          companyLogoUrl: null,
+          location: 'Remote',
+          employmentType: 'Full-time',
+          startDate: null,
+          endDate: null,
+          isCurrent: false,
+          description: '   \n\n   ',
+          summary: '   ',
+          skills: ['TypeScript'],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    profileSignal.set(mockSyncedProfile);
+    fixture.detectChanges();
+
+    const expected = [
+      {
+        id: 'exp-synced-1',
+        title: 'Lead Frontend Engineer',
+        company: 'Acme Corp',
+        period: '2020',
+        summary: 'Built modular Angular workspaces.',
+      },
+      {
+        id: 'exp-synced-2',
+        title: 'Senior Developer',
+        company: 'Beta Labs',
+        period: '',
+        summary: null,
+      },
+    ];
+    expect(fixture.componentInstance.recentExperience()).toEqual(expected);
+    expect(fixture.componentInstance.cvEditionRecentExperience()).toEqual(expected);
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const tiles = host.querySelectorAll('.cv-experience-tile');
+    expect(tiles.length).toBe(2);
+    expect(tiles[0]?.querySelector('.cv-experience-period')?.textContent?.trim()).toBe('2020');
+    expect(tiles[0]?.querySelector('.cv-experience-summary')?.textContent?.trim()).toBe(
+      'Built modular Angular workspaces.'
+    );
+    expect(tiles[1]?.querySelector('.cv-experience-period')).toBeNull();
+    expect(tiles[1]?.querySelector('.cv-experience-summary')).toBeNull();
+  });
+
+  it('ignores unparseable role dates without emitting NaN or Present for non-current roles', () => {
+    const mockInvalidDatesProfile: LinkedInProfile = {
+      _meta: {
+        source: 'linkedin',
+        syncedAt: '2026-04-01T00:00:00Z',
+        profileId: 'gaspar-invalid-dates',
+      },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+      summary: 'Summary.',
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-bad-end',
+          title: 'Frontend Architect',
+          company: 'Studio One',
+          companyLogoUrl: null,
+          location: 'Remote',
+          employmentType: 'Full-time',
+          startDate: '2019-05-01',
+          endDate: 'not-a-date',
+          isCurrent: false,
+          description: 'Architected design systems.',
+          skills: [],
+        },
+        {
+          id: 'exp-bad-start',
+          title: 'UI Engineer',
+          company: 'Studio Two',
+          companyLogoUrl: null,
+          location: 'Remote',
+          employmentType: 'Full-time',
+          startDate: 'invalid',
+          endDate: '2021-08-01',
+          isCurrent: false,
+          description: 'Delivered web apps.',
+          skills: [],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    profileSignal.set(mockInvalidDatesProfile);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.recentExperience().map((item) => item.period)).toEqual([
+      '2019',
+      '2021',
+    ]);
+    expect(
+      fixture.componentInstance.cvEditionRecentExperience().map((item) => item.period)
+    ).toEqual(['2019', '2021']);
+  });
+
+  it('keeps cvEditionFeaturedProjects in selected edition shell locale while loading and after rejection', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      featuredProjects: ['  Plataforma Angular y Nx  ', '   ', 'Sistemas de IA y MCPs'],
+    };
+
+    let rejectProfileLoad!: (error: Error) => void;
+    const pendingProfileLoad = new Promise<LinkedInProfile | null>((_resolve, reject) => {
+      rejectProfileLoad = reject;
+    });
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi.fn(() => pendingProfileLoad);
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeTruthy();
+    });
+
+    const loadingTitles = Array.from(host.querySelectorAll('.cv-project-tile-title')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(loadingTitles).toEqual(['Plataforma Angular y Nx', 'Sistemas de IA y MCPs']);
+
+    rejectProfileLoad(new Error('Network offline'));
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const fallbackTitles = Array.from(host.querySelectorAll('.cv-project-tile-title')).map((el) =>
+      el.textContent?.trim()
+    );
+    expect(fallbackTitles).toEqual(['Plataforma Angular y Nx', 'Sistemas de IA y MCPs']);
+  });
+
   it('includes only projects with featured: true and excludes false and undefined in dossier and CV preview', () => {
     const mixedProfile: LinkedInProfile = {
       _meta: {
