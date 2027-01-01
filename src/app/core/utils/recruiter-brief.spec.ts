@@ -519,5 +519,51 @@ describe('recruiter-brief utilities', () => {
       expect(preview.inquiry?.decision).toBe('Decision: ADR-02: Scoped Tool Contracts');
       expect(preview.plainText).toContain('Architecture Inquiry: AI Systems & MCPs');
     });
+
+    it('counts and lists only projects with featured: true while excluding featured: false and undefined', () => {
+      const mixedProfile: LinkedInProfile = {
+        ...baseProfile,
+        projects: [
+          {
+            id: 'proj-true',
+            name: 'Featured True Showcase',
+            description: null,
+            technologies: ['Angular'],
+            startDate: '2026-01-01',
+            endDate: null,
+            url: null,
+            featured: true,
+          },
+          {
+            id: 'proj-false',
+            name: 'Featured False Archive',
+            description: null,
+            technologies: ['C++'],
+            startDate: '2024-01-01',
+            endDate: null,
+            url: null,
+            featured: false,
+          },
+          {
+            id: 'proj-undef',
+            name: 'Featured Undefined Synced',
+            description: null,
+            technologies: ['TypeScript'],
+            startDate: '2025-01-01',
+            endDate: null,
+            url: null,
+          },
+        ],
+      };
+
+      const metrics = computeHeroProofMetrics(mixedProfile, new Date('2026-06-15T00:00:00Z'), 'en');
+      const featuredMetric = metrics.find((m) => m.id === 'featured-productions');
+      expect(featuredMetric?.value).toBe('1');
+
+      const brief = buildRecruiterBrief(mixedProfile, 'en', null, 'staff-engineering');
+      expect(brief).toContain('Featured True Showcase');
+      expect(brief).not.toContain('Featured False Archive');
+      expect(brief).not.toContain('Featured Undefined Synced');
+    });
   });
 });

@@ -271,6 +271,73 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(matches[0].url).toBe('https://github.com/Gaspar1992/angular-helpers');
     });
 
+    it('normalizes missing featured flags to false for unenriched synced projects and editorial projects without featured', () => {
+      const syncedWithUnenriched: LinkedInProfile = {
+        ...baseSynced,
+        projects: [
+          ...baseSynced.projects,
+          {
+            id: 'proj-synced-unenriched',
+            name: 'Fresh LinkedIn Synced Project',
+            description: 'Synced directly from LinkedIn without editorial overlay',
+            url: null,
+            technologies: ['TypeScript'],
+            startDate: '2026-04-01',
+            endDate: null,
+          },
+          {
+            id: 'proj-synced-featured-true',
+            name: 'Synced Project Explicitly Featured',
+            description: 'Already featured in synced payload',
+            url: null,
+            technologies: ['Angular'],
+            startDate: '2026-03-01',
+            endDate: null,
+            featured: true,
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithUnenriched, {
+        ...editorial,
+        projectEnrichments: [
+          ...(editorial.projectEnrichments ?? []),
+          {
+            match: { name: 'Synced Project Explicitly Featured' },
+            featured: false,
+          },
+        ],
+        projects: [
+          ...(editorial.projects ?? []),
+          {
+            id: 'proj-editorial-featured',
+            name: 'Featured Editorial Project',
+            description: 'Explicitly featured editorial project',
+            technologies: ['Angular'],
+            startDate: '2026-05-01',
+            endDate: null,
+            url: null,
+            featured: true,
+          },
+        ],
+      });
+
+      const unenriched = merged.projects.find((p) => p.id === 'proj-synced-unenriched');
+      const enrichedWithoutFlag = merged.projects.find((p) => p.name === 'Vesper');
+      const editorialWithoutFlag = merged.projects.find((p) => p.id === 'proj-004');
+      const overriddenToFalse = merged.projects.find((p) => p.id === 'proj-synced-featured-true');
+      const editorialFeatured = merged.projects.find((p) => p.id === 'proj-editorial-featured');
+
+      expect(unenriched?.featured).toBe(false);
+      expect(enrichedWithoutFlag?.featured).toBe(false);
+      expect(editorialWithoutFlag?.featured).toBe(false);
+      expect(overriddenToFalse?.featured).toBe(false);
+      expect(editorialFeatured?.featured).toBe(true);
+      for (const project of merged.projects) {
+        expect(typeof project.featured).toBe('boolean');
+      }
+    });
+
     it('falls back to synced summary when editorial summary is omitted', () => {
       const merged = mergeProfileData(baseSynced, { ...editorial, summary: null });
       expect(merged.summary).toBe('LinkedIn auto summary');

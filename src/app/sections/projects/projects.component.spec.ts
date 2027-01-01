@@ -55,6 +55,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj1',
         name: 'E-commerce Platform',
+        featured: true,
         description: 'Full stack e-commerce solution with payment integration.',
         url: 'https://github.com/johndoe/ecommerce',
         technologies: ['Angular', 'Node.js', 'MongoDB', 'Stripe'],
@@ -70,6 +71,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj2',
         name: 'Task Management App',
+        featured: true,
         description: 'Real-time collaborative task management application.',
         url: null,
         technologies: ['React', 'Firebase', 'TypeScript'],
@@ -79,6 +81,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj3',
         name: 'AI Systems Workflow',
+        featured: true,
         description: 'Agentic engineering workflows with MCPs and subagents.',
         url: null,
         associatedWith: 'Applied AI Systems',
@@ -1507,6 +1510,48 @@ describe('ProjectsComponent', () => {
     expect(component.selectedTabIndex()).toBe(0);
     expect(component.archiveExpanded()).toBe(false);
     expect(component.isHighlighted('proj-001')).toBe(false);
+  });
+
+  it('should partition featured: true into featuredProjects and both featured: false and undefined into archivedProjects without dropping projects', () => {
+    const featuredTrue: LinkedInProfile['projects'][number] = {
+      id: 'proj-true',
+      name: 'Featured True Production',
+      description: 'Curated showcase',
+      url: null,
+      technologies: ['Angular'],
+      startDate: '2026-01-01',
+      endDate: null,
+      featured: true,
+    };
+    const featuredFalse: LinkedInProfile['projects'][number] = {
+      id: 'proj-false',
+      name: 'Featured False Archive',
+      description: 'Archived work',
+      url: null,
+      technologies: ['C++'],
+      startDate: '2024-01-01',
+      endDate: null,
+      featured: false,
+    };
+    const featuredUndefined: LinkedInProfile['projects'][number] = {
+      id: 'proj-undef',
+      name: 'Unenriched Synced Project',
+      description: 'Synced without featured flag',
+      url: null,
+      technologies: ['TypeScript'],
+      startDate: '2025-01-01',
+      endDate: null,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [featuredTrue, featuredFalse, featuredUndefined],
+    });
+    fixture.detectChanges();
+
+    expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
+    expect(component.archivedProjects().map((p) => p.id)).toEqual(['proj-undef', 'proj-false']);
+    expect(component.featuredProjects().length + component.archivedProjects().length).toBe(3);
   });
 
   it('should resolve archive emblems from project fingerprints rather than hardcoded proj-001/proj-002 IDs', async () => {

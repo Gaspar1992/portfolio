@@ -20,6 +20,7 @@ import {
   formatSkillDisplayLabel,
   getAchievements,
   getFirstParagraph,
+  isFeaturedProject,
   sortSkillsByPriority,
 } from '../src/app/core/utils/profile-curation.mjs';
 /**
@@ -384,7 +385,7 @@ export function buildCvHtml(profile, locale = 'en') {
     .join('');
 
   const featuredProjectsHtml = (profile.projects || [])
-    .filter((p) => p?.featured !== false && p?.name?.trim())
+    .filter((p) => isFeaturedProject(p) && p?.name?.trim())
     .map((p) => {
       const narrative = p.narrative;
       const hasNarrative =
@@ -1007,7 +1008,7 @@ export function computeCvContentHash(html) {
 
 export function buildCvManifest(profile, html, esHtml = null) {
   const featuredProjects = (profile.projects || [])
-    .filter((project) => project.featured !== false)
+    .filter((project) => isFeaturedProject(project))
     .map((project) => project.name);
 
   const manifest = {
@@ -1144,7 +1145,7 @@ export function getExpectedCvUrls(profile, indexHtmlPathOrLocale = INDEX_HTML_PA
     expected.add(portfolioUrl);
   }
   for (const project of profile?.projects || []) {
-    if (project?.featured !== false && project?.name?.trim()) {
+    if (isFeaturedProject(project) && project?.name?.trim()) {
       const projectUrl = resolveProjectUrl(project, portfolioUrl, resolvedLocale);
       if (projectUrl) {
         expected.add(projectUrl);

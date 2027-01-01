@@ -8,6 +8,7 @@ import {
   type HeroProofMetric,
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
+import { isFeaturedProject } from './profile-curation.mjs';
 import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { buildProjectDeepLink, resolveProjectSlug } from './project-deep-link.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
@@ -247,7 +248,7 @@ export function computeHeroProofMetrics(
   }
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredCount = projects.filter((proj) => proj.featured === true).length;
+  const featuredCount = projects.filter((proj) => isFeaturedProject(proj)).length;
   if (featuredCount > 0) {
     metrics.push({
       id: 'featured-productions',
@@ -380,7 +381,7 @@ function selectRoleFocusedFeaturedProjects(
   }
 
   const featured = profile.projects.filter(
-    (project) => project.featured === true && project.name.trim().length > 0
+    (project) => isFeaturedProject(project) && project.name.trim().length > 0
   );
 
   if (featured.length <= 1 || !roleFocus || roleFocus === 'frontend-architecture') {
@@ -402,7 +403,7 @@ function selectRoleFocusedFeaturedProjects(
 function resolveFeaturedProjectNames(profile: ProfileSummarySource): string[] {
   if ('projects' in profile && Array.isArray(profile.projects)) {
     return profile.projects
-      .filter((project) => project.featured === true)
+      .filter((project) => isFeaturedProject(project))
       .map((project) => project.name.trim())
       .filter((name) => name.length > 0);
   }

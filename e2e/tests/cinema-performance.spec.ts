@@ -166,6 +166,7 @@ test.describe('Cinema Mode GPU Layers & Animations', () => {
 
     // Scroll Cinema Mode viewport to Experience section so hero leaves viewport
     await page.locator('a[href="#experience"]:not(.skip-link)').first().click();
+    await expect(page.locator('[data-testid="experience-section"]')).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -173,7 +174,8 @@ test.describe('Cinema Mode GPU Layers & Animations', () => {
       })
       .toBe('paused');
 
-    // Scroll back to Hero and verify animation resumes
+    // Navigate back to Hero and ensure viewport returns to top so animation resumes
+    await page.locator('a[href="#hero"]:not(.skip-link)').first().click();
     await page.evaluate(() => {
       const viewport = document.querySelector<HTMLElement>('.cinema-screen-viewport');
       viewport?.scrollTo({ top: 0, behavior: 'instant' });
