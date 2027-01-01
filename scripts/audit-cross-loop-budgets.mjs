@@ -4,7 +4,7 @@
  * Post-build CI budget ratchet guardrail for cross-loop performance protection.
  *
  * Validates:
- * 1. Initial bundle total size against a ratcheting ceiling (345 kB).
+ * 1. Initial bundle total size against a ratcheting ceiling (358 kB).
  * 2. Every Angular component stylesheet against the 4 kB base budget, allowing
  *    only an explicit, finite map of temporary per-file ratchet exceptions.
  * 3. Ratchet hygiene: fails when a listed exception already meets the 4 kB base
@@ -34,7 +34,7 @@ export const DEFAULT_STATS_PATH = join(
  */
 export const BYTES_PER_KB = 1_000;
 
-export const INITIAL_BUNDLE_BUDGET_BYTES = 345_000; // 345.00 kB (ratchet above 342.67 kB)
+export const INITIAL_BUNDLE_BUDGET_BYTES = 358_000; // 358.00 kB (ratchet above 356.46 kB with shared deferred fallback)
 export const COMPONENT_STYLE_BASE_BUDGET_BYTES = 4_000; // 4.00 kB
 
 /**
