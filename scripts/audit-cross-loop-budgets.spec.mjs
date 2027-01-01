@@ -1,16 +1,25 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   auditCrossLoopBudgetStats,
   auditCrossLoopBudgets,
   COMPONENT_STYLE_BASE_BUDGET_BYTES,
   COMPONENT_STYLE_RATCHET_EXCEPTIONS,
   formatBudgetReport,
+  formatBudgetStepSummary,
+  hasUrgentFixCommitTrailer,
   INITIAL_BUNDLE_BUDGET_BYTES,
+  INITIAL_BUNDLE_MAX_CEILING_BYTES,
+  INITIAL_BUNDLE_MAX_DELTA_BYTES,
   isUrgentFixBypassEnabled,
   normalizeComponentStylePath,
+  parsePrNumbersFromCommitMessages,
+  resolveBaseShaFromEvent,
+  resolveCiAuditContext,
+  resolveUrgentFixBypass,
+  ZERO_GIT_SHA,
 } from './audit-cross-loop-budgets.mjs';
 
 const TEST_RATCHET_EXCEPTIONS = Object.freeze({
@@ -86,13 +95,19 @@ function createBaselineStats() {
 }
 
 describe('audit-cross-loop-budgets', () => {
-  it('passes with baseline stats respecting initial ceiling and 4 kB component style budget', () => {
+  it('passes with baseline stats respecting absolute ceiling and 4 kB component style budget', () => {
     expect(COMPONENT_STYLE_RATCHET_EXCEPTIONS).toEqual({});
+    expect(INITIAL_BUNDLE_MAX_DELTA_BYTES).toBe(8_000);
+    expect(INITIAL_BUNDLE_MAX_CEILING_BYTES).toBe(375_000);
+    expect(INITIAL_BUNDLE_BUDGET_BYTES).toBe(INITIAL_BUNDLE_MAX_CEILING_BYTES);
+
     const result = auditCrossLoopBudgetStats(createBaselineStats());
 
     expect(result.ok).toBe(true);
     expect(result.initialBundle.totalBytes).toBe(342_667);
-    expect(result.initialBundle.limitBytes).toBe(INITIAL_BUNDLE_BUDGET_BYTES);
+    expect(result.initialBundle.limitBytes).toBe(INITIAL_BUNDLE_MAX_CEILING_BYTES);
+    expect(result.initialBundle.mode).toBe('ceiling-only');
+    expect(result.initialBundle.degradedReason).toBe('no-base-stats-provided');
     expect(result.violations).toEqual([]);
     expect(result.staleExceptions).toEqual([]);
     expect(result.componentStyles).toHaveLength(4);
@@ -110,32 +125,144 @@ describe('audit-cross-loop-budgets', () => {
     ).toBe('src/app/layout/reel-index/reel-index.component.scss');
   });
 
-  it('fails when the initial bundle exceeds the 358 kB ratchet ceiling', () => {
-    const stats = createBaselineStats();
-    stats.outputs['main-ABC123.js'].bytes = 330_000;
+  it('approves a PR when initial bundle growth is within the +8 kB delta and below the 375 kB ceiling', () => {
+    const baseStats = createBaselineStats();
+    const prStats = createBaselineStats();
+    // Simulate a realistic feature PR adding +4.5 kB (pushing total to 347.17 kB > old 345 kB cap)
+    delete prStats.outputs['main-ABC123.js'];
+    prStats.outputs['main-DEF456.js'] = {
+      entryPoint: 'src/main.ts',
+      bytes: 314_580,
+      imports: [],
+      inputs: { 'src/main.ts': { bytesInOutput: 120 } },
+    };
 
-    const result = auditCrossLoopBudgetStats(stats);
+    const result = auditCrossLoopBudgetStats(prStats, { baseStats });
+
+    expect(result.ok).toBe(true);
+    expect(result.initialBundle.mode).toBe('delta');
+    expect(result.initialBundle.baseBytes).toBe(342_667);
+    expect(result.initialBundle.totalBytes).toBe(347_167);
+    expect(result.initialBundle.deltaBytes).toBe(4_500);
+    expect(result.initialBundle.chunkDeltas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          chunk: 'main.js',
+          baseBytes: 310_080,
+          currentBytes: 314_580,
+          deltaBytes: 4_500,
+        }),
+      ])
+    );
+    expect(result.violations).toEqual([]);
+  });
+
+  it('rejects a PR when initial bundle delta exceeds +8 kB even if total stays under 375 kB', () => {
+    const baseStats = createBaselineStats();
+    const prStats = createBaselineStats();
+    prStats.outputs['main-ABC123.js'].bytes = 320_080; // +10,000 B delta -> 352,667 B total
+
+    const result = auditCrossLoopBudgetStats(prStats, { baseStats });
 
     expect(result.ok).toBe(false);
-    expect(result.initialBundle.totalBytes).toBe(362_587);
+    expect(result.initialBundle.mode).toBe('delta');
+    expect(result.initialBundle.deltaBytes).toBe(10_000);
     expect(result.violations).toEqual([
       expect.objectContaining({
-        type: 'initial-bundle',
-        measuredBytes: 362_587,
-        limitBytes: INITIAL_BUNDLE_BUDGET_BYTES,
-        overByBytes: 4_587,
+        type: 'initial-bundle-delta',
+        baseBytes: 342_667,
+        measuredBytes: 352_667,
+        deltaBytes: 10_000,
+        limitBytes: INITIAL_BUNDLE_MAX_DELTA_BYTES,
+        overByBytes: 2_000,
       }),
     ]);
 
     const report = formatBudgetReport(result);
-    expect(report).toContain('362587 B (362.59 kB)');
-    expect(report).toContain('358000 B (358.00 kB)');
+    expect(report).toContain('[initial-bundle-delta]');
+    expect(report).toContain('342667 B (342.67 kB)');
+    expect(report).toContain('352667 B (352.67 kB)');
+    expect(report).toContain('+10000 B (+10.00 kB)');
+    expect(report).toContain('main.js: +10000 B (+10.00 kB)');
+    expect(report).toContain('Do NOT edit unrelated global styles in src/styles.scss');
+    expect(report).toContain('Bypass-Bundle-Budget: urgent-fix');
+  });
+
+  it('rejects a PR when initial bundle exceeds the 375 kB absolute ceiling even if delta is within +8 kB', () => {
+    const baseStats = createBaselineStats();
+    baseStats.outputs['main-ABC123.js'].bytes = 340_000; // base total = 372,587 B
+    const prStats = createBaselineStats();
+    prStats.outputs['main-ABC123.js'].bytes = 344_000; // PR total = 376,587 B (+4,000 B delta)
+
+    const result = auditCrossLoopBudgetStats(prStats, { baseStats });
+
+    expect(result.ok).toBe(false);
+    expect(result.initialBundle.deltaBytes).toBe(4_000);
+    expect(result.violations).toEqual([
+      expect.objectContaining({
+        type: 'initial-bundle-ceiling',
+        measuredBytes: 376_587,
+        limitBytes: INITIAL_BUNDLE_MAX_CEILING_BYTES,
+        overByBytes: 1_587,
+      }),
+    ]);
+
+    const report = formatBudgetReport(result);
+    expect(report).toContain('[initial-bundle-ceiling]');
+    expect(report).toContain('376587 B (376.59 kB)');
+    expect(report).toContain('375000 B (375.00 kB)');
+  });
+
+  it('degrades safely to ceiling-only validation when base stats file is missing or malformed', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'audit-cross-loop-degrade-'));
+    try {
+      const prStats = createBaselineStats();
+      prStats.outputs['main-ABC123.js'].bytes = 320_000; // 352,587 B (under 375 kB ceiling)
+      const statsPath = join(tempDir, 'browser-stats.json');
+      const summaryPath = join(tempDir, 'step-summary.md');
+      writeFileSync(statsPath, JSON.stringify(prStats), 'utf8');
+
+      // Missing base stats file -> degrades cleanly and passes under 375 kB ceiling
+      const missingBaseResult = auditCrossLoopBudgets(statsPath, {
+        baseStatsPath: join(tempDir, 'does-not-exist.json'),
+        stepSummaryPath: summaryPath,
+      });
+      expect(missingBaseResult.ok).toBe(true);
+      expect(missingBaseResult.initialBundle.mode).toBe('ceiling-only');
+      expect(missingBaseResult.initialBundle.degradedReason).toContain('base-stats-not-found');
+
+      const summary = readFileSync(summaryPath, 'utf8');
+      expect(summary).toContain('N/A (ceiling-only)');
+      expect(summary).toContain('375000 B (375.00 kB)');
+
+      // Malformed base stats file -> degrades cleanly without crashing
+      const badBasePath = join(tempDir, 'bad-base.json');
+      writeFileSync(badBasePath, '{bad-json', 'utf8');
+      const badBaseResult = auditCrossLoopBudgets(statsPath, {
+        baseStatsPath: badBasePath,
+      });
+      expect(badBaseResult.ok).toBe(true);
+      expect(badBaseResult.initialBundle.mode).toBe('ceiling-only');
+      expect(badBaseResult.initialBundle.degradedReason).toContain('base-stats-invalid');
+
+      // Exceeding 375 kB ceiling still fails in degraded ceiling-only mode
+      prStats.outputs['main-ABC123.js'].bytes = 350_000; // 382,587 B > 375,000 B
+      writeFileSync(statsPath, JSON.stringify(prStats), 'utf8');
+      expect(() =>
+        auditCrossLoopBudgets(statsPath, {
+          baseStatsPath: join(tempDir, 'does-not-exist.json'),
+        })
+      ).toThrow(/\[initial-bundle-ceiling\]/);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('includes statically imported initial JS chunks while excluding lazy chunks and cinema-stage.css', () => {
+    const baseStats = createBaselineStats();
     const stats = createBaselineStats();
     stats.outputs['chunk-INITSHARED.js'] = {
-      bytes: 20_000,
+      bytes: 9_000,
       imports: [],
       inputs: {},
     };
@@ -144,10 +271,11 @@ describe('audit-cross-loop-budgets', () => {
       kind: 'import-statement',
     });
 
-    const result = auditCrossLoopBudgetStats(stats);
+    const result = auditCrossLoopBudgetStats(stats, { baseStats });
 
     expect(result.ok).toBe(false);
-    expect(result.initialBundle.totalBytes).toBe(362_667);
+    expect(result.initialBundle.totalBytes).toBe(351_667);
+    expect(result.initialBundle.deltaBytes).toBe(9_000);
     expect(result.initialBundle.chunks.map((c) => c.chunk)).toEqual([
       'main-ABC123.js',
       'chunk-INITSHARED.js',
@@ -263,33 +391,43 @@ describe('audit-cross-loop-budgets', () => {
     ]);
   });
 
-  it('converts budget failures to non-blocking warnings and writes step summary in urgent-fix bypass mode', () => {
+  it('converts budget failures to non-blocking warnings and writes comparative step summary with bypass reason', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'audit-cross-loop-budgets-'));
     try {
+      const baseStats = createBaselineStats();
       const badStats = createBaselineStats();
-      badStats.outputs['main-ABC123.js'].bytes = 330_000;
+      badStats.outputs['main-ABC123.js'].bytes = 325_000; // +14,920 B delta -> 357,587 B total
       badStats.outputs['hero.component-HASH3.css'].bytes = 4_500;
 
+      const baseStatsPath = join(tempDir, 'base-stats.json');
       const statsPath = join(tempDir, 'browser-stats.json');
       const summaryPath = join(tempDir, 'step-summary.md');
+      writeFileSync(baseStatsPath, JSON.stringify(baseStats), 'utf8');
       writeFileSync(statsPath, JSON.stringify(badStats), 'utf8');
 
-      expect(() => auditCrossLoopBudgets(statsPath, { urgentFixBypass: false })).toThrow(
-        /\[initial-bundle\]/
-      );
+      expect(() =>
+        auditCrossLoopBudgets(statsPath, { baseStatsPath, urgentFixBypass: false })
+      ).toThrow(/\[initial-bundle-delta\]/);
 
       const bypassedResult = auditCrossLoopBudgets(statsPath, {
+        baseStatsPath,
         urgentFixBypass: true,
+        bypassReason: 'Associated PR #215 has label "urgent-fix" (push)',
         stepSummaryPath: summaryPath,
       });
 
       expect(bypassedResult.ok).toBe(false);
       expect(bypassedResult.bypassed).toBe(true);
       expect(bypassedResult.report).toContain('src/app/sections/hero/hero.component.ts');
-      expect(bypassedResult.report).toContain('362587 B (362.59 kB)');
+      expect(bypassedResult.report).toContain('357587 B (357.59 kB)');
 
       const summary = readFileSync(summaryPath, 'utf8');
       expect(summary).toContain('urgent-fix');
+      expect(summary).toContain('Associated PR #215 has label "urgent-fix" (push)');
+      expect(summary).toContain('342667 B (342.67 kB)');
+      expect(summary).toContain('357587 B (357.59 kB)');
+      expect(summary).toContain('+14920 B (+14.92 kB)');
+      expect(summary).toContain('375000 B (375.00 kB)');
       expect(summary).toContain('src/app/sections/hero/hero.component.ts');
       expect(summary).toContain('initial bundle');
     } finally {
@@ -297,7 +435,26 @@ describe('audit-cross-loop-budgets', () => {
     }
   });
 
-  it('parses urgent-fix bypass from environment variables and CLI flags', () => {
+  it('writes comparative step summary table on passing delta runs', () => {
+    const baseStats = createBaselineStats();
+    const prStats = createBaselineStats();
+    prStats.outputs['main-ABC123.js'].bytes = 312_080;
+
+    const result = auditCrossLoopBudgetStats(prStats, { baseStats });
+    const summary = formatBudgetStepSummary(result);
+
+    expect(summary).toContain('Cross-loop bundle budget audit passed');
+    expect(summary).toContain(
+      '| Base (`main`) | Current | Delta | Max PR Delta | Absolute Ceiling | Status |'
+    );
+    expect(summary).toContain('342667 B (342.67 kB)');
+    expect(summary).toContain('344667 B (344.67 kB)');
+    expect(summary).toContain('+2000 B (+2.00 kB)');
+    expect(summary).toContain('+8000 B (+8.00 kB)');
+    expect(summary).toContain('375000 B (375.00 kB)');
+  });
+
+  it('parses urgent-fix bypass from environment variables, commit trailer, and CLI flags', () => {
     expect(isUrgentFixBypassEnabled({}, [])).toBe(false);
     expect(isUrgentFixBypassEnabled({ URGENT_FIX_BYPASS: 'false' }, [])).toBe(false);
     expect(isUrgentFixBypassEnabled({ URGENT_FIX_BYPASS: 'true' }, [])).toBe(true);
@@ -305,6 +462,207 @@ describe('audit-cross-loop-budgets', () => {
     expect(isUrgentFixBypassEnabled({ URGENT_FIX_BYPASS: '1' }, [])).toBe(true);
     expect(isUrgentFixBypassEnabled({}, ['--urgent-fix-bypass'])).toBe(true);
     expect(isUrgentFixBypassEnabled({}, ['--allow-budget-overrun'])).toBe(true);
+    expect(
+      isUrgentFixBypassEnabled(
+        { COMMIT_MESSAGE: 'fix: emergency patch\n\nBypass-Bundle-Budget: urgent-fix' },
+        []
+      )
+    ).toBe(true);
+
+    expect(hasUrgentFixCommitTrailer('fix: hotfix\n\nBypass-Bundle-Budget: urgent-fix')).toBe(true);
+    expect(hasUrgentFixCommitTrailer('bypass-bundle-budget: URGENT-FIX')).toBe(true);
+    expect(hasUrgentFixCommitTrailer('fix: normal commit')).toBe(false);
+  });
+
+  it('extracts PR numbers from merge and squash commit messages', () => {
+    expect(
+      parsePrNumbersFromCommitMessages([
+        'Merge pull request #215 from Gaspar1992/hotfix',
+        'fix: critical deploy patch (#216)',
+        'Merge pull request #215 from Gaspar1992/hotfix',
+      ])
+    ).toEqual([215, 216]);
+  });
+
+  it('resolves urgent-fix bypass across pull_request, push, and merge_group events', async () => {
+    // 1. pull_request with urgent-fix label
+    const prBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'pull_request',
+      eventPayload: {
+        pull_request: {
+          number: 220,
+          labels: [{ name: 'urgent-fix' }],
+        },
+      },
+      checkGitTrailer: false,
+    });
+    expect(prBypass).toEqual({
+      enabled: true,
+      source: 'pull-request-label',
+      reason: 'PR #220 has label "urgent-fix"',
+    });
+
+    // 2. push event resolving associated PR via GitHub API
+    const pushSha = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+    const expectedPushUrl = `https://api.github.com/repos/Gaspar1992/portfolio/commits/${pushSha}/pulls`;
+    const pushFetch = vi.fn(async (url) => {
+      if (url === expectedPushUrl) {
+        return {
+          ok: true,
+          json: async () => [{ number: 221, labels: [{ name: 'urgent-fix' }] }],
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    const pushBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'push',
+      repository: 'Gaspar1992/portfolio',
+      sha: pushSha,
+      token: 'test-token',
+      eventPayload: {
+        before: '1111111111111111111111111111111111111111',
+        head_commit: { message: 'fix: hotfix (#221)' },
+      },
+      fetchImpl: pushFetch,
+      checkGitTrailer: false,
+    });
+    expect(pushBypass).toEqual({
+      enabled: true,
+      source: 'github-commit-pr-label',
+      reason: 'Associated PR #221 has label "urgent-fix" (push)',
+    });
+    expect(pushFetch).toHaveBeenCalledTimes(1);
+
+    // 3. merge_group event resolving PR referenced in merge commit when commits/{sha}/pulls is empty
+    const mgSha = 'b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3';
+    const expectedMgCommitsUrl = `https://api.github.com/repos/Gaspar1992/portfolio/commits/${mgSha}/pulls`;
+    const expectedMgPrUrl = 'https://api.github.com/repos/Gaspar1992/portfolio/pulls/222';
+    const mgFetch = vi.fn(async (url) => {
+      if (url === expectedMgCommitsUrl) {
+        return { ok: true, json: async () => [] };
+      }
+      if (url === expectedMgPrUrl) {
+        return {
+          ok: true,
+          json: async () => ({ number: 222, labels: [{ name: 'urgent-fix' }] }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    const mgBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: mgSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: '2222222222222222222222222222222222222222',
+          head_sha: mgSha,
+          head_commit: { message: 'Merge pull request #222 from Gaspar1992/p0-fix' },
+        },
+      },
+      fetchImpl: mgFetch,
+      checkGitTrailer: false,
+    });
+    expect(mgBypass).toEqual({
+      enabled: true,
+      source: 'github-pr-label',
+      reason: 'Referenced PR #222 has label "urgent-fix" (merge_group)',
+    });
+
+    // 4. Deterministic commit trailer fallback when API fails on push
+    const warnings = [];
+    const failingFetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    const trailerBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'push',
+      repository: 'Gaspar1992/portfolio',
+      sha: pushSha,
+      token: 'test-token',
+      eventPayload: {
+        head_commit: {
+          message: 'fix: urgent production patch\n\nBypass-Bundle-Budget: urgent-fix',
+        },
+      },
+      fetchImpl: failingFetch,
+      onWarning: (msg) => warnings.push(msg),
+      checkGitTrailer: false,
+    });
+    expect(trailerBypass).toEqual({
+      enabled: true,
+      source: 'commit-trailer',
+      reason: 'Commit trailer "Bypass-Bundle-Budget: urgent-fix"',
+    });
+    expect(warnings.length).toBeGreaterThan(0);
+
+    // 5. Normal push without label or trailer -> bypass disabled
+    const noPrFetch = vi.fn(async () => ({ ok: true, json: async () => [] }));
+    const normalPush = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'push',
+      repository: 'Gaspar1992/portfolio',
+      sha: pushSha,
+      token: 'test-token',
+      eventPayload: {
+        head_commit: { message: 'feat: regular change' },
+      },
+      fetchImpl: noPrFetch,
+      checkGitTrailer: false,
+    });
+    expect(normalPush.enabled).toBe(false);
+  });
+
+  it('resolves base_sha and writes GITHUB_OUTPUT for pull_request, merge_group, and push', async () => {
+    expect(
+      resolveBaseShaFromEvent('pull_request', {
+        pull_request: { base: { sha: '1111111111111111111111111111111111111111' } },
+      })
+    ).toBe('1111111111111111111111111111111111111111');
+    expect(
+      resolveBaseShaFromEvent('merge_group', {
+        merge_group: { base_sha: '2222222222222222222222222222222222222222' },
+      })
+    ).toBe('2222222222222222222222222222222222222222');
+    expect(
+      resolveBaseShaFromEvent('push', {
+        before: '3333333333333333333333333333333333333333',
+      })
+    ).toBe('3333333333333333333333333333333333333333');
+    expect(resolveBaseShaFromEvent('push', { before: ZERO_GIT_SHA })).toBe('');
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'audit-ci-context-'));
+    try {
+      const outputPath = join(tempDir, 'github-output.txt');
+      const context = await resolveCiAuditContext({
+        env: {},
+        eventName: 'push',
+        eventPayload: {
+          before: '3333333333333333333333333333333333333333',
+          head_commit: {
+            message: 'fix: hotfix\n\nBypass-Bundle-Budget: urgent-fix',
+          },
+        },
+        githubOutputPath: outputPath,
+        checkGitTrailer: false,
+      });
+
+      expect(context.baseSha).toBe('3333333333333333333333333333333333333333');
+      expect(context.urgentFixBypass).toBe(true);
+
+      const written = readFileSync(outputPath, 'utf8');
+      expect(written).toContain('base_sha=3333333333333333333333333333333333333333');
+      expect(written).toContain('urgent_fix_bypass=true');
+      expect(written).toContain(
+        'urgent_fix_bypass_reason=Commit trailer "Bypass-Bundle-Budget: urgent-fix"'
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('throws descriptive errors when stats file is missing or malformed', () => {
