@@ -232,17 +232,17 @@ export const ES_UI_COPY: UiCopy = {
     copyInquiryOnlyButton: 'Copiar solo consulta',
     inquiryCopiedButton: 'Consulta copiada',
     cvCardHeading: 'Curriculum Vitae',
-    featuredProjectsHeading: 'Proyectos destacados',
     editionLabel: 'Edición',
     editionGroupAriaLabel: 'Edición de idioma del CV',
     cvFolioKicker: 'Curriculum Vitae — Edición Folio',
-    cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
-    cvEditionFallbackNotice:
-      'No se pudieron cargar los detalles completos de esta edición. Se muestra el resumen — la descarga del PDF sigue disponible.',
     keySkillsHeading: 'Competencias clave',
+    featuredProjectsHeading: 'Proyectos destacados',
     experienceHighlightsHeading: 'Trayectoria reciente',
     verifiedSourceNote:
       'Generado estrictamente a partir de los datos verificados del portafolio y del manifiesto del CV.',
+    cvEditionLoadingNotice: 'Cargando vista previa de la edición…',
+    cvEditionFallbackNotice:
+      'No se pudieron cargar los detalles completos de esta edición. Se muestra el resumen — la descarga del PDF sigue disponible.',
     locationLabel: 'Ubicación:',
     focusLabel: 'Enfoque:',
     keySkillsLabel: 'Habilidades clave:',

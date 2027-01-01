@@ -601,6 +601,9 @@ describe('PlaybillDossierComponent', () => {
 
     const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
     expect(fallbackNotice?.textContent).toContain('PDF download remains available');
+    expect(
+      fallbackNotice?.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-retry"]')
+    ).toBeTruthy();
 
     // Shell summary in Spanish is still shown and PDF download remains active
     expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
@@ -818,6 +821,352 @@ describe('PlaybillDossierComponent', () => {
       el.textContent?.trim()
     );
     expect(fallbackTitles).toEqual(['Plataforma Angular y Nx', 'Sistemas de IA y MCPs']);
+  });
+
+  it('uses locale-matched Spanish shell projects and folio headings during ES fallback on an English page', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español disponible sin red.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi
+      .fn()
+      .mockRejectedValue(new Error('Network offline'));
+
+    vi.spyOn(localeService, 'getCachedCopyForLocale').mockReturnValue(null);
+    vi.spyOn(localeService, 'loadCopyForLocale').mockRejectedValue(new Error('ChunkLoadError'));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const projectsGrid = host.querySelector('[data-testid="playbill-cv-featured-projects"]');
+    expect(projectsGrid?.textContent).toContain('Plataforma Angular y Nx');
+    expect(projectsGrid?.textContent).toContain('Sistemas de IA y MCPs');
+    expect(projectsGrid?.textContent).not.toContain('Angular & Nx Platform');
+    expect(projectsGrid?.textContent).not.toContain('AI Systems & MCPs');
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(folioCard?.textContent).toContain('Curriculum Vitae — Edición Folio');
+    expect(folioCard?.textContent).toContain('Competencias clave');
+    expect(folioCard?.textContent).toContain('Proyectos destacados');
+    expect(localeService.locale()).toBe('en');
+  });
+
+  it('recovers a failed CV edition load when clicking the inline Retry button', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español.',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const mockEsProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Resumen completo recuperado tras reintento.',
+      featuredSkills: ['Architectural Design', 'Angular', 'AI'],
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-es-retry-1',
+          title: 'Arquitecto Front End',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'España · Remoto',
+          employmentType: 'Jornada completa',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Liderando plataformas Angular.',
+          summary: 'Liderando plataformas Angular empresariales.',
+          skills: ['Angular'],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [
+        {
+          id: 'proj-005',
+          name: 'Plataforma Angular y Nx',
+          category: 'Arquitectura Empresarial',
+          description: 'Descripción completa recuperada tras reintento.',
+          url: null,
+          technologies: ['Angular', 'Nx'],
+          startDate: '2023-01-01',
+          endDate: null,
+          featured: true,
+        },
+      ],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+    };
+
+    let esAttempts = 0;
+    const loadProfileMock = vi.fn((loc: string) => {
+      if (loc !== 'es') {
+        return Promise.resolve(null);
+      }
+      esAttempts += 1;
+      return esAttempts === 1
+        ? Promise.reject(new Error('Network offline'))
+        : Promise.resolve(mockEsProfile);
+    });
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = loadProfileMock;
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-cv-edition-retry"]'
+    );
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn?.textContent?.trim()).toBe('Retry');
+
+    retryBtn?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeNull();
+      expect(host.querySelector('.cv-experience-grid')).toBeTruthy();
+    });
+
+    expect(esAttempts).toBe(2);
+    expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+      'Resumen completo recuperado tras reintento.'
+    );
+    expect(
+      host.querySelector('[data-testid="playbill-cv-featured-projects"]')?.textContent
+    ).toContain('Descripción completa recuperada tras reintento.');
+    expect(host.querySelector('.cv-experience-grid')?.textContent).toContain(
+      'Arquitecto Front End'
+    );
+    expect(localeService.locale()).toBe('en');
+  });
+
+  it('recovers a failed CV edition load when re-clicking the active edition button', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const mockEsProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Recuperado al volver a pulsar ES.',
+      featuredSkills: ['Angular'],
+      industry: 'Technology',
+      experience: [
+        {
+          id: 'exp-es-reclick-1',
+          title: 'Arquitecto Front End',
+          company: 'knowmad mood',
+          companyLogoUrl: null,
+          location: 'España · Remoto',
+          employmentType: 'Jornada completa',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          description: 'Liderando plataformas Angular.',
+          summary: 'Trayectoria recuperada.',
+          skills: ['Angular'],
+        },
+      ],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+    };
+
+    let esAttempts = 0;
+    const loadProfileMock = vi.fn((loc: string) => {
+      if (loc !== 'es') {
+        return Promise.resolve(null);
+      }
+      esAttempts += 1;
+      return esAttempts === 1
+        ? Promise.reject(new Error('Network offline'))
+        : Promise.resolve(mockEsProfile);
+    });
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = loadProfileMock;
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    const esBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-cv-tab-edition-es"]'
+    );
+    esBtn?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    // Re-click the already active ES edition button
+    esBtn?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeNull();
+      expect(host.querySelector('.cv-experience-grid')).toBeTruthy();
+    });
+
+    expect(esAttempts).toBe(2);
+    expect(host.querySelector('.cv-folio-summary')?.textContent).toContain(
+      'Recuperado al volver a pulsar ES.'
+    );
+    expect(localeService.locale()).toBe('en');
+  });
+
+  it('ignores stale retry resolution when switching to another edition before retry completes', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    let resolveRetry!: (profile: LinkedInProfile) => void;
+    const deferredRetry = new Promise<LinkedInProfile>((resolve) => {
+      resolveRetry = resolve;
+    });
+
+    const staleEsProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Stale ES Headline',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'España', countryCode: 'ES' },
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      summary: 'Stale ES summary that must not overwrite EN.',
+      featuredSkills: ['Angular'],
+      industry: 'Technology',
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+    };
+
+    const loadProfileMock = vi.fn((loc: string) => {
+      if (loc === 'es') {
+        return loadProfileMock.mock.calls.filter(([l]) => l === 'es').length === 1
+          ? Promise.reject(new Error('Network offline'))
+          : deferredRetry;
+      }
+      return Promise.resolve(null);
+    });
+
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = loadProfileMock;
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    // Start retry for ES (remains pending)
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-retry"]')?.click();
+    fixture.detectChanges();
+
+    // Immediately switch back to EN before the ES retry resolves
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-en"]')?.click();
+    fixture.detectChanges();
+
+    // Now resolve the stale ES retry
+    resolveRetry(staleEsProfile);
+    await deferredRetry;
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cvEdition()).toBe('en');
+    expect(fixture.componentInstance.cvEditionError()).toBe(false);
+    expect(host.querySelector('.cv-folio-card')?.getAttribute('lang')).toBe('en');
+    expect(host.querySelector('.cv-folio-summary')?.textContent).not.toContain('Stale ES summary');
   });
 
   it('includes only projects with featured: true and excludes false and undefined in dossier and CV preview', () => {

@@ -36,6 +36,22 @@ import {
   type PlaybillExperienceHighlight,
 } from './playbill-cv-folio.component';
 
+const ES_PLAYBILL_FOLIO_FALLBACK: Pick<
+  UiCopy['playbill'],
+  | 'cvFolioKicker'
+  | 'keySkillsHeading'
+  | 'featuredProjectsHeading'
+  | 'experienceHighlightsHeading'
+  | 'verifiedSourceNote'
+> = {
+  cvFolioKicker: 'Curriculum Vitae — Edición Folio',
+  keySkillsHeading: 'Competencias clave',
+  featuredProjectsHeading: 'Proyectos destacados',
+  experienceHighlightsHeading: 'Trayectoria reciente',
+  verifiedSourceNote:
+    'Generado estrictamente a partir de los datos verificados del portafolio y del manifiesto del CV.',
+};
+
 @Component({
   selector: 'app-playbill-dossier',
   imports: [ModalDialogComponent, PlaybillCvCardComponent, PlaybillCvFolioComponent],
@@ -314,6 +330,7 @@ import {
               [isLoading]="cvEditionLoading()"
               [hasLoadError]="cvEditionError()"
               (editionSelected)="setCvEdition($event)"
+              (retryEditionLoad)="retryCvEditionLoad()"
             />
           </div>
         }
@@ -342,6 +359,7 @@ export class PlaybillDossierComponent {
   readonly inquiryContext = this.contactContextService.context;
 
   readonly cvEdition = signal<Locale>(this.localeService.locale());
+  private readonly cvEditionRetryNonce = signal(0);
   private readonly cvEditionFullProfiles = signal<Partial<Record<Locale, LinkedInProfile>>>({});
   private readonly cvEditionUiCopies = signal<Partial<Record<Locale, UiCopy>>>({});
   readonly cvEditionLoading = signal(false);
@@ -468,7 +486,21 @@ export class PlaybillDossierComponent {
     if (localLoaded) {
       return localLoaded;
     }
-    return this.localeService.getCopyForLocale?.(edition) ?? this.copy();
+    const cached = this.localeService.getCachedCopyForLocale?.(edition);
+    if (cached) {
+      return cached;
+    }
+    const base = this.localeService.getCopyForLocale?.(edition) ?? this.copy();
+    if (edition === 'es') {
+      return {
+        ...base,
+        playbill: {
+          ...base.playbill,
+          ...ES_PLAYBILL_FOLIO_FALLBACK,
+        },
+      };
+    }
+    return base;
   });
 
   readonly cvEditionLocation = computed<string | null>(() => {
@@ -517,7 +549,11 @@ export class PlaybillDossierComponent {
 
     const editionShell =
       this.profileService.getShellForLocale?.(this.cvEdition()) ?? this.profileService.shell();
-    const shellProjects = (editionShell?.featuredProjects ?? [])
+    const shellProjects = (
+      editionShell?.featuredProjects ??
+      this.profileService.shell()?.featuredProjects ??
+      []
+    )
       .map((name) => name.trim())
       .filter((name) => name.length > 0);
     return shellProjects.map((manifestName) => {
@@ -569,6 +605,7 @@ export class PlaybillDossierComponent {
       const isOpen = this.playbillService.isOpen();
       const tab = this.activeTab();
       const edition = this.cvEdition();
+      this.cvEditionRetryNonce();
 
       if (isOpen && tab === 'cv') {
         untracked(() => {
@@ -626,7 +663,20 @@ export class PlaybillDossierComponent {
   }
 
   setCvEdition(edition: Locale): void {
+    if (this.cvEdition() === edition) {
+      if (this.cvEditionError() && !this.cvEditionLoading()) {
+        this.cvEditionRetryNonce.update((nonce) => nonce + 1);
+      }
+      return;
+    }
     this.cvEdition.set(edition);
+  }
+
+  retryCvEditionLoad(): void {
+    if (this.cvEditionLoading()) {
+      return;
+    }
+    this.cvEditionRetryNonce.update((nonce) => nonce + 1);
   }
 
   async copyBrief(): Promise<void> {

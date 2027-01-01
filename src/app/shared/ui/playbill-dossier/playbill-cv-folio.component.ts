@@ -69,13 +69,28 @@ export interface PlaybillExperienceHighlight {
           {{ copy().playbill.cvEditionLoadingNotice }}
         </p>
       } @else if (hasLoadError()) {
-        <p
+        <div
           class="cv-folio-status cv-folio-status--fallback"
           [attr.lang]="uiLocale()"
           data-testid="playbill-cv-edition-fallback"
         >
-          {{ copy().playbill.cvEditionFallbackNotice }}
-        </p>
+          <p class="cv-folio-status-text">
+            {{ copy().playbill.cvEditionFallbackNotice }}
+          </p>
+          <button
+            type="button"
+            class="cv-folio-retry-btn deco-btn"
+            [disabled]="isLoading()"
+            data-testid="playbill-cv-edition-retry"
+            (click)="retryEditionLoad.emit()"
+          >
+            {{
+              isLoading()
+                ? copy().sectionState.retryingButton
+                : copy().sectionState.localeSwitchRetryButton
+            }}
+          </button>
+        </div>
       }
 
       <div class="cv-folio-header">
@@ -203,7 +218,8 @@ export interface PlaybillExperienceHighlight {
       }
 
       .cv-folio-header,
-      .cv-folio-footer {
+      .cv-folio-footer,
+      .cv-folio-status--fallback {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -230,9 +246,15 @@ export interface PlaybillExperienceHighlight {
       }
 
       .cv-folio-status--fallback {
+        gap: 0.6rem 0.9rem;
         border-color: var(--color-warning);
         background: color-mix(in srgb, var(--color-warning), transparent 88%);
         color: var(--ink-primary);
+      }
+
+      .cv-folio-status-text {
+        margin: 0;
+        flex: 1 1 14rem;
       }
 
       .cv-folio-header {
@@ -316,12 +338,30 @@ export interface PlaybillExperienceHighlight {
       .cv-folio-footer { padding-top: 0.85rem; border-top: 1px solid var(--pb-line); }
       .cv-folio-note { margin: 0; font-size: 0.8rem; color: var(--ink-muted); }
 
-      .playbill-primary-btn {
+      .playbill-primary-btn,
+      .cv-folio-retry-btn {
         min-height: 44px;
         padding: 0.55rem 0.95rem;
         font-size: 0.72rem;
         letter-spacing: 0.13em;
         border-color: var(--border-control-gold-strong);
+      }
+
+      .cv-folio-retry-btn {
+        min-width: 44px;
+        background: var(--surface-card);
+        flex-shrink: 0;
+
+        &:is(:hover, :focus-visible) {
+          background: var(--accent-gold-fill);
+          border-color: var(--accent-gold-strong);
+          color: var(--ink-on-accent);
+        }
+
+        &:disabled {
+          opacity: 0.7;
+          cursor: wait;
+        }
       }
 
       @media (max-width: 768px) {
@@ -407,4 +447,5 @@ export class PlaybillCvFolioComponent {
   });
 
   readonly editionSelected = output<Locale>();
+  readonly retryEditionLoad = output<void>();
 }
