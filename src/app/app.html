@@ -430,7 +430,7 @@
           reelIndexDeferStatusMessage()
         }}</span
       >
-      @defer (when isReelIndexOpen()) {
+      @if (reelIndexRetry.attempt() === 0) { @defer (when isReelIndexOpen()) {
       <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
       } @loading (after 150ms; minimum 150ms) {
       <ng-container
@@ -441,6 +441,16 @@
       <ng-container
         [ngTemplateOutlet]="reelIndexDeferModal"
         [ngTemplateOutletContext]="{ isError: true }"
+      ></ng-container>
+      } } @else if (reelIndexRetry.component(); as comp) {
+      <app-deferred-retry-outlet
+        [component]="comp"
+        [inputs]="reelIndexRetryInputs()"
+      ></app-deferred-retry-outlet>
+      } @else {
+      <ng-container
+        [ngTemplateOutlet]="reelIndexDeferModal"
+        [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
       ></ng-container>
       }
       <div
@@ -488,19 +498,82 @@
   </button>
 
   <!-- Keyboard shortcuts panel loaded on demand -->
-  @defer (when isKeyboardPanelOpen()) {
+  @if (keyboardShortcutsRetry.attempt() === 0) { @defer (when isKeyboardPanelOpen()) {
   <app-keyboard-shortcuts [triggerElement]="keyboardToggle"></app-keyboard-shortcuts>
+  } @loading (after 150ms; minimum 150ms) { @if (isKeyboardPanelOpen()) {
+  <ng-container
+    *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'loading' }"
+  ></ng-container>
+  } } @error { @if (isKeyboardPanelOpen()) {
+  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'error' }"></ng-container>
+  } } } @else if (keyboardShortcutsRetry.component(); as comp) {
+  <app-deferred-retry-outlet
+    [component]="comp"
+    [inputs]="keyboardShortcutsRetryInputs()"
+  ></app-deferred-retry-outlet>
+  } @else if (isKeyboardPanelOpen()) {
+  <ng-container
+    *ngTemplateOutlet="
+      deferredModal;
+      context: { v: 'kb', m: keyboardShortcutsRetry.isLoading() ? 'loading' : 'error' }
+    "
+  ></ng-container>
   }
 
   <!-- Recruiter Playbill Dossier (deferred until opened) -->
-  @defer (when playbillService.hasOpened()) {
+  @if (playbillRetry.attempt() === 0) { @defer (when playbillService.hasOpened()) {
   <app-playbill-dossier></app-playbill-dossier>
+  } @loading (after 150ms; minimum 150ms) { @if (playbillService.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'loading' }"
+  ></ng-container>
+  } } @error { @if (playbillService.isOpen()) {
+  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'error' }"></ng-container>
+  } } } @else if (playbillRetry.component(); as comp) {
+  <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
+  } @else if (playbillService.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="
+      deferredModal;
+      context: { v: 'pb', m: playbillRetry.isLoading() ? 'loading' : 'error' }
+    "
+  ></ng-container>
   }
 
   <!-- WebMCP Live Inspector (deferred until opened) -->
   @defer (when webMcpInspector.hasOpened()) {
   <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
   }
+
+  <ng-template #deferredModal let-v="v" let-m="m">
+    @let f = modalFallback(v, m);
+    <app-deferred-view-fallback
+      [mode]="m"
+      [containerId]="f.id"
+      [testIdPrefix]="f.prefix"
+      [kicker]="f.kicker"
+      [title]="f.title"
+      [description]="f.desc"
+      [closeLabel]="f.close"
+      [triggerElement]="f.trigger"
+      (retry)="onModalRetry(v)"
+      (reload)="reloadPage()"
+      (closed)="onModalClose(v)"
+    >
+      @if (v === 'pb' && m === 'error') {
+      <div class="playbill-fallback-cv-links" data-testid="playbill-defer-cv-links">
+        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+        <a class="btn-deco btn-gold" [href]="cvPathEn" download data-testid="playbill-defer-cv-en">
+          {{ copy().playbill.downloadCvEn }}
+        </a>
+        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+        <a class="btn-deco" [href]="cvPathEs" download data-testid="playbill-defer-cv-es">
+          {{ copy().playbill.downloadCvEs }}
+        </a>
+      </div>
+      }
+    </app-deferred-view-fallback>
+  </ng-template>
 
   <ng-template #reelIndexDeferModal let-isError="isError">
     <dialog
@@ -540,6 +613,14 @@
             <button
               type="button"
               class="btn-deco btn-gold"
+              data-testid="reel-index-defer-retry"
+              (click)="retryReelIndex()"
+            >
+              {{ copy().deferredFallback.retryButton }}
+            </button>
+            <button
+              type="button"
+              class="btn-deco"
               data-testid="reel-index-defer-reload"
               (click)="reloadPage()"
             >

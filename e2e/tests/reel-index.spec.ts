@@ -149,6 +149,7 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     page,
   }) => {
     let abortEnglish = true;
+    let englishAbortCount = 0;
     await page.route(/\.js(?:\?|$)/, async (route) => {
       const url = route.request().url();
       if (
@@ -168,6 +169,7 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
         !body.includes('Arquitecto Front End') &&
         body.includes('Front End Architect');
       if (isEnglishProfile && abortEnglish) {
+        englishAbortCount += 1;
         await route.abort('failed');
         return;
       }
@@ -196,10 +198,17 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
     const retryBtn = dialog.locator('[data-testid="reel-index-productions-retry"]');
     await expect(retryBtn).toBeVisible();
 
-    // Retry while still failing: focus moves to #reel-index-productions-heading inside dialog
+    // Retry while still failing: wait for the aborted chunk request before asserting post-failure state
+    const abortsBeforeRetry = englishAbortCount;
+    const retryRequestFailed = page.waitForEvent('requestfailed', (request) =>
+      /\.js(?:\?|$)/.test(request.url())
+    );
     await retryBtn.focus();
     await page.keyboard.press('Enter');
+    await retryRequestFailed;
+    await expect.poll(() => englishAbortCount).toBeGreaterThan(abortsBeforeRetry);
     await expect(dialog.locator('#reel-index-productions-heading')).toBeFocused();
+    await expect(retryBtn).toBeVisible();
     await expect(retryBtn).toBeEnabled();
 
     const focusAfterFailure = await page.evaluate(() => ({

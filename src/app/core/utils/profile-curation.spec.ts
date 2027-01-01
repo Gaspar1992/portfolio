@@ -6,6 +6,7 @@ import {
   getAchievements,
   getFirstParagraph,
   getSkillPriority,
+  isFeaturedProject,
   isGenericSkill,
   markHeadliners,
   normalizeSkillDisplayLabel,
@@ -352,6 +353,18 @@ describe('profile-curation', () => {
       expect(getAchievements('Summary\r\n- Item A\r\n• Item B')).toEqual(['Item A', 'Item B']);
       expect(getFirstParagraph(null)).toBe('');
       expect(getAchievements(undefined)).toEqual([]);
+    });
+  });
+
+  describe('isFeaturedProject', () => {
+    it('returns true only when project.featured is strictly true', () => {
+      expect(isFeaturedProject({ featured: true })).toBe(true);
+      expect(isFeaturedProject({ featured: false })).toBe(false);
+      expect(isFeaturedProject({ featured: undefined })).toBe(false);
+      expect(isFeaturedProject({})).toBe(false);
+      expect(isFeaturedProject({ featured: null })).toBe(false);
+      expect(isFeaturedProject(null)).toBe(false);
+      expect(isFeaturedProject(undefined)).toBe(false);
     });
   });
 });

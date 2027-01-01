@@ -680,6 +680,57 @@ describe('generate-cv-pdf', () => {
     expect(result.status, result.stderr).toBe(0);
   });
 
+  it('includes only projects with featured: true in CV HTML, manifest, and expected URLs (excluding false and undefined)', () => {
+    const baseMerged = mergeProfileData(syncedProfile, editorialProfile);
+    const profileWithMixedFeatured = {
+      ...baseMerged,
+      projects: [
+        {
+          id: 'proj-true',
+          name: 'Featured True Project',
+          description: 'Explicitly featured project',
+          url: 'https://example.com/featured-true',
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          name: 'Featured False Project',
+          description: 'Explicitly archived project',
+          url: 'https://example.com/featured-false',
+          technologies: ['C++'],
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undefined',
+          name: 'Featured Undefined Project',
+          description: 'Unenriched synced project without featured flag',
+          url: 'https://example.com/featured-undefined',
+          technologies: ['TypeScript'],
+          startDate: '2025-06-01',
+          endDate: null,
+        },
+      ],
+    };
+
+    const html = buildCvHtml(profileWithMixedFeatured, 'en');
+    expect(html).toContain('Featured True Project');
+    expect(html).not.toContain('Featured False Project');
+    expect(html).not.toContain('Featured Undefined Project');
+
+    const manifest = buildCvManifest(profileWithMixedFeatured, html);
+    expect(manifest.featuredProjects).toEqual(['Featured True Project']);
+
+    const expectedUrls = getExpectedCvUrls(profileWithMixedFeatured, { locale: 'en' });
+    expect(expectedUrls).toContain('https://example.com/featured-true');
+    expect(expectedUrls).not.toContain('https://example.com/featured-false');
+    expect(expectedUrls).not.toContain('https://example.com/featured-undefined');
+  });
+
   describe('renderCvPdfs', () => {
     function createDeferred() {
       let resolveDeferred;

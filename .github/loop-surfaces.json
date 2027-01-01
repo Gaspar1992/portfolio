@@ -91,6 +91,7 @@
         "!src/app/core/utils/hash-navigation.*",
         "!src/app/core/utils/hero-*",
         "!src/app/core/utils/contact-*",
+        "!src/app/core/utils/cv-paths.*",
         "src/app/core/pipes/**",
         "src/app/core/index.ts"
       ],
@@ -135,6 +136,7 @@
         "src/app/shared/ui/modal-scroll-lock.*",
         "src/app/core/services/playbill-*",
         "src/app/core/services/web-mcp-inspector.*",
+        "src/app/core/utils/cv-paths.*",
         "src/app/core/directives/overlay-focus.*"
       ],
       "invariants": [
@@ -346,6 +348,7 @@
       "dependsOnSurfaces": [],
       "filePatterns": [
         "src/app/app.*",
+        "src/app/shared/ui/deferred-view-fallback/**",
         "src/app/layout/navigation/**",
         "src/app/layout/footer/**",
         "src/app/layout/index.ts",

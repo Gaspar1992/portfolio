@@ -311,8 +311,9 @@ export class HeroComponent implements AfterViewInit {
     const profile = resolvedProfile ?? this.profileService.profile?.() ?? null;
 
     if (metricId === 'featured-productions') {
+      const { isFeaturedProject } = await import('@core/utils/profile-curation.mjs');
       const itemIds = (profile?.projects ?? [])
-        .filter((project) => project.featured === true)
+        .filter((project) => isFeaturedProject(project))
         .map((project) => project.id);
       highlightService.highlightAndNavigate({
         section: 'projects',

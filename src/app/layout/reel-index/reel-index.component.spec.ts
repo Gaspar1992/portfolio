@@ -568,4 +568,47 @@ describe('ReelIndexComponent', () => {
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
   });
+
+  it('should include only projects with featured: true and exclude both false and undefined', () => {
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      projects: [
+        {
+          id: 'proj-true',
+          slug: 'featured-true',
+          name: 'Featured True Production',
+          description: 'Featured',
+          url: null,
+          technologies: ['Angular'],
+          startDate: null,
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          slug: 'featured-false',
+          name: 'Featured False Production',
+          description: 'Archived',
+          url: null,
+          technologies: ['C++'],
+          startDate: null,
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          slug: 'featured-undef',
+          name: 'Featured Undefined Production',
+          description: 'Unenriched synced',
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: null,
+          endDate: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
+  });
 });

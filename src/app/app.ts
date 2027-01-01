@@ -28,6 +28,7 @@ import {
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
+import { CV_PATH_EN, CV_PATH_ES } from '@core/utils/cv-paths';
 import { NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { FooterComponent } from '@layout/footer/footer.component';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
@@ -40,6 +41,11 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
@@ -76,6 +82,8 @@ function isModelContextCandidate(candidate: unknown): boolean {
     ContactComponent,
     FooterComponent,
     SectionIndicatorComponent,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
     KeyboardShortcutsComponent,
     OverlayFocusDirective,
     PlaybillDossierComponent,
@@ -152,6 +160,8 @@ export class App {
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
+  protected readonly cvPathEn = CV_PATH_EN;
+  protected readonly cvPathEs = CV_PATH_ES;
   protected readonly briefCopied = signal(false);
   protected readonly briefStatusMessage = signal('');
   private readonly reelIndexTriggerRef =
@@ -160,13 +170,36 @@ export class App {
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
   private readonly reelIndexRef = viewChild('reelIndex');
+  private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
+  protected readonly keyboardToggleEl = computed(
+    () => this.keyboardToggleRef()?.nativeElement ?? null
+  );
   private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
   private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
+  protected readonly reelIndexRetryInputs = computed(() => ({
+    triggerElement: this.reelIndexTriggerEl(),
+  }));
+  protected readonly keyboardShortcutsRetryInputs = computed(() => ({
+    triggerElement: this.keyboardToggleEl(),
+  }));
+  protected readonly reelIndexRetry = new DeferredViewRetry(() =>
+    import('@layout/reel-index/reel-index.component').then((m) => m.ReelIndexComponent)
+  );
   protected readonly isReelIndexMounted = computed(() =>
-    Boolean(this.reelIndexRef() || this.deferDialogRef())
+    Boolean(this.reelIndexRef() || this.reelIndexRetry.component() || this.deferDialogRef())
   );
   protected readonly reelIndexDeferStatusMessage = computed(() =>
     this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
+  );
+  protected readonly keyboardShortcutsRetry = new DeferredViewRetry(() =>
+    import('@layout/keyboard-shortcuts/keyboard-shortcuts.component').then(
+      (m) => m.KeyboardShortcutsComponent
+    )
+  );
+  protected readonly playbillRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/playbill-dossier/playbill-dossier.component').then(
+      (m) => m.PlaybillDossierComponent
+    )
   );
 
   constructor() {
@@ -283,6 +316,60 @@ export class App {
 
   protected toggleKeyboardPanel(): void {
     this.keyboardNav.isKeyboardPanelOpen?.update((open) => !open);
+  }
+
+  protected closeKeyboardPanel(): void {
+    this.keyboardNav.isKeyboardPanelOpen?.set(false);
+  }
+
+  protected closePlaybill(): void {
+    this.playbillService.close();
+  }
+
+  protected retryReelIndex(): void {
+    void this.reelIndexRetry.retry();
+  }
+
+  protected retryKeyboardShortcuts(): void {
+    void this.keyboardShortcutsRetry.retry();
+  }
+
+  protected retryPlaybill(): void {
+    void this.playbillRetry.retry();
+  }
+
+  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+    const c = this.copy();
+    if (v === 'kb') {
+      return {
+        id: 'keyboard-panel',
+        prefix: 'keyboard-shortcuts-defer',
+        kicker: c.keyboardShortcuts.title,
+        title: c.keyboardShortcuts.dialogErrorTitle,
+        desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
+        close: c.keyboardShortcuts.closeLabel,
+        trigger: this.keyboardToggleEl(),
+      };
+    }
+    return {
+      id: 'playbill-dossier-dialog',
+      prefix: 'playbill-defer',
+      kicker: c.playbill.kicker,
+      title: c.playbill.dialogErrorTitle,
+      desc: m === 'loading' ? c.playbill.loadingDialog : c.playbill.dialogErrorDescription,
+      close: c.playbill.closeAriaLabel,
+      trigger: this.playbillService.triggerElement(),
+    };
+  }
+
+  protected onModalRetry(view: 'kb' | 'pb'): void {
+    if (view === 'kb') this.retryKeyboardShortcuts();
+    else this.retryPlaybill();
+  }
+
+  protected onModalClose(view: 'kb' | 'pb'): void {
+    if (view === 'kb') this.closeKeyboardPanel();
+    else this.closePlaybill();
   }
 
   async copyRecruiterBrief(): Promise<void> {

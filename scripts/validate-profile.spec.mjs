@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
+import {
+  parseLinkedInProfile,
+  parseMergedLinkedInProfile,
+} from '../src/app/core/schemas/profile.schema.ts';
 import {
   buildEducationKey,
   buildExperienceKey,
@@ -22,6 +25,7 @@ import {
   DEFAULT_PROFILE_PATH,
   deriveProfileShell,
   validateEditorialFile,
+  validateGeneratedProfileFile,
   validateMergedProfile,
   validateProfileFile,
 } from './validate-profile.mjs';
@@ -746,6 +750,50 @@ describe('validate-profile', () => {
     expect(() => validateEditorialFile(writeTempEditorial(badKey))).toThrow(
       /aboutManifesto|Unrecognized key/i
     );
+  });
+
+  it('requires boolean featured on merged generated profiles while accepting raw synced profiles without featured', () => {
+    // Raw profile.synced.json omits featured on synced projects and must still validate
+    const rawSynced = validateProfileFile(DEFAULT_PROFILE_PATH);
+    expect(rawSynced.projects.length).toBeGreaterThan(0);
+    expect(rawSynced.projects.some((project) => project.featured === undefined)).toBe(true);
+
+    // Merged generated profiles enforce explicit boolean featured on every project
+    const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    for (const project of merged.projects) {
+      expect(typeof project.featured).toBe('boolean');
+    }
+
+    const missingFeatured = structuredClone(merged);
+    delete missingFeatured.projects[0].featured;
+    expect(() => parseMergedLinkedInProfile(missingFeatured)).toThrow(/projects\.0\.featured/);
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'validate-profile-featured-'));
+    try {
+      const badGeneratedPath = join(tempDir, 'profile.generated.json');
+      writeFileSync(badGeneratedPath, JSON.stringify(missingFeatured, null, 2), 'utf8');
+      expect(() => validateGeneratedProfileFile(badGeneratedPath)).toThrow(/projects\.0\.featured/);
+
+      const nonBooleanFeatured = structuredClone(merged);
+      nonBooleanFeatured.projects[0].featured = 'yes';
+      const badTypePath = join(tempDir, 'profile.generated.es.json');
+      writeFileSync(badTypePath, JSON.stringify(nonBooleanFeatured, null, 2), 'utf8');
+      expect(() => validateGeneratedProfileFile(badTypePath)).toThrow(/projects\.0\.featured/);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+
+    // deriveProfileShell treats featured: true as featured and false/undefined identically as non-featured
+    const shell = deriveProfileShell({
+      ...merged,
+      projects: [
+        { ...merged.projects[0], id: 'p-true', name: 'Featured True', featured: true },
+        { ...merged.projects[0], id: 'p-false', name: 'Featured False', featured: false },
+        { ...merged.projects[0], id: 'p-undef', name: 'Featured Undefined', featured: undefined },
+      ],
+    });
+    expect(shell.featuredProjects).toEqual(['Featured True']);
+    expect(shell.featuredProjectsCount).toBe(1);
   });
 
   it('rejects duplicate merged project.id values and reports the offending ID', () => {

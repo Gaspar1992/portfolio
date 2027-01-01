@@ -14,6 +14,11 @@ import {
   type ProfileProjectLayer,
   ViewModeService,
 } from '@core';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { BlueprintFooterComponent } from './blueprint-footer.component';
 import { BlueprintNodeCardComponent } from './blueprint-node-card.component';
 
@@ -26,7 +31,12 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
-  imports: [BlueprintFooterComponent, BlueprintNodeCardComponent],
+  imports: [
+    BlueprintFooterComponent,
+    BlueprintNodeCardComponent,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
+  ],
   template: `
     <div
       class="blueprint-shell"
@@ -482,12 +492,51 @@ export interface BlueprintNodeSelection {
         aria-atomic="true"
         data-testid="blueprint-node-status">{{ selectedSubnodeAnnouncement() }}</p>
 
-      @defer (when selectedSubnodeDetail() !== null) {
-        @if (selectedSubnodeDetail(); as selected) {
-          <app-blueprint-node-card
-            [node]="selected.node"
-            (closed)="clearSelectedNode()" />
+      @if (subnodeRetry.attempt() === 0) {
+        @defer (when selectedSubnodeDetail() !== null) {
+          @if (selectedSubnodeDetail(); as selected) {
+            <app-blueprint-node-card
+              [node]="selected.node"
+              (closed)="clearSelectedNode()" />
+          }
+        } @loading (after 150ms; minimum 150ms) {
+          @if (selectedSubnodeDetail() !== null) {
+            <app-deferred-view-fallback
+              mode="loading"
+              layout="inline"
+              testIdPrefix="blueprint-subnode-defer"
+              [kicker]="projectName()"
+              [description]="copy().projects.subnodeLoading" />
+          }
+        } @error {
+          @if (selectedSubnodeDetail() !== null) {
+            <app-deferred-view-fallback
+              mode="error"
+              layout="inline"
+              testIdPrefix="blueprint-subnode-defer"
+              [kicker]="projectName()"
+              [title]="copy().projects.subnodeErrorTitle"
+              (retry)="retrySubnodeCard()"
+              (reload)="reloadPage()" />
+          }
         }
+      } @else if (subnodeRetry.component(); as comp) {
+        @if (selectedSubnodeDetail() !== null) {
+          <app-deferred-retry-outlet
+            [component]="comp"
+            [inputs]="subnodeRetryInputs()"
+            [outputs]="subnodeRetryOutputs" />
+        }
+      } @else if (selectedSubnodeDetail() !== null) {
+        <app-deferred-view-fallback
+          [mode]="subnodeRetry.isLoading() ? 'loading' : 'error'"
+          layout="inline"
+          testIdPrefix="blueprint-subnode-defer"
+          [kicker]="projectName()"
+          [title]="copy().projects.subnodeErrorTitle"
+          [description]="subnodeRetry.isLoading() ? copy().projects.subnodeLoading : ''"
+          (retry)="retrySubnodeCard()"
+          (reload)="reloadPage()" />
       }
 
       <app-blueprint-footer
@@ -815,6 +864,29 @@ export class ProjectBlueprintComponent {
       queueMicrotask(() => {
         this.subnodeNodes()[targetIndex]?.nativeElement.focus();
       });
+    }
+  }
+
+  readonly subnodeRetry = new DeferredViewRetry(() =>
+    import('./blueprint-node-card.component').then((m) => m.BlueprintNodeCardComponent)
+  );
+
+  readonly subnodeRetryInputs = computed(() => {
+    const selected = this.selectedSubnodeDetail();
+    return selected ? { node: selected.node } : {};
+  });
+
+  readonly subnodeRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    closed: () => this.clearSelectedNode(),
+  };
+
+  retrySubnodeCard(): void {
+    void this.subnodeRetry.retry();
+  }
+
+  reloadPage(): void {
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
     }
   }
 }

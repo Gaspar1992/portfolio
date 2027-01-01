@@ -20,6 +20,7 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
+import { isFeaturedProject } from '@core/utils/profile-curation.mjs';
 import {
   computeHeroProofMetrics,
   getCvPathForLocale,
@@ -424,7 +425,7 @@ export class PlaybillDossierComponent {
     const fullProfile = this.profileService.profile();
     if (fullProfile) {
       return (fullProfile.projects ?? [])
-        .filter((project) => project.featured === true)
+        .filter((project) => isFeaturedProject(project))
         .map((project) => ({
           id: project.id,
           name: project.name.trim(),
@@ -549,7 +550,7 @@ export class PlaybillDossierComponent {
   readonly cvEditionFeaturedProjects = computed(() => {
     const fullProfile = this.cvEditionFullProfile();
     const profileProjects = fullProfile?.projects ?? [];
-    const featuredFromProfile = profileProjects.filter((item) => item.featured === true);
+    const featuredFromProfile = profileProjects.filter((item) => isFeaturedProject(item));
 
     if (featuredFromProfile.length > 0) {
       return featuredFromProfile.map((item) => ({

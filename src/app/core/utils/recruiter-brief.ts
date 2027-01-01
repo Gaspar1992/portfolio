@@ -1,18 +1,20 @@
 import type { Locale } from '../i18n/ui-copy';
 import type { LinkedInProfile, ProfileProject, ProfileShell } from '../schemas/profile.schema';
 import type { ContactInquiryContext } from '../services/contact-context.service';
+import { getCvPathForLocale } from './cv-paths';
 import {
   computeShellHeroProofMetrics,
   HERO_PROOF_METRIC_LABELS,
   type HeroProofMetric,
 } from './hero-proof-metrics';
 import { getPortfolioUrl, PORTFOLIO_URL_EN, PORTFOLIO_URL_ES } from './portfolio-url';
+import { isFeaturedProject } from './profile-curation.mjs';
 import { isArchitectRoleTitle } from './profile-formatting.mjs';
 import { buildProjectDeepLink, resolveProjectSlug } from './project-deep-link.mjs';
 import { formatSkillDisplayLabel } from './skill-display-labels.mjs';
 import { isSafeHttpUrl } from './url-validation.mjs';
 
-export { getPortfolioUrl, type HeroProofMetric };
+export { getCvPathForLocale, getPortfolioUrl, type HeroProofMetric };
 
 export type ProfileSummarySource = ProfileShell | LinkedInProfile;
 
@@ -58,10 +60,6 @@ export interface RecruiterBriefPreview {
 
 const CV_URL_EN = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez.pdf';
 const CV_URL_ES = 'https://gaspar1992.github.io/portfolio/cv-gaspar-rodriguez-es.pdf';
-
-export function getCvPathForLocale(locale: Locale = 'en'): string {
-  return locale === 'es' ? 'cv-gaspar-rodriguez-es.pdf' : 'cv-gaspar-rodriguez.pdf';
-}
 
 const ROLE_FOCUS_LABELS: Record<Locale, Record<RecruiterRoleFocus, string>> = {
   en: {
@@ -250,7 +248,7 @@ export function computeHeroProofMetrics(
   }
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredCount = projects.filter((proj) => proj.featured === true).length;
+  const featuredCount = projects.filter((proj) => isFeaturedProject(proj)).length;
   if (featuredCount > 0) {
     metrics.push({
       id: 'featured-productions',
@@ -383,7 +381,7 @@ function selectRoleFocusedFeaturedProjects(
   }
 
   const featured = profile.projects.filter(
-    (project) => project.featured === true && project.name.trim().length > 0
+    (project) => isFeaturedProject(project) && project.name.trim().length > 0
   );
 
   if (featured.length <= 1 || !roleFocus || roleFocus === 'frontend-architecture') {
@@ -405,7 +403,7 @@ function selectRoleFocusedFeaturedProjects(
 function resolveFeaturedProjectNames(profile: ProfileSummarySource): string[] {
   if ('projects' in profile && Array.isArray(profile.projects)) {
     return profile.projects
-      .filter((project) => project.featured === true)
+      .filter((project) => isFeaturedProject(project))
       .map((project) => project.name.trim())
       .filter((name) => name.length > 0);
   }

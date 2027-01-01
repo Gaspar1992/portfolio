@@ -16,6 +16,7 @@ import {
   ProfileService,
 } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
+import { isFeaturedProject } from '@core/utils/profile-curation.mjs';
 import { formatSkillDisplayLabel } from '@core/utils/skill-display-labels.mjs';
 import { ModalDialogComponent } from '@shared/ui/modal-dialog/modal-dialog.component';
 
@@ -55,7 +56,7 @@ export class ReelIndexComponent {
 
   readonly featuredProjects = computed<ProfileProject[]>(() => {
     const projects = this.profile()?.projects ?? [];
-    return projects.filter((project) => project.featured === true);
+    return projects.filter((project) => isFeaturedProject(project));
   });
 
   readonly productionsStatusMessage = computed(() => {
