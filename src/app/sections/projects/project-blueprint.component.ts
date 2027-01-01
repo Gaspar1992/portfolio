@@ -14,6 +14,11 @@ import {
   type ProfileProjectLayer,
   ViewModeService,
 } from '@core';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { BlueprintFooterComponent } from './blueprint-footer.component';
 import { BlueprintNodeCardComponent } from './blueprint-node-card.component';
 
@@ -26,7 +31,12 @@ export interface BlueprintNodeSelection {
 
 @Component({
   selector: 'app-project-blueprint',
-  imports: [BlueprintFooterComponent, BlueprintNodeCardComponent],
+  imports: [
+    BlueprintFooterComponent,
+    BlueprintNodeCardComponent,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
+  ],
   template: `
     <div
       class="blueprint-shell"
@@ -470,7 +480,7 @@ export interface BlueprintNodeSelection {
         }
 
         <line x1="32" y1="446" x2="428" y2="446" class="bp-divider" />
-        <text x="230" y="463" text-anchor="middle" class="bp-hint">
+        <text x="230" y="463" text-anchor="middle" class="bp-hint print-hidden">
           {{ copy().projects.blueprintSvgHint }}
         </text>
       </svg>
@@ -482,12 +492,51 @@ export interface BlueprintNodeSelection {
         aria-atomic="true"
         data-testid="blueprint-node-status">{{ selectedSubnodeAnnouncement() }}</p>
 
-      @defer (when selectedSubnodeDetail() !== null) {
-        @if (selectedSubnodeDetail(); as selected) {
-          <app-blueprint-node-card
-            [node]="selected.node"
-            (closed)="clearSelectedNode()" />
+      @if (subnodeRetry.attempt() === 0) {
+        @defer (when selectedSubnodeDetail() !== null) {
+          @if (selectedSubnodeDetail(); as selected) {
+            <app-blueprint-node-card
+              [node]="selected.node"
+              (closed)="clearSelectedNode()" />
+          }
+        } @loading (after 150ms; minimum 150ms) {
+          @if (selectedSubnodeDetail() !== null) {
+            <app-deferred-view-fallback
+              mode="loading"
+              layout="inline"
+              testIdPrefix="blueprint-subnode-defer"
+              [kicker]="projectName()"
+              [description]="copy().projects.subnodeLoading" />
+          }
+        } @error {
+          @if (selectedSubnodeDetail() !== null) {
+            <app-deferred-view-fallback
+              mode="error"
+              layout="inline"
+              testIdPrefix="blueprint-subnode-defer"
+              [kicker]="projectName()"
+              [title]="copy().projects.subnodeErrorTitle"
+              (retry)="retrySubnodeCard()"
+              (reload)="reloadPage()" />
+          }
         }
+      } @else if (subnodeRetry.component(); as comp) {
+        @if (selectedSubnodeDetail() !== null) {
+          <app-deferred-retry-outlet
+            [component]="comp"
+            [inputs]="subnodeRetryInputs()"
+            [outputs]="subnodeRetryOutputs" />
+        }
+      } @else if (selectedSubnodeDetail() !== null) {
+        <app-deferred-view-fallback
+          [mode]="subnodeRetry.isLoading() ? 'loading' : 'error'"
+          layout="inline"
+          testIdPrefix="blueprint-subnode-defer"
+          [kicker]="projectName()"
+          [title]="copy().projects.subnodeErrorTitle"
+          [description]="subnodeRetry.isLoading() ? copy().projects.subnodeLoading : ''"
+          (retry)="retrySubnodeCard()"
+          (reload)="reloadPage()" />
       }
 
       <app-blueprint-footer
@@ -559,6 +608,14 @@ export interface BlueprintNodeSelection {
         .bp-connector.is-flow-active { stroke-dasharray: 6 4; animation: bp-signal-flow 1.4s linear infinite; animation-play-state: var(--ambient-play-state, running); }
       }
       .bp-connector--dashed { stroke-dasharray: 4 3; }
+
+      @media print {
+        .bp-layer, .bp-subnode { cursor: default; }
+        .bp-pin-circle { fill: #111111; stroke: #111111; }
+        .bp-pin-text { fill: #ffffff; }
+        .bp-layer.is-active .bp-pin-circle { fill: #ffffff; stroke: #111111; stroke-width: 1.8; }
+        .bp-layer.is-active .bp-pin-text { fill: #111111; }
+      }
     `,
   ],
 })
@@ -807,6 +864,29 @@ export class ProjectBlueprintComponent {
       queueMicrotask(() => {
         this.subnodeNodes()[targetIndex]?.nativeElement.focus();
       });
+    }
+  }
+
+  readonly subnodeRetry = new DeferredViewRetry(() =>
+    import('./blueprint-node-card.component').then((m) => m.BlueprintNodeCardComponent)
+  );
+
+  readonly subnodeRetryInputs = computed(() => {
+    const selected = this.selectedSubnodeDetail();
+    return selected ? { node: selected.node } : {};
+  });
+
+  readonly subnodeRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    closed: () => this.clearSelectedNode(),
+  };
+
+  retrySubnodeCard(): void {
+    void this.subnodeRetry.retry();
+  }
+
+  reloadPage(): void {
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
     }
   }
 }

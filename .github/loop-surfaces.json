@@ -2,7 +2,14 @@
   "$schema": "loop-surfaces-v1",
   "version": 1,
   "repository": "Gaspar1992/portfolio",
-  "description": "Versioned functional surface registry and wave-based reconciliation contract for coordinating parallel improvement loops without duplicates, architectural contradictions, or manual approval bottlenecks.",
+  "baseBranch": "main",
+  "description": "Unified functional and auxiliary surface registry, wave-based reconciliation contract, and PR overlap coordinator configuration for parallel improvement loops.",
+  "labels": {
+    "surfacePrefix": "surface:",
+    "overlap": "overlap:detected",
+    "batchCandidate": "batch:candidate",
+    "fastTrack": "lane:fast-track"
+  },
   "orphanScan": {
     "roots": ["src"],
     "ignorePatterns": [
@@ -13,6 +20,8 @@
   },
   "fastTrack": {
     "priorities": ["P0", "P1"],
+    "labels": ["priority:p0", "priority:p1", "hotfix"],
+    "branchPrefixes": ["hotfix/"],
     "bypassWaveLock": true,
     "requireManualApproval": false,
     "publishRebaseNoticeTo": ["P2", "P3"],
@@ -21,7 +30,7 @@
   "governance": {
     "requireManualApprovalForCompliantTasks": false,
     "preserveLoopInternalOrdering": true,
-    "ciEnforcementDeferred": true
+    "ciEnforcementDeferred": false
   },
   "waves": [
     {
@@ -50,13 +59,16 @@
       "wave": 2,
       "id": "wave-2-compatible-enhancements",
       "name": "Compatible Surface Enhancements",
-      "description": "Groups compatible enhancements across Reel Index, Cinema Mode, and remaining portfolio sections after Wave 1 stabilizes.",
+      "description": "Groups compatible enhancements across Reel Index, Cinema Mode, remaining portfolio sections, and auxiliary tooling/test surfaces after Wave 1 stabilizes.",
       "dependsOn": [1],
       "surfaces": [
         "reel-index",
         "cinema-mode",
         "hero-about-experience",
-        "skills-contact-interactive"
+        "skills-contact-interactive",
+        "e2e",
+        "scripts",
+        "workflows"
       ]
     }
   ],
@@ -68,20 +80,18 @@
       "defaultWave": 0,
       "dependsOnSurfaces": [],
       "filePatterns": [
-        "src/assets/data/profile.synced.json",
-        "src/assets/data/profile.editorial.json",
-        "src/assets/data/profile.editorial.es.json",
+        "src/assets/data/profile.*.json",
         "src/app/core/schemas/**",
-        "src/app/core/services/profile.service.ts",
-        "src/app/core/services/profile.service.spec.ts",
-        "src/app/core/services/linkedin-sync.spec.ts",
-        "src/app/core/utils/profile-*.mjs",
-        "src/app/core/utils/profile-*.d.mts",
-        "src/app/core/utils/profile-*.spec.ts",
-        "src/app/core/utils/skill-display-labels.*",
-        "src/app/core/utils/skill-slug.ts",
-        "src/app/core/utils/url-validation.*",
-        "src/app/core/utils/portfolio-url.ts",
+        "src/app/core/services/profile.*",
+        "src/app/core/services/linkedin-*",
+        "src/app/core/utils/**",
+        "!src/app/core/utils/recruiter-brief.*",
+        "!src/app/core/utils/project-*",
+        "!src/app/core/utils/architecture-brief.*",
+        "!src/app/core/utils/hash-navigation.*",
+        "!src/app/core/utils/hero-*",
+        "!src/app/core/utils/contact-*",
+        "!src/app/core/utils/cv-paths.*",
         "src/app/core/pipes/**",
         "src/app/core/index.ts"
       ],
@@ -123,12 +133,11 @@
         "src/app/shared/ui/playbill-trigger-button/**",
         "src/app/shared/ui/modal-dialog/**",
         "src/app/shared/ui/web-mcp-inspector/**",
-        "src/app/shared/ui/modal-scroll-lock.service.ts",
-        "src/app/core/services/playbill-dossier.service.ts",
-        "src/app/core/services/playbill-dossier.service.spec.ts",
-        "src/app/core/services/web-mcp-inspector.service.ts",
-        "src/app/core/directives/overlay-focus.directive.ts",
-        "src/app/core/directives/overlay-focus.directive.spec.ts"
+        "src/app/shared/ui/modal-scroll-lock.*",
+        "src/app/core/services/playbill-*",
+        "src/app/core/services/web-mcp-inspector.*",
+        "src/app/core/utils/cv-paths.*",
+        "src/app/core/directives/overlay-focus.*"
       ],
       "invariants": [
         {
@@ -166,9 +175,8 @@
         "src/app/layout/reel-index/**",
         "src/app/layout/section-indicator/**",
         "src/app/layout/section-copy-link/**",
-        "src/app/core/services/section-highlight.service.ts",
-        "src/app/core/services/section-highlight.service.spec.ts",
-        "src/app/core/utils/hash-navigation.ts"
+        "src/app/core/services/section-highlight.*",
+        "src/app/core/utils/hash-navigation.*"
       ],
       "invariants": [
         {
@@ -203,15 +211,12 @@
       "defaultWave": 2,
       "dependsOnSurfaces": ["app-shell-navigation-theme"],
       "filePatterns": [
-        "src/styles/cinema-stage.scss",
-        "src/styles/film-grain.png",
-        "src/styles/_noir-theme.scss",
-        "src/app/core/services/view-mode.service.ts",
-        "src/app/core/services/view-mode.service.spec.ts",
-        "src/app/core/services/cinema-navigation.controller.ts",
-        "src/app/core/services/keyboard-navigation.service.ts",
-        "src/app/core/services/keyboard-navigation.service.spec.ts",
-        "src/app/core/services/keyboard-shortcut.controller.ts",
+        "src/styles/cinema-*",
+        "src/styles/film-grain.*",
+        "src/styles/_noir-theme.*",
+        "src/app/core/services/view-mode.*",
+        "src/app/core/services/cinema-*",
+        "src/app/core/services/keyboard-*",
         "src/app/layout/keyboard-shortcuts/**"
       ],
       "invariants": [
@@ -248,15 +253,11 @@
       "dependsOnSurfaces": ["profile-data-schema"],
       "filePatterns": [
         "src/app/sections/projects/**",
-        "src/app/core/services/recruiter-brief.service.ts",
-        "src/app/core/services/recruiter-brief.service.spec.ts",
-        "src/app/core/services/web-mcp.service.ts",
-        "src/app/core/services/web-mcp.service.spec.ts",
-        "src/app/core/utils/recruiter-brief.ts",
-        "src/app/core/utils/recruiter-brief.spec.ts",
-        "src/app/core/utils/project-deep-link.*",
-        "src/app/core/utils/project-slug.*",
-        "src/app/core/utils/architecture-brief.ts"
+        "src/app/core/services/recruiter-brief.*",
+        "src/app/core/services/web-mcp.service.*",
+        "src/app/core/utils/recruiter-brief.*",
+        "src/app/core/utils/project-*",
+        "src/app/core/utils/architecture-brief.*"
       ],
       "invariants": [
         {
@@ -292,11 +293,7 @@
       "collisionSurface": true,
       "defaultWave": 1,
       "dependsOnSurfaces": ["app-shell-navigation-theme"],
-      "filePatterns": [
-        "src/styles/_print.scss",
-        "src/app/core/services/print-lifecycle.service.ts",
-        "src/app/core/services/print-lifecycle.service.spec.ts"
-      ],
+      "filePatterns": ["src/styles/*print*.scss", "src/app/core/services/print-*"],
       "invariants": [
         {
           "id": "print-stylesheet-external-bundle",
@@ -350,25 +347,21 @@
       "defaultWave": 1,
       "dependsOnSurfaces": [],
       "filePatterns": [
-        "src/app/app.ts",
-        "src/app/app.html",
-        "src/app/app.scss",
-        "src/app/app.spec.ts",
-        "src/app/app.config.ts",
-        "src/app/app.config.spec.ts",
+        "src/app/app.*",
+        "src/app/shared/ui/deferred-view-fallback/**",
         "src/app/layout/navigation/**",
         "src/app/layout/footer/**",
         "src/app/layout/index.ts",
         "src/index.html",
         "src/main.ts",
-        "src/dev-compiler.ts",
-        "src/dev-compiler.prod.ts",
+        "src/dev-compiler*.ts",
         "src/test-setup.ts",
         "src/styles.scss",
-        "src/styles/_variables.scss",
-        "src/styles/_mixins.scss",
-        "src/styles/_primitives.scss",
-        "src/styles/_animations.scss"
+        "src/styles/**",
+        "!src/styles/*print*.scss",
+        "!src/styles/cinema-*",
+        "!src/styles/film-grain.*",
+        "!src/styles/_noir-theme.*"
       ],
       "invariants": [
         {
@@ -401,8 +394,7 @@
       "dependsOnSurfaces": ["profile-data-schema"],
       "filePatterns": [
         "src/app/core/i18n/**",
-        "src/app/core/services/locale.service.ts",
-        "src/app/core/services/locale.service.spec.ts",
+        "src/app/core/services/locale.*",
         "src/app/shared/ui/locale-toggle-group/**",
         "src/app/shared/ui/section-async-state/**"
       ],
@@ -437,7 +429,7 @@
         "src/app/sections/education/**",
         "src/app/sections/certifications/**",
         "src/app/sections/index.ts",
-        "src/app/core/utils/hero-proof-metrics.ts",
+        "src/app/core/utils/hero-*",
         "src/app/shared/ui/production-credits/**"
       ],
       "invariants": [
@@ -467,10 +459,8 @@
       "filePatterns": [
         "src/app/sections/skills/**",
         "src/app/sections/contact/**",
-        "src/app/core/services/contact-context.service.ts",
-        "src/app/core/services/contact-context.service.spec.ts",
-        "src/app/core/utils/contact-correspondence.ts",
-        "src/app/core/utils/contact-correspondence.spec.ts",
+        "src/app/core/services/contact-*",
+        "src/app/core/utils/contact-*",
         "src/app/shared/ui/disclosure-panel/**"
       ],
       "invariants": [
@@ -489,6 +479,51 @@
         "deduplicateBy": ["targetFile", "symbol"],
         "mergeCompatibleTasks": true,
         "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "e2e",
+      "name": "End-to-End Playwright Test Suites",
+      "auxiliary": true,
+      "collisionSurface": false,
+      "defaultWave": 2,
+      "dependsOnSurfaces": [],
+      "filePatterns": ["e2e/**"],
+      "invariants": [],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "scripts",
+      "name": "Build, Sync, Audit, and Automation Scripts",
+      "auxiliary": true,
+      "collisionSurface": false,
+      "defaultWave": 2,
+      "dependsOnSurfaces": [],
+      "filePatterns": ["scripts/**"],
+      "invariants": [],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 2
+      }
+    },
+    {
+      "id": "workflows",
+      "name": "GitHub Actions Workflows and Surface Registry",
+      "auxiliary": true,
+      "collisionSurface": false,
+      "defaultWave": 2,
+      "dependsOnSurfaces": [],
+      "filePatterns": [".github/workflows/**", ".github/loop-surfaces.json"],
+      "invariants": [],
+      "reconciliation": {
+        "deduplicateBy": ["targetFile"],
+        "mergeCompatibleTasks": true,
+        "maxConcurrentBlocks": 1
       }
     }
   ]

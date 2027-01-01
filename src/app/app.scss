@@ -134,6 +134,15 @@
   }
 }
 
+.playbill-fallback-cv-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
 .toggle-icon {
   font-size: 1.15rem;
   color: var(--color-gold-light);
