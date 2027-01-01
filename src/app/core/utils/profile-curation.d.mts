@@ -20,6 +20,9 @@ export declare function normalizeSkillName(raw: string): string;
 export declare function resolveSkillEvidenceKeys(raw: string): string[];
 export declare function normalizeSkillDisplayLabel(raw: string): string;
 export declare function formatSkillDisplayLabel(raw: string, locale?: 'en' | 'es'): string;
+export declare function isFeaturedProject(
+  project: { readonly featured?: boolean | null } | null | undefined
+): boolean;
 export declare function isGenericSkill(name: string): boolean;
 export declare function getSkillPriority(name: string): number;
 export declare function sortSkillsByPriority(skills: readonly string[]): string[];

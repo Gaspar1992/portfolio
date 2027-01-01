@@ -149,7 +149,7 @@ const blueprintVariantSchema = string().check(
   )
 );
 
-export const profileProjectSchema = strictObject({
+const profileProjectFields = {
   id: nonEmptyString,
   slug: optional(nullable(nonEmptyString)),
   name: string(),
@@ -173,6 +173,13 @@ export const profileProjectSchema = strictObject({
   layers: optional(array(profileProjectLayerSchema)),
   decisions: optional(array(profileProjectDecisionSchema)),
   artifacts: optional(array(profileProjectArtifactSchema)),
+};
+
+export const profileProjectSchema = strictObject(profileProjectFields);
+
+export const mergedProfileProjectSchema = strictObject({
+  ...profileProjectFields,
+  featured: boolean(),
 });
 
 export const profileLanguageSchema = strictObject({
@@ -218,7 +225,7 @@ export const profileAboutManifestoSchema = strictObject({
   collaboration: profileAboutManifestoCollaborationSchema,
 });
 
-export const linkedInProfileSchema = strictObject({
+const linkedInProfileFields = {
   _meta: profileMetaSchema,
   firstName: string(),
   lastName: string(),
@@ -244,6 +251,13 @@ export const linkedInProfileSchema = strictObject({
   contactInfo: profileContactInfoSchema,
   interests: array(string()),
   honors: array(profileHonorSchema),
+};
+
+export const linkedInProfileSchema = strictObject(linkedInProfileFields);
+
+export const mergedLinkedInProfileSchema = strictObject({
+  ...linkedInProfileFields,
+  projects: array(mergedProfileProjectSchema),
 });
 
 export const profileShellSchema = strictObject({
@@ -392,6 +406,7 @@ export type ProfileProjectLayer = ZodInfer<typeof profileProjectLayerSchema>;
 export type ProfileProjectDecision = ZodInfer<typeof profileProjectDecisionSchema>;
 export type ProfileProjectArtifact = ZodInfer<typeof profileProjectArtifactSchema>;
 export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
+export type MergedProfileProject = ZodInfer<typeof mergedProfileProjectSchema>;
 export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
 export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
@@ -402,6 +417,7 @@ export type ProfileAboutManifestoCollaboration = ZodInfer<
 >;
 export type ProfileAboutManifesto = ZodInfer<typeof profileAboutManifestoSchema>;
 export type LinkedInProfile = ZodInfer<typeof linkedInProfileSchema>;
+export type MergedLinkedInProfile = ZodInfer<typeof mergedLinkedInProfileSchema>;
 export type ProfileShell = ZodInfer<typeof profileShellSchema>;
 export type ProfileShellBundle = ZodInfer<typeof profileShellBundleSchema>;
 export type ProfileEditorial = ZodInfer<typeof profileEditorialSchema>;
@@ -431,6 +447,16 @@ export function parseLinkedInProfile(data: unknown): LinkedInProfile {
   if (!result.success) {
     throw new Error(
       `Invalid LinkedIn profile data:\n${formatProfileValidationIssues(result.error.issues)}`
+    );
+  }
+  return result.data;
+}
+
+export function parseMergedLinkedInProfile(data: unknown): MergedLinkedInProfile {
+  const result = mergedLinkedInProfileSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(
+      `Invalid merged LinkedIn profile data:\n${formatProfileValidationIssues(result.error.issues)}`
     );
   }
   return result.data;

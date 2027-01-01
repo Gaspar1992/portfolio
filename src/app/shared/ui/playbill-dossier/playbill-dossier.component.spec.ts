@@ -820,6 +820,82 @@ describe('PlaybillDossierComponent', () => {
     expect(fallbackTitles).toEqual(['Plataforma Angular y Nx', 'Sistemas de IA y MCPs']);
   });
 
+  it('includes only projects with featured: true and excludes false and undefined in dossier and CV preview', () => {
+    const mixedProfile: LinkedInProfile = {
+      _meta: {
+        source: 'test',
+        syncedAt: '2026-03-16T21:23:05.107Z',
+        profileId: 'grodriguez1992',
+      },
+      firstName: mockShell.firstName,
+      lastName: mockShell.lastName,
+      fullName: mockShell.fullName,
+      headline: mockShell.headline,
+      valueProposition: mockShell.valueProposition,
+      locationDisplay: mockShell.locationDisplay,
+      featuredSkills: mockShell.featuredSkills,
+      email: null,
+      linkedInUrl: mockShell.linkedInUrl,
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: mockShell.location,
+      summary: 'Front End Architect',
+      industry: 'Software',
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      languages: [],
+      contactInfo: mockShell.contactInfo,
+      interests: [],
+      honors: [],
+      projects: [
+        {
+          id: 'proj-true',
+          name: 'Featured True Production',
+          category: 'Architecture',
+          description: 'Curated showcase',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          name: 'Featured False Production',
+          category: 'Archive',
+          description: 'Archived work',
+          url: null,
+          technologies: ['C++'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          name: 'Featured Undefined Production',
+          category: 'Synced',
+          description: 'Unenriched synced project',
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: '2025-01-01',
+          endDate: null,
+        },
+      ],
+    };
+
+    profileSignal.set(mixedProfile);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.featuredProjects().map((p) => p.name)).toEqual([
+      'Featured True Production',
+    ]);
+    expect(fixture.componentInstance.cvEditionFeaturedProjects().map((p) => p.name)).toEqual([
+      'Featured True Production',
+    ]);
+  });
+
   it('resets active panel scrollTop to 0 when switching between Recruiter Brief and CV Preview tabs', () => {
     const host = fixture.nativeElement as HTMLElement;
     const briefPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-brief"]');

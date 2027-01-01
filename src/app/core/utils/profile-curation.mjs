@@ -76,6 +76,15 @@ export function resolveSkillEvidenceKeys(raw) {
   return keys;
 }
 
+/**
+ * Indica si un proyecto está marcado explícitamente como destacado (`featured: true`).
+ * Trata `false`, `undefined` o valores ausentes como no destacados para mantener
+ * una semántica única en todos los consumidores del portfolio y scripts de build.
+ */
+export function isFeaturedProject(project) {
+  return project?.featured === true;
+}
+
 /** Indica si una habilidad es una categoría genérica excluida del podio */
 export function isGenericSkill(name) {
   return GENERIC_PODIUM_SKILLS.has(normalizeSkillName(name));

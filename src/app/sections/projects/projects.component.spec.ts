@@ -1,10 +1,16 @@
 import { signal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PrintLifecycleService,
   ProfileService,
   ViewModeService,
 } from '@core';
@@ -49,6 +55,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj1',
         name: 'E-commerce Platform',
+        featured: true,
         description: 'Full stack e-commerce solution with payment integration.',
         url: 'https://github.com/johndoe/ecommerce',
         technologies: ['Angular', 'Node.js', 'MongoDB', 'Stripe'],
@@ -64,6 +71,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj2',
         name: 'Task Management App',
+        featured: true,
         description: 'Real-time collaborative task management application.',
         url: null,
         technologies: ['React', 'Firebase', 'TypeScript'],
@@ -73,6 +81,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj3',
         name: 'AI Systems Workflow',
+        featured: true,
         description: 'Agentic engineering workflows with MCPs and subagents.',
         url: null,
         associatedWith: 'Applied AI Systems',
@@ -1503,6 +1512,48 @@ describe('ProjectsComponent', () => {
     expect(component.isHighlighted('proj-001')).toBe(false);
   });
 
+  it('should partition featured: true into featuredProjects and both featured: false and undefined into archivedProjects without dropping projects', () => {
+    const featuredTrue: LinkedInProfile['projects'][number] = {
+      id: 'proj-true',
+      name: 'Featured True Production',
+      description: 'Curated showcase',
+      url: null,
+      technologies: ['Angular'],
+      startDate: '2026-01-01',
+      endDate: null,
+      featured: true,
+    };
+    const featuredFalse: LinkedInProfile['projects'][number] = {
+      id: 'proj-false',
+      name: 'Featured False Archive',
+      description: 'Archived work',
+      url: null,
+      technologies: ['C++'],
+      startDate: '2024-01-01',
+      endDate: null,
+      featured: false,
+    };
+    const featuredUndefined: LinkedInProfile['projects'][number] = {
+      id: 'proj-undef',
+      name: 'Unenriched Synced Project',
+      description: 'Synced without featured flag',
+      url: null,
+      technologies: ['TypeScript'],
+      startDate: '2025-01-01',
+      endDate: null,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [featuredTrue, featuredFalse, featuredUndefined],
+    });
+    fixture.detectChanges();
+
+    expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
+    expect(component.archivedProjects().map((p) => p.id)).toEqual(['proj-undef', 'proj-false']);
+    expect(component.featuredProjects().length + component.archivedProjects().length).toBe(3);
+  });
+
   it('should resolve archive emblems from project fingerprints rather than hardcoded proj-001/proj-002 IDs', async () => {
     const vaultProfile: LinkedInProfile = {
       ...mockProfile,
@@ -1766,5 +1817,139 @@ describe('ProjectsComponent', () => {
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
     }
+  });
+});
+
+describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
+  const archiveProfile: LinkedInProfile = {
+    _meta: { source: 'linkedin', syncedAt: '2024-01-15T10:00:00Z', profileId: 'test-id' },
+    firstName: 'John',
+    lastName: 'Doe',
+    fullName: 'John Doe',
+    headline: 'Senior Developer',
+    email: 'john@example.com',
+    linkedInUrl: 'https://linkedin.com/in/johndoe',
+    vanityName: 'johndoe',
+    profilePictureUrl: null,
+    location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    summary: 'Developer',
+    industry: 'Technology',
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    languages: [],
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    interests: [],
+    honors: [],
+    projects: [
+      {
+        id: 'proj-featured',
+        name: 'Angular-helpers',
+        description: 'Featured project',
+        url: null,
+        startDate: null,
+        endDate: null,
+        featured: true,
+        technologies: ['Angular'],
+        preview: {
+          src: 'images/projects/angular-helpers-architecture.svg',
+          alt: 'Diagram',
+          width: 480,
+          height: 540,
+        },
+      },
+      {
+        id: 'proj-archived',
+        name: 'Tradams - RetroGame',
+        description: 'Archived project',
+        url: null,
+        startDate: null,
+        endDate: null,
+        featured: false,
+        technologies: ['C++'],
+      },
+    ],
+  };
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('should render inline loading/error fallbacks for archive grid and suppress them while printing', async () => {
+    const isPrinting = signal(false);
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+      providers: [{ provide: PrintLifecycleService, useValue: { isPrinting } }],
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    profileService.profile.set(archiveProfile);
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleArchive();
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    expect(deferBlocks.length).toBeGreaterThanOrEqual(1);
+
+    await deferBlocks[0].render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-archive-defer-loading"]')
+    ).toBeTruthy();
+
+    await deferBlocks[0].render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const errorEl = fixture.nativeElement.querySelector(
+      '[data-testid="project-archive-defer-error"]'
+    ) as HTMLElement | null;
+    expect(errorEl).toBeTruthy();
+    expect(errorEl?.querySelector('[role="alert"]')).toBeTruthy();
+
+    // Suppress fallback UI during print lifecycle
+    isPrinting.set(true);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-archive-defer-error"]')
+    ).toBeNull();
+  });
+
+  it('should render modal loading/error fallbacks for diagram lightbox and dismiss on Escape', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    profileService.profile.set(archiveProfile);
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.openLightbox(archiveProfile.projects[0], null);
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    const lightboxBlock = deferBlocks[deferBlocks.length - 1];
+
+    await lightboxBlock.render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-lightbox-defer-loading"]')
+    ).toBeTruthy();
+
+    await lightboxBlock.render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const errorEl = fixture.nativeElement.querySelector(
+      '[data-testid="project-lightbox-defer-error"]'
+    ) as HTMLElement | null;
+    expect(errorEl).toBeTruthy();
+    expect(errorEl?.querySelector('#diagram-lightbox[role="alert"]')).toBeTruthy();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.lightboxProject()).toBeNull();
   });
 });

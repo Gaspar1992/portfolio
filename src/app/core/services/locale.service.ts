@@ -21,6 +21,10 @@ const ES_UI_SHELL_FALLBACK: UiCopy = {
     ...EN_UI_COPY.contact,
     ...ES_UI_SHELL_COPY.contact,
   },
+  playbill: {
+    ...EN_UI_COPY.playbill,
+    ...ES_UI_SHELL_COPY.playbill,
+  },
   keyboardShortcuts: {
     ...EN_UI_COPY.keyboardShortcuts,
     ...ES_UI_SHELL_COPY.keyboardShortcuts,
