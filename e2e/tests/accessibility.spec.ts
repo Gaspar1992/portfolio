@@ -1440,6 +1440,8 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
 
       const dialog = page.locator('[data-testid="playbill-dossier-dialog"]');
       await expect(dialog).toBeVisible();
+      await expect(page.locator('[data-testid="playbill-panel-cv"]')).toBeVisible();
+      await page.locator('[data-testid="playbill-tab-brief"]').click();
       await expect(page.locator('[data-testid="playbill-panel-brief"]')).toBeVisible();
 
       const briefDividerBorders = await dialog.evaluate((root) => ({

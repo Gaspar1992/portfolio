@@ -21,7 +21,7 @@ import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-butt
         (localeSelect)="localeSelect.emit($event)"
       />
       <app-playbill-trigger-button
-        tab="brief"
+        tab="cv"
         buttonClass="nav-cv-link deco-btn deco-btn--primary deco-btn--compact"
         testId="nav-cv-link"
       >

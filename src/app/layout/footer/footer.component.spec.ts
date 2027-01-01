@@ -1,6 +1,12 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { KeyboardNavigationService, LocaleService, ProfileService, type ProfileShell } from '@core';
+import {
+  KeyboardNavigationService,
+  LocaleService,
+  PlaybillDossierService,
+  ProfileService,
+  type ProfileShell,
+} from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FooterComponent } from './footer.component';
 
@@ -157,6 +163,23 @@ describe('FooterComponent', () => {
 
     backToTopBtn?.click();
     expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(0);
+
+    const playbillBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="footer-playbill-btn"]'
+    );
+    expect(playbillBtn).toBeTruthy();
+    expect(playbillBtn?.closest('app-playbill-trigger-button')).toBeTruthy();
+    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(playbillBtn?.getAttribute('aria-controls')).toBeNull();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    const openSpy = vi.spyOn(playbillService, 'open');
+    playbillBtn?.click();
+    expect(openSpy).toHaveBeenCalledWith({
+      tab: 'brief',
+      trigger: playbillBtn,
+    });
+    playbillService.close();
   });
 
   it('should omit location divider when profile location is empty', () => {

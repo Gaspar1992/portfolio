@@ -138,7 +138,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
 
           <div class="hero-actions mt-4" data-testid="hero-actions">
             <app-playbill-trigger-button
-              tab="brief"
+              tab="cv"
               buttonClass="btn-deco btn-gold hero-cta-btn"
               testId="hero-cv-link"
             >
