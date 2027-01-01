@@ -18,16 +18,20 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseLinkedInProfile,
+  parseMergedLinkedInProfile,
   parseProfileEditorial,
   parseProfileShellBundle,
 } from '../src/app/core/schemas/profile.schema.ts';
+import { isFeaturedProject } from '../src/app/core/utils/profile-curation.mjs';
 import {
   isArchitectRoleTitle,
   parseValidUtcYear,
 } from '../src/app/core/utils/profile-formatting.mjs';
 import {
   findOrphanedEditorialKeys,
+  findProjectIntegrityIssues,
   formatOrphanedEditorialKeys,
+  formatProjectIntegrityIssues,
   mergeProfileData,
 } from '../src/app/core/utils/profile-merge.mjs';
 
@@ -96,6 +100,12 @@ export function validateProfileFile(filePath = DEFAULT_PROFILE_PATH) {
   return parseLinkedInProfile(parsed);
 }
 
+export function validateGeneratedProfileFile(filePath = DEFAULT_GENERATED_PATH) {
+  const raw = readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw);
+  return parseMergedLinkedInProfile(parsed);
+}
+
 export function validateEditorialFile(filePath = DEFAULT_EDITORIAL_PATH) {
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
@@ -113,6 +123,17 @@ export function validateOrphanedEditorialKeys(synced, editorial, label) {
   return orphans;
 }
 
+export function validateProjectIntegrity(profile, label) {
+  const issues = findProjectIntegrityIssues(profile);
+  if (issues.hasIssues) {
+    const scope = label ? ` in ${label}` : '';
+    throw new Error(
+      `Project integrity validation failed${scope} (${issues.totalCount}):\n${formatProjectIntegrityIssues(issues)}`
+    );
+  }
+  return issues;
+}
+
 export function validateMergedProfile(
   syncedPath = DEFAULT_PROFILE_PATH,
   editorialPath = DEFAULT_EDITORIAL_PATH
@@ -120,7 +141,9 @@ export function validateMergedProfile(
   const synced = validateProfileFile(syncedPath);
   const editorial = validateEditorialFile(editorialPath);
   validateOrphanedEditorialKeys(synced, editorial, basename(editorialPath));
-  return parseLinkedInProfile(mergeProfileData(synced, editorial));
+  const merged = parseMergedLinkedInProfile(mergeProfileData(synced, editorial));
+  validateProjectIntegrity(merged, basename(editorialPath));
+  return merged;
 }
 
 function assertNoPersonalEmail(profile) {
@@ -160,7 +183,7 @@ export function deriveProfileShell(profile) {
   const architectSince = architectYears.length > 0 ? Math.min(...architectYears) : null;
 
   const projects = Array.isArray(profile.projects) ? profile.projects : [];
-  const featuredProjectItems = projects.filter((proj) => proj.featured === true);
+  const featuredProjectItems = projects.filter((proj) => isFeaturedProject(proj));
   const featuredProjects = featuredProjectItems
     .map((proj) => (typeof proj.name === 'string' ? proj.name.trim() : ''))
     .filter(Boolean);
@@ -341,7 +364,9 @@ export function main(args = process.argv.slice(2)) {
 
   if (args[0] && !args[0].startsWith('--')) {
     const targetPath = resolve(args[0]);
-    const profile = validateProfileFile(targetPath);
+    const profile = basename(targetPath).includes('.generated.')
+      ? validateGeneratedProfileFile(targetPath)
+      : validateProfileFile(targetPath);
     console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
     return profile;
   }

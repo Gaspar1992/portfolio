@@ -201,4 +201,45 @@ describe('generate-llms-txt', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('includes only projects with featured: true and excludes both false and undefined when featured projects exist', () => {
+    const output = buildLlmsTxt({
+      ...sampleProfile,
+      projects: [
+        {
+          id: 'proj-true',
+          name: 'Featured True Production',
+          description: 'Curated showcase',
+          url: 'https://example.com/true',
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          name: 'Featured False Production',
+          description: 'Archived work',
+          url: 'https://example.com/false',
+          technologies: ['C++'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          name: 'Featured Undefined Production',
+          description: 'Unenriched synced work',
+          url: 'https://example.com/undefined',
+          technologies: ['TypeScript'],
+          startDate: '2025-01-01',
+          endDate: null,
+        },
+      ],
+    });
+
+    expect(output).toContain('Featured True Production');
+    expect(output).not.toContain('Featured False Production');
+    expect(output).not.toContain('Featured Undefined Production');
+  });
 });

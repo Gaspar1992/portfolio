@@ -1,4 +1,14 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   type LinkedInProfile,
   type Locale,
@@ -10,6 +20,7 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
+import { isFeaturedProject } from '@core/utils/profile-curation.mjs';
 import {
   computeHeroProofMetrics,
   getCvPathForLocale,
@@ -85,6 +96,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
         <!-- Tab Panel: Recruiter Brief -->
         @if (activeTab() === 'brief') {
           <div
+            #activePanel
             id="playbill-panel-brief"
             class="playbill-panel"
             role="tabpanel"
@@ -275,6 +287,7 @@ import { PlaybillCvFolioComponent } from './playbill-cv-folio.component';
         <!-- Tab Panel: CV Preview -->
         @if (activeTab() === 'cv') {
           <div
+            #activePanel
             id="playbill-panel-cv"
             class="playbill-panel"
             role="tabpanel"
@@ -312,6 +325,7 @@ export class PlaybillDossierComponent {
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly activePanelRef = viewChild<ElementRef<HTMLElement>>('activePanel');
 
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private copyAnnounceTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -393,7 +407,7 @@ export class PlaybillDossierComponent {
     const fullProfile = this.profileService.profile();
     if (fullProfile) {
       return (fullProfile.projects ?? [])
-        .filter((project) => project.featured === true)
+        .filter((project) => isFeaturedProject(project))
         .map((project) => ({
           id: project.id,
           name: project.name.trim(),
@@ -504,7 +518,7 @@ export class PlaybillDossierComponent {
   readonly cvEditionFeaturedProjects = computed(() => {
     const fullProfile = this.cvEditionFullProfile();
     const profileProjects = fullProfile?.projects ?? [];
-    const featuredFromProfile = profileProjects.filter((item) => item.featured === true);
+    const featuredFromProfile = profileProjects.filter((item) => isFeaturedProject(item));
 
     if (featuredFromProfile.length > 0) {
       return featuredFromProfile.map((item) => ({
@@ -560,6 +574,8 @@ export class PlaybillDossierComponent {
   );
 
   constructor() {
+    this.playbillService.setDialogMounted(true);
+
     effect(() => {
       const isOpen = this.playbillService.isOpen();
       const activeLocale = this.localeService.locale();
@@ -587,8 +603,19 @@ export class PlaybillDossierComponent {
       }
     });
 
+    effect(() => {
+      const isOpen = this.playbillService.isOpen();
+      this.activeTab();
+      const panel = this.activePanelRef()?.nativeElement;
+
+      if (isOpen && panel) {
+        panel.scrollTop = 0;
+      }
+    });
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
+      this.playbillService.setDialogMounted(false);
       this.clearCopyTimers();
     });
   }

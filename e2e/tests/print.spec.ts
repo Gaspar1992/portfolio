@@ -322,6 +322,13 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
         '.disclosure-toggle',
         '.tag-deco--toggle',
         '.tag-arrow',
+        '.hero-proof-arrow',
+        '.manifesto-pillar-link',
+        '.about-collaboration-cta',
+        '.chip-arrow',
+        '.blueprint-footer',
+        '.bp-hint',
+        '.summary-chevron',
       ] as const;
 
       const visibleInteractiveControls = await page.evaluate((selectors) => {
@@ -339,13 +346,70 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
 
       expect(visibleInteractiveControls).toEqual([]);
 
-      // 4. Static technology tags remain visible in Projects
+      // 4. All 3 featured project diagrams render active blueprint pins with dark #111111 borders and legible pin numbers
+      const blueprintPinAudit = await page.evaluate(() => {
+        const activeLayers = Array.from(
+          document.querySelectorAll('app-project-blueprint .bp-layer.is-active')
+        );
+        const activePins = activeLayers.map((layer) => {
+          const circle = layer.querySelector('.bp-pin-circle');
+          const text = layer.querySelector('.bp-pin-text');
+          return {
+            fill: circle ? window.getComputedStyle(circle).fill : null,
+            stroke: circle ? window.getComputedStyle(circle).stroke : null,
+            textFill: text ? window.getComputedStyle(text).fill : null,
+            label: text?.textContent?.trim() ?? null,
+          };
+        });
+        const inactivePins = Array.from(
+          document.querySelectorAll('app-project-blueprint .bp-layer:not(.is-active)')
+        ).map((layer) => {
+          const circle = layer.querySelector('.bp-pin-circle');
+          const text = layer.querySelector('.bp-pin-text');
+          return {
+            fill: circle ? window.getComputedStyle(circle).fill : null,
+            textFill: text ? window.getComputedStyle(text).fill : null,
+          };
+        });
+        return { activePins, inactivePins };
+      });
+
+      expect(blueprintPinAudit.activePins).toHaveLength(3);
+      for (const pin of blueprintPinAudit.activePins) {
+        expect(pin.fill).toBe('rgb(255, 255, 255)');
+        expect(pin.stroke).toBe('rgb(17, 17, 17)');
+        expect(pin.textFill).toBe('rgb(17, 17, 17)');
+        expect(pin.label).toBeTruthy();
+      }
+      expect(blueprintPinAudit.inactivePins.length).toBeGreaterThanOrEqual(6);
+      for (const pin of blueprintPinAudit.inactivePins) {
+        expect(pin.fill).toBe('rgb(17, 17, 17)');
+        expect(pin.textFill).toBe('rgb(255, 255, 255)');
+      }
+
+      // 5. Production Credits expands automatically in print with visible credit rows
+      const footerCredits = page.locator(
+        '[data-testid="footer"] [data-testid="production-credits"]'
+      );
+      await expect(footerCredits).toHaveAttribute('open', '');
+      await expect(
+        page.locator('[data-testid="footer"] [data-testid="production-credits-panel"]')
+      ).toBeVisible();
+
+      // 6. Contact prints canonical LinkedIn and GitHub URLs in plain text
+      const printContactLinks = page.locator('[data-testid="contact-print-links"]');
+      await expect(printContactLinks).toBeVisible();
+      await expect(printContactLinks).toContainText('https://linkedin.com/in/grodriguez1992');
+      await expect(printContactLinks).toContainText('https://github.com/Gaspar1992');
+
+      // 7. Static technology tags remain visible in Projects
       const staticProjectTagsCount = await page
         .locator('[data-testid="project-static-tag"]')
         .count();
       expect(staticProjectTagsCount).toBeGreaterThan(0);
 
-      // 5. After emitting afterprint and returning to screen media, Projects restores single tabpanel and collapsed archive
+      // 8. After emitting afterprint and returning to screen media, Projects restores single tabpanel and collapsed archive,
+      // Production Credits restores collapsed state, and Contact hides .print-only links
       await page.evaluate(() => {
         window.dispatchEvent(new Event('afterprint'));
       });
@@ -353,6 +417,8 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
 
       await expect(page.locator('[role="tabpanel"][data-testid="project-card"]')).toHaveCount(1);
       await expect(page.locator('app-project-archive-grid')).toHaveCount(0);
+      await expect(footerCredits).not.toHaveAttribute('open', '');
+      await expect(printContactLinks).not.toBeVisible();
     });
   }
 });

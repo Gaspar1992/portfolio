@@ -157,6 +157,7 @@ export interface ArchiveMediaLink {
     }
 
     .archive-item { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; }
+    .archive-item.is-highlighted { outline: 2px solid var(--accent-gold); outline-offset: 4px; background: color-mix(in srgb, var(--accent-gold), transparent 88%); }
     .archive-list-item + .archive-list-item { border-left: 1px solid var(--gold-line); padding-left: 1.15rem; }
 
     .archive-item-top {
@@ -287,18 +288,13 @@ export class ProjectArchiveGridComponent {
   getArchiveEmblemType(project: PortfolioProject): ArchiveEmblemType {
     const fingerprint = `${project.id} ${project.badge ?? ''} ${project.name}`.toLowerCase();
     if (
-      project.id === 'proj-001' ||
       fingerprint.includes('z80') ||
       fingerprint.includes('amstrad') ||
       fingerprint.includes('tradams')
     ) {
       return 'chip';
     }
-    if (
-      project.id === 'proj-002' ||
-      fingerprint.includes('opengl') ||
-      fingerprint.includes('vesper')
-    ) {
+    if (fingerprint.includes('opengl') || fingerprint.includes('vesper')) {
       return 'octahedron';
     }
     return 'arcade';

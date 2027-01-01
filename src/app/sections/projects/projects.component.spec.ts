@@ -1,10 +1,16 @@
 import { signal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PrintLifecycleService,
   ProfileService,
   ViewModeService,
 } from '@core';
@@ -49,6 +55,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj1',
         name: 'E-commerce Platform',
+        featured: true,
         description: 'Full stack e-commerce solution with payment integration.',
         url: 'https://github.com/johndoe/ecommerce',
         technologies: ['Angular', 'Node.js', 'MongoDB', 'Stripe'],
@@ -64,6 +71,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj2',
         name: 'Task Management App',
+        featured: true,
         description: 'Real-time collaborative task management application.',
         url: null,
         technologies: ['React', 'Firebase', 'TypeScript'],
@@ -73,6 +81,7 @@ describe('ProjectsComponent', () => {
       {
         id: 'proj3',
         name: 'AI Systems Workflow',
+        featured: true,
         description: 'Agentic engineering workflows with MCPs and subagents.',
         url: null,
         associatedWith: 'Applied AI Systems',
@@ -1501,5 +1510,446 @@ describe('ProjectsComponent', () => {
     expect(component.selectedTabIndex()).toBe(0);
     expect(component.archiveExpanded()).toBe(false);
     expect(component.isHighlighted('proj-001')).toBe(false);
+  });
+
+  it('should partition featured: true into featuredProjects and both featured: false and undefined into archivedProjects without dropping projects', () => {
+    const featuredTrue: LinkedInProfile['projects'][number] = {
+      id: 'proj-true',
+      name: 'Featured True Production',
+      description: 'Curated showcase',
+      url: null,
+      technologies: ['Angular'],
+      startDate: '2026-01-01',
+      endDate: null,
+      featured: true,
+    };
+    const featuredFalse: LinkedInProfile['projects'][number] = {
+      id: 'proj-false',
+      name: 'Featured False Archive',
+      description: 'Archived work',
+      url: null,
+      technologies: ['C++'],
+      startDate: '2024-01-01',
+      endDate: null,
+      featured: false,
+    };
+    const featuredUndefined: LinkedInProfile['projects'][number] = {
+      id: 'proj-undef',
+      name: 'Unenriched Synced Project',
+      description: 'Synced without featured flag',
+      url: null,
+      technologies: ['TypeScript'],
+      startDate: '2025-01-01',
+      endDate: null,
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [featuredTrue, featuredFalse, featuredUndefined],
+    });
+    fixture.detectChanges();
+
+    expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
+    expect(component.archivedProjects().map((p) => p.id)).toEqual(['proj-undef', 'proj-false']);
+    expect(component.featuredProjects().length + component.archivedProjects().length).toBe(3);
+  });
+
+  it('should resolve archive emblems from project fingerprints rather than hardcoded proj-001/proj-002 IDs', async () => {
+    const vaultProfile: LinkedInProfile = {
+      ...mockProfile,
+      projects: [
+        mockProfile.projects[0],
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-tradams-retrogame',
+          name: 'Tradams - RetroGame',
+          featured: false,
+          badge: 'Z80 · Amstrad CPC 464',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-vesper',
+          name: 'Vesper',
+          featured: false,
+          badge: 'C++ · OpenGL',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-dangerous-dave',
+          name: 'Dangerous Dave',
+          featured: false,
+          badge: 'C++ · SFML',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-001',
+          name: 'Unrelated Arcade Prototype',
+          featured: false,
+          badge: 'Retro Engine',
+        },
+        {
+          ...mockProfile.projects[0],
+          id: 'proj-002',
+          name: 'Another Prototype',
+          featured: false,
+          badge: 'Desktop App',
+        },
+      ],
+    };
+
+    profileService.profile.set(vaultProfile);
+    fixture.detectChanges();
+
+    const archiveToggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="projects-archive-toggle"]'
+    );
+    archiveToggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const emblemShapeFor = (id: string) => {
+      const svg = fixture.nativeElement.querySelector(
+        `#project-item-${id} [data-testid="archive-project-emblem"]`
+      );
+      if (!svg) return null;
+      if (svg.querySelector('path')) return 'chip';
+      if (svg.querySelector('circle')) return 'octahedron';
+      return 'arcade';
+    };
+
+    expect(emblemShapeFor('proj-tradams-retrogame')).toBe('chip');
+    expect(emblemShapeFor('proj-vesper')).toBe('octahedron');
+    expect(emblemShapeFor('proj-dangerous-dave')).toBe('arcade');
+    expect(emblemShapeFor('proj-001')).toBe('arcade');
+    expect(emblemShapeFor('proj-002')).toBe('arcade');
+  });
+
+  it('should synchronize ADR segmented bar, blueprint SVG layers, URL hash, inline copy link, and lightbox state', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+
+    try {
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+
+      const projectWithThreeAdrs: LinkedInProfile['projects'][number] = {
+        ...mockProfile.projects[0],
+        id: 'proj-sync',
+        slug: 'ai-systems-mcps',
+        name: 'AI Systems & MCPs',
+        defaultLayerId: 'ai-layer-2',
+        layers: [
+          {
+            id: 'ai-layer-1',
+            order: 1,
+            code: '01',
+            title: 'Rules',
+            subtitle: 'Sub 1',
+            decisionId: 'ai-adr-01',
+            nodes: [{ title: 'NODE 1', subtitle: 'Sub' }],
+          },
+          {
+            id: 'ai-layer-2',
+            order: 2,
+            code: '02',
+            title: 'Orchestration',
+            subtitle: 'Sub 2',
+            decisionId: 'ai-adr-02',
+            nodes: [{ title: 'NODE 2', subtitle: 'Sub' }],
+          },
+          {
+            id: 'ai-layer-3',
+            order: 3,
+            code: '03',
+            title: 'Governance',
+            subtitle: 'Sub 3',
+            decisionId: 'ai-adr-03',
+          },
+        ],
+        decisions: [
+          {
+            id: 'ai-adr-01',
+            layerId: 'ai-layer-1',
+            code: 'ADR-01',
+            title: 'Rules Decision',
+            context: 'Ctx 1',
+            decision: 'Dec 1',
+            tradeoff: 'Trade 1',
+            alternatives: [],
+            evidence: 'Ev 1',
+          },
+          {
+            id: 'ai-adr-02',
+            layerId: 'ai-layer-2',
+            code: 'ADR-02',
+            title: 'Orchestration Decision',
+            context: 'Ctx 2',
+            decision: 'Dec 2',
+            tradeoff: 'Trade 2',
+            alternatives: [],
+            evidence: 'Ev 2',
+          },
+          {
+            id: 'ai-adr-03',
+            layerId: 'ai-layer-3',
+            code: 'ADR-03',
+            title: 'Governance Decision',
+            context: 'Ctx 3',
+            decision: 'Dec 3',
+            tradeoff: 'Trade 3',
+            alternatives: [],
+            evidence: 'Ev 3',
+          },
+        ],
+      };
+
+      profileService.profile.set({ ...mockProfile, projects: [projectWithThreeAdrs] });
+      fixture.detectChanges();
+
+      const inlinePanel = fixture.nativeElement.querySelector(
+        '[data-testid="project-adr-panel"]'
+      ) as HTMLElement;
+      expect(inlinePanel).toBeTruthy();
+
+      const inlineTabs: HTMLButtonElement[] = Array.from(
+        inlinePanel.querySelectorAll('[data-testid="adr-tab"]')
+      );
+      expect(inlineTabs.length).toBe(3);
+      expect(inlineTabs[1].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '2 / 3'
+      );
+
+      // Select a subnode on layer 2, then switch to ADR-01 via segmented bar -> clears subnode & syncs layer + hash
+      component.selectNode('proj-sync', { layerId: 'ai-layer-2', nodeIndex: 0 });
+      fixture.detectChanges();
+      expect(component.getActiveNode(projectWithThreeAdrs)).toEqual({
+        layerId: 'ai-layer-2',
+        nodeIndex: 0,
+      });
+
+      inlineTabs[0].click();
+      fixture.detectChanges();
+
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-01');
+      expect(component.getActiveLayer(projectWithThreeAdrs)?.id).toBe('ai-layer-1');
+      expect(component.getActiveNode(projectWithThreeAdrs)).toBeNull();
+      expect(inlineTabs[0].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '1 / 3'
+      );
+      expect(keyboardNav.activeHashParams()).toEqual({ layer: 'ai-layer-1', adr: 'ADR-01' });
+
+      // Clicking layer 3 in SVG blueprint updates active ADR tab and counter
+      const svgLayers: SVGGElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('[data-testid="blueprint-layer"]')
+      );
+      svgLayers[2].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-03');
+      expect(inlineTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '3 / 3'
+      );
+
+      // Inline ADR direct copy link copies exact URL with layer & adr and announces in aria-live
+      const adrCopyBtn = inlinePanel.querySelector(
+        '[data-testid="project-adr-copy-link"]'
+      ) as HTMLButtonElement | null;
+      expect(adrCopyBtn).toBeTruthy();
+      adrCopyBtn?.click();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe(
+        '#projects/ai-systems-mcps?layer=ai-layer-3&adr=ADR-03'
+      );
+      const liveStatus = inlinePanel.querySelector(
+        '[data-testid="project-adr-copy-link-status"]'
+      ) as HTMLElement | null;
+      expect(liveStatus?.getAttribute('aria-live')).toBe('polite');
+      expect(liveStatus?.textContent).toContain('AI Systems & MCPs · ADR-03');
+
+      // Open lightbox with ADR-01 active, switch to ADR-03 inside lightbox, close -> inline keeps ADR-03
+      inlineTabs[0].click();
+      fixture.detectChanges();
+      component.openLightbox(projectWithThreeAdrs, null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const lightboxAdrPanel = fixture.nativeElement.querySelector(
+        '[data-testid="diagram-lightbox-adr"]'
+      ) as HTMLElement;
+      const lightboxTabs: HTMLButtonElement[] = Array.from(
+        lightboxAdrPanel.querySelectorAll('[data-testid="adr-tab"]')
+      );
+      expect(lightboxTabs.length).toBe(3);
+      expect(lightboxTabs[0].getAttribute('aria-selected')).toBe('true');
+
+      lightboxTabs[2].click();
+      fixture.detectChanges();
+      expect(lightboxTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(component.getActiveDecision(projectWithThreeAdrs)?.code).toBe('ADR-03');
+      expect(component.getActiveLayer(projectWithThreeAdrs)?.id).toBe('ai-layer-3');
+
+      component.closeLightbox(false);
+      fixture.detectChanges();
+
+      expect(inlineTabs[2].getAttribute('aria-selected')).toBe('true');
+      expect(inlinePanel.querySelector('[data-testid="adr-counter"]')?.textContent).toContain(
+        '3 / 3'
+      );
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
+});
+
+describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
+  const archiveProfile: LinkedInProfile = {
+    _meta: { source: 'linkedin', syncedAt: '2024-01-15T10:00:00Z', profileId: 'test-id' },
+    firstName: 'John',
+    lastName: 'Doe',
+    fullName: 'John Doe',
+    headline: 'Senior Developer',
+    email: 'john@example.com',
+    linkedInUrl: 'https://linkedin.com/in/johndoe',
+    vanityName: 'johndoe',
+    profilePictureUrl: null,
+    location: { city: 'Madrid', country: 'Spain', countryCode: 'ES' },
+    summary: 'Developer',
+    industry: 'Technology',
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    languages: [],
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    interests: [],
+    honors: [],
+    projects: [
+      {
+        id: 'proj-featured',
+        name: 'Angular-helpers',
+        description: 'Featured project',
+        url: null,
+        startDate: null,
+        endDate: null,
+        featured: true,
+        technologies: ['Angular'],
+        preview: {
+          src: 'images/projects/angular-helpers-architecture.svg',
+          alt: 'Diagram',
+          width: 480,
+          height: 540,
+        },
+      },
+      {
+        id: 'proj-archived',
+        name: 'Tradams - RetroGame',
+        description: 'Archived project',
+        url: null,
+        startDate: null,
+        endDate: null,
+        featured: false,
+        technologies: ['C++'],
+      },
+    ],
+  };
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('should render inline loading/error fallbacks for archive grid and suppress them while printing', async () => {
+    const isPrinting = signal(false);
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+      providers: [{ provide: PrintLifecycleService, useValue: { isPrinting } }],
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    profileService.profile.set(archiveProfile);
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleArchive();
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    expect(deferBlocks.length).toBeGreaterThanOrEqual(1);
+
+    await deferBlocks[0].render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-archive-defer-loading"]')
+    ).toBeTruthy();
+
+    await deferBlocks[0].render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const errorEl = fixture.nativeElement.querySelector(
+      '[data-testid="project-archive-defer-error"]'
+    ) as HTMLElement | null;
+    expect(errorEl).toBeTruthy();
+    expect(errorEl?.querySelector('[role="alert"]')).toBeTruthy();
+
+    // Suppress fallback UI during print lifecycle
+    isPrinting.set(true);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-archive-defer-error"]')
+    ).toBeNull();
+  });
+
+  it('should render modal loading/error fallbacks for diagram lightbox and dismiss on Escape', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    profileService.profile.set(archiveProfile);
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.openLightbox(archiveProfile.projects[0], null);
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    const lightboxBlock = deferBlocks[deferBlocks.length - 1];
+
+    await lightboxBlock.render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="project-lightbox-defer-loading"]')
+    ).toBeTruthy();
+
+    await lightboxBlock.render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const errorEl = fixture.nativeElement.querySelector(
+      '[data-testid="project-lightbox-defer-error"]'
+    ) as HTMLElement | null;
+    expect(errorEl).toBeTruthy();
+    expect(errorEl?.querySelector('#diagram-lightbox[role="alert"]')).toBeTruthy();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.lightboxProject()).toBeNull();
   });
 });

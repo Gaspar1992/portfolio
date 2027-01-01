@@ -84,7 +84,7 @@ import { ProductionCreditsComponent } from '@shared/ui/production-credits/produc
         margin-block-end: 1.5rem;
       }
 
-      .footer-action-btn {
+      :host ::ng-deep .footer-action-btn {
         min-height: 44px;
         padding: 0.65rem 1.25rem;
         font-size: 0.74rem;

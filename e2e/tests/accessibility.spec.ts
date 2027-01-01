@@ -735,6 +735,40 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
     await expect(mobileToggle).toBeHidden();
   });
 
+  test('WCAG 2.2 SC 4.1.2: #reelIndexTrigger binds aria-controls only when #reel-index-dialog is mounted and open across EN and ES', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    for (const locale of [
+      { label: 'en', route: '/' },
+      { label: 'es', route: '/?lang=es' },
+    ]) {
+      await page.goto(locale.route);
+      await page.waitForSelector('app-hero');
+
+      const reelIndexTrigger = page.locator('[data-testid="reel-index-trigger"]');
+      await expect(reelIndexTrigger).toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
+      await expect(page.locator('#reel-index-dialog')).toHaveCount(0);
+      await expectNoSemanticAriaViolations(page, `reel-index-closed-${locale.label}`);
+
+      await reelIndexTrigger.click();
+      const reelIndexDialog = page.locator('#reel-index-dialog');
+      await expect(reelIndexDialog).toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(reelIndexTrigger).toHaveAttribute('aria-controls', 'reel-index-dialog');
+      await expectNoSemanticAriaViolations(page, `reel-index-open-${locale.label}`);
+
+      await page.keyboard.press('Escape');
+      await expect(reelIndexDialog).not.toBeVisible();
+      await expect(reelIndexTrigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(reelIndexTrigger).not.toHaveAttribute('aria-controls');
+      await expectNoSemanticAriaViolations(page, `reel-index-reclosed-${locale.label}`);
+    }
+  });
+
   test('cinema finale slide #the-end drops inert when active and allows keyboard focus and activation of .btn-rewind', async ({
     page,
   }) => {
@@ -1906,6 +1940,136 @@ test.describe('WCAG 2.2 Multi-State Accessibility Gates', () => {
         results.violations,
         `[${scenario.name}] Expected 0 axe WCAG AA violations in expanded Production Credits`
       ).toEqual([]);
+    }
+  });
+
+  test('Cinema finale keeps .the-end-title unclipped and Production Credits links reachable across 1440x900 and 1280x800 in EN and ES', async ({
+    page,
+  }) => {
+    const viewports = [
+      { label: '1440x900', width: 1440, height: 900 },
+      { label: '1280x800', width: 1280, height: 800 },
+    ] as const;
+    const locales = ['en', 'es'] as const;
+
+    for (const viewport of viewports) {
+      for (const locale of locales) {
+        const scenarioLabel = `cinema-${viewport.label}-${locale}`;
+        await applyA11yState(
+          page,
+          {
+            name: 'cinema-sepia-desktop',
+            mode: 'cinema',
+            theme: 'sepia',
+            viewport: { width: viewport.width, height: viewport.height },
+          },
+          { locale }
+        );
+
+        const chapterButtons = page.locator('.screen-chapter-btn');
+        await chapterButtons.last().click();
+        await expect(page.locator('#the-end')).toBeVisible();
+
+        const details = page.locator('#the-end [data-testid="production-credits"]');
+        const summary = page.locator('#the-end [data-testid="production-credits-summary"]');
+        await expect(details).toBeVisible();
+        await expect(details).not.toHaveAttribute('open', '');
+
+        await summary.click();
+        await expect(details).toHaveAttribute('open', '');
+
+        const repoLink = page.locator('#the-end [data-testid="production-credits-repo-link"]');
+        const llmsLink = page.locator('#the-end [data-testid="production-credits-llms-link"]');
+        await expect(repoLink).toBeVisible();
+        await expect(llmsLink).toBeVisible();
+
+        // Wait for any smooth auto-scroll to settle and verify layout geometry
+        await expect
+          .poll(async () => {
+            return page.evaluate(() => {
+              const vp = document.querySelector('.cinema-screen-viewport');
+              const title = document.querySelector('#the-end .the-end-title');
+              const s = document.querySelector(
+                '#the-end [data-testid="production-credits-summary"]'
+              );
+              const repo = document.querySelector(
+                '#the-end [data-testid="production-credits-repo-link"]'
+              );
+              const llms = document.querySelector(
+                '#the-end [data-testid="production-credits-llms-link"]'
+              );
+              if (!vp || !title || !s || !repo || !llms) {
+                return null;
+              }
+              const vpRect = vp.getBoundingClientRect();
+              const titleRect = title.getBoundingClientRect();
+              const summaryRect = s.getBoundingClientRect();
+              const repoRect = repo.getBoundingClientRect();
+              const llmsRect = llms.getBoundingClientRect();
+              return {
+                titleTopOffset: Math.round(titleRect.top - vpRect.top),
+                repoBottomOverflow: Math.round(repoRect.bottom - vpRect.bottom),
+                llmsBottomOverflow: Math.round(llmsRect.bottom - vpRect.bottom),
+                summaryHeight: Math.round(summaryRect.height),
+                repoHeight: Math.round(repoRect.height),
+                llmsHeight: Math.round(llmsRect.height),
+              };
+            });
+          })
+          .toEqual(
+            expect.objectContaining({
+              titleTopOffset: expect.any(Number),
+              summaryHeight: expect.any(Number),
+            })
+          );
+
+        const metrics = await page.evaluate(() => {
+          const vp = document.querySelector('.cinema-screen-viewport')!;
+          const title = document.querySelector('#the-end .the-end-title')!;
+          const s = document.querySelector('#the-end [data-testid="production-credits-summary"]')!;
+          const repo = document.querySelector(
+            '#the-end [data-testid="production-credits-repo-link"]'
+          )!;
+          const llms = document.querySelector(
+            '#the-end [data-testid="production-credits-llms-link"]'
+          )!;
+          const vpRect = vp.getBoundingClientRect();
+          const titleRect = title.getBoundingClientRect();
+          const summaryRect = s.getBoundingClientRect();
+          const repoRect = repo.getBoundingClientRect();
+          const llmsRect = llms.getBoundingClientRect();
+          return {
+            titleTopOffset: titleRect.top - vpRect.top,
+            repoBottomOverflow: repoRect.bottom - vpRect.bottom,
+            llmsBottomOverflow: llmsRect.bottom - vpRect.bottom,
+            summaryHeight: Math.round(summaryRect.height),
+            repoHeight: Math.round(repoRect.height),
+            llmsHeight: Math.round(llmsRect.height),
+          };
+        });
+
+        expect(
+          metrics.titleTopOffset,
+          `[${scenarioLabel}] .the-end-title should not be clipped above viewport top`
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          metrics.repoBottomOverflow,
+          `[${scenarioLabel}] repo link should stay inside cinema viewport`
+        ).toBeLessThanOrEqual(1);
+        expect(
+          metrics.llmsBottomOverflow,
+          `[${scenarioLabel}] llms.txt link should stay inside cinema viewport`
+        ).toBeLessThanOrEqual(1);
+        expect(metrics.summaryHeight, `[${scenarioLabel}] summary height`).toBeGreaterThanOrEqual(
+          44
+        );
+        expect(metrics.repoHeight, `[${scenarioLabel}] repo link height`).toBeGreaterThanOrEqual(
+          44
+        );
+        expect(metrics.llmsHeight, `[${scenarioLabel}] llms link height`).toBeGreaterThanOrEqual(
+          44
+        );
+      }
     }
   });
 });

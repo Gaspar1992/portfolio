@@ -103,7 +103,7 @@ import {
                                 data-testid="education-related-project-chip"
                               >
                                 <span>{{ project.name }}</span>
-                                <span class="chip-arrow" aria-hidden="true">→</span>
+                                <span class="chip-arrow print-hidden" aria-hidden="true">→</span>
                               </button>
                             </li>
                           }

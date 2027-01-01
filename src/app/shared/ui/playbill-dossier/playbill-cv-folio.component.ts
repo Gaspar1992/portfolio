@@ -50,12 +50,20 @@ export interface PlaybillExperienceHighlight {
       </a>
     </div>
 
-    <div class="cv-folio-card" [attr.lang]="cvEdition()">
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      [attr.lang]="uiLocale()"
+      data-testid="playbill-cv-edition-status"
+    >{{ statusMessage() }}</div>
+
+    <div class="cv-folio-card" [attr.lang]="folioContentLang()">
       @if (isLoading()) {
         <p
           class="cv-folio-status cv-folio-status--loading"
-          role="status"
-          aria-live="polite"
+          [attr.lang]="uiLocale()"
           data-testid="playbill-cv-edition-loading"
         >
           {{ copy().playbill.cvEditionLoadingNotice }}
@@ -63,8 +71,7 @@ export interface PlaybillExperienceHighlight {
       } @else if (hasLoadError()) {
         <p
           class="cv-folio-status cv-folio-status--fallback"
-          role="status"
-          aria-live="polite"
+          [attr.lang]="uiLocale()"
           data-testid="playbill-cv-edition-fallback"
         >
           {{ copy().playbill.cvEditionFallbackNotice }}
@@ -174,9 +181,8 @@ export interface PlaybillExperienceHighlight {
         align-items: center;
         justify-content: space-between;
         gap: 0.65rem 0.85rem;
-        padding: 0.55rem 0.15rem;
-        background: color-mix(in srgb, var(--surface-card), transparent 4%);
-        backdrop-filter: blur(6px);
+        padding: 0.55rem 0;
+        background: var(--surface-card);
         border-bottom: 1px solid var(--pb-line);
       }
 
@@ -331,18 +337,28 @@ export interface PlaybillExperienceHighlight {
 
       @media (max-width: 640px) {
         .cv-sticky-action-bar {
-          padding: 0.4rem 0.1rem;
-          gap: 0.45rem 0.6rem;
+          flex-wrap: nowrap;
+          padding: 0.4rem 0;
+          gap: 0.5rem;
         }
 
         .cv-edition-control {
-          gap: 0.45rem;
+          flex-shrink: 0;
+          gap: 0;
+        }
+
+        .cv-edition-label {
+          display: none;
         }
 
         .playbill-primary-btn {
-          padding: 0.5rem 0.75rem;
-          font-size: 0.68rem;
-          letter-spacing: 0.11em;
+          flex: 1 1 auto;
+          min-width: 0;
+          padding: 0.45rem 0.55rem;
+          font-size: 0.64rem;
+          letter-spacing: 0.08em;
+          text-align: center;
+          line-height: 1.25;
         }
 
         .cv-folio-card {
@@ -357,6 +373,7 @@ export interface PlaybillExperienceHighlight {
 export class PlaybillCvFolioComponent {
   private readonly localeService = inject(LocaleService);
   readonly copy = this.localeService.copy;
+  readonly uiLocale = this.localeService.locale;
 
   readonly folioCopy = input<UiCopy | null>(null);
   readonly fullName = input<string | undefined>(undefined);
@@ -374,6 +391,18 @@ export class PlaybillCvFolioComponent {
   readonly hasLoadError = input<boolean>(false);
 
   readonly resolvedFolioCopy = computed(() => this.folioCopy() ?? this.copy());
+  readonly folioContentLang = computed<Locale>(() =>
+    this.isLoading() || this.hasLoadError() ? this.uiLocale() : this.cvEdition()
+  );
+  readonly statusMessage = computed(() => {
+    if (this.isLoading()) {
+      return this.copy().playbill.cvEditionLoadingNotice;
+    }
+    if (this.hasLoadError()) {
+      return this.copy().playbill.cvEditionFallbackNotice;
+    }
+    return '';
+  });
 
   readonly editionSelected = output<Locale>();
 }

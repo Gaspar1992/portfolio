@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,16 +16,35 @@ function cloneRegistry(registry) {
 }
 
 describe('validate-loop-surfaces', () => {
-  it('validates the repository .github/loop-surfaces.json with 10 surfaces, 5 collision surfaces, and 0 src/ orphans', () => {
+  it('validates the unified .github/loop-surfaces.json with 13 surfaces (10 functional + 3 auxiliary), 5 collision surfaces, CI enforcement active, and 0 src/ orphans', () => {
     const result = validateLoopSurfacesFile(DEFAULT_REGISTRY_PATH, DEFAULT_REPO_ROOT);
 
     expect(result.ok).toBe(true);
     expect(result.errors).toEqual([]);
-    expect(result.stats.surfaceCount).toBe(10);
+    expect(result.registry.baseBranch).toBe('main');
+    expect(result.registry.labels).toEqual({
+      surfacePrefix: 'surface:',
+      overlap: 'overlap:detected',
+      batchCandidate: 'batch:candidate',
+      fastTrack: 'lane:fast-track',
+    });
+    expect(result.registry.fastTrack.labels).toEqual(
+      expect.arrayContaining(['priority:p0', 'priority:p1', 'hotfix'])
+    );
+    expect(result.registry.fastTrack.branchPrefixes).toContain('hotfix/');
+    expect(result.registry.governance.ciEnforcementDeferred).toBe(false);
+    expect(result.registry.orphanScan.roots).toEqual(['src']);
+    expect(result.stats.surfaceCount).toBe(13);
     expect(result.stats.collisionSurfaceCount).toBe(5);
     expect(result.stats.waveCount).toBe(3);
     expect(result.stats.orphanFiles).toEqual([]);
     expect(result.stats.overlappingSurfaceFiles).toEqual([]);
+
+    const auxiliaryIds = result.registry.surfaces
+      .filter((surface) => surface.auxiliary)
+      .map((surface) => surface.id)
+      .sort();
+    expect(auxiliaryIds).toEqual(['e2e', 'scripts', 'workflows']);
 
     const collisionNames = result.registry.surfaces
       .filter((surface) => surface.collisionSurface)
@@ -46,6 +65,47 @@ describe('validate-loop-surfaces', () => {
     expect(staticPlan.every((wave) => wave.blocks.every((b) => !b.requiresManualApproval))).toBe(
       true
     );
+  });
+
+  it('absorbs new files in src/app/core/utils/ and src/app/shared/ui/playbill-dossier/ without modifying .github/loop-surfaces.json', () => {
+    const { registry } = validateLoopSurfacesFile(DEFAULT_REGISTRY_PATH, DEFAULT_REPO_ROOT);
+    const tempRepo = mkdtempSync(join(tmpdir(), 'loop-surfaces-globs-'));
+    try {
+      cpSync(join(DEFAULT_REPO_ROOT, 'src'), join(tempRepo, 'src'), { recursive: true });
+      cpSync(join(DEFAULT_REPO_ROOT, 'e2e'), join(tempRepo, 'e2e'), { recursive: true });
+      cpSync(join(DEFAULT_REPO_ROOT, 'scripts'), join(tempRepo, 'scripts'), { recursive: true });
+      cpSync(join(DEFAULT_REPO_ROOT, '.github'), join(tempRepo, '.github'), { recursive: true });
+      cpSync(join(DEFAULT_REPO_ROOT, 'angular.json'), join(tempRepo, 'angular.json'));
+
+      writeFileSync(
+        join(tempRepo, 'src', 'app', 'core', 'utils', 'new-parallel-helper.ts'),
+        'export const helper = true;\n'
+      );
+      writeFileSync(
+        join(
+          tempRepo,
+          'src',
+          'app',
+          'shared',
+          'ui',
+          'playbill-dossier',
+          'playbill-new-panel.component.ts'
+        ),
+        'export class PlaybillNewPanelComponent {}\n'
+      );
+      writeFileSync(
+        join(tempRepo, 'src', 'styles', 'print.scss'),
+        '/* extracted print bundle */\n'
+      );
+
+      const result = validateRegistry(registry, tempRepo);
+      expect(result.ok).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.stats.orphanFiles).toEqual([]);
+      expect(result.stats.overlappingSurfaceFiles).toEqual([]);
+    } finally {
+      rmSync(tempRepo, { recursive: true, force: true });
+    }
   });
 
   it('fails when a filePattern points to a nonexistent path or matches zero files', () => {
@@ -88,10 +148,19 @@ describe('validate-loop-surfaces', () => {
         $schema: 'loop-surfaces-v1',
         version: 1,
         repository: 'Gaspar1992/portfolio',
+        baseBranch: 'main',
         description: 'Minimal test registry',
+        labels: {
+          surfacePrefix: 'surface:',
+          overlap: 'overlap:detected',
+          batchCandidate: 'batch:candidate',
+          fastTrack: 'lane:fast-track',
+        },
         orphanScan: { roots: ['src'], ignorePatterns: [] },
         fastTrack: {
           priorities: ['P0', 'P1'],
+          labels: ['priority:p0', 'priority:p1', 'hotfix'],
+          branchPrefixes: ['hotfix/'],
           bypassWaveLock: true,
           requireManualApproval: false,
           publishRebaseNoticeTo: ['P2', 'P3'],
@@ -100,7 +169,7 @@ describe('validate-loop-surfaces', () => {
         governance: {
           requireManualApprovalForCompliantTasks: false,
           preserveLoopInternalOrdering: true,
-          ciEnforcementDeferred: true,
+          ciEnforcementDeferred: false,
         },
         waves: [
           {
@@ -231,7 +300,7 @@ describe('validate-loop-surfaces', () => {
         loop: 'Performance',
         priority: 'P2',
         loopOrder: 1,
-        targetFiles: ['src/styles/_print.scss', 'src/styles.scss', 'angular.json'],
+        targetFiles: ['src/styles/print.scss', 'src/styles.scss', 'angular.json'],
         edits: [
           {
             file: 'src/styles.scss',
@@ -242,7 +311,7 @@ describe('validate-loop-surfaces', () => {
           },
           {
             file: 'angular.json',
-            symbol: 'src/styles/_print.scss',
+            symbol: 'src/styles/print.scss',
             action: 'extract-bundle',
             changeKey: 'extract-print-stylesheet',
           },
@@ -253,10 +322,10 @@ describe('validate-loop-surfaces', () => {
         loop: 'Product Excellence',
         priority: 'P2',
         loopOrder: 3,
-        targetFiles: ['src/styles/_print.scss', 'src/app/app.html'],
+        targetFiles: ['src/styles/print.scss', 'src/app/app.html'],
         edits: [
           {
-            file: 'src/styles/_print.scss',
+            file: 'src/styles/print.scss',
             action: 'edit-in-place-without-extraction',
           },
           {
@@ -368,7 +437,7 @@ describe('validate-loop-surfaces', () => {
         id: 'urgent-p1-print-crash',
         loop: 'Performance',
         priority: 'P1',
-        targetFiles: ['src/styles/_print.scss'],
+        targetFiles: ['src/styles/print.scss'],
       },
       {
         id: 'regular-p2-modal-polish',

@@ -36,10 +36,17 @@ import {
 } from '@core/utils/architecture-brief';
 import {
   formatSkillDisplayLabel,
+  isFeaturedProject,
   normalizeSkillName,
   resolveSkillEvidenceKeys,
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import {
   SectionAsyncStateComponent,
@@ -68,6 +75,9 @@ type Project = PortfolioProject;
   selector: 'app-projects',
   imports: [
     DateRangePipe,
+    DecoTagStylesComponent,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
     DisclosurePanelComponent,
     ProjectAdrPanelComponent,
     ProjectArchiveGridComponent,
@@ -79,6 +89,7 @@ type Project = PortfolioProject;
     SectionCopyLinkComponent,
   ],
   template: `
+    <app-deco-tag-styles />
     <section
       class="section-transition projects-section"
       id="projects"
@@ -211,9 +222,15 @@ type Project = PortfolioProject;
                         <app-project-adr-panel
                           class="spotlight-adr"
                           [decision]="activeAdr"
+                          [decisions]="project.decisions ?? []"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
-                          panelTestId="project-adr-panel" />
+                          [copySectionId]="project.slug ? 'projects/' + project.slug : null"
+                          [copyHashParams]="buildProjectHashParams(project)"
+                          [copyLabel]="getProjectCopyLabel(project)"
+                          copyButtonTestId="project-adr-copy-link"
+                          panelTestId="project-adr-panel"
+                          (decisionSelected)="selectDecision(project.id, $event)" />
                       }
 
                       @if (project.technologies.length > 0) {
@@ -320,10 +337,44 @@ type Project = PortfolioProject;
               [expanded]="isArchivePanelExpanded()"
               (expandedChange)="archiveExpanded.set($event)">
               <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
-              @defer (when archiveExpanded() || isPrinting()) {
-                <app-project-archive-grid
-                  [projects]="archivedProjects()"
-                  [highlightedProjectId]="deepLinkedArchiveProjectId()" />
+              @if (archiveRetry.attempt() === 0) {
+                @defer (when archiveExpanded() || isPrinting()) {
+                  <app-project-archive-grid
+                    [projects]="archivedProjects()"
+                    [highlightedProjectId]="deepLinkedArchiveProjectId()" />
+                } @loading (after 150ms; minimum 150ms) {
+                  @if (archiveExpanded() && !isPrinting()) {
+                    <app-deferred-view-fallback
+                      mode="loading"
+                      layout="inline"
+                      testIdPrefix="project-archive-defer"
+                      [kicker]="copy().projects.archiveTitle"
+                      [description]="copy().projects.archiveLoading" />
+                  }
+                } @error {
+                  @if (archiveExpanded() && !isPrinting()) {
+                    <app-deferred-view-fallback
+                      mode="error"
+                      layout="inline"
+                      testIdPrefix="project-archive-defer"
+                      [kicker]="copy().projects.archiveTitle"
+                      [title]="copy().projects.archiveErrorTitle"
+                      (retry)="retryArchiveGrid()"
+                      (reload)="reloadPage()" />
+                  }
+                }
+              } @else if (archiveRetry.component(); as comp) {
+                <app-deferred-retry-outlet [component]="comp" [inputs]="archiveRetryInputs()" />
+              } @else if (archiveExpanded() && !isPrinting()) {
+                <app-deferred-view-fallback
+                  [mode]="archiveRetry.isLoading() ? 'loading' : 'error'"
+                  layout="inline"
+                  testIdPrefix="project-archive-defer"
+                  [kicker]="copy().projects.archiveTitle"
+                  [title]="copy().projects.archiveErrorTitle"
+                  [description]="archiveRetry.isLoading() ? copy().projects.archiveLoading : ''"
+                  (retry)="retryArchiveGrid()"
+                  (reload)="reloadPage()" />
               }
             </app-disclosure-panel>
           }
@@ -331,22 +382,71 @@ type Project = PortfolioProject;
         }
       </div>
 
-      @defer (when isLightboxOpen()) {
-        <app-project-lightbox-modal
-          [project]="lightboxProject()"
-          [open]="isLightboxOpen()"
+      @if (lightboxRetry.attempt() === 0) {
+        @defer (when isLightboxOpen()) {
+          <app-project-lightbox-modal
+            [project]="lightboxProject()"
+            [open]="isLightboxOpen()"
+            [triggerElement]="lightboxTrigger()"
+            [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+            [activeLayer]="lightboxActiveLayer()"
+            [activeDecision]="lightboxActiveDecision()"
+            [activeNode]="lightboxActiveNode()"
+            [blueprintVariant]="lightboxBlueprintVariant()"
+            [isInteractive]="isLightboxInteractive()"
+            [previewSrc]="lightboxPreviewSrc()"
+            (closed)="closeLightbox()"
+            (layerSelected)="onLightboxLayerSelected($event)"
+            (decisionSelected)="onLightboxDecisionSelected($event)"
+            (nodeSelected)="onLightboxNodeSelected($event)"
+            (discussRequested)="discussArchitectureFromLightbox($event)" />
+        } @loading (after 150ms; minimum 150ms) {
+          @if (isLightboxOpen()) {
+            <app-deferred-view-fallback
+              mode="loading"
+              containerId="diagram-lightbox"
+              testIdPrefix="project-lightbox-defer"
+              [kicker]="copy().projects.lightboxKicker"
+              [description]="copy().projects.lightboxLoading"
+              [triggerElement]="lightboxTrigger()"
+              [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+              (closed)="closeLightbox()" />
+          }
+        } @error {
+          @if (isLightboxOpen()) {
+            <app-deferred-view-fallback
+              mode="error"
+              containerId="diagram-lightbox"
+              testIdPrefix="project-lightbox-defer"
+              [kicker]="copy().projects.lightboxKicker"
+              [title]="copy().projects.lightboxErrorTitle"
+              [closeLabel]="copy().projects.lightboxCloseLabel"
+              [triggerElement]="lightboxTrigger()"
+              [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
+              (retry)="retryLightbox()"
+              (reload)="reloadPage()"
+              (closed)="closeLightbox()" />
+          }
+        }
+      } @else if (lightboxRetry.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          [inputs]="lightboxRetryInputs()"
+          [outputs]="lightboxRetryOutputs" />
+      } @else if (isLightboxOpen()) {
+        <app-deferred-view-fallback
+          [mode]="lightboxRetry.isLoading() ? 'loading' : 'error'"
+          containerId="diagram-lightbox"
+          testIdPrefix="project-lightbox-defer"
+          [kicker]="copy().projects.lightboxKicker"
+          [title]="copy().projects.lightboxErrorTitle"
+          [description]="lightboxRetry.isLoading() ? copy().projects.lightboxLoading : ''"
+          [closeLabel]="copy().projects.lightboxCloseLabel"
           [triggerElement]="lightboxTrigger()"
           [restoreFocusOnClose]="lightboxRestoreFocusOnClose()"
-          [activeLayer]="lightboxActiveLayer()"
-          [activeDecision]="lightboxActiveDecision()"
-          [activeNode]="lightboxActiveNode()"
-          [blueprintVariant]="lightboxBlueprintVariant()"
-          [isInteractive]="isLightboxInteractive()"
-          [previewSrc]="lightboxPreviewSrc()"
-          (closed)="closeLightbox()"
-          (layerSelected)="onLightboxLayerSelected($event)"
-          (nodeSelected)="onLightboxNodeSelected($event)"
-          (discussRequested)="discussArchitectureFromLightbox($event)" />
+          (retry)="retryLightbox()"
+          (reload)="reloadPage()"
+          (closed)="closeLightbox()" />
       }
     </section>
   `,
@@ -359,6 +459,7 @@ type Project = PortfolioProject;
     .project-header, .project-narrative, .project-tags { margin-bottom: 1.25rem; }
 
     .projects-marquee { gap: 1.1rem; }
+    .project-card.is-highlighted { outline: 3px solid var(--accent-gold); outline-offset: 4px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%); }
     .reel-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--cb); }
     .reel-tablist, .reel-tab, .playbill-platform { background: var(--cl); }
     .reel-tab, .project-playbill, .playbill-platform, .project-type, .narrative-label { font-family: var(--font-display); text-transform: uppercase; }
@@ -435,6 +536,37 @@ export class ProjectsComponent {
   private isDestroyed = false;
 
   readonly archiveExpanded = signal(false);
+  readonly archiveRetry = new DeferredViewRetry(() =>
+    import('./project-archive-grid.component').then((m) => m.ProjectArchiveGridComponent)
+  );
+  readonly lightboxRetry = new DeferredViewRetry(() =>
+    import('./project-lightbox-modal.component').then((m) => m.ProjectLightboxModalComponent)
+  );
+  readonly archiveRetryInputs = computed(() => ({
+    projects: this.archivedProjects(),
+    highlightedProjectId: this.deepLinkedArchiveProjectId(),
+  }));
+  readonly lightboxRetryInputs = computed(() => ({
+    project: this.lightboxProject(),
+    open: this.isLightboxOpen(),
+    triggerElement: this.lightboxTrigger(),
+    restoreFocusOnClose: this.lightboxRestoreFocusOnClose(),
+    activeLayer: this.lightboxActiveLayer(),
+    activeDecision: this.lightboxActiveDecision(),
+    activeNode: this.lightboxActiveNode(),
+    blueprintVariant: this.lightboxBlueprintVariant(),
+    isInteractive: this.isLightboxInteractive(),
+    previewSrc: this.lightboxPreviewSrc(),
+  }));
+  readonly lightboxRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    closed: () => this.closeLightbox(),
+    layerSelected: (layerId) => this.onLightboxLayerSelected(layerId as string),
+    decisionSelected: (decision) =>
+      this.onLightboxDecisionSelected(decision as ProfileProjectDecision),
+    nodeSelected: (selection) =>
+      this.onLightboxNodeSelected(selection as BlueprintNodeSelection | null),
+    discussRequested: (project) => this.discussArchitectureFromLightbox(project as Project),
+  };
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
   readonly selectedDecisionByProject = signal<Record<string, string | null>>({});
@@ -776,7 +908,7 @@ export class ProjectsComponent {
   });
 
   readonly featuredProjects = computed<Project[]>(() =>
-    this.sortedProjects().filter((project) => project.featured !== false)
+    this.sortedProjects().filter((project) => isFeaturedProject(project))
   );
 
   readonly activeTabIndex = computed<number>(() => {
@@ -803,7 +935,7 @@ export class ProjectsComponent {
   readonly isArchivePanelExpanded = computed(() => this.archiveExpanded() || this.isPrinting());
 
   readonly archivedProjects = computed<Project[]>(() =>
-    this.sortedProjects().filter((project) => project.featured === false)
+    this.sortedProjects().filter((project) => !isFeaturedProject(project))
   );
 
   readonly archiveYearRange = computed<string>(() => {
@@ -923,6 +1055,36 @@ export class ProjectsComponent {
         ...current,
         [projectId]: null,
       }));
+    }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
+  }
+
+  selectDecision(projectId: string, decision: ProfileProjectDecision): void {
+    this.selectedDecisionByProject.update((current) => ({
+      ...current,
+      [projectId]: decision.id,
+    }));
+
+    if (decision.layerId) {
+      const previousLayerId = this.selectedLayerByProject()[projectId];
+      if (previousLayerId !== decision.layerId) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: decision.layerId,
+        }));
+      }
+
+      const activeSelection = this.selectedNodeByProject()[projectId];
+      if (activeSelection && activeSelection.layerId !== decision.layerId) {
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [projectId]: null,
+        }));
+      }
     }
 
     const activeProject = this.activeFeaturedProject();
@@ -1150,6 +1312,13 @@ export class ProjectsComponent {
     }
   }
 
+  onLightboxDecisionSelected(decision: ProfileProjectDecision): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectDecision(project.id, decision);
+    }
+  }
+
   onLightboxNodeSelected(selection: BlueprintNodeSelection | null): void {
     const project = this.lightboxProject();
     if (project) {
@@ -1159,6 +1328,20 @@ export class ProjectsComponent {
 
   toggleArchive(): void {
     this.archiveExpanded.update((expanded) => !expanded);
+  }
+
+  retryArchiveGrid(): void {
+    void this.archiveRetry.retry();
+  }
+
+  retryLightbox(): void {
+    void this.lightboxRetry.retry();
+  }
+
+  reloadPage(): void {
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
+    }
   }
 
   navigateToContact(params?: HashParamInput | null): void {

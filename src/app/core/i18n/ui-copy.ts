@@ -129,6 +129,9 @@ export interface UiCopy {
     briefCopyErrorStatus: string;
     layerLabelPrefix: string;
     layerSelectedSuffix: string;
+    adrSelectorAriaLabel: string;
+    adrCounterAriaPrefix: string;
+    adrCounterAriaOf: string;
     adrContext: string;
     adrDecision: string;
     adrTradeoff: string;
@@ -161,6 +164,12 @@ export interface UiCopy {
     viewProject: string;
     academicArchive: string;
     archivePlatform: string;
+    archiveLoading: string;
+    archiveErrorTitle: string;
+    lightboxLoading: string;
+    lightboxErrorTitle: string;
+    subnodeLoading: string;
+    subnodeErrorTitle: string;
   };
   skills: {
     title: string;
@@ -262,6 +271,9 @@ export interface UiCopy {
     draftLinkedInCopyErrorStatus: string;
     draftResetStatus: string;
     openPlaybill: string;
+    printLinksAriaLabel: string;
+    printLinkedInLabel: string;
+    printGitHubLabel: string;
   };
   footer: {
     estLabel: string;
@@ -319,6 +331,9 @@ export interface UiCopy {
     focusLabel: string;
     keySkillsLabel: string;
     linksAriaLabel: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
+    dialogErrorDescription: string;
   };
   keyboardShortcuts: {
     showAriaLabel: string;
@@ -348,6 +363,8 @@ export interface UiCopy {
     pauseEffects: string;
     togglePanel: string;
     closePanel: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
   };
   sectionIndicator: {
     ariaLabel: string;
@@ -400,5 +417,11 @@ export interface UiCopy {
     localeSwitchBannerTitle: string;
     localeSwitchBannerDescription: string;
     localeSwitchRetryButton: string;
+  };
+  deferredFallback: {
+    errorDescription: string;
+    retryButton: string;
+    reloadPage: string;
+    closeButton: string;
   };
 }

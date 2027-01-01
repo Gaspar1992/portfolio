@@ -126,7 +126,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
                     <span class="hero-proof-label deco-kicker deco-kicker--bronze"
                       >@if (metric.leadingText) {{{ metric.leadingText }} }<span
                         class="hero-proof-label-tail"
-                        >{{ metric.trailingWord }}<span class="hero-proof-arrow" aria-hidden="true">↗</span></span
+                        >{{ metric.trailingWord }}<span class="hero-proof-arrow print-hidden" aria-hidden="true">↗</span></span
                       ></span
                     >
                     <span class="sr-only"> — {{ getProofMetricActionSr(metric.id) }}</span>
@@ -213,7 +213,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
       }
 
       @media (max-width: 480px) {
-        .hero-section { padding: calc(var(--nav-height-mobile) + 0.65rem) 1rem 1.5rem; }
+        .hero-section { padding: calc(var(--nav-height, var(--nav-height-mobile)) + 0.65rem) 1rem 1.5rem; }
         .film-badge, .hero-title, .divider-deco { margin-bottom: 0.75rem; }
         .divider-deco { margin-top: 0.75rem; }
         .divider-icon { width: 30px; }
@@ -311,8 +311,9 @@ export class HeroComponent implements AfterViewInit {
     const profile = resolvedProfile ?? this.profileService.profile?.() ?? null;
 
     if (metricId === 'featured-productions') {
+      const { isFeaturedProject } = await import('@core/utils/profile-curation.mjs');
       const itemIds = (profile?.projects ?? [])
-        .filter((project) => project.featured === true)
+        .filter((project) => isFeaturedProject(project))
         .map((project) => project.id);
       highlightService.highlightAndNavigate({
         section: 'projects',

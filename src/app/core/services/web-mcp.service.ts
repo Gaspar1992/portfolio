@@ -9,6 +9,7 @@ import {
 } from '../utils/contact-correspondence';
 import { formatSectionHash, resolveProjectSlug } from '../utils/hash-navigation';
 import { getPortfolioUrl } from '../utils/portfolio-url';
+import { isFeaturedProject } from '../utils/profile-curation.mjs';
 import { formatLocationDisplay } from '../utils/profile-formatting.mjs';
 import { isSafeHttpUrl } from '../utils/url-validation.mjs';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
@@ -148,7 +149,7 @@ function serializeProjectForWebMcp(
     id: project.id,
     slug,
     name: project.name,
-    featured: Boolean(project.featured),
+    featured: isFeaturedProject(project),
     category: project.category ?? null,
     badge: project.badge ?? null,
     description: project.description ?? null,
@@ -591,7 +592,7 @@ export class WebMcpService {
 
           const allProjects = profile.projects ?? [];
           const filtered = allProjects.filter((project) => {
-            if (featuredFilter !== null && Boolean(project.featured) !== featuredFilter) {
+            if (featuredFilter !== null && isFeaturedProject(project) !== featuredFilter) {
               return false;
             }
             if (slugOrIdFilter) {

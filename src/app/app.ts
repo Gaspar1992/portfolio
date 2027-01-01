@@ -19,6 +19,7 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
+  OverlayFocusDirective,
   PlaybillDossierService,
   PrintLifecycleService,
   ProfileService,
@@ -27,6 +28,7 @@ import {
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
+import { CV_PATH_EN, CV_PATH_ES } from '@core/utils/cv-paths';
 import { NavigationComponent, SectionIndicatorComponent } from '@layout';
 import { FooterComponent } from '@layout/footer/footer.component';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
@@ -39,6 +41,11 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
+import {
+  DeferredRetryOutletComponent,
+  DeferredViewRetry,
+} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
+import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
@@ -75,7 +82,10 @@ function isModelContextCandidate(candidate: unknown): boolean {
     ContactComponent,
     FooterComponent,
     SectionIndicatorComponent,
+    DeferredRetryOutletComponent,
+    DeferredViewFallbackComponent,
     KeyboardShortcutsComponent,
+    OverlayFocusDirective,
     PlaybillDossierComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
@@ -150,12 +160,46 @@ export class App {
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
+  protected readonly cvPathEn = CV_PATH_EN;
+  protected readonly cvPathEs = CV_PATH_ES;
   protected readonly briefCopied = signal(false);
   protected readonly briefStatusMessage = signal('');
   private readonly reelIndexTriggerRef =
     viewChild<ElementRef<HTMLButtonElement>>('reelIndexTrigger');
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
+  );
+  private readonly reelIndexRef = viewChild('reelIndex');
+  private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
+  protected readonly keyboardToggleEl = computed(
+    () => this.keyboardToggleRef()?.nativeElement ?? null
+  );
+  private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
+  private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
+  protected readonly reelIndexRetryInputs = computed(() => ({
+    triggerElement: this.reelIndexTriggerEl(),
+  }));
+  protected readonly keyboardShortcutsRetryInputs = computed(() => ({
+    triggerElement: this.keyboardToggleEl(),
+  }));
+  protected readonly reelIndexRetry = new DeferredViewRetry(() =>
+    import('@layout/reel-index/reel-index.component').then((m) => m.ReelIndexComponent)
+  );
+  protected readonly isReelIndexMounted = computed(() =>
+    Boolean(this.reelIndexRef() || this.reelIndexRetry.component() || this.deferDialogRef())
+  );
+  protected readonly reelIndexDeferStatusMessage = computed(() =>
+    this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
+  );
+  protected readonly keyboardShortcutsRetry = new DeferredViewRetry(() =>
+    import('@layout/keyboard-shortcuts/keyboard-shortcuts.component').then(
+      (m) => m.KeyboardShortcutsComponent
+    )
+  );
+  protected readonly playbillRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/playbill-dossier/playbill-dossier.component').then(
+      (m) => m.PlaybillDossierComponent
+    )
   );
 
   constructor() {
@@ -185,6 +229,38 @@ export class App {
           untracked(() => {
             this.requestFullProfileForHydration();
           });
+        }
+      });
+
+      effect((onCleanup) => {
+        const dialog = this.deferDialogRef()?.nativeElement;
+        if (!dialog) {
+          return;
+        }
+        if (this.isReelIndexOpen()) {
+          if (!dialog.open) {
+            dialog.showModal?.();
+          }
+          const ac = new AbortController();
+          const opt = { signal: ac.signal };
+          const close = () => this.closeReelIndex();
+          dialog.addEventListener(
+            'cancel',
+            (e) => {
+              e.preventDefault();
+              close();
+            },
+            opt
+          );
+          dialog.addEventListener('click', (e) => e.target === dialog && close(), opt);
+          dialog.addEventListener(
+            'keydown',
+            (e) => !/^(Escape|Tab|k|K)$/.test(e.key) && e.stopPropagation(),
+            opt
+          );
+          onCleanup(() => ac.abort());
+        } else if (dialog.open) {
+          dialog.close?.();
         }
       });
     }
@@ -240,6 +316,60 @@ export class App {
 
   protected toggleKeyboardPanel(): void {
     this.keyboardNav.isKeyboardPanelOpen?.update((open) => !open);
+  }
+
+  protected closeKeyboardPanel(): void {
+    this.keyboardNav.isKeyboardPanelOpen?.set(false);
+  }
+
+  protected closePlaybill(): void {
+    this.playbillService.close();
+  }
+
+  protected retryReelIndex(): void {
+    void this.reelIndexRetry.retry();
+  }
+
+  protected retryKeyboardShortcuts(): void {
+    void this.keyboardShortcutsRetry.retry();
+  }
+
+  protected retryPlaybill(): void {
+    void this.playbillRetry.retry();
+  }
+
+  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+    const c = this.copy();
+    if (v === 'kb') {
+      return {
+        id: 'keyboard-panel',
+        prefix: 'keyboard-shortcuts-defer',
+        kicker: c.keyboardShortcuts.title,
+        title: c.keyboardShortcuts.dialogErrorTitle,
+        desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
+        close: c.keyboardShortcuts.closeLabel,
+        trigger: this.keyboardToggleEl(),
+      };
+    }
+    return {
+      id: 'playbill-dossier-dialog',
+      prefix: 'playbill-defer',
+      kicker: c.playbill.kicker,
+      title: c.playbill.dialogErrorTitle,
+      desc: m === 'loading' ? c.playbill.loadingDialog : c.playbill.dialogErrorDescription,
+      close: c.playbill.closeAriaLabel,
+      trigger: this.playbillService.triggerElement(),
+    };
+  }
+
+  protected onModalRetry(view: 'kb' | 'pb'): void {
+    if (view === 'kb') this.retryKeyboardShortcuts();
+    else this.retryPlaybill();
+  }
+
+  protected onModalClose(view: 'kb' | 'pb'): void {
+    if (view === 'kb') this.closeKeyboardPanel();
+    else this.closePlaybill();
   }
 
   async copyRecruiterBrief(): Promise<void> {
@@ -354,20 +484,18 @@ export class App {
 
     this.titleService.setTitle(title);
 
-    this.metaService.updateTag({ name: 'description', content: description });
-    this.metaService.updateTag({
-      name: 'language',
-      content: locale === 'es' ? 'Spanish' : 'English',
-    });
-    this.metaService.updateTag({ property: 'og:title', content: title });
-    this.metaService.updateTag({ property: 'og:description', content: description });
-    this.metaService.updateTag({ property: 'og:url', content: portfolioUrl });
-    this.metaService.updateTag({
-      property: 'og:locale',
-      content: locale === 'es' ? 'es_ES' : 'en_US',
-    });
-    this.metaService.updateTag({ name: 'twitter:title', content: title });
-    this.metaService.updateTag({ name: 'twitter:description', content: description });
+    for (const [attr, key, content] of [
+      ['name', 'description', description],
+      ['name', 'language', locale === 'es' ? 'Spanish' : 'English'],
+      ['property', 'og:title', title],
+      ['property', 'og:description', description],
+      ['property', 'og:url', portfolioUrl],
+      ['property', 'og:locale', locale === 'es' ? 'es_ES' : 'en_US'],
+      ['name', 'twitter:title', title],
+      ['name', 'twitter:description', description],
+    ] as const) {
+      this.metaService.updateTag({ [attr]: key, content });
+    }
 
     this.updateJsonLdMetadata(headline, description, locale);
   }
@@ -402,14 +530,7 @@ export class App {
       if (changed) {
         script.textContent = JSON.stringify(parsed, null, 2).replace(
           /[<>&\u2028\u2029]/g,
-          (ch) =>
-            ({
-              '<': '\\u003c',
-              '>': '\\u003e',
-              '&': '\\u0026',
-              '\u2028': '\\u2028',
-              '\u2029': '\\u2029',
-            })[ch] ?? ch
+          (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
         );
       }
     } catch {

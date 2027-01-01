@@ -36,6 +36,7 @@ import {
   type SectionAsyncStateMode,
 } from '@shared/ui/section-async-state/section-async-state.component';
 import { type SkillEvidence, SkillEvidencePanelComponent } from './skill-evidence-panel.component';
+import { SkillMarqueeStylesComponent } from './skill-marquee-styles.component';
 
 // Años recientes para considerar una skill "expert" aunque ya no esté en la experiencia actual
 const EXPERT_RECENCY_YEARS = 3;
@@ -175,8 +176,14 @@ function scoreSkill(
 
 @Component({
   selector: 'app-skills',
-  imports: [SectionAsyncStateComponent, SectionCopyLinkComponent, SkillEvidencePanelComponent],
+  imports: [
+    SectionAsyncStateComponent,
+    SectionCopyLinkComponent,
+    SkillEvidencePanelComponent,
+    SkillMarqueeStylesComponent,
+  ],
   template: `
+    <app-skill-marquee-styles />
     <section
       class="section-transition skills-section"
       id="skills"

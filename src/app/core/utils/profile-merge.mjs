@@ -6,7 +6,11 @@
  * such as scripts/generate-cv-pdf.mjs.
  */
 
-import { normalizeSkillDisplayLabel, normalizeSkillName } from './profile-curation.mjs';
+import {
+  isFeaturedProject,
+  normalizeSkillDisplayLabel,
+  normalizeSkillName,
+} from './profile-curation.mjs';
 
 export function normalizeKeyPart(value) {
   if (typeof value !== 'string') return '';
@@ -216,6 +220,103 @@ export function formatOrphanedEditorialKeys(orphans) {
   return lines.join('\n');
 }
 
+/**
+ * Checks a merged profile for duplicate `project.id` values and any
+ * `relatedProjectIds` entries on `experience` or `education` that do not
+ * resolve to a merged project.
+ */
+export function findProjectIntegrityIssues(profile) {
+  const projects = Array.isArray(profile?.projects) ? profile.projects : [];
+  const namesById = new Map();
+  const validProjectIds = new Set();
+
+  for (const project of projects) {
+    const id = typeof project?.id === 'string' ? project.id.trim() : '';
+    if (!id) continue;
+    validProjectIds.add(id);
+    const label =
+      typeof project?.name === 'string' && project.name.trim().length > 0
+        ? project.name.trim()
+        : '<unnamed>';
+    const names = namesById.get(id);
+    if (names) {
+      names.push(label);
+    } else {
+      namesById.set(id, [label]);
+    }
+  }
+
+  const duplicateProjectIds = [];
+  for (const [id, names] of namesById.entries()) {
+    if (names.length > 1) {
+      duplicateProjectIds.push({ id, names });
+    }
+  }
+
+  const unresolvedRelatedProjectIds = [];
+  for (const exp of profile?.experience ?? []) {
+    const ownerId = typeof exp?.id === 'string' ? exp.id : '<unknown>';
+    const ownerLabel =
+      [exp?.title, exp?.company]
+        .filter((part) => typeof part === 'string' && part.trim().length > 0)
+        .join(' @ ') || ownerId;
+    for (const refId of exp?.relatedProjectIds ?? []) {
+      const normalizedRef = typeof refId === 'string' ? refId.trim() : '';
+      if (!normalizedRef || !validProjectIds.has(normalizedRef)) {
+        unresolvedRelatedProjectIds.push({
+          section: 'experience',
+          ownerId,
+          ownerLabel,
+          projectId: normalizedRef || '<empty>',
+        });
+      }
+    }
+  }
+
+  for (const edu of profile?.education ?? []) {
+    const ownerId = typeof edu?.id === 'string' ? edu.id : '<unknown>';
+    const ownerLabel =
+      typeof edu?.school === 'string' && edu.school.trim().length > 0 ? edu.school.trim() : ownerId;
+    for (const refId of edu?.relatedProjectIds ?? []) {
+      const normalizedRef = typeof refId === 'string' ? refId.trim() : '';
+      if (!normalizedRef || !validProjectIds.has(normalizedRef)) {
+        unresolvedRelatedProjectIds.push({
+          section: 'education',
+          ownerId,
+          ownerLabel,
+          projectId: normalizedRef || '<empty>',
+        });
+      }
+    }
+  }
+
+  const totalCount = duplicateProjectIds.length + unresolvedRelatedProjectIds.length;
+  return {
+    duplicateProjectIds,
+    unresolvedRelatedProjectIds,
+    totalCount,
+    hasIssues: totalCount > 0,
+  };
+}
+
+/**
+ * Formats project ID uniqueness and referential integrity issues into a readable bulleted list.
+ */
+export function formatProjectIntegrityIssues(issues) {
+  const lines = [];
+  for (const dup of issues?.duplicateProjectIds ?? []) {
+    lines.push(
+      `  - duplicate project.id "${dup.id}" shared by ${dup.names.length} projects (${dup.names.join(', ')})`
+    );
+  }
+  for (const ref of issues?.unresolvedRelatedProjectIds ?? []) {
+    lines.push(
+      `  - ${ref.section}[${ref.ownerId}] (${ref.ownerLabel}): unresolved relatedProjectIds entry "${ref.projectId}"`
+    );
+  }
+  return lines.join('\n');
+}
+
 function mergeUniqueStrings(primaryList, enrichmentList, normalizeLabel = (value) => value.trim()) {
   const result = [];
   const seen = new Set();
@@ -375,7 +476,11 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
     const baseRelatedSkills = Array.isArray(cloned.relatedSkills) ? cloned.relatedSkills : [];
 
     if (!enrichment) {
-      const result = { ...cloned, technologies: [...baseTech] };
+      const result = {
+        ...cloned,
+        technologies: [...baseTech],
+        featured: isFeaturedProject(cloned),
+      };
       if (baseRelatedSkills.length > 0) {
         result.relatedSkills = mergeUniqueStrings(baseRelatedSkills, []);
       }
@@ -410,9 +515,8 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
       merged.description = enrichment.description;
     }
 
-    if (enrichment.featured !== undefined) {
-      merged.featured = Boolean(enrichment.featured);
-    }
+    merged.featured =
+      enrichment.featured !== undefined ? Boolean(enrichment.featured) : isFeaturedProject(cloned);
 
     if (enrichment.badge !== undefined) {
       merged.badge = enrichment.badge;
@@ -476,6 +580,7 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
     if (Array.isArray(cloned.relatedSkills)) {
       cloned.relatedSkills = mergeUniqueStrings(cloned.relatedSkills, []);
     }
+    cloned.featured = isFeaturedProject(cloned);
     appendedEditorial.push(cloned);
   }
 

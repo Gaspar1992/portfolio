@@ -436,10 +436,12 @@ describe('ReelIndexComponent', () => {
     expect(retryBtn.textContent?.trim()).toBe('Retrying…');
   });
 
-  it('should call retryLoad() and recover featured productions after retry succeeds', () => {
+  it('should move focus to #reel-index-productions-heading before retryLoad() and recover featured productions after retry succeeds', () => {
     mockProfileService.profile.set(null);
     mockProfileService.error.set(new Error('ChunkLoadError'));
+    let activeBeforeRetry: Element | null = null;
     mockProfileService.retryLoad.mockImplementationOnce(async () => {
+      activeBeforeRetry = document.activeElement;
       mockProfileService.error.set(null);
       mockProfileService.profile.set(sampleProfile);
       return sampleProfile;
@@ -448,60 +450,103 @@ describe('ReelIndexComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector<HTMLElement>('#reel-index-productions-heading');
     const retryBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-productions-retry"]'
     );
+    expect(heading).toBeTruthy();
     expect(retryBtn).toBeTruthy();
 
+    retryBtn?.focus();
     retryBtn?.click();
     fixture.detectChanges();
 
     expect(mockProfileService.retryLoad).toHaveBeenCalledTimes(1);
+    expect(activeBeforeRetry).toBe(heading);
+    expect(heading?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+    expect(dialogEl.contains(document.activeElement)).toBe(true);
     expect(host.querySelector('[data-testid="reel-index-productions-error"]')).toBeNull();
     expect(host.querySelectorAll('.reel-production-btn').length).toBe(3);
   });
 
-  it('should keep cached productions visible and show inline retry banner when localeSwitchError is active', () => {
+  it('should keep focus on #reel-index-productions-heading and announce loading via persistent live region when locale retry is triggered', () => {
     mockProfileService.localeSwitchError.set(new Error('Locale chunk failed'));
     mockKeyboardNav.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector<HTMLElement>('#reel-index-productions-heading');
+    const statusRegion = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-productions-status"]'
+    );
     const banner = host.querySelector<HTMLElement>('[data-testid="reel-index-locale-error"]');
     const retryBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-locale-retry"]'
     );
 
     expect(host.querySelectorAll('.reel-production-btn').length).toBe(3);
+    expect(statusRegion).toBeTruthy();
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.textContent?.trim()).toBe('');
     expect(banner).toBeTruthy();
     expect(banner?.getAttribute('role')).toBe('alert');
     expect(retryBtn).toBeTruthy();
     expect(retryBtn?.disabled).toBe(false);
 
+    retryBtn?.focus();
     retryBtn?.click();
     expect(mockProfileService.retryLoad).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(heading);
+    expect(dialogEl.contains(document.activeElement)).toBe(true);
 
     mockProfileService.isLoading.set(true);
     fixture.detectChanges();
     expect(retryBtn?.disabled).toBe(true);
+    expect(statusRegion?.textContent?.trim()).toBe('Loading featured productions…');
+    expect(document.activeElement).toBe(heading);
   });
 
-  it('should render localized empty status message when profile is loaded without featured projects', () => {
-    mockProfileService.profile.set({
-      ...sampleProfile,
-      projects: sampleProfile.projects.map((project) => ({ ...project, featured: false })),
-    });
+  it('should announce loading and empty states via persistent live region without dynamic role="status" on conditional paragraphs', () => {
+    mockProfileService.profile.set(null);
+    mockProfileService.error.set(null);
     mockKeyboardNav.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const statusRegion = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-productions-status"]'
+    );
+    const loadingMsg = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-productions-loading"]'
+    );
+
+    expect(statusRegion).toBeTruthy();
+    expect(statusRegion?.getAttribute('role')).toBe('status');
+    expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(statusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(statusRegion?.textContent?.trim()).toBe('Loading featured productions…');
+    expect(loadingMsg).toBeTruthy();
+    expect(loadingMsg?.getAttribute('role')).toBeNull();
+    expect(loadingMsg?.getAttribute('aria-live')).toBeNull();
+
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      projects: sampleProfile.projects.map((project) => ({ ...project, featured: false })),
+    });
+    fixture.detectChanges();
+
     const emptyMsg = host.querySelector<HTMLElement>(
       '[data-testid="reel-index-productions-empty"]'
     );
 
     expect(emptyMsg).toBeTruthy();
-    expect(emptyMsg?.getAttribute('role')).toBe('status');
+    expect(emptyMsg?.getAttribute('role')).toBeNull();
+    expect(emptyMsg?.getAttribute('aria-live')).toBeNull();
     expect(emptyMsg?.textContent?.trim()).toBe('No featured productions available right now.');
+    expect(statusRegion?.textContent?.trim()).toBe('No featured productions available right now.');
     expect(host.querySelector('[data-testid="reel-index-productions-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-productions-error"]')).toBeNull();
   });
@@ -522,5 +567,48 @@ describe('ReelIndexComponent', () => {
     fixture.detectChanges();
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('should include only projects with featured: true and exclude both false and undefined', () => {
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      projects: [
+        {
+          id: 'proj-true',
+          slug: 'featured-true',
+          name: 'Featured True Production',
+          description: 'Featured',
+          url: null,
+          technologies: ['Angular'],
+          startDate: null,
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          slug: 'featured-false',
+          name: 'Featured False Production',
+          description: 'Archived',
+          url: null,
+          technologies: ['C++'],
+          startDate: null,
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          slug: 'featured-undef',
+          name: 'Featured Undefined Production',
+          description: 'Unenriched synced',
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: null,
+          endDate: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
   });
 });

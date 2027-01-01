@@ -10,7 +10,9 @@ import {
   buildLanguageKey,
   buildProjectKey,
   findOrphanedEditorialKeys,
+  findProjectIntegrityIssues,
   formatOrphanedEditorialKeys,
+  formatProjectIntegrityIssues,
   mergeProfileData,
   type ProfileEditorialOverrides,
 } from './profile-merge.mjs';
@@ -267,6 +269,73 @@ describe('profile-merge and profile-sanitizer', () => {
         'Playwright',
       ]);
       expect(matches[0].url).toBe('https://github.com/Gaspar1992/angular-helpers');
+    });
+
+    it('normalizes missing featured flags to false for unenriched synced projects and editorial projects without featured', () => {
+      const syncedWithUnenriched: LinkedInProfile = {
+        ...baseSynced,
+        projects: [
+          ...baseSynced.projects,
+          {
+            id: 'proj-synced-unenriched',
+            name: 'Fresh LinkedIn Synced Project',
+            description: 'Synced directly from LinkedIn without editorial overlay',
+            url: null,
+            technologies: ['TypeScript'],
+            startDate: '2026-04-01',
+            endDate: null,
+          },
+          {
+            id: 'proj-synced-featured-true',
+            name: 'Synced Project Explicitly Featured',
+            description: 'Already featured in synced payload',
+            url: null,
+            technologies: ['Angular'],
+            startDate: '2026-03-01',
+            endDate: null,
+            featured: true,
+          },
+        ],
+      };
+
+      const merged = mergeProfileData(syncedWithUnenriched, {
+        ...editorial,
+        projectEnrichments: [
+          ...(editorial.projectEnrichments ?? []),
+          {
+            match: { name: 'Synced Project Explicitly Featured' },
+            featured: false,
+          },
+        ],
+        projects: [
+          ...(editorial.projects ?? []),
+          {
+            id: 'proj-editorial-featured',
+            name: 'Featured Editorial Project',
+            description: 'Explicitly featured editorial project',
+            technologies: ['Angular'],
+            startDate: '2026-05-01',
+            endDate: null,
+            url: null,
+            featured: true,
+          },
+        ],
+      });
+
+      const unenriched = merged.projects.find((p) => p.id === 'proj-synced-unenriched');
+      const enrichedWithoutFlag = merged.projects.find((p) => p.name === 'Vesper');
+      const editorialWithoutFlag = merged.projects.find((p) => p.id === 'proj-004');
+      const overriddenToFalse = merged.projects.find((p) => p.id === 'proj-synced-featured-true');
+      const editorialFeatured = merged.projects.find((p) => p.id === 'proj-editorial-featured');
+
+      expect(unenriched?.featured).toBe(false);
+      expect(enrichedWithoutFlag?.featured).toBe(false);
+      expect(editorialWithoutFlag?.featured).toBe(false);
+      expect(overriddenToFalse?.featured).toBe(false);
+      expect(editorialFeatured?.featured).toBe(true);
+      for (const project of merged.projects) {
+        expect(typeof project.featured).toBe('boolean');
+      }
     });
 
     it('falls back to synced summary when editorial summary is omitted', () => {
@@ -723,6 +792,9 @@ describe('profile-merge and profile-sanitizer', () => {
 
       expect(mergedEs.email).toBeNull();
       expect(mergedEs.contactInfo.email).toBeNull();
+      expect(mergedEs.aboutManifesto?.pillars).toHaveLength(3);
+      expect(mergedEs.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(mergedEs.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
 
       const masterKey = buildEducationKey({
         school: "Universitat d'Alacant",
@@ -762,6 +834,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.summary).toContain('Architecture is how teams keep moving fast');
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
       expect(merged.locationDisplay).toContain('CET');
 
@@ -806,7 +882,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(knowmadRole).toBeDefined();
       expect(knowmadRole?.skills).toContain('AI');
       expect(knowmadRole?.skills).toContain('CSS');
-      expect(knowmadRole?.relatedProjectIds).toEqual(['proj-005', 'proj-006']);
+      expect(knowmadRole?.relatedProjectIds).toEqual([
+        'proj-angular-nx-platform',
+        'proj-ai-systems-mcps',
+      ]);
 
       const mergedSkillNames = merged.skills.map((s) => s.name);
       expect(mergedSkillNames).not.toContain('Front-end Engineering');
@@ -827,7 +906,7 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(
         merged.certifications.some((c) => /De cero a experto|Metodologías ágiles/i.test(c.name))
       ).toBe(false);
-      expect(merged.projects.find((p) => p.id === 'proj-004')).toBeTruthy();
+      expect(merged.projects.find((p) => p.id === 'proj-angular-helpers')).toBeTruthy();
       expect(merged.projects.find((p) => p.name === 'Vesper')?.associatedWith).toBe(
         "Universitat d'Alacant"
       );
@@ -841,7 +920,11 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(degreeEn?.activities).toBe(
         'C++ & OpenGL game programming, Z80 assembly systems, graphic design and software engineering'
       );
-      expect(degreeEn?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+      expect(degreeEn?.relatedProjectIds).toEqual([
+        'proj-tradams-retrogame',
+        'proj-vesper',
+        'proj-dangerous-dave',
+      ]);
 
       const mergedEs = mergeProfileData(
         syncedProfileData as LinkedInProfile,
@@ -851,7 +934,11 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(degreeEs?.activities).toBe(
         'Programación de videojuegos en C++ y OpenGL, sistemas en ensamblador Z80, diseño gráfico e ingeniería de software'
       );
-      expect(degreeEs?.relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+      expect(degreeEs?.relatedProjectIds).toEqual([
+        'proj-tradams-retrogame',
+        'proj-vesper',
+        'proj-dangerous-dave',
+      ]);
     });
 
     it('keeps curated invariants intact when a routine LinkedIn sync adds a role, project, skill, education, and language', () => {
@@ -960,6 +1047,50 @@ describe('profile-merge and profile-sanitizer', () => {
 
       expect(merged.education[0].activities).toBe('C++ & OpenGL');
       expect(merged.education[0].relatedProjectIds).toEqual(['proj-001', 'proj-002', 'proj-003']);
+    });
+
+    it('detects duplicate merged project IDs and unresolved relatedProjectIds', () => {
+      const merged = mergeProfileData(
+        syncedProfileData as LinkedInProfile,
+        editorialProfileData as ProfileEditorialOverrides
+      );
+      expect(findProjectIntegrityIssues(merged).hasIssues).toBe(false);
+
+      const brokenProfile: LinkedInProfile = {
+        ...merged,
+        projects: [
+          ...merged.projects,
+          {
+            ...merged.projects[0],
+            id: 'proj-vesper',
+            name: 'Colliding Project',
+          },
+        ],
+        experience: [
+          {
+            ...merged.experience[0],
+            relatedProjectIds: ['proj-angular-nx-platform', 'proj-missing-exp'],
+          },
+        ],
+        education: [
+          {
+            ...merged.education[0],
+            relatedProjectIds: ['proj-missing-edu'],
+          },
+        ],
+      };
+
+      const issues = findProjectIntegrityIssues(brokenProfile);
+      expect(issues.hasIssues).toBe(true);
+      expect(issues.duplicateProjectIds).toEqual([
+        { id: 'proj-vesper', names: ['Vesper', 'Colliding Project'] },
+      ]);
+      expect(issues.unresolvedRelatedProjectIds).toHaveLength(2);
+
+      const formatted = formatProjectIntegrityIssues(issues);
+      expect(formatted).toContain('duplicate project.id "proj-vesper"');
+      expect(formatted).toContain('proj-missing-exp');
+      expect(formatted).toContain('proj-missing-edu');
     });
   });
 });

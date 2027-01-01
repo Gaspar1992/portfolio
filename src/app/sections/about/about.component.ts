@@ -11,6 +11,7 @@ import {
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
 import {
   SectionAsyncStateComponent,
   type SectionAsyncStateMode,
@@ -27,8 +28,9 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
 ]);
 @Component({
   selector: 'app-about',
-  imports: [SectionAsyncStateComponent, SectionCopyLinkComponent],
+  imports: [DecoTagStylesComponent, SectionAsyncStateComponent, SectionCopyLinkComponent],
   template: `
+    <app-deco-tag-styles />
     <section
       class="section-transition about-section"
       id="about"
@@ -139,7 +141,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                       data-testid="about-skill-tag"
                     >
                       <span>{{ formatSkillLabel(skill.name) }}</span>
-                      <span class="tag-arrow" aria-hidden="true">→</span>
+                      <span class="tag-arrow print-hidden" aria-hidden="true">→</span>
                     </button>
                   </li>
                 }
@@ -170,10 +172,10 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                         <p class="manifesto-pillar-summary">{{ pillar.summary }}</p>
                       </div>
                       <a
-                        class="manifesto-pillar-link deco-kicker deco-kicker--accent"
-                        [href]="'#' + pillar.targetSection"
+                        class="manifesto-pillar-link deco-kicker deco-kicker--accent print-hidden"
+                        [href]="getPillarHref(pillar)"
                         [attr.aria-label]="getPillarLinkAriaLabel(pillar)"
-                        (click)="navigateToSection($event, pillar.targetSection)"
+                        (click)="navigateToSection($event, pillar.targetSection, pillar.targetSubPath)"
                         data-testid="about-manifesto-link"
                       >
                         <span>{{ getPillarLinkLabel(pillar) }}</span>
@@ -206,7 +208,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
                   </ul>
                 </div>
                 <a
-                  class="btn-deco about-collaboration-cta"
+                  class="btn-deco about-collaboration-cta print-hidden"
                   [href]="'#' + collaboration.targetSection"
                   [attr.aria-label]="getCollaborationCtaAriaLabel(collaboration.ctaLabel, collaboration.targetSection)"
                   (click)="navigateToSection($event, collaboration.targetSection)"
@@ -292,6 +294,7 @@ const GENERIC_SKILL_EXCLUSIONS = new Set([
       }
 
       .quote-deco {
+        position: relative;
         font: italic clamp(1.15rem, 2.4vw, 1.4rem) / 1.55 var(--font-heading);
         text-align: left;
         color: var(--ip);
@@ -611,8 +614,27 @@ export class AboutComponent {
     return `${ctaLabel} (${this.copy().about.navigateToSectionAriaPrefix}${sectionLabel})`;
   }
 
-  navigateToSection(event: Event, targetSection: ProfileAboutManifestoTargetSection): void {
+  getPillarHref(pillar: ProfileAboutManifestoPillar): string {
+    const subPath = this.normalizeSubPath(pillar.targetSubPath);
+    return subPath ? `#${pillar.targetSection}/${subPath}` : `#${pillar.targetSection}`;
+  }
+
+  navigateToSection(
+    event: Event,
+    targetSection: ProfileAboutManifestoTargetSection,
+    targetSubPath?: string
+  ): void {
     event.preventDefault();
+    const subPath = this.normalizeSubPath(targetSubPath);
+    if (subPath) {
+      this.keyboardNav.navigateToSectionById(targetSection, 'smooth', undefined, 'push', subPath);
+      return;
+    }
     this.keyboardNav.navigateToSectionById(targetSection);
+  }
+
+  private normalizeSubPath(subPath?: string | null): string | undefined {
+    const normalized = subPath?.replace(/^[\s/]+/, '').trim();
+    return normalized ? normalized : undefined;
   }
 }

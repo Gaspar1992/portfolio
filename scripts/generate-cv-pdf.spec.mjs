@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeProfileData } from '../src/app/core/utils/profile-merge.mjs';
 import {
   buildCvHtml,
@@ -11,6 +11,7 @@ import {
   computeCvContentHash,
   getExpectedCvUrls,
   inspectCvPdf,
+  renderCvPdfs,
   resolveCvEmail,
   resolvePortfolioUrl,
   verifyCvFreshness,
@@ -182,9 +183,15 @@ describe('generate-cv-pdf', () => {
       expect(html).toContain(`<li>${skill}</li>`);
     }
 
-    // Selected Productions with clickable project link on Page 1
+    // Selected Productions with clickable project links on Page 1
     expect(html).toContain('<h2>Selected Productions</h2>');
     expect(html).toContain('href="https://github.com/Gaspar1992/angular-helpers"');
+    expect(html).toContain(
+      'href="https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform"'
+    );
+    expect(html).toContain(
+      'href="https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps"'
+    );
     expect(html).toContain('Angular-helpers');
     expect(html).toContain('Angular &amp; Nx Platform');
     expect(html).toContain('AI Systems &amp; MCPs');
@@ -322,17 +329,21 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps',
       ])
     );
     expect(repoCheck.pdfInspectionEs.pageCount).toBe(2);
     expect(repoCheck.pdfInspectionEs.hasOrphanFinalPage).toBe(false);
-    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(4);
+    expect(repoCheck.pdfInspectionEs.linkAnnotationCount).toBeGreaterThanOrEqual(6);
     expect(repoCheck.pdfInspectionEs.links).toEqual(
       expect.arrayContaining([
         'https://linkedin.com/in/grodriguez1992',
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/?lang=es',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
       ])
     );
     expect(repoCheck.expectedManifest.featuredProjects).toEqual([
@@ -357,6 +368,8 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps',
       ];
 
       // 1. Stale manifest hash
@@ -407,6 +420,12 @@ describe('generate-cv-pdf', () => {
       expect(noLinksCheck.errors).toContain(
         'CV PDF is missing clickable link annotation for https://github.com/Gaspar1992/angular-helpers'
       );
+      expect(noLinksCheck.errors).toContain(
+        'CV PDF is missing clickable link annotation for https://gaspar1992.github.io/portfolio/#projects/angular-nx-platform'
+      );
+      expect(noLinksCheck.errors).toContain(
+        'CV PDF is missing clickable link annotation for https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -440,6 +459,12 @@ describe('generate-cv-pdf', () => {
     expect(htmlEs).toContain('<dt>Impacto</dt>');
     expect(htmlEs).toContain('Arquitecto Front End');
     expect(htmlEs).toContain('href="https://gaspar1992.github.io/portfolio/?lang=es"');
+    expect(htmlEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform"'
+    );
+    expect(htmlEs).toContain(
+      'href="https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps"'
+    );
 
     // Ensure no hardcoded English labels leak into Spanish HTML body
     const bodyEs = htmlEs.slice(htmlEs.indexOf('<body>'));
@@ -471,6 +496,8 @@ describe('generate-cv-pdf', () => {
         'https://github.com/Gaspar1992',
         'https://gaspar1992.github.io/portfolio/?lang=es',
         'https://github.com/Gaspar1992/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
       ];
 
       const staleEsManifest = {
@@ -651,5 +678,232 @@ describe('generate-cv-pdf', () => {
     });
 
     expect(result.status, result.stderr).toBe(0);
+  });
+
+  it('includes only projects with featured: true in CV HTML, manifest, and expected URLs (excluding false and undefined)', () => {
+    const baseMerged = mergeProfileData(syncedProfile, editorialProfile);
+    const profileWithMixedFeatured = {
+      ...baseMerged,
+      projects: [
+        {
+          id: 'proj-true',
+          name: 'Featured True Project',
+          description: 'Explicitly featured project',
+          url: 'https://example.com/featured-true',
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          name: 'Featured False Project',
+          description: 'Explicitly archived project',
+          url: 'https://example.com/featured-false',
+          technologies: ['C++'],
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undefined',
+          name: 'Featured Undefined Project',
+          description: 'Unenriched synced project without featured flag',
+          url: 'https://example.com/featured-undefined',
+          technologies: ['TypeScript'],
+          startDate: '2025-06-01',
+          endDate: null,
+        },
+      ],
+    };
+
+    const html = buildCvHtml(profileWithMixedFeatured, 'en');
+    expect(html).toContain('Featured True Project');
+    expect(html).not.toContain('Featured False Project');
+    expect(html).not.toContain('Featured Undefined Project');
+
+    const manifest = buildCvManifest(profileWithMixedFeatured, html);
+    expect(manifest.featuredProjects).toEqual(['Featured True Project']);
+
+    const expectedUrls = getExpectedCvUrls(profileWithMixedFeatured, { locale: 'en' });
+    expect(expectedUrls).toContain('https://example.com/featured-true');
+    expect(expectedUrls).not.toContain('https://example.com/featured-false');
+    expect(expectedUrls).not.toContain('https://example.com/featured-undefined');
+  });
+
+  describe('renderCvPdfs', () => {
+    function createDeferred() {
+      let resolveDeferred;
+      let rejectDeferred;
+      const promise = new Promise((res, rej) => {
+        resolveDeferred = res;
+        rejectDeferred = rej;
+      });
+      return { promise, resolve: resolveDeferred, reject: rejectDeferred };
+    }
+
+    it('renders locales concurrently in one shared BrowserContext with waitUntil load and document.fonts.ready', async () => {
+      const events = [];
+      const setContentDeferreds = [createDeferred(), createDeferred()];
+      const pages = [];
+
+      const createMockPage = (index) => {
+        const page = {
+          setContent: vi.fn(async (html, options) => {
+            events.push(`page${index}:setContent:start`);
+            expect(options).toEqual({ waitUntil: 'load' });
+            expect(html).toContain(`<html lang="${index === 0 ? 'en' : 'es'}">`);
+            await setContentDeferreds[index].promise;
+            events.push(`page${index}:setContent:end`);
+          }),
+          evaluate: vi.fn(async (fn) => {
+            events.push(`page${index}:evaluate`);
+            const originalDocument = globalThis.document;
+            const fontsReady = Promise.resolve('fonts-ready');
+            globalThis.document = { fonts: { ready: fontsReady } };
+            try {
+              const evaluated = fn();
+              expect(evaluated).toBe(fontsReady);
+              return await evaluated;
+            } finally {
+              if (originalDocument === undefined) {
+                delete globalThis.document;
+              } else {
+                globalThis.document = originalDocument;
+              }
+            }
+          }),
+          emulateMedia: vi.fn(async (options) => {
+            events.push(`page${index}:emulateMedia`);
+            expect(options).toEqual({ media: 'print' });
+          }),
+          pdf: vi.fn(async () => {
+            events.push(`page${index}:pdf`);
+          }),
+          close: vi.fn(async () => {
+            events.push(`page${index}:close`);
+          }),
+        };
+        pages.push(page);
+        return page;
+      };
+
+      const context = {
+        newPage: vi.fn(async () => createMockPage(pages.length)),
+        close: vi.fn(async () => {
+          events.push('context:close');
+        }),
+      };
+
+      const browser = {
+        newContext: vi.fn(async () => {
+          events.push('browser:newContext');
+          return context;
+        }),
+        newPage: vi.fn(),
+      };
+
+      const logger = vi.fn();
+      const jobs = [
+        { html: '<html lang="en"><body>EN</body></html>', path: '/tmp/cv-en.pdf' },
+        { html: '<html lang="es"><body>ES</body></html>', path: '/tmp/cv-es.pdf' },
+      ];
+
+      const renderPromise = renderCvPdfs(browser, jobs, { logger });
+
+      // Wait until both pages have started setContent concurrently before resolving either.
+      await vi.waitFor(() => {
+        expect(events).toContain('page0:setContent:start');
+        expect(events).toContain('page1:setContent:start');
+      });
+
+      expect(browser.newContext).toHaveBeenCalledTimes(1);
+      expect(browser.newPage).not.toHaveBeenCalled();
+      expect(context.newPage).toHaveBeenCalledTimes(2);
+      expect(context.close).not.toHaveBeenCalled();
+
+      setContentDeferreds[1].resolve();
+      setContentDeferreds[0].resolve();
+      await renderPromise;
+
+      for (const [index, job] of jobs.entries()) {
+        const page = pages[index];
+        expect(page.setContent).toHaveBeenCalledWith(job.html, { waitUntil: 'load' });
+        expect(page.evaluate).toHaveBeenCalledTimes(1);
+        expect(page.emulateMedia).toHaveBeenCalledWith({ media: 'print' });
+        expect(page.pdf).toHaveBeenCalledWith({
+          path: job.path,
+          format: 'A4',
+          printBackground: true,
+          margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+        });
+        expect(page.close).toHaveBeenCalledTimes(1);
+        expect(logger).toHaveBeenCalledWith(`[cv-pdf] Writing ${job.path}`);
+
+        const setContentEndIdx = events.indexOf(`page${index}:setContent:end`);
+        const evaluateIdx = events.indexOf(`page${index}:evaluate`);
+        const emulateIdx = events.indexOf(`page${index}:emulateMedia`);
+        const pdfIdx = events.indexOf(`page${index}:pdf`);
+        const closeIdx = events.indexOf(`page${index}:close`);
+        const contextCloseIdx = events.indexOf('context:close');
+
+        expect(setContentEndIdx).toBeLessThan(evaluateIdx);
+        expect(evaluateIdx).toBeLessThan(emulateIdx);
+        expect(emulateIdx).toBeLessThan(pdfIdx);
+        expect(pdfIdx).toBeLessThan(closeIdx);
+        expect(closeIdx).toBeLessThan(contextCloseIdx);
+      }
+
+      expect(context.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes both pages and the shared BrowserContext when one locale fails', async () => {
+      const siblingDeferred = createDeferred();
+      const pages = [];
+
+      const context = {
+        newPage: vi.fn(async () => {
+          const index = pages.length;
+          const page = {
+            setContent: vi.fn(async () => {
+              if (index === 0) {
+                throw new Error('EN render failed');
+              }
+              await siblingDeferred.promise;
+            }),
+            evaluate: vi.fn(async () => {}),
+            emulateMedia: vi.fn(async () => {}),
+            pdf: vi.fn(async () => {}),
+            close: vi.fn(async () => {}),
+          };
+          pages.push(page);
+          return page;
+        }),
+        close: vi.fn(async () => {}),
+      };
+
+      const browser = {
+        newContext: vi.fn(async () => context),
+      };
+
+      const renderPromise = renderCvPdfs(
+        browser,
+        [
+          { html: '<html lang="en"></html>', path: '/tmp/cv-en.pdf' },
+          { html: '<html lang="es"></html>', path: '/tmp/cv-es.pdf' },
+        ],
+        { logger: vi.fn() }
+      );
+
+      // Allow the sibling page to finish after the first page fails.
+      siblingDeferred.resolve();
+
+      await expect(renderPromise).rejects.toThrow('EN render failed');
+
+      expect(pages).toHaveLength(2);
+      expect(pages[0].close).toHaveBeenCalledTimes(1);
+      expect(pages[1].close).toHaveBeenCalledTimes(1);
+      expect(context.close).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -6,6 +6,8 @@
 import { findOrphanedEditorialKeys } from '../src/app/core/utils/profile-merge.mjs';
 import { sanitizeSyncedProfile } from '../src/app/core/utils/profile-sanitizer.mjs';
 import {
+  allocateUniqueProjectId,
+  buildDeterministicProjectId,
   normalizeLocation as normalizeLocationCore,
   parseLinkedInDate,
 } from './linkedin-normalizers.mjs';
@@ -564,16 +566,18 @@ export function normalizeProjects(rawList, fallback) {
   if (validItems.length === 0) {
     return { value: fallback, fromLive: false };
   }
+  const usedProjectIds = new Set();
   return {
-    value: validItems.map((item, index) => {
+    value: validItems.map((item) => {
       const name = cleanString(item.name) ?? cleanString(item.title) ?? '';
       const existingProject = findMatchingItem(
         fallback,
         item.id,
         (entry) => normalizeKeyPart(entry?.name) === normalizeKeyPart(name)
       );
-      const id =
-        cleanString(item.id) ?? existingProject?.id ?? `proj-${String(index + 1).padStart(3, '0')}`;
+      const baseId =
+        cleanString(item.id) ?? existingProject?.id ?? buildDeterministicProjectId(name);
+      const id = allocateUniqueProjectId(baseId, usedProjectIds);
       const rawTechnologies = Array.isArray(item.technologies)
         ? item.technologies.map((tech) => cleanString(tech)).filter(Boolean)
         : [];

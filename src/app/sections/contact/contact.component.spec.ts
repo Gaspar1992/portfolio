@@ -1236,4 +1236,66 @@ describe('ContactComponent', () => {
     const projectUrl = new URL(writeText.mock.calls[2][0] as string);
     expect(projectUrl.hash).toBe('#contact');
   });
+
+  it('should render print-only contact links with LinkedIn, GitHub, and configured email', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const printLinks = fixture.nativeElement.querySelector(
+      '[data-testid="contact-print-links"]'
+    ) as HTMLElement | null;
+    expect(printLinks).toBeTruthy();
+    expect(printLinks?.classList.contains('print-only')).toBe(true);
+    expect(printLinks?.getAttribute('aria-label')).toBe('Direct contact links');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-print-email"]')?.textContent
+    ).toContain('john.doe@example.com');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-print-linkedin"]')?.textContent
+    ).toContain('https://linkedin.com/in/johndoe');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-print-github"]')?.textContent
+    ).toContain('https://github.com/johndoe');
+
+    // When email is not configured, omit email row without hardcoding any address
+    profileService.profile.set({
+      ...mockProfile,
+      contactInfo: { ...mockProfile.contactInfo, email: null },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="contact-print-email"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-print-linkedin"]')?.textContent
+    ).toContain('https://linkedin.com/in/johndoe');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="contact-print-github"]')?.textContent
+    ).toContain('https://github.com/johndoe');
+  });
+
+  it('should render contact-playbill-btn via PlaybillTriggerButtonComponent and preserve #primaryContactAction focus fallback', () => {
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const triggerHost = host.querySelector('app-playbill-trigger-button');
+    const playbillBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="contact-playbill-btn"]'
+    );
+
+    expect(triggerHost).toBeTruthy();
+    expect(playbillBtn).toBeTruthy();
+    expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(playbillBtn?.getAttribute('aria-controls')).toBeNull();
+    expect(playbillBtn?.className).toContain('contact-link');
+    expect(playbillBtn?.className).toContain('deco-btn');
+
+    // Remove heading so focusAfterClearingInquiryContext falls back to #primaryContactAction
+    const heading = host.querySelector('#contact-title');
+    heading?.remove();
+    const focusSpy = vi.spyOn(playbillBtn as HTMLButtonElement, 'focus');
+
+    component.clearInquiryContext();
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+  });
 });

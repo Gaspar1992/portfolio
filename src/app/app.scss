@@ -28,31 +28,31 @@
   width: 100%;
 }
 
-.section-loading {
+.section-loading,
+.section-error {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2.5rem 1.25rem;
+  padding: 2rem 1.25rem;
 }
 
 .section-loading-card {
+  --se: var(--surface-elevated);
   max-width: 36rem;
   width: 100%;
   padding: 2.25rem 1.75rem;
   text-align: center;
-  background: var(--surface-elevated);
+  background: var(--se);
   border: 1px solid var(--border-control-gold);
   box-shadow:
-    inset 0 0 0 4px var(--surface-elevated),
-    inset 0 0 0 5px color-mix(in srgb, var(--accent-gold) 40%, transparent);
+    inset 0 0 0 4px var(--se),
+    inset 0 0 0 5px color-mix(in srgb, var(--accent-gold) 45%, transparent);
 }
 
 .section-loading-kicker {
   display: inline-block;
   margin-block-end: 1.15rem;
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font: 600 0.8rem / 1.2 var(--font-display);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-accent);
@@ -71,40 +71,36 @@
   height: 0.7rem;
   border-radius: 1px;
   background: linear-gradient(
-    90deg,
-    var(--surface-subtle) 0%,
-    color-mix(in srgb, var(--accent-gold) 24%, var(--surface-subtle)) 50%,
-    var(--surface-subtle) 100%
-  );
-  background-size: 220% 100%;
+      90deg,
+      var(--surface-subtle),
+      color-mix(in srgb, var(--accent-gold) 24%, var(--surface-subtle)),
+      var(--surface-subtle)
+    )
+    0 0 / 220% 100%;
   animation: app-loading-shimmer 1.8s ease-in-out infinite;
 }
 
 .section-loading-bar--lg {
   width: 82%;
 }
-
 .section-loading-bar--md {
   width: 66%;
 }
-
 .section-loading-bar--sm {
   width: 46%;
 }
 
 .section-loading-caption {
   margin: 0;
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  font-style: italic;
+  font: italic 0.9rem var(--font-body);
   color: var(--ink-muted);
 }
 
 @keyframes app-loading-shimmer {
-  0% {
+  from {
     background-position: 100% 0;
   }
-  100% {
+  to {
     background-position: -100% 0;
   }
 }
@@ -121,75 +117,30 @@
   }
 }
 
-.section-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1.25rem;
-}
-
 .section-error-card {
   max-width: 32rem;
   width: 100%;
   text-align: center;
   padding: 2rem 1.5rem;
-  border: 1px solid var(--color-border, rgba(212, 175, 55, 0.35));
-  background: var(--surface-card, rgba(255, 252, 245, 0.92));
+  border: 1px solid var(--color-border, #d4af3759);
+  background: var(--surface-card, #fffcf5eb);
 
   h2 {
     margin-block-end: 0.75rem;
   }
-
   p {
     margin-block-end: 1.25rem;
     line-height: 1.6;
   }
 }
 
-.reel-index-defer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: rgba(10, 8, 6, 0.72);
-}
-
-.reel-index-defer-card {
-  max-width: 28rem;
-  width: 100%;
-  padding: 2rem 1.75rem;
-  text-align: center;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-control-gold);
-  box-shadow:
-    inset 0 0 0 4px var(--surface-elevated),
-    inset 0 0 0 5px color-mix(in srgb, var(--accent-gold) 45%, transparent),
-    0 18px 40px rgba(0, 0, 0, 0.45);
-}
-
-.reel-index-defer-title {
-  margin: 0 0 0.75rem;
-  font: 600 0.95rem / 1.4 var(--font-display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-primary);
-}
-
-.reel-index-defer-desc {
-  margin: 0 0 1.4rem;
-  font: 0.92rem / 1.6 var(--font-body);
-  color: var(--ink-secondary);
-}
-
-.reel-index-defer-actions {
+.playbill-fallback-cv-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
 }
 
 .toggle-icon {
@@ -205,12 +156,11 @@
   z-index: 1000;
   background: var(--color-black);
   border: 2px solid var(--color-gold);
-  border-radius: 0;
   padding: 0.75rem;
   cursor: pointer;
   transition:
-    background-color 0.25s ease,
-    transform 0.25s ease;
+    background-color 0.25s,
+    transform 0.25s;
   display: flex;
   align-items: center;
   justify-content: center;

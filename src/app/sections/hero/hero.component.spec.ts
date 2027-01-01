@@ -691,4 +691,59 @@ describe('HeroComponent', () => {
       expect(section.classList.contains('hero-offscreen')).toBe(false);
     });
   });
+
+  it('should highlight only projects with featured: true and exclude false and undefined on featured-productions click', async () => {
+    shellSignal.set({
+      ...mockShell,
+      featuredProjectsCount: 1,
+    });
+    profileSignal.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-true',
+          name: 'Featured True',
+          description: null,
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-01-01',
+          endDate: null,
+          featured: true,
+        },
+        {
+          id: 'proj-false',
+          name: 'Featured False',
+          description: null,
+          url: null,
+          technologies: ['C++'],
+          startDate: '2024-01-01',
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-undef',
+          name: 'Featured Undefined',
+          description: null,
+          url: null,
+          technologies: ['TypeScript'],
+          startDate: '2025-01-01',
+          endDate: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const { SectionHighlightService } = await import('@core/services/section-highlight.service');
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const highlightSpy = vi
+      .spyOn(highlightService, 'highlightAndNavigate')
+      .mockImplementation(() => undefined);
+
+    await component.activateProofMetric('featured-productions');
+    expect(highlightSpy).toHaveBeenLastCalledWith({
+      section: 'projects',
+      itemIds: ['proj-true'],
+      focusItemId: 'proj-true',
+    });
+  });
 });

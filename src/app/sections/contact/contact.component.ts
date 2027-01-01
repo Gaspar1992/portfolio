@@ -125,6 +125,33 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               }
             </div>
 
+            @if (linkedInUrl() || githubUrl() || contactEmail()) {
+              <dl
+                class="contact-print-links print-only"
+                [attr.aria-label]="copy().contact.printLinksAriaLabel"
+                data-testid="contact-print-links"
+              >
+                @if (contactEmail(); as email) {
+                  <div class="contact-print-link-row" data-testid="contact-print-email">
+                    <dt class="contact-print-link-label">{{ copy().contact.emailLabel }}</dt>
+                    <dd class="contact-print-link-value">{{ email }}</dd>
+                  </div>
+                }
+                @if (linkedInUrl(); as linkedIn) {
+                  <div class="contact-print-link-row" data-testid="contact-print-linkedin">
+                    <dt class="contact-print-link-label">{{ copy().contact.printLinkedInLabel }}</dt>
+                    <dd class="contact-print-link-value">{{ linkedIn }}</dd>
+                  </div>
+                }
+                @if (githubUrl(); as github) {
+                  <div class="contact-print-link-row" data-testid="contact-print-github">
+                    <dt class="contact-print-link-label">{{ copy().contact.printGitHubLabel }}</dt>
+                    <dd class="contact-print-link-value">{{ github }}</dd>
+                  </div>
+                }
+              </dl>
+            }
+
             <div class="contact-actions-bar" data-testid="contact-actions-bar">
               <ul
                 class="contact-methods deco-list"
@@ -282,14 +309,14 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
       .contact-methods { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.65rem; }
       .contact-method-item { display: flex; align-items: stretch; gap: 0.4rem; min-width: 0; }
 
-      .contact-link,
+      :host ::ng-deep .contact-link,
       .contact-copy-btn {
         min-height: var(--touch-target-min);
         border-color: var(--bc);
         &:is(:hover, :focus-visible) { border-color: var(--g); background: var(--color-cream-light); color: var(--color-text); }
       }
 
-      .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
+      :host ::ng-deep .contact-link { flex: 1; gap: 0.6rem; padding: 0.45rem 0.75rem; font-size: 0.72rem; letter-spacing: 0.13em; border-block-end: 1px solid var(--bc); }
       .contact-copy-btn { min-width: var(--touch-target-min); color: var(--color-gold-text); padding: 0 0.65rem; }
 
       .contact-icon {
@@ -306,6 +333,39 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
 
       @container section-container (max-width: 720px) {
         .contact-topic-chips, .contact-methods { grid-template-columns: 1fr; }
+      }
+
+      @media print {
+        .contact-print-links {
+          display: grid;
+          gap: 0.4rem;
+          margin: 0.55rem 0 0;
+        }
+
+        .contact-print-link-row {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          align-items: baseline;
+          gap: 0.35rem 0.65rem;
+        }
+
+        .contact-print-link-label {
+          font-family: var(--font-display);
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #111111;
+        }
+
+        .contact-print-link-value {
+          margin: 0;
+          font-family: var(--font-body);
+          font-size: 0.84rem;
+          color: #111111;
+          overflow-wrap: anywhere;
+        }
       }
     `,
   ],

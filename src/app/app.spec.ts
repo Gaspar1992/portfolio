@@ -12,6 +12,7 @@ import {
   type LinkedInProfile,
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PlaybillDossierService,
   ProfileService,
   type ProfileShell,
   type ThemeMode,
@@ -475,7 +476,7 @@ describe('App', () => {
     expect(el.querySelector('.screen-hint')?.textContent).toContain('KEYS 1-8 • K • ?');
   });
 
-  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', () => {
+  it('should render .screen-indicator as an interactive Reel Index button with a separate status live region', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
@@ -502,6 +503,14 @@ describe('App', () => {
 
     expect(mockKeyboardNavService.toggleReelIndex).toHaveBeenCalledTimes(1);
     expect(triggerBtn?.getAttribute('aria-expanded')).toBe('true');
+    // Deferred <app-reel-index> has not mounted yet, so aria-controls must remain absent
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    // With shell() present: 7 deferred sections (0..6), deferred Footer (7), then Reel Index (8)
+    await deferBlocks[8].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
 
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(false);
@@ -690,60 +699,120 @@ describe('App', () => {
     expect(appStyles).not.toMatch(/\.section-error[^{]*\{[^}]*min-height:\s*50vh/);
   });
 
-  it('should render Reel Index @loading and @error fallbacks only when isReelIndexOpen() is true and wire Reload and Close actions', async () => {
+  it('should render Reel Index @loading and @error fallbacks inside ModalDialogComponent with persistent status region and focus restoration', async () => {
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isReelIndexOpen.set(false);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
+    const deferStatusRegion = host.querySelector<HTMLElement>(
+      '[data-testid="reel-index-defer-status"]'
+    );
+    expect(triggerBtn).toBeTruthy();
+    expect(deferStatusRegion).toBeTruthy();
+    expect(deferStatusRegion?.getAttribute('role')).toBe('status');
+    expect(deferStatusRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(deferStatusRegion?.getAttribute('aria-atomic')).toBe('true');
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
+
     const deferBlocks = await fixture.getDeferBlocks();
     // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
     const reelIndexDefer = deferBlocks[0];
     expect(reelIndexDefer).toBeTruthy();
 
-    // While closed, @loading must not render an overlay
+    // While closed, @loading must not render open fallback content
     await reelIndexDefer.render(DeferBlockState.Loading);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
 
-    // When opened while in @loading, renders an accessible status notice
+    const loadingDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
+    expect(loadingDialog).toBeTruthy();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
+    if (loadingDialog) {
+      loadingDialog.showModal = vi.fn(() => {
+        loadingDialog.open = true;
+      }) as unknown as HTMLDialogElement['showModal'];
+      loadingDialog.close = vi.fn(() => {
+        loadingDialog.open = false;
+        loadingDialog.dispatchEvent(new Event('close'));
+      }) as unknown as HTMLDialogElement['close'];
+    }
+
+    // When opened while in @loading, renders inside <dialog id="reel-index-dialog">, binds aria-controls, and announces via persistent live region
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
-    const loadingBackdrop = host.querySelector<HTMLElement>(
-      '[data-testid="reel-index-defer-loading"]'
-    );
-    const loadingCard = loadingBackdrop?.querySelector<HTMLElement>('[role="status"]');
-    expect(loadingBackdrop).toBeTruthy();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
+    const loadingCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-loading"]');
     expect(loadingCard).toBeTruthy();
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingDialog?.contains(loadingCard)).toBe(true);
+    expect(loadingDialog?.getAttribute('aria-labelledby')).toBe('reel-index-defer-title');
+    expect(loadingCard?.getAttribute('role')).toBeNull();
+    expect(loadingCard?.querySelector('[role="status"]')).toBeNull();
     expect(loadingCard?.textContent).toContain('Preparing the Film Program & Reel Index…');
+    expect(deferStatusRegion?.textContent?.trim()).toBe('Preparing the Film Program & Reel Index…');
 
-    // While closed, @error must not render an overlay
-    mockKeyboardNavService.isReelIndexOpen.set(false);
+    // Escape dismisses @loading fallback and restores focus to #reelIndexTrigger
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
+    expect(document.activeElement).toBe(triggerBtn);
+    expect(deferStatusRegion?.textContent?.trim()).toBe('');
+
+    // While closed, @error must not render open fallback content
     await reelIndexDefer.render(DeferBlockState.Error);
     expect(host.querySelector('[data-testid="reel-index-defer-loading"]')).toBeNull();
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
-    // When opened while in @error, renders an alert card with Reload and Close actions
+    const errorDialog = host.querySelector<HTMLDialogElement>('dialog#reel-index-dialog');
+    expect(errorDialog).toBeTruthy();
+    if (errorDialog) {
+      errorDialog.showModal = vi.fn(() => {
+        errorDialog.open = true;
+      }) as unknown as HTMLDialogElement['showModal'];
+      errorDialog.close = vi.fn(() => {
+        errorDialog.open = false;
+        errorDialog.dispatchEvent(new Event('close'));
+      }) as unknown as HTMLDialogElement['close'];
+    }
+
+    // When opened while in @error, renders modal dialog with aria-labelledby, aria-describedby, aria-controls, and Reload/Close actions
     const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
     mockKeyboardNavService.isReelIndexOpen.set(true);
     fixture.detectChanges();
 
-    const errorBackdrop = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
-    const errorCard = errorBackdrop?.querySelector<HTMLElement>('[role="alert"]');
-    const reloadBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+    expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
+    const errorCard = host.querySelector<HTMLElement>('[data-testid="reel-index-defer-error"]');
+    const retryBtn = errorCard?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-retry"]'
+    );
+    const reloadBtn = errorCard?.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-defer-reload"]'
     );
-    const closeBtn = errorBackdrop?.querySelector<HTMLButtonElement>(
+    const closeBtn = errorCard?.querySelector<HTMLButtonElement>(
       '[data-testid="reel-index-defer-close"]'
     );
+    const headerCloseBtn = errorDialog?.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-defer-header-close"]'
+    );
 
-    expect(errorBackdrop).toBeTruthy();
-    expect(errorCard).toBeTruthy();
-    expect(errorCard?.textContent).toContain('Unable to open Reel Index');
+    expect(errorDialog?.getAttribute('aria-labelledby')).toBe('reel-index-defer-title');
+    expect(errorDialog?.getAttribute('aria-describedby')).toBe('reel-index-defer-error-desc');
+    expect(errorDialog?.contains(errorCard)).toBe(true);
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorDialog?.querySelector('#reel-index-defer-title')?.textContent).toContain(
+      'Unable to open Reel Index'
+    );
+    expect(errorCard?.querySelector('#reel-index-defer-error-desc')?.textContent).toContain(
+      'The Film Program dialog could not be loaded right now.'
+    );
+    expect(document.activeElement).toBe(headerCloseBtn);
+    expect(retryBtn).toBeTruthy();
     expect(reloadBtn).toBeTruthy();
     expect(closeBtn).toBeTruthy();
 
@@ -752,9 +821,110 @@ describe('App', () => {
 
     closeBtn?.click();
     fixture.detectChanges();
-    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNavService.closeReelIndex).toHaveBeenCalledTimes(2);
     expect(mockKeyboardNavService.isReelIndexOpen()).toBe(false);
     expect(host.querySelector('[data-testid="reel-index-defer-error"]')).toBeNull();
+    expect(document.activeElement).toBe(triggerBtn);
+  });
+
+  it('should render Keyboard Shortcuts @loading and @error fallbacks, expose #keyboard-panel, and restore toggle visibility and focus on close', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const kbDefer = deferBlocks[1];
+    expect(kbDefer).toBeTruthy();
+
+    await kbDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="keyboard-shortcuts-defer-loading"]')).toBeNull();
+
+    mockKeyboardNavService.isKeyboardPanelOpen.set(true);
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="keyboard-shortcuts-defer-loading"] #keyboard-panel'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+
+    await kbDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>(
+      '[data-testid="keyboard-shortcuts-defer-error"]'
+    );
+    const errorCard = errorWrap?.querySelector<HTMLElement>('#keyboard-panel');
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to open Keyboard Shortcuts');
+    expect(errorWrap?.querySelector('[data-testid="keyboard-shortcuts-defer-retry"]')).toBeTruthy();
+    expect(
+      errorWrap?.querySelector('[data-testid="keyboard-shortcuts-defer-reload"]')
+    ).toBeTruthy();
+
+    const toggleBtn = host.querySelector<HTMLButtonElement>('button.keyboard-toggle');
+    expect(toggleBtn?.classList.contains('hidden')).toBe(true);
+    const focusSpy = vi.spyOn(toggleBtn!, 'focus');
+
+    errorWrap
+      ?.querySelector<HTMLButtonElement>('[data-testid="keyboard-shortcuts-defer-close"]')
+      ?.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
+    expect(toggleBtn?.classList.contains('hidden')).toBe(false);
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-testid="keyboard-shortcuts-defer-error"]')).toBeNull();
+  });
+
+  it('should render Playbill Dossier @loading and @error fallbacks with direct EN and ES CV download links', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const playbillDefer = deferBlocks[2];
+    expect(playbillDefer).toBeTruthy();
+
+    await playbillDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="playbill-defer-loading"]')).toBeNull();
+
+    const playbillService = TestBed.inject(PlaybillDossierService);
+    playbillService.open({ tab: 'cv' });
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="playbill-defer-loading"] #playbill-dossier-dialog'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+
+    await playbillDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>('[data-testid="playbill-defer-error"]');
+    const errorCard = errorWrap?.querySelector<HTMLElement>('#playbill-dossier-dialog');
+    const enLink = errorWrap?.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-defer-cv-en"]'
+    );
+    const esLink = errorWrap?.querySelector<HTMLAnchorElement>(
+      '[data-testid="playbill-defer-cv-es"]'
+    );
+
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to open Recruiter Playbill');
+    expect(enLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
+    expect(esLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');
+    expect(errorWrap?.querySelector('[data-testid="playbill-defer-retry"]')).toBeTruthy();
+    expect(errorWrap?.querySelector('[data-testid="playbill-defer-reload"]')).toBeTruthy();
+
+    errorWrap?.querySelector<HTMLButtonElement>('[data-testid="playbill-defer-close"]')?.click();
+    fixture.detectChanges();
+    expect(playbillService.isOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="playbill-defer-error"]')).toBeNull();
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
