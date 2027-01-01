@@ -297,9 +297,9 @@
       "invariants": [
         {
           "id": "print-stylesheet-external-bundle",
-          "description": "Extract src/styles/_print.scss out of src/styles.scss into an independent media=\"print\" bundle configured in angular.json, and prohibit adding PrintDossierChromeComponent to src/app/app.html if it increases the initial bundle.",
+          "description": "Extract src/styles/print.scss out of src/styles.scss into an independent media=\"print\" bundle configured in angular.json, and prohibit adding PrintDossierChromeComponent to src/app/app.html if it increases the initial bundle.",
           "targetFiles": [
-            "src/styles/_print.scss",
+            "src/styles/print.scss",
             "src/styles.scss",
             "angular.json",
             "src/index.html",
@@ -314,7 +314,7 @@
             },
             {
               "file": "angular.json",
-              "symbol": "src/styles/_print.scss",
+              "symbol": "src/styles/print.scss",
               "action": "extract-bundle"
             }
           ],
@@ -327,9 +327,9 @@
               "reason": "Adding PrintDossierChromeComponent in src/app/app.html contradicts the initial-bundle reduction invariant for Print Stylesheet."
             },
             {
-              "file": "src/styles/_print.scss",
+              "file": "src/styles/print.scss",
               "action": "edit-in-place-without-extraction",
-              "reason": "Editing src/styles/_print.scss in place while leaving @use \"styles/print\" in src/styles.scss contradicts the external print bundle extraction invariant (10b2b3b9)."
+              "reason": "Editing src/styles/print.scss in place while leaving @use \"styles/print\" in src/styles.scss contradicts the external print bundle extraction invariant (10b2b3b9)."
             }
           ]
         }
@@ -430,6 +430,7 @@
         "src/app/sections/certifications/**",
         "src/app/sections/index.ts",
         "src/app/core/utils/hero-*",
+        "src/app/shared/ui/deco-tag-styles/**",
         "src/app/shared/ui/production-credits/**"
       ],
       "invariants": [
