@@ -16,11 +16,13 @@ import {
   sortSkillsByPriority,
 } from '@core/utils/profile-curation.mjs';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
+import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import {
   SectionAsyncStateComponent,
   type SectionAsyncStateMode,
 } from '@shared/ui/section-async-state/section-async-state.component';
+import { ExperienceFilmStylesComponent } from './experience-film-styles.component';
 import { ExperienceRelatedProjectsComponent } from './experience-related-projects.component';
 
 const INITIAL_VISIBLE_SKILLS = 5;
@@ -29,12 +31,16 @@ const INITIAL_VISIBLE_SKILLS = 5;
   selector: 'app-experience',
   imports: [
     DateRangePipe,
+    DecoTagStylesComponent,
     DisclosurePanelComponent,
+    ExperienceFilmStylesComponent,
     ExperienceRelatedProjectsComponent,
     SectionAsyncStateComponent,
     SectionCopyLinkComponent,
   ],
   template: `
+    <app-deco-tag-styles />
+    <app-experience-film-styles />
     <section 
       class="section-transition experience-section" 
       id="experience"
@@ -215,19 +221,19 @@ const INITIAL_VISIBLE_SKILLS = 5;
   `,
   styles: [
     `
-    :host { --g: var(--color-gold); --ag: var(--accent-gold); --ags: var(--accent-gold-strong); }
+    :host { --g: var(--color-gold); --gd: var(--color-gold-dark); --ag: var(--accent-gold); --ags: var(--accent-gold-strong); --b: var(--color-black); --c: var(--color-cream); --fd: var(--font-display); }
 
     .timeline-list-item { margin-bottom: 1.5rem; &:last-child { margin-bottom: 0; } }
 
     .reel-frame {
-      position: relative; transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+      position: relative; transition: var(--transition-normal); transition-property: transform, box-shadow;
       &:hover { transform: scale(1.01); }
       &.is-highlighted { outline: 3px solid var(--ag); outline-offset: 4px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ag), transparent 72%); }
       &.is-current .frame-card { border-left: 3px solid var(--ags); }
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      @supports (animation-timeline: view()) {
         .reel-frame { animation: filmReveal linear both; animation-timeline: view(); animation-range: entry 5% cover 25%; }
       }
     }
@@ -235,49 +241,32 @@ const INITIAL_VISIBLE_SKILLS = 5;
     @keyframes filmReveal { from { opacity: 0; transform: translateY(24px) scale(0.96); } 40% { opacity: 0.85; } to { opacity: 1; transform: none; } }
 
     .frame-card {
-      position: relative; border: 2px solid var(--g); border-top: 0; background: var(--color-cream); padding: 1.5rem;
+      position: relative; border: 2px solid var(--g); border-top: 0; background: var(--c); padding: 1.5rem;
       box-shadow: inset 0 0 0 4px var(--color-cream-dark), inset 0 0 0 5px var(--g);
-      &::before, &::after { content: ''; position: absolute; top: 50%; width: 0.7rem; height: 0.7rem; background: var(--g); border: 2px solid var(--color-black); transform: translateY(-50%) rotate(45deg); }
+      &::before, &::after { content: ''; position: absolute; top: 50%; width: 0.7rem; height: 0.7rem; background: var(--g); border: 2px solid var(--b); transform: translateY(-50%) rotate(45deg); }
       &::before { left: -1.2rem; }
       &::after { right: -1.2rem; }
     }
 
-    .timeline-header { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px dashed var(--color-gold-dark); }
-    .timeline-header h3 { margin-bottom: 0.25rem; }
-    .timeline-company, .timeline-date { display: block; font-family: var(--font-display); }
-    .timeline-company { font-size: 0.9rem; color: var(--color-gold-text); letter-spacing: 0.1em; }
-    .timeline-date { font-size: 0.8rem; color: var(--color-bronze); margin-top: 0.25rem; }
+    .timeline-header { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px dashed var(--gd); }
+    h3 { margin-bottom: 0.25rem; }
+    .timeline-company { display: block; font: 0.9rem var(--fd); color: var(--color-gold-text); letter-spacing: 0.1em; }
+    .timeline-date { display: block; font: 0.8rem var(--fd); color: var(--color-bronze); margin-top: 0.25rem; }
 
-    .timeline-achievements, .directors-cut-disclosure { margin: 1rem 0; }
-    .timeline-achievements li { position: relative; padding-left: 1.5rem; margin-bottom: 0.5rem; font-size: 0.95rem; &::before { content: '▸'; position: absolute; left: 0; color: var(--g); } }
-
+    .timeline-achievements {
+      margin: 1rem 0;
+      li { position: relative; padding-left: 1.5rem; margin-bottom: 0.5rem; font-size: 0.95rem; &::before { content: '▸'; position: absolute; left: 0; color: var(--g); } }
+    }
+    .directors-cut-disclosure { margin: 1rem 0; }
     .directors-cut-rows { display: grid; gap: 0.45rem; }
-    .directors-cut-row { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--color-text); }
+    .directors-cut-row { margin: 0; font-size: 0.9rem; line-height: 1.5; }
     .directors-cut-label { font-size: 0.7rem; line-height: 1; letter-spacing: 0.16em; margin-right: 0.5rem; }
 
     .timeline-tags { display: flex; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
     .timeline-tag-item { display: inline-flex; align-items: center; }
 
-    .frame-slate {
-      display: flex; justify-content: space-between; align-items: center; gap: 0.45rem 0.75rem; padding: 0.35rem 0.8rem;
-      background: linear-gradient(135deg, var(--color-black) 50%, var(--film-slate-stripe) 50%) 0 0 / 0.6rem 0.6rem;
-      border: 2px solid var(--g); border-block-end: 0; font: 0.7rem / 1.2 var(--font-display); letter-spacing: 0.2em; color: var(--color-on-dark); text-shadow: 1px 1px 0 var(--color-black);
-    }
-    .slate-take, .slate-scene { background: #0d0d0dd9; padding: 0.1rem 0.5rem; border: 1px solid var(--color-gold-light); white-space: nowrap; }
-    .slate-left, .slate-headliner-badge { display: inline-flex; align-items: center; }
-    .slate-left { flex-wrap: wrap; gap: 0.65rem; }
-    .slate-headliner-badge {
-      padding: 0.14rem 0.55rem; background: var(--accent-gold-fill); color: var(--ink-on-accent); border: 1px solid var(--ags);
-      font: 700 0.56rem / 1.25 var(--font-display); letter-spacing: 0.18em; text-transform: uppercase;
-    }
-
     @container section-container (max-width: 720px) {
       .frame-card { padding: 1rem; &::before, &::after { display: none; } }
-      .frame-slate { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem 0.75rem; padding: 0.45rem 0.65rem; letter-spacing: 0.14em; }
-      .slate-left { display: contents; }
-      .slate-take { grid-column: 1; grid-row: 1; justify-self: start; }
-      .slate-scene { grid-column: 2; grid-row: 1; justify-self: end; }
-      .slate-headliner-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
     }
 
     @media (prefers-reduced-motion: reduce) { .reel-frame { transform: none !important; animation: none; opacity: 1; } }

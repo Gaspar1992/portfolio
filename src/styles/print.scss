@@ -2,12 +2,6 @@
 // PRINT STYLES — Art Deco Editorial Dossier for Classic and Cinema modes
 // ==============================================================================
 
-@media not print {
-  .print-only {
-    display: none !important;
-  }
-}
-
 @media print {
   @page {
     margin: 1.4cm 1.5cm;

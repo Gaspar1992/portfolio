@@ -300,7 +300,7 @@ describe('validate-loop-surfaces', () => {
         loop: 'Performance',
         priority: 'P2',
         loopOrder: 1,
-        targetFiles: ['src/styles/_print.scss', 'src/styles.scss', 'angular.json'],
+        targetFiles: ['src/styles/print.scss', 'src/styles.scss', 'angular.json'],
         edits: [
           {
             file: 'src/styles.scss',
@@ -311,7 +311,7 @@ describe('validate-loop-surfaces', () => {
           },
           {
             file: 'angular.json',
-            symbol: 'src/styles/_print.scss',
+            symbol: 'src/styles/print.scss',
             action: 'extract-bundle',
             changeKey: 'extract-print-stylesheet',
           },
@@ -322,10 +322,10 @@ describe('validate-loop-surfaces', () => {
         loop: 'Product Excellence',
         priority: 'P2',
         loopOrder: 3,
-        targetFiles: ['src/styles/_print.scss', 'src/app/app.html'],
+        targetFiles: ['src/styles/print.scss', 'src/app/app.html'],
         edits: [
           {
-            file: 'src/styles/_print.scss',
+            file: 'src/styles/print.scss',
             action: 'edit-in-place-without-extraction',
           },
           {
@@ -437,7 +437,7 @@ describe('validate-loop-surfaces', () => {
         id: 'urgent-p1-print-crash',
         loop: 'Performance',
         priority: 'P1',
-        targetFiles: ['src/styles/_print.scss'],
+        targetFiles: ['src/styles/print.scss'],
       },
       {
         id: 'regular-p2-modal-polish',

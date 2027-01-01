@@ -157,6 +157,7 @@ export interface ArchiveMediaLink {
     }
 
     .archive-item { display: flex; flex-direction: column; gap: 0.75rem; height: 100%; }
+    .archive-item.is-highlighted { outline: 2px solid var(--accent-gold); outline-offset: 4px; background: color-mix(in srgb, var(--accent-gold), transparent 88%); }
     .archive-list-item + .archive-list-item { border-left: 1px solid var(--gold-line); padding-left: 1.15rem; }
 
     .archive-item-top {
