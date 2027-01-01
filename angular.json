@@ -85,6 +85,12 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "serve-development": {
+              "polyfills": ["src/dev-compiler.ts"],
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
             }
           },
           "defaultConfiguration": "production"
@@ -96,7 +102,7 @@
               "buildTarget": "portfolio:build:production"
             },
             "development": {
-              "buildTarget": "portfolio:build:development"
+              "buildTarget": "portfolio:build:serve-development"
             }
           },
           "defaultConfiguration": "development"

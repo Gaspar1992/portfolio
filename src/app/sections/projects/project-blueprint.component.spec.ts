@@ -1,4 +1,9 @@
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { type ProfileProjectLayer, ViewModeService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -393,5 +398,67 @@ describe('ProjectBlueprintComponent', () => {
     await Promise.resolve();
 
     expect(focusSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectBlueprintComponent deferred subnode fallback (manual defer)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('should render inline loading and error fallbacks for the deferred subnode detail card', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectBlueprintComponent],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectBlueprintComponent);
+    fixture.componentRef.setInput('projectName', 'Angular-helpers');
+    fixture.componentRef.setInput('layers', [
+      {
+        id: 'layer-1',
+        order: 1,
+        code: '01',
+        title: 'MAIN THREAD FACADE',
+        subtitle: 'Signal-Friendly Services',
+        nodes: [
+          {
+            title: 'REGEX FACADE',
+            subtitle: 'Typed Request Envelope',
+            role: 'Ingress Contract',
+            detail: 'Wraps untrusted patterns into typed request envelopes.',
+          },
+          {
+            title: 'BROWSER API ADAPTERS',
+            subtitle: 'SSR-Safe Token Guards',
+          },
+        ],
+        decisionId: 'adr-01',
+      },
+    ]);
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeNode', {
+      layerId: 'layer-1',
+      nodeIndex: 0,
+    } satisfies BlueprintNodeSelection);
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    expect(deferBlocks.length).toBe(1);
+
+    await deferBlocks[0].render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="blueprint-subnode-defer-loading"]')
+    ).toBeTruthy();
+
+    await deferBlocks[0].render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const errorEl = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-subnode-defer-error"]'
+    ) as HTMLElement | null;
+    expect(errorEl).toBeTruthy();
+    expect(errorEl?.querySelector('[role="alert"]')).toBeTruthy();
+    expect(errorEl?.querySelector('[data-testid="blueprint-subnode-defer-retry"]')).toBeTruthy();
   });
 });
