@@ -826,4 +826,45 @@ describe('validate-profile', () => {
       validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExpEditorial))
     ).toThrow(/experience.*unresolved relatedProjectIds entry "proj-nonexistent-exp"/i);
   });
+
+  it('validates executionTrace steps across all 3 featured projects in EN and ES', () => {
+    const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    const mergedEs = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
+    const expectedIds = [
+      'proj-angular-helpers',
+      'proj-angular-nx-platform',
+      'proj-ai-systems-mcps',
+    ];
+
+    for (const projectId of expectedIds) {
+      const projEn = mergedEn.projects.find((p) => p.id === projectId);
+      const projEs = mergedEs.projects.find((p) => p.id === projectId);
+      expect(projEn?.executionTrace?.length).toBeGreaterThanOrEqual(4);
+      expect(projEn?.executionTrace?.length).toBeLessThanOrEqual(5);
+      expect(projEs?.executionTrace?.length).toBe(projEn?.executionTrace?.length);
+      expect(projEs?.executionTrace?.map((s) => s.id)).toEqual(
+        projEn?.executionTrace?.map((s) => s.id)
+      );
+    }
+  });
+
+  it('rejects executionTrace steps with invalid layerId, out-of-range nodeIndex, or out-of-order steps', () => {
+    const badLayerEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badLayerEditorial.projects[0].executionTrace[0].layerId = 'nonexistent-layer';
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badLayerEditorial))
+    ).toThrow(/unresolved executionTrace layerId "nonexistent-layer"/i);
+
+    const badNodeEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badNodeEditorial.projects[0].executionTrace[0].nodeIndex = 9;
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badNodeEditorial))
+    ).toThrow(/out-of-range executionTrace nodeIndex 9/i);
+
+    const badOrderEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badOrderEditorial.projects[0].executionTrace[1].order = 0;
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badOrderEditorial))
+    ).toThrow(/out-of-order executionTrace step order 0/i);
+  });
 });

@@ -581,6 +581,43 @@
           "url": "https://github.com/Gaspar1992/angular-helpers"
         }
       ],
+      "executionTrace": [
+        {
+          "id": "ah-trace-1",
+          "order": 1,
+          "title": "Entrada de petición tipada",
+          "summary": "La fachada Angular en el hilo principal encapsula patrones no confiables en un sobre tipado y los envía mediante postMessage.",
+          "layerId": "ah-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ah-trace-2",
+          "order": 2,
+          "title": "Aislamiento en Worker con watchdog",
+          "summary": "El sobre de patrón no confiable entra en el Web Worker dedicado bajo un watchdog de timeout estricto que termina ejecuciones bloqueadas.",
+          "layerId": "ah-layer-2",
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ah-trace-3",
+          "order": 3,
+          "title": "Resultado regex seguro y acotado",
+          "summary": "El worker devuelve una unión discriminada de coincidencia o timeout a la Capa 3, manteniendo fluido el hilo principal ante ReDoS.",
+          "layerId": "ah-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "ah-trace-4",
+          "order": 4,
+          "title": "Normalización de permisos y errores",
+          "summary": "La Guarda de Permisos verifica soporte y estado del navegador de antemano y traduce rechazos nativos a códigos de error tipados.",
+          "layerId": "ah-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "both"
+        }
+      ],
       "ctaLabel": "Explorar en GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
       "relatedSkills": ["Browser APIs", "Application Security"],
@@ -722,6 +759,43 @@
           "summary": "Validación de PR acotada a los nodos impactados del grafo de dependencias con caché compartida.",
           "specNote": "nx affected -t lint,test,build --base=origin/main",
           "proofBadge": "Empresa Privada"
+        }
+      ],
+      "executionTrace": [
+        {
+          "id": "nx-trace-1",
+          "order": 1,
+          "title": "Composición en App Host ligera",
+          "summary": "La App Host A inicializa tokens de entorno y carga rutas de dominio diferidas sin alojar lógica de negocio local.",
+          "layerId": "nx-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "nx-trace-2",
+          "order": 2,
+          "title": "Fronteras de dominio Nx verificadas",
+          "summary": "Las etiquetas de lint restringen importaciones entre librerías de funcionalidad, acceso a datos y utilidades sin fugas entre dominios.",
+          "layerId": "nx-layer-2",
+          "activeChannels": "both"
+        },
+        {
+          "id": "nx-trace-3",
+          "order": 3,
+          "title": "Primitivos compartidos de diseño",
+          "summary": "Las funcionalidades de dominio consumen primitivos UI de Angular puros y tokens publicados desde la librería compartida.",
+          "layerId": "nx-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "nx-trace-4",
+          "order": 4,
+          "title": "Control CI acotado al grafo",
+          "summary": "Cada pull request ejecuta lint, comprobación de fronteras, pruebas y compilación solo sobre los nodos Nx afectados.",
+          "layerId": "nx-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "lower"
         }
       ],
       "ctaLabel": "Caso de Estudio de Plataforma",
@@ -867,6 +941,52 @@
           "label": "Referencia Viva en Portfolio",
           "summary": "Aplicado directamente en Gaspar1992/portfolio con controles automatizados de WCAG AA, Biome y Playwright.",
           "url": "https://github.com/Gaspar1992/portfolio"
+        }
+      ],
+      "executionTrace": [
+        {
+          "id": "ai-trace-1",
+          "order": 1,
+          "title": "Carga de skills Angular versionadas",
+          "summary": "La sesión carga guías Markdown versionadas que codifican componentes standalone, signals y convenciones de arquitectura del repo.",
+          "layerId": "ai-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ai-trace-2",
+          "order": 2,
+          "title": "Controles WCAG y calidad",
+          "summary": "Listas de comprobación WCAG 2.2 AA, umbrales de contraste y reglas de lint convergen en el contexto antes de editar código.",
+          "layerId": "ai-layer-1",
+          "nodeIndex": 1,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ai-trace-3",
+          "order": 3,
+          "title": "Mediación de contexto y herramientas MCP",
+          "summary": "Servidores MCP deterministas aportan estado del repositorio, especificaciones de diseño e incidencias a los subagentes.",
+          "layerId": "ai-layer-2",
+          "activeChannels": "both"
+        },
+        {
+          "id": "ai-trace-4",
+          "order": 4,
+          "title": "Planificación e implementación acotada",
+          "summary": "El subagente de Plan y Ejecución prepara cambios mínimos dentro de una ventana de contexto aislada y fronteras de módulo.",
+          "layerId": "ai-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "ai-trace-5",
+          "order": 5,
+          "title": "Puerta determinista de verificación",
+          "summary": "El subagente de Verificar y Auditar ejecuta TypeScript, Biome, Vitest y controles de accesibilidad Playwright antes de la revisión humana.",
+          "layerId": "ai-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "lower"
         }
       ],
       "ctaLabel": "Caso de Estudio de Ingeniería con IA",

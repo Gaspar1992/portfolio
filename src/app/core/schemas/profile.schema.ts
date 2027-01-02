@@ -141,6 +141,23 @@ export const profileProjectArtifactSchema = strictObject({
   proofBadge: optional(nullable(nonEmptyString)),
 });
 
+export const profileProjectTraceChannelsSchema = union([
+  literal('upper'),
+  literal('lower'),
+  literal('both'),
+  literal('none'),
+]);
+
+export const profileProjectTraceStepSchema = strictObject({
+  id: nonEmptyString,
+  order: number().check(int(), nonnegative()),
+  title: nonEmptyString,
+  summary: nonEmptyString,
+  layerId: nonEmptyString,
+  nodeIndex: optional(number().check(int(), nonnegative())),
+  activeChannels: profileProjectTraceChannelsSchema,
+});
+
 const blueprintVariantValues = new Set(['worker-sandbox', 'nx-monorepo', 'agentic-mcp']);
 const blueprintVariantSchema = string().check(
   refine(
@@ -173,6 +190,7 @@ const profileProjectFields = {
   layers: optional(array(profileProjectLayerSchema)),
   decisions: optional(array(profileProjectDecisionSchema)),
   artifacts: optional(array(profileProjectArtifactSchema)),
+  executionTrace: optional(array(profileProjectTraceStepSchema)),
 };
 
 export const profileProjectSchema = strictObject(profileProjectFields);
@@ -370,6 +388,7 @@ export const projectEnrichmentSchema = strictObject({
   layers: optional(array(profileProjectLayerSchema)),
   decisions: optional(array(profileProjectDecisionSchema)),
   artifacts: optional(array(profileProjectArtifactSchema)),
+  executionTrace: optional(array(profileProjectTraceStepSchema)),
 });
 
 export const profileEditorialSchema = strictObject({
@@ -405,6 +424,8 @@ export type ProfileProjectBlueprintNode = ZodInfer<typeof profileProjectBlueprin
 export type ProfileProjectLayer = ZodInfer<typeof profileProjectLayerSchema>;
 export type ProfileProjectDecision = ZodInfer<typeof profileProjectDecisionSchema>;
 export type ProfileProjectArtifact = ZodInfer<typeof profileProjectArtifactSchema>;
+export type ProfileProjectTraceChannels = ZodInfer<typeof profileProjectTraceChannelsSchema>;
+export type ProfileProjectTraceStep = ZodInfer<typeof profileProjectTraceStepSchema>;
 export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
 export type MergedProfileProject = ZodInfer<typeof mergedProfileProjectSchema>;
 export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;

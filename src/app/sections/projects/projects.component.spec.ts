@@ -1953,3 +1953,247 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
     expect(fixture.componentInstance.lightboxProject()).toBeNull();
   });
 });
+
+describe('ProjectsComponent execution trace synchronization', () => {
+  const traceProfile: LinkedInProfile = {
+    _meta: {
+      source: 'linkedin',
+      syncedAt: '2026-01-15T10:00:00Z',
+      profileId: 'test-trace',
+    },
+    firstName: 'John',
+    lastName: 'Doe',
+    fullName: 'John Doe',
+    headline: 'Frontend Architect',
+    email: null,
+    linkedInUrl: 'https://linkedin.com/in/johndoe',
+    vanityName: 'johndoe',
+    profilePictureUrl: null,
+    location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+    summary: 'Architect',
+    industry: 'Technology',
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    projects: [
+      {
+        id: 'proj-angular-helpers',
+        slug: 'angular-helpers',
+        name: 'Angular-helpers',
+        featured: true,
+        description: 'Worker sandbox',
+        url: 'https://github.com/Gaspar1992/angular-helpers',
+        technologies: ['Angular', 'Web Workers'],
+        startDate: '2026-03-22',
+        endDate: null,
+        blueprintVariant: 'worker-sandbox',
+        defaultLayerId: 'ah-layer-2',
+        layers: [
+          {
+            id: 'ah-layer-1',
+            order: 1,
+            code: '01',
+            title: 'MAIN THREAD ANGULAR FACADE',
+            subtitle: 'Signal-Friendly Services',
+            nodes: [
+              { title: 'REGEX FACADE', subtitle: 'Typed Request Envelope' },
+              { title: 'BROWSER API ADAPTERS', subtitle: 'SSR-Safe Token Guards' },
+            ],
+            decisionId: 'ah-adr-01',
+          },
+          {
+            id: 'ah-layer-2',
+            order: 2,
+            code: '02',
+            title: 'WEB WORKER SANDBOX',
+            subtitle: 'Off-Thread Execution',
+            decisionId: 'ah-adr-02',
+          },
+          {
+            id: 'ah-layer-3',
+            order: 3,
+            code: '03',
+            title: 'PERMISSIONS & ERROR CONTRACT',
+            subtitle: 'Structured Fallback Results',
+            nodes: [
+              { title: 'SAFE REGEX RESULT', subtitle: 'Bounded Execution' },
+              { title: 'PERMISSION GUARD', subtitle: 'Typed Error Bus' },
+            ],
+            decisionId: 'ah-adr-03',
+          },
+        ],
+        decisions: [
+          {
+            id: 'ah-adr-01',
+            layerId: 'ah-layer-1',
+            code: 'ADR-01',
+            title: 'THIN ANGULAR INJECTION FACADE',
+            context: 'Context 1',
+            decision: 'Decision 1',
+            tradeoff: 'Tradeoff 1',
+            alternatives: ['Alt 1'],
+            evidence: 'Evidence 1',
+          },
+          {
+            id: 'ah-adr-02',
+            layerId: 'ah-layer-2',
+            code: 'ADR-02',
+            title: 'WEB WORKER REDOS SANDBOX',
+            context: 'Context 2',
+            decision: 'Decision 2',
+            tradeoff: 'Tradeoff 2',
+            alternatives: ['Alt 2'],
+            evidence: 'Evidence 2',
+          },
+          {
+            id: 'ah-adr-03',
+            layerId: 'ah-layer-3',
+            code: 'ADR-03',
+            title: 'STRUCTURED PERMISSION & ERROR BUS',
+            context: 'Context 3',
+            decision: 'Decision 3',
+            tradeoff: 'Tradeoff 3',
+            alternatives: ['Alt 3'],
+            evidence: 'Evidence 3',
+          },
+        ],
+        executionTrace: [
+          {
+            id: 'ah-trace-1',
+            order: 1,
+            title: 'Typed Request Ingress',
+            summary: 'Facade wraps input',
+            layerId: 'ah-layer-1',
+            nodeIndex: 0,
+            activeChannels: 'upper',
+          },
+          {
+            id: 'ah-trace-2',
+            order: 2,
+            title: 'Watchdog Worker Isolation',
+            summary: 'Worker executes with timeout',
+            layerId: 'ah-layer-2',
+            activeChannels: 'upper',
+          },
+          {
+            id: 'ah-trace-3',
+            order: 3,
+            title: 'Bounded Safe Regex Output',
+            summary: 'Result returns to Layer 3',
+            layerId: 'ah-layer-3',
+            nodeIndex: 0,
+            activeChannels: 'lower',
+          },
+        ],
+      },
+    ],
+    languages: [],
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    interests: [],
+    honors: [],
+  };
+
+  afterEach(() => {
+    window.history.replaceState({}, '', window.location.pathname);
+  });
+
+  it('should synchronize active trace step with layer, subnode, ADR, hash params, and lightbox modal', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal<LinkedInProfile | null>(traceProfile),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const project = traceProfile.projects[0];
+    component.selectTraceStep(project.id, 'ah-trace-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.getActiveTraceStep(project)?.id).toBe('ah-trace-1');
+    expect(component.getActiveLayer(project)?.id).toBe('ah-layer-1');
+    expect(component.getActiveDecision(project)?.code).toBe('ADR-01');
+    expect(component.getActiveNode(project)).toEqual({ layerId: 'ah-layer-1', nodeIndex: 0 });
+    expect(component.buildProjectHashParams(project)).toEqual({
+      layer: 'ah-layer-1',
+      adr: 'ADR-01',
+      node: '0',
+      trace: 'ah-trace-1',
+    });
+
+    // Open lightbox and verify trace state is preserved and updates propagate back
+    component.openLightbox(project, null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.lightboxActiveTraceStepId()).toBe('ah-trace-1');
+    component.onLightboxTraceStepSelected('ah-trace-2');
+    fixture.detectChanges();
+
+    expect(component.getActiveTraceStep(project)?.id).toBe('ah-trace-2');
+    expect(component.getActiveLayer(project)?.id).toBe('ah-layer-2');
+    expect(component.getActiveDecision(project)?.code).toBe('ADR-02');
+    expect(component.getActiveNode(project)).toBeNull();
+    expect(component.buildProjectHashParams(project)).toEqual({
+      layer: 'ah-layer-2',
+      adr: 'ADR-02',
+      trace: 'ah-trace-2',
+    });
+
+    // Manual layer selection clears trace mode cleanly
+    component.selectLayer(project.id, 'ah-layer-3');
+    fixture.detectChanges();
+    expect(component.getActiveTraceStep(project)).toBeNull();
+    expect(component.buildProjectHashParams(project)['trace']).toBeUndefined();
+  });
+
+  it('should hydrate active execution trace step from URL hash parameters', async () => {
+    const activeHashSection = signal<string | null>('projects');
+    const activeHashSubPath = signal<string | null>('angular-helpers');
+    const activeHashParams = signal<Record<string, string>>({ trace: 'ah-trace-3' });
+
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal<LinkedInProfile | null>(traceProfile),
+          },
+        },
+        {
+          provide: KeyboardNavigationService,
+          useValue: {
+            activeHashSection,
+            activeHashSubPath,
+            activeHashParams,
+            setSectionHashState: vi.fn(),
+            navigateToSectionById: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const project = traceProfile.projects[0];
+    expect(component.getActiveTraceStep(project)?.id).toBe('ah-trace-3');
+    expect(component.getActiveLayer(project)?.id).toBe('ah-layer-3');
+    expect(component.getActiveDecision(project)?.code).toBe('ADR-03');
+    expect(component.getActiveNode(project)).toEqual({ layerId: 'ah-layer-3', nodeIndex: 0 });
+  });
+});

@@ -44,10 +44,13 @@ import type { PortfolioProject } from './project-link-helpers';
               [layers]="modalProject.layers ?? []"
               [activeLayerId]="activeLayer()?.id ?? null"
               [activeNode]="activeNode()"
+              [executionTrace]="modalProject.executionTrace ?? []"
+              [activeTraceStepId]="activeTraceStepId()"
               [expandable]="false"
               [expanded]="true"
               (layerSelected)="layerSelected.emit($event)"
-              (nodeSelected)="nodeSelected.emit($event)" />
+              (nodeSelected)="nodeSelected.emit($event)"
+              (traceStepSelected)="traceStepSelected.emit($event)" />
 
             <div class="lightbox-adr-column">
               <app-project-adr-panel
@@ -152,6 +155,7 @@ export class ProjectLightboxModalComponent {
   readonly activeLayer = input<ProfileProjectLayer | null>(null);
   readonly activeDecision = input<ProfileProjectDecision | null>(null);
   readonly activeNode = input<BlueprintNodeSelection | null>(null);
+  readonly activeTraceStepId = input<string | null>(null);
   readonly blueprintVariant = input<BlueprintVariant>('nx-monorepo');
   readonly isInteractive = input<boolean>(false);
   readonly previewSrc = input<string>('');
@@ -160,6 +164,7 @@ export class ProjectLightboxModalComponent {
   readonly layerSelected = output<string>();
   readonly decisionSelected = output<ProfileProjectDecision>();
   readonly nodeSelected = output<BlueprintNodeSelection | null>();
+  readonly traceStepSelected = output<string | null>();
   readonly discussRequested = output<PortfolioProject>();
 
   readonly describedBy = computed(() => {
@@ -181,11 +186,13 @@ export class ProjectLightboxModalComponent {
     const layer = this.activeLayer();
     const adr = this.activeDecision();
     const selected = this.selectedNode();
-    if (!layer && !adr && !selected) return null;
+    const trace = this.activeTraceStepId();
+    if (!layer && !adr && !selected && !trace) return null;
     return {
       layer: layer?.id ?? null,
       adr: adr?.code ?? null,
       node: selected ? String(selected.nodeIndex) : null,
+      trace: trace ?? null,
     };
   });
 

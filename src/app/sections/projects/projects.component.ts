@@ -21,6 +21,7 @@ import {
   PrintLifecycleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
+  type ProfileProjectTraceStep,
   ProfileService,
   resolveProjectSlug,
   ViewModeService,
@@ -188,8 +189,11 @@ type Project = PortfolioProject;
                           [layers]="project.layers ?? []"
                           [activeLayerId]="getActiveLayer(project)?.id ?? null"
                           [activeNode]="getActiveNode(project)"
+                          [executionTrace]="project.executionTrace ?? []"
+                          [activeTraceStepId]="getActiveTraceStep(project)?.id ?? null"
                           (layerSelected)="selectLayer(project.id, $event)"
                           (nodeSelected)="selectNode(project.id, $event)"
+                          (traceStepSelected)="selectTraceStep(project.id, $event)"
                           (expandRequested)="openLightbox(project, $event)" />
 
                         <app-project-artifacts-dossier
@@ -392,6 +396,7 @@ type Project = PortfolioProject;
             [activeLayer]="lightboxActiveLayer()"
             [activeDecision]="lightboxActiveDecision()"
             [activeNode]="lightboxActiveNode()"
+            [activeTraceStepId]="lightboxActiveTraceStepId()"
             [blueprintVariant]="lightboxBlueprintVariant()"
             [isInteractive]="isLightboxInteractive()"
             [previewSrc]="lightboxPreviewSrc()"
@@ -399,6 +404,7 @@ type Project = PortfolioProject;
             (layerSelected)="onLightboxLayerSelected($event)"
             (decisionSelected)="onLightboxDecisionSelected($event)"
             (nodeSelected)="onLightboxNodeSelected($event)"
+            (traceStepSelected)="onLightboxTraceStepSelected($event)"
             (discussRequested)="discussArchitectureFromLightbox($event)" />
         } @loading (after 150ms; minimum 150ms) {
           @if (isLightboxOpen()) {
@@ -554,6 +560,7 @@ export class ProjectsComponent {
     activeLayer: this.lightboxActiveLayer(),
     activeDecision: this.lightboxActiveDecision(),
     activeNode: this.lightboxActiveNode(),
+    activeTraceStepId: this.lightboxActiveTraceStepId(),
     blueprintVariant: this.lightboxBlueprintVariant(),
     isInteractive: this.isLightboxInteractive(),
     previewSrc: this.lightboxPreviewSrc(),
@@ -565,12 +572,14 @@ export class ProjectsComponent {
       this.onLightboxDecisionSelected(decision as ProfileProjectDecision),
     nodeSelected: (selection) =>
       this.onLightboxNodeSelected(selection as BlueprintNodeSelection | null),
+    traceStepSelected: (stepId) => this.onLightboxTraceStepSelected(stepId as string | null),
     discussRequested: (project) => this.discussArchitectureFromLightbox(project as Project),
   };
   readonly selectedTabIndex = signal(0);
   readonly selectedLayerByProject = signal<Record<string, string>>({});
   readonly selectedDecisionByProject = signal<Record<string, string | null>>({});
   readonly selectedNodeByProject = signal<Record<string, BlueprintNodeSelection | null>>({});
+  readonly selectedTraceStepByProject = signal<Record<string, string | null>>({});
   readonly deepLinkedArchiveProjectId = signal<string | null>(null);
   readonly lightboxProjectId = signal<string | null>(null);
   readonly lightboxProject = computed<Project | null>(() => {
@@ -596,6 +605,10 @@ export class ProjectsComponent {
   readonly lightboxActiveNode = computed<BlueprintNodeSelection | null>(() => {
     const project = this.lightboxProject();
     return project ? this.getActiveNode(project) : null;
+  });
+  readonly lightboxActiveTraceStepId = computed<string | null>(() => {
+    const project = this.lightboxProject();
+    return project ? (this.getActiveTraceStep(project)?.id ?? null) : null;
   });
   readonly lightboxBlueprintVariant = computed<BlueprintVariant>(() => {
     const project = this.lightboxProject();
@@ -761,6 +774,7 @@ export class ProjectsComponent {
     const layer = this.getActiveLayer(project);
     const adr = this.getActiveDecision(project);
     const node = this.getActiveNode(project);
+    const traceStep = this.getActiveTraceStep(project);
     if (layer) {
       params['layer'] = layer.id;
     }
@@ -769,6 +783,9 @@ export class ProjectsComponent {
     }
     if (node) {
       params['node'] = String(node.nodeIndex);
+    }
+    if (traceStep) {
+      params['trace'] = traceStep.id;
     }
     return params;
   }
@@ -788,6 +805,54 @@ export class ProjectsComponent {
     params: Readonly<Record<string, string>>
   ): void {
     if (!this.hasInteractiveBlueprint(project)) {
+      return;
+    }
+
+    const traceParam = params['trace']?.trim().toLowerCase() || null;
+    const matchedTraceStep = traceParam
+      ? (project.executionTrace?.find(
+          (step) => step.id.toLowerCase() === traceParam || String(step.order) === traceParam
+        ) ?? null)
+      : null;
+
+    const nextTraceStepId = matchedTraceStep?.id ?? null;
+    if ((this.selectedTraceStepByProject()[project.id] ?? null) !== nextTraceStepId) {
+      this.selectedTraceStepByProject.update((current) => ({
+        ...current,
+        [project.id]: nextTraceStepId,
+      }));
+    }
+
+    if (matchedTraceStep) {
+      const traceLayer = resolveProjectLayer(project, matchedTraceStep.layerId);
+      if (traceLayer && this.selectedLayerByProject()[project.id] !== traceLayer.id) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [project.id]: traceLayer.id,
+        }));
+      }
+      if ((this.selectedDecisionByProject()[project.id] ?? null) !== null) {
+        this.selectedDecisionByProject.update((current) => ({
+          ...current,
+          [project.id]: null,
+        }));
+      }
+      const nextTraceNode: BlueprintNodeSelection | null =
+        traceLayer &&
+        matchedTraceStep.nodeIndex !== undefined &&
+        traceLayer.nodes?.[matchedTraceStep.nodeIndex]
+          ? { layerId: traceLayer.id, nodeIndex: matchedTraceStep.nodeIndex }
+          : null;
+      const currentNode = this.selectedNodeByProject()[project.id] ?? null;
+      if (
+        currentNode?.layerId !== nextTraceNode?.layerId ||
+        currentNode?.nodeIndex !== nextTraceNode?.nodeIndex
+      ) {
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [project.id]: nextTraceNode,
+        }));
+      }
       return;
     }
 
@@ -1036,7 +1101,58 @@ export class ProjectsComponent {
     return selection;
   }
 
+  getActiveTraceStep(project: Project): ProfileProjectTraceStep | null {
+    const stepId = this.selectedTraceStepByProject()[project.id] ?? null;
+    if (!stepId || !Array.isArray(project.executionTrace)) return null;
+    return project.executionTrace.find((step) => step.id === stepId) ?? null;
+  }
+
+  selectTraceStep(projectId: string, stepId: string | null): void {
+    this.selectedTraceStepByProject.update((current) => ({
+      ...current,
+      [projectId]: stepId,
+    }));
+
+    const project = this.featuredProjects().find((item) => item.id === projectId) ?? null;
+    if (project && stepId) {
+      const step = project.executionTrace?.find((item) => item.id === stepId) ?? null;
+      if (step) {
+        this.selectedLayerByProject.update((current) => ({
+          ...current,
+          [projectId]: step.layerId,
+        }));
+        if (this.selectedDecisionByProject()[projectId]) {
+          this.selectedDecisionByProject.update((current) => ({
+            ...current,
+            [projectId]: null,
+          }));
+        }
+        const layer = project.layers?.find((item) => item.id === step.layerId) ?? null;
+        const nextNode: BlueprintNodeSelection | null =
+          step.nodeIndex !== undefined && layer?.nodes?.[step.nodeIndex]
+            ? { layerId: step.layerId, nodeIndex: step.nodeIndex }
+            : null;
+        this.selectedNodeByProject.update((current) => ({
+          ...current,
+          [projectId]: nextNode,
+        }));
+      }
+    }
+
+    const activeProject = this.activeFeaturedProject();
+    if (activeProject && activeProject.id === projectId) {
+      this.syncProjectHash(activeProject, 'replace');
+    }
+  }
+
   selectLayer(projectId: string, layerId: string): void {
+    if (this.selectedTraceStepByProject()[projectId]) {
+      this.selectedTraceStepByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+
     this.selectedLayerByProject.update((current) => ({
       ...current,
       [projectId]: layerId,
@@ -1064,6 +1180,13 @@ export class ProjectsComponent {
   }
 
   selectDecision(projectId: string, decision: ProfileProjectDecision): void {
+    if (this.selectedTraceStepByProject()[projectId]) {
+      this.selectedTraceStepByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+
     this.selectedDecisionByProject.update((current) => ({
       ...current,
       [projectId]: decision.id,
@@ -1094,6 +1217,13 @@ export class ProjectsComponent {
   }
 
   selectNode(projectId: string, selection: BlueprintNodeSelection | null): void {
+    if (selection && this.selectedTraceStepByProject()[projectId]) {
+      this.selectedTraceStepByProject.update((current) => ({
+        ...current,
+        [projectId]: null,
+      }));
+    }
+
     if (selection) {
       if (this.selectedLayerByProject()[projectId] !== selection.layerId) {
         this.selectedLayerByProject.update((current) => ({
@@ -1323,6 +1453,13 @@ export class ProjectsComponent {
     const project = this.lightboxProject();
     if (project) {
       this.selectNode(project.id, selection);
+    }
+  }
+
+  onLightboxTraceStepSelected(stepId: string | null): void {
+    const project = this.lightboxProject();
+    if (project) {
+      this.selectTraceStep(project.id, stepId);
     }
   }
 

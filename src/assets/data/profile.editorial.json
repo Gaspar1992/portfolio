@@ -521,6 +521,43 @@
           "url": "https://github.com/Gaspar1992/angular-helpers"
         }
       ],
+      "executionTrace": [
+        {
+          "id": "ah-trace-1",
+          "order": 1,
+          "title": "Typed Request Ingress",
+          "summary": "Main-thread Angular facade wraps untrusted regex input into a typed request envelope and dispatches it via postMessage.",
+          "layerId": "ah-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ah-trace-2",
+          "order": 2,
+          "title": "Watchdog Worker Isolation",
+          "summary": "Untrusted pattern envelope enters the dedicated Web Worker guarded by a strict timeout watchdog that terminates stalled evaluations.",
+          "layerId": "ah-layer-2",
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ah-trace-3",
+          "order": 3,
+          "title": "Bounded Safe Regex Output",
+          "summary": "Worker returns a discriminated match or timeout result to Layer 3, keeping the Angular UI thread responsive under ReDoS input.",
+          "layerId": "ah-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "ah-trace-4",
+          "order": 4,
+          "title": "Permission & Error Normalization",
+          "summary": "Permission Guard probes browser feature support upfront and maps native rejections into actionable typed error codes.",
+          "layerId": "ah-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "both"
+        }
+      ],
       "ctaLabel": "Explore on GitHub",
       "technologies": ["Angular", "TypeScript", "Web Workers", "Playwright"],
       "relatedSkills": ["Browser APIs", "Application Security"],
@@ -662,6 +699,43 @@
           "summary": "PR validation scoped to impacted dependency graph nodes with shared build cache.",
           "specNote": "nx affected -t lint,test,build --base=origin/main",
           "proofBadge": "Private Enterprise"
+        }
+      ],
+      "executionTrace": [
+        {
+          "id": "nx-trace-1",
+          "order": 1,
+          "title": "Thin Host Composition",
+          "summary": "Host Shell A bootstraps environment tokens and lazy-loads domain routes without owning local business logic.",
+          "layerId": "nx-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "nx-trace-2",
+          "order": 2,
+          "title": "Enforced Nx Domain Boundaries",
+          "summary": "Module-boundary lint tags constrain imports across feature, data-access, and util libraries so domains never leak across teams.",
+          "layerId": "nx-layer-2",
+          "activeChannels": "both"
+        },
+        {
+          "id": "nx-trace-3",
+          "order": 3,
+          "title": "Shared Design System Primitives",
+          "summary": "Domain features consume pure, stateless Angular UI primitives and design tokens from a single shared UI library.",
+          "layerId": "nx-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "nx-trace-4",
+          "order": 4,
+          "title": "Graph-Scoped Affected CI Gate",
+          "summary": "Pull requests run lint, boundary checks, unit tests, and builds strictly on impacted Nx dependency graph nodes.",
+          "layerId": "nx-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "lower"
         }
       ],
       "ctaLabel": "Platform Case Study",
@@ -807,6 +881,52 @@
           "label": "Portfolio Live Reference",
           "summary": "Applied directly in Gaspar1992/portfolio with automated WCAG AA, Biome, and Playwright gates.",
           "url": "https://github.com/Gaspar1992/portfolio"
+        }
+      ],
+      "executionTrace": [
+        {
+          "id": "ai-trace-1",
+          "order": 1,
+          "title": "Versioned Angular Skill Loading",
+          "summary": "Session loads versioned Markdown playbooks codifying standalone components, signals, and repository architecture conventions.",
+          "layerId": "ai-layer-1",
+          "nodeIndex": 0,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ai-trace-2",
+          "order": 2,
+          "title": "WCAG & Quality Guardrails",
+          "summary": "A11y checklists, contrast thresholds, and lint rules converge into the active task context before any code is edited.",
+          "layerId": "ai-layer-1",
+          "nodeIndex": 1,
+          "activeChannels": "upper"
+        },
+        {
+          "id": "ai-trace-3",
+          "order": 3,
+          "title": "MCP Context & Tool Brokerage",
+          "summary": "Deterministic MCP tool servers expose repository state, design specs, and issue trackers to the orchestrator without ad-hoc scraping.",
+          "layerId": "ai-layer-2",
+          "activeChannels": "both"
+        },
+        {
+          "id": "ai-trace-4",
+          "order": 4,
+          "title": "Scoped Plan & Build Execution",
+          "summary": "Isolated Plan & Build subagent prepares minimal diffs strictly within defined module and design-system boundaries.",
+          "layerId": "ai-layer-3",
+          "nodeIndex": 0,
+          "activeChannels": "lower"
+        },
+        {
+          "id": "ai-trace-5",
+          "order": 5,
+          "title": "Deterministic Verification Gate",
+          "summary": "Verify & Audit subagent independently runs TypeScript, Biome, Vitest, and Playwright a11y checks prior to human review.",
+          "layerId": "ai-layer-3",
+          "nodeIndex": 1,
+          "activeChannels": "lower"
         }
       ],
       "ctaLabel": "Engineering Workflow Case Study",

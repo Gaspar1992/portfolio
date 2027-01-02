@@ -290,10 +290,88 @@ export function findProjectIntegrityIssues(profile) {
     }
   }
 
-  const totalCount = duplicateProjectIds.length + unresolvedRelatedProjectIds.length;
+  const invalidExecutionTraceSteps = [];
+  for (const project of projects) {
+    if (!Array.isArray(project?.executionTrace) || project.executionTrace.length === 0) {
+      continue;
+    }
+    const projectId = typeof project?.id === 'string' ? project.id.trim() : '<unknown>';
+    const layersById = new Map(
+      (Array.isArray(project.layers) ? project.layers : [])
+        .filter((layer) => typeof layer?.id === 'string' && layer.id.trim().length > 0)
+        .map((layer) => [layer.id, layer])
+    );
+    const seenStepIds = new Set();
+    const seenOrders = new Set();
+    let previousOrder = -1;
+
+    for (const step of project.executionTrace) {
+      const stepId = typeof step?.id === 'string' ? step.id.trim() : '<unknown>';
+      if (seenStepIds.has(stepId)) {
+        invalidExecutionTraceSteps.push({
+          projectId,
+          stepId,
+          reason: `duplicate executionTrace step id "${stepId}"`,
+        });
+      } else {
+        seenStepIds.add(stepId);
+      }
+
+      if (typeof step?.order === 'number') {
+        if (seenOrders.has(step.order)) {
+          invalidExecutionTraceSteps.push({
+            projectId,
+            stepId,
+            reason: `duplicate executionTrace step order ${step.order}`,
+          });
+        } else {
+          seenOrders.add(step.order);
+        }
+        if (step.order < previousOrder) {
+          invalidExecutionTraceSteps.push({
+            projectId,
+            stepId,
+            reason: `out-of-order executionTrace step order ${step.order} after ${previousOrder}`,
+          });
+        }
+        previousOrder = step.order;
+      }
+
+      const targetLayer = typeof step?.layerId === 'string' ? layersById.get(step.layerId) : null;
+      if (!targetLayer) {
+        invalidExecutionTraceSteps.push({
+          projectId,
+          stepId,
+          reason: `unresolved executionTrace layerId "${step?.layerId ?? '<empty>'}"`,
+        });
+        continue;
+      }
+
+      if (step.nodeIndex !== undefined) {
+        const nodes = Array.isArray(targetLayer.nodes) ? targetLayer.nodes : [];
+        if (
+          !Number.isInteger(step.nodeIndex) ||
+          step.nodeIndex < 0 ||
+          step.nodeIndex >= nodes.length
+        ) {
+          invalidExecutionTraceSteps.push({
+            projectId,
+            stepId,
+            reason: `out-of-range executionTrace nodeIndex ${step.nodeIndex} for layer "${targetLayer.id}" (${nodes.length} nodes)`,
+          });
+        }
+      }
+    }
+  }
+
+  const totalCount =
+    duplicateProjectIds.length +
+    unresolvedRelatedProjectIds.length +
+    invalidExecutionTraceSteps.length;
   return {
     duplicateProjectIds,
     unresolvedRelatedProjectIds,
+    invalidExecutionTraceSteps,
     totalCount,
     hasIssues: totalCount > 0,
   };
@@ -312,6 +390,11 @@ export function formatProjectIntegrityIssues(issues) {
   for (const ref of issues?.unresolvedRelatedProjectIds ?? []) {
     lines.push(
       `  - ${ref.section}[${ref.ownerId}] (${ref.ownerLabel}): unresolved relatedProjectIds entry "${ref.projectId}"`
+    );
+  }
+  for (const traceIssue of issues?.invalidExecutionTraceSteps ?? []) {
+    lines.push(
+      `  - project[${traceIssue.projectId}] step[${traceIssue.stepId}]: ${traceIssue.reason}`
     );
   }
   return lines.join('\n');
@@ -564,6 +647,10 @@ function mergeProjects(syncedProjects, projectEnrichments, editorialProjects) {
 
     if (Array.isArray(enrichment.artifacts)) {
       merged.artifacts = structuredClone(enrichment.artifacts);
+    }
+
+    if (Array.isArray(enrichment.executionTrace)) {
+      merged.executionTrace = structuredClone(enrichment.executionTrace);
     }
 
     return merged;

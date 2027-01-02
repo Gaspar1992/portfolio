@@ -2,16 +2,19 @@ import {
   Component,
   computed,
   DestroyRef,
-  type ElementRef,
+  ElementRef,
+  effect,
   inject,
   input,
   output,
+  signal,
   viewChildren,
 } from '@angular/core';
 import {
   LocaleService,
   type ProfileProjectBlueprintNode,
   type ProfileProjectLayer,
+  type ProfileProjectTraceStep,
   ViewModeService,
 } from '@core';
 import {
@@ -21,6 +24,7 @@ import {
 import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { BlueprintFooterComponent } from './blueprint-footer.component';
 import { BlueprintNodeCardComponent } from './blueprint-node-card.component';
+import { BlueprintTraceBarComponent } from './blueprint-trace-bar.component';
 
 export type BlueprintVariant = 'worker-sandbox' | 'nx-monorepo' | 'agentic-mcp';
 
@@ -34,6 +38,7 @@ export interface BlueprintNodeSelection {
   imports: [
     BlueprintFooterComponent,
     BlueprintNodeCardComponent,
+    BlueprintTraceBarComponent,
     DeferredRetryOutletComponent,
     DeferredViewFallbackComponent,
   ],
@@ -492,59 +497,120 @@ export interface BlueprintNodeSelection {
         aria-atomic="true"
         data-testid="blueprint-node-status">{{ selectedSubnodeAnnouncement() }}</p>
 
-      @if (subnodeRetry.attempt() === 0) {
-        @defer (when selectedSubnodeDetail() !== null) {
-          @if (selectedSubnodeDetail(); as selected) {
-            <app-blueprint-node-card
-              [node]="selected.node"
-              (closed)="clearSelectedNode()" />
+      @if (!isTraceActive()) {
+        @if (subnodeRetry.attempt() === 0) {
+          @defer (when selectedSubnodeDetail() !== null) {
+            @if (selectedSubnodeDetail(); as selected) {
+              <app-blueprint-node-card
+                [node]="selected.node"
+                (closed)="clearSelectedNode()" />
+            }
+          } @loading (after 150ms; minimum 150ms) {
+            @if (selectedSubnodeDetail() !== null) {
+              <app-deferred-view-fallback
+                mode="loading"
+                layout="inline"
+                testIdPrefix="blueprint-subnode-defer"
+                [kicker]="projectName()"
+                [description]="copy().projects.subnodeLoading" />
+            }
+          } @error {
+            @if (selectedSubnodeDetail() !== null) {
+              <app-deferred-view-fallback
+                mode="error"
+                layout="inline"
+                testIdPrefix="blueprint-subnode-defer"
+                [kicker]="projectName()"
+                [title]="copy().projects.subnodeErrorTitle"
+                (retry)="retrySubnodeCard()"
+                (reload)="reloadPage()" />
+            }
           }
-        } @loading (after 150ms; minimum 150ms) {
+        } @else if (subnodeRetry.component(); as comp) {
           @if (selectedSubnodeDetail() !== null) {
-            <app-deferred-view-fallback
-              mode="loading"
-              layout="inline"
-              testIdPrefix="blueprint-subnode-defer"
-              [kicker]="projectName()"
-              [description]="copy().projects.subnodeLoading" />
+            <app-deferred-retry-outlet
+              [component]="comp"
+              [inputs]="subnodeRetryInputs()"
+              [outputs]="subnodeRetryOutputs" />
           }
-        } @error {
-          @if (selectedSubnodeDetail() !== null) {
-            <app-deferred-view-fallback
-              mode="error"
-              layout="inline"
-              testIdPrefix="blueprint-subnode-defer"
-              [kicker]="projectName()"
-              [title]="copy().projects.subnodeErrorTitle"
-              (retry)="retrySubnodeCard()"
-              (reload)="reloadPage()" />
+        } @else if (selectedSubnodeDetail() !== null) {
+          <app-deferred-view-fallback
+            [mode]="subnodeRetry.isLoading() ? 'loading' : 'error'"
+            layout="inline"
+            testIdPrefix="blueprint-subnode-defer"
+            [kicker]="projectName()"
+            [title]="copy().projects.subnodeErrorTitle"
+            [description]="subnodeRetry.isLoading() ? copy().projects.subnodeLoading : ''"
+            (retry)="retrySubnodeCard()"
+            (reload)="reloadPage()" />
+        }
+      }
+
+      @if (hasTrace()) {
+        @if (traceRetry.attempt() === 0) {
+          @defer (when isTraceActive()) {
+            @if (isTraceActive()) {
+              <app-blueprint-trace-bar
+                [steps]="sortedTraceSteps()"
+                [activeIndex]="activeTraceIndex()"
+                [playing]="isTracePlaying()"
+                [autoPlayDisabled]="isAutoPlayDisabled()"
+                (previousStep)="previousTraceStep()"
+                (nextStep)="nextTraceStep()"
+                (togglePlay)="toggleTracePlayback()"
+                (stepSelected)="selectTraceStepByIndex($event)"
+                (exitTrace)="exitTraceAndFocus()" />
+            }
+          } @loading (after 150ms; minimum 150ms) {
+            @if (isTraceActive()) {
+              <app-deferred-view-fallback
+                mode="loading"
+                layout="inline"
+                testIdPrefix="blueprint-trace-defer"
+                [kicker]="projectName()"
+                [description]="copy().projects.traceLoading" />
+            }
+          } @error {
+            @if (isTraceActive()) {
+              <app-deferred-view-fallback
+                mode="error"
+                layout="inline"
+                testIdPrefix="blueprint-trace-defer"
+                [kicker]="projectName()"
+                [title]="copy().projects.traceErrorTitle"
+                (retry)="retryTraceBar()"
+                (reload)="reloadPage()" />
+            }
           }
+        } @else if (traceRetry.component(); as comp) {
+          @if (isTraceActive()) {
+            <app-deferred-retry-outlet
+              [component]="comp"
+              [inputs]="traceRetryInputs()"
+              [outputs]="traceRetryOutputs" />
+          }
+        } @else if (isTraceActive()) {
+          <app-deferred-view-fallback
+            [mode]="traceRetry.isLoading() ? 'loading' : 'error'"
+            layout="inline"
+            testIdPrefix="blueprint-trace-defer"
+            [kicker]="projectName()"
+            [title]="copy().projects.traceErrorTitle"
+            [description]="traceRetry.isLoading() ? copy().projects.traceLoading : ''"
+            (retry)="retryTraceBar()"
+            (reload)="reloadPage()" />
         }
-      } @else if (subnodeRetry.component(); as comp) {
-        @if (selectedSubnodeDetail() !== null) {
-          <app-deferred-retry-outlet
-            [component]="comp"
-            [inputs]="subnodeRetryInputs()"
-            [outputs]="subnodeRetryOutputs" />
-        }
-      } @else if (selectedSubnodeDetail() !== null) {
-        <app-deferred-view-fallback
-          [mode]="subnodeRetry.isLoading() ? 'loading' : 'error'"
-          layout="inline"
-          testIdPrefix="blueprint-subnode-defer"
-          [kicker]="projectName()"
-          [title]="copy().projects.subnodeErrorTitle"
-          [description]="subnodeRetry.isLoading() ? copy().projects.subnodeLoading : ''"
-          (retry)="retrySubnodeCard()"
-          (reload)="reloadPage()" />
       }
 
       <app-blueprint-footer
         [projectName]="projectName()"
         [expandable]="expandable()"
         [effectsPaused]="effectsPaused()"
-        (expandRequested)="expandRequested.emit($event)"
-        (effectsToggle)="toggleEffects()" />
+        [hasTrace]="hasTrace()"
+        [traceActive]="isTraceActive()"
+        (expandRequested)="onExpandRequested($event)"
+        (effectsToggle)="toggleEffects()"
+        (traceToggle)="toggleTrace()" />
     </div>
   `,
   styles: [
@@ -621,6 +687,7 @@ export interface BlueprintNodeSelection {
 })
 export class ProjectBlueprintComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly viewModeService = inject(ViewModeService);
   private isDestroyed = false;
 
@@ -632,19 +699,66 @@ export class ProjectBlueprintComponent {
   readonly layers = input.required<ReadonlyArray<ProfileProjectLayer>>();
   readonly activeLayerId = input<string | null>(null);
   readonly activeNode = input<BlueprintNodeSelection | null>(null);
+  readonly executionTrace = input<ReadonlyArray<ProfileProjectTraceStep>>([]);
+  readonly activeTraceStepId = input<string | null>(null);
   readonly expandable = input<boolean>(true);
   readonly expanded = input<boolean>(false);
 
   readonly layerSelected = output<string>();
   readonly nodeSelected = output<BlueprintNodeSelection | null>();
+  readonly traceStepSelected = output<string | null>();
   readonly expandRequested = output<EventTarget | null>();
 
   private readonly layerNodes = viewChildren<ElementRef<SVGGElement>>('layerNode');
   private readonly subnodeNodes = viewChildren<ElementRef<SVGGElement>>('subnodeNode');
 
+  readonly isTracePlaying = signal(false);
+  readonly prefersReducedMotion = signal(false);
+  readonly isAutoPlayDisabled = computed(() => this.effectsPaused() || this.prefersReducedMotion());
+
   constructor() {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.prefersReducedMotion.set(mql.matches);
+      const onMotionChange = (event: MediaQueryListEvent) => {
+        this.prefersReducedMotion.set(event.matches);
+      };
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', onMotionChange);
+        this.destroyRef.onDestroy(() => {
+          mql.removeEventListener('change', onMotionChange);
+        });
+      }
+    }
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
+    });
+
+    effect((onCleanup) => {
+      const playing = this.isTracePlaying();
+      const active = this.isTraceActive();
+      const blocked = this.isAutoPlayDisabled();
+      const stepCount = this.sortedTraceSteps().length;
+
+      if (!playing || !active || blocked || stepCount < 2) {
+        if (playing) {
+          this.isTracePlaying.set(false);
+        }
+        return;
+      }
+
+      const timerId = setInterval(() => {
+        if (this.isDestroyed || this.isAutoPlayDisabled()) {
+          this.isTracePlaying.set(false);
+          return;
+        }
+        this.advanceTraceStep(1);
+      }, 2800);
+
+      onCleanup(() => {
+        clearInterval(timerId);
+      });
     });
   }
 
@@ -653,6 +767,20 @@ export class ProjectBlueprintComponent {
   );
 
   readonly sortedLayers = computed(() => [...this.layers()].sort((a, b) => a.order - b.order));
+  readonly sortedTraceSteps = computed(() =>
+    [...this.executionTrace()].sort((a, b) => a.order - b.order)
+  );
+  readonly hasTrace = computed(() => this.sortedTraceSteps().length > 0);
+  readonly activeTraceIndex = computed(() => {
+    const id = this.activeTraceStepId();
+    if (!id) return -1;
+    return this.sortedTraceSteps().findIndex((step) => step.id === id);
+  });
+  readonly activeTraceStep = computed<ProfileProjectTraceStep | null>(() => {
+    const index = this.activeTraceIndex();
+    return index === -1 ? null : (this.sortedTraceSteps()[index] ?? null);
+  });
+  readonly isTraceActive = computed(() => this.activeTraceStep() !== null);
 
   readonly activeLayerIndex = computed(() => {
     const id = this.activeLayerId();
@@ -662,15 +790,35 @@ export class ProjectBlueprintComponent {
 
   readonly hasActiveLayer = computed(() => this.activeLayerIndex() !== -1);
   readonly isUpperFlowActive = computed(() => {
+    const trace = this.activeTraceStep();
+    if (trace) {
+      return trace.activeChannels === 'upper' || trace.activeChannels === 'both';
+    }
     const idx = this.activeLayerIndex();
     return idx === 0 || idx === 1;
   });
-  readonly isUpperFlowDimmed = computed(() => this.activeLayerIndex() === 2);
+  readonly isUpperFlowDimmed = computed(() => {
+    const trace = this.activeTraceStep();
+    if (trace) {
+      return trace.activeChannels === 'lower' || trace.activeChannels === 'none';
+    }
+    return this.activeLayerIndex() === 2;
+  });
   readonly isLowerFlowActive = computed(() => {
+    const trace = this.activeTraceStep();
+    if (trace) {
+      return trace.activeChannels === 'lower' || trace.activeChannels === 'both';
+    }
     const idx = this.activeLayerIndex();
     return idx === 1 || idx === 2;
   });
-  readonly isLowerFlowDimmed = computed(() => this.activeLayerIndex() === 0);
+  readonly isLowerFlowDimmed = computed(() => {
+    const trace = this.activeTraceStep();
+    if (trace) {
+      return trace.activeChannels === 'upper' || trace.activeChannels === 'none';
+    }
+    return this.activeLayerIndex() === 0;
+  });
   readonly isSandboxMarkerActive = computed(() => this.activeLayerIndex() === 1);
   readonly isSandboxMarkerDimmed = computed(
     () => this.hasActiveLayer() && this.activeLayerIndex() !== 1
@@ -752,17 +900,92 @@ export class ProjectBlueprintComponent {
   }
 
   selectLayer(layerId: string): void {
+    this.stopTracePlayback();
     this.layerSelected.emit(layerId);
   }
 
   selectNode(event: Event, layerId: string, nodeIndex: number): void {
     event.stopPropagation();
+    this.stopTracePlayback();
     this.layerSelected.emit(layerId);
     this.nodeSelected.emit({ layerId, nodeIndex });
   }
 
+  onExpandRequested(target: EventTarget | null): void {
+    this.stopTracePlayback();
+    this.expandRequested.emit(target);
+  }
+
   toggleEffects(): void {
     this.viewModeService.toggleEffects();
+  }
+
+  toggleTrace(): void {
+    this.stopTracePlayback();
+    if (this.isTraceActive()) {
+      this.traceStepSelected.emit(null);
+      return;
+    }
+    const firstStep = this.sortedTraceSteps()[0];
+    if (firstStep) {
+      this.traceStepSelected.emit(firstStep.id);
+    }
+  }
+
+  exitTraceAndFocus(): void {
+    this.stopTracePlayback();
+    this.traceStepSelected.emit(null);
+    queueMicrotask(() => {
+      if (this.isDestroyed) return;
+      this.hostElement.nativeElement
+        .querySelector<HTMLButtonElement>('[data-testid="blueprint-trace-toggle"]')
+        ?.focus();
+    });
+  }
+
+  previousTraceStep(): void {
+    this.stopTracePlayback();
+    this.advanceTraceStep(-1);
+  }
+
+  nextTraceStep(): void {
+    this.stopTracePlayback();
+    this.advanceTraceStep(1);
+  }
+
+  selectTraceStepByIndex(index: number): void {
+    this.stopTracePlayback();
+    const steps = this.sortedTraceSteps();
+    const target = steps[index];
+    if (target) {
+      this.traceStepSelected.emit(target.id);
+    }
+  }
+
+  toggleTracePlayback(): void {
+    if (this.isAutoPlayDisabled() || !this.isTraceActive()) {
+      this.isTracePlaying.set(false);
+      return;
+    }
+    this.isTracePlaying.update((playing) => !playing);
+  }
+
+  private stopTracePlayback(): void {
+    if (this.isTracePlaying()) {
+      this.isTracePlaying.set(false);
+    }
+  }
+
+  private advanceTraceStep(delta: number): void {
+    const steps = this.sortedTraceSteps();
+    if (steps.length === 0) return;
+    const current = this.activeTraceIndex();
+    const base = current === -1 ? 0 : current;
+    const nextIndex = (base + delta + steps.length) % steps.length;
+    const nextStep = steps[nextIndex];
+    if (nextStep) {
+      this.traceStepSelected.emit(nextStep.id);
+    }
   }
 
   clearSelectedNode(): void {
@@ -880,8 +1103,31 @@ export class ProjectBlueprintComponent {
     closed: () => this.clearSelectedNode(),
   };
 
+  readonly traceRetry = new DeferredViewRetry(() =>
+    import('./blueprint-trace-bar.component').then((m) => m.BlueprintTraceBarComponent)
+  );
+
+  readonly traceRetryInputs = computed(() => ({
+    steps: this.sortedTraceSteps(),
+    activeIndex: this.activeTraceIndex(),
+    playing: this.isTracePlaying(),
+    autoPlayDisabled: this.isAutoPlayDisabled(),
+  }));
+
+  readonly traceRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    previousStep: () => this.previousTraceStep(),
+    nextStep: () => this.nextTraceStep(),
+    togglePlay: () => this.toggleTracePlayback(),
+    stepSelected: (index) => this.selectTraceStepByIndex(index as number),
+    exitTrace: () => this.exitTraceAndFocus(),
+  };
+
   retrySubnodeCard(): void {
     void this.subnodeRetry.retry();
+  }
+
+  retryTraceBar(): void {
+    void this.traceRetry.retry();
   }
 
   reloadPage(): void {

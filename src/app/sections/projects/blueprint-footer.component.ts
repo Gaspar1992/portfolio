@@ -4,16 +4,17 @@ import { LocaleService } from '@core';
 @Component({
   selector: 'app-blueprint-footer',
   template: `
-    <div class="blueprint-footer print-hidden" [class.blueprint-footer--compact]="!expandable()">
-      @if (expandable()) {
+    <div class="blueprint-footer print-hidden" [class.blueprint-footer--compact]="!expandable() && !hasTrace()">
+      @if (hasTrace()) {
         <button
           type="button"
-          class="blueprint-expand-btn deco-btn deco-btn--compact"
-          aria-haspopup="dialog"
-          (click)="expandRequested.emit($event.currentTarget)"
-          data-testid="inspect-diagram-btn"
+          class="blueprint-trace-btn deco-btn deco-btn--compact"
+          [class.is-active]="traceActive()"
+          [attr.aria-pressed]="traceActive()"
+          (click)="traceToggle.emit()"
+          data-testid="blueprint-trace-toggle"
         >
-          {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
+          {{ traceActive() ? copy().projects.exitTrace : copy().projects.traceFlow }}
         </button>
       }
       <button
@@ -26,13 +27,25 @@ import { LocaleService } from '@core';
       >
         <span aria-hidden="true">{{ effectsPaused() ? '▶' : '⏸' }}</span>
       </button>
+      @if (expandable()) {
+        <button
+          type="button"
+          class="blueprint-expand-btn deco-btn deco-btn--compact"
+          aria-haspopup="dialog"
+          (click)="expandRequested.emit($event.currentTarget)"
+          data-testid="inspect-diagram-btn"
+        >
+          {{ copy().projects.blueprintHint }}<span class="sr-only">: {{ projectName() }}</span>
+        </button>
+      }
     </div>
   `,
   styles: [
     `
       .blueprint-footer {
         display: flex;
-        align-items: stretch;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 0.4rem;
         padding-top: 0.5rem;
       }
@@ -41,14 +54,27 @@ import { LocaleService } from '@core';
         justify-content: flex-end;
       }
 
+      .blueprint-trace-btn,
       .blueprint-expand-btn,
       .blueprint-effects-btn {
         padding: 0.45rem 0.75rem;
         color: var(--ink-accent);
       }
 
+      .blueprint-trace-btn {
+        flex: 1 1 auto;
+        font-size: 0.62rem;
+        letter-spacing: 0.14em;
+
+        &.is-active {
+          background: var(--accent-gold-fill);
+          color: var(--ink-on-accent);
+          border-color: var(--accent-gold-strong);
+        }
+      }
+
       .blueprint-expand-btn {
-        flex: 1;
+        flex: 1 1 14rem;
         min-width: 0;
         font-size: 0.62rem;
         letter-spacing: 0.14em;
@@ -70,6 +96,9 @@ export class BlueprintFooterComponent {
   readonly projectName = input.required<string>();
   readonly expandable = input(true);
   readonly effectsPaused = input(false);
+  readonly hasTrace = input(false);
+  readonly traceActive = input(false);
   readonly expandRequested = output<EventTarget | null>();
   readonly effectsToggle = output<void>();
+  readonly traceToggle = output<void>();
 }

@@ -462,3 +462,187 @@ describe('ProjectBlueprintComponent deferred subnode fallback (manual defer)', (
     expect(errorEl?.querySelector('[data-testid="blueprint-subnode-defer-retry"]')).toBeTruthy();
   });
 });
+
+describe('ProjectBlueprintComponent execution trace mode', () => {
+  const traceLayers: ProfileProjectLayer[] = [
+    {
+      id: 'layer-1',
+      order: 1,
+      code: '01',
+      title: 'MAIN THREAD ANGULAR FACADE',
+      subtitle: 'Signal-Friendly Services',
+      nodes: [
+        { title: 'REGEX FACADE', subtitle: 'Typed Request Envelope' },
+        { title: 'BROWSER API ADAPTERS', subtitle: 'SSR-Safe Token Guards' },
+      ],
+      decisionId: 'adr-01',
+    },
+    {
+      id: 'layer-2',
+      order: 2,
+      code: '02',
+      title: 'WEB WORKER SANDBOX',
+      subtitle: 'Off-Thread Execution',
+      decisionId: 'adr-02',
+    },
+    {
+      id: 'layer-3',
+      order: 3,
+      code: '03',
+      title: 'PERMISSIONS & ERROR CONTRACT',
+      subtitle: 'Structured Fallback Results',
+      nodes: [
+        { title: 'SAFE REGEX RESULT', subtitle: 'Bounded Execution' },
+        { title: 'PERMISSION GUARD', subtitle: 'Typed Error Bus' },
+      ],
+      decisionId: 'adr-03',
+    },
+  ];
+
+  const traceSteps = [
+    {
+      id: 't-1',
+      order: 1,
+      title: 'Step One',
+      summary: 'Upper channel only',
+      layerId: 'layer-1',
+      nodeIndex: 0,
+      activeChannels: 'upper' as const,
+    },
+    {
+      id: 't-2',
+      order: 2,
+      title: 'Step Two',
+      summary: 'Lower channel only',
+      layerId: 'layer-2',
+      activeChannels: 'lower' as const,
+    },
+    {
+      id: 't-3',
+      order: 3,
+      title: 'Step Three',
+      summary: 'Both channels',
+      layerId: 'layer-3',
+      nodeIndex: 0,
+      activeChannels: 'both' as const,
+    },
+    {
+      id: 't-4',
+      order: 4,
+      title: 'Step Four',
+      summary: 'No channels',
+      layerId: 'layer-3',
+      nodeIndex: 1,
+      activeChannels: 'none' as const,
+    },
+  ];
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(ViewModeService).effectsPaused.set(false);
+  });
+
+  it('should toggle trace mode, synchronize SVG channel classes, and render deferred trace bar', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectBlueprintComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectBlueprintComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('projectName', 'Angular-helpers');
+    fixture.componentRef.setInput('variant', 'worker-sandbox');
+    fixture.componentRef.setInput('layers', traceLayers);
+    fixture.componentRef.setInput('executionTrace', traceSteps);
+    fixture.componentRef.setInput('activeLayerId', 'layer-2');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="blueprint-trace-bar"]')).toBeNull();
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '[data-testid="blueprint-trace-toggle"]'
+    ) as HTMLButtonElement;
+    expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+
+    const traceSpy = vi.fn();
+    component.traceStepSelected.subscribe(traceSpy);
+    toggleBtn.click();
+    expect(traceSpy).toHaveBeenCalledWith('t-1');
+
+    const checkChannels = (
+      stepId: string,
+      expectedUpperActive: boolean,
+      expectedLowerActive: boolean
+    ) => {
+      fixture.componentRef.setInput('activeTraceStepId', stepId);
+      fixture.detectChanges();
+      expect(component.isUpperFlowActive()).toBe(expectedUpperActive);
+      expect(component.isUpperFlowDimmed()).toBe(!expectedUpperActive);
+      expect(component.isLowerFlowActive()).toBe(expectedLowerActive);
+      expect(component.isLowerFlowDimmed()).toBe(!expectedLowerActive);
+    };
+
+    checkChannels('t-1', true, false);
+    checkChannels('t-2', false, true);
+    checkChannels('t-3', true, true);
+    checkChannels('t-4', false, false);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="blueprint-trace-bar"]')).toBeTruthy();
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+
+    toggleBtn.click();
+    expect(traceSpy).toHaveBeenLastCalledWith(null);
+  });
+
+  it('should advance trace steps during Play and pause on manual interaction or effectsPaused', async () => {
+    vi.useFakeTimers();
+
+    await TestBed.configureTestingModule({
+      imports: [ProjectBlueprintComponent],
+    }).compileComponents();
+
+    const viewMode = TestBed.inject(ViewModeService);
+    viewMode.effectsPaused.set(false);
+
+    const fixture = TestBed.createComponent(ProjectBlueprintComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('projectName', 'Angular-helpers');
+    fixture.componentRef.setInput('variant', 'worker-sandbox');
+    fixture.componentRef.setInput('layers', traceLayers);
+    fixture.componentRef.setInput('executionTrace', traceSteps);
+    fixture.componentRef.setInput('activeLayerId', 'layer-1');
+    fixture.componentRef.setInput('activeTraceStepId', 't-1');
+    fixture.detectChanges();
+
+    const traceSpy = vi.fn();
+    component.traceStepSelected.subscribe(traceSpy);
+
+    component.toggleTracePlayback();
+    fixture.detectChanges();
+    expect(component.isTracePlaying()).toBe(true);
+
+    vi.advanceTimersByTime(2800);
+    expect(traceSpy).toHaveBeenCalledWith('t-2');
+
+    // Manual next stops playback
+    component.nextTraceStep();
+    fixture.detectChanges();
+    expect(component.isTracePlaying()).toBe(false);
+
+    // Restart playback, then pause effects -> playback automatically stops
+    component.toggleTracePlayback();
+    fixture.detectChanges();
+    expect(component.isTracePlaying()).toBe(true);
+
+    viewMode.effectsPaused.set(true);
+    fixture.detectChanges();
+    expect(component.isTracePlaying()).toBe(false);
+    expect(component.isAutoPlayDisabled()).toBe(true);
+
+    // Attempting to play while blocked stays false
+    component.toggleTracePlayback();
+    fixture.detectChanges();
+    expect(component.isTracePlaying()).toBe(false);
+  });
+});
