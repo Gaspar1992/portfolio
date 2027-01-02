@@ -57,7 +57,7 @@ export interface SyncReport {
   errors: string[];
   pullRequestOpened?: boolean;
   pullRequestNumber?: number | string | null;
-  alertAction?: string | null;
+  alertAction?: string | Record<string, string> | null;
 }
 
 export function cleanString(value: unknown): string | null;

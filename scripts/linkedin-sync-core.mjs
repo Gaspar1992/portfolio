@@ -1034,6 +1034,25 @@ function formatOrphanedEditorialSummaryParts(orphanedEditorialKeys) {
   return parts;
 }
 
+function formatAlertActionSummary(alertAction) {
+  if (!alertAction) return '';
+  if (typeof alertAction === 'string') {
+    return sanitizeDiagnosticText(alertAction);
+  }
+  if (isPlainObject(alertAction)) {
+    const parts = [];
+    for (const [channel, status] of Object.entries(alertAction)) {
+      const safeChannel = sanitizeDiagnosticText(channel, 64);
+      const safeStatus = sanitizeDiagnosticText(status);
+      if (safeChannel && safeStatus) {
+        parts.push(`${safeChannel}: ${safeStatus}`);
+      }
+    }
+    return parts.join('; ');
+  }
+  return sanitizeDiagnosticText(alertAction);
+}
+
 export function formatSyncSummary(report) {
   const telemetry = report.telemetry ?? {
     liveCount: 0,
@@ -1080,8 +1099,9 @@ export function formatSyncSummary(report) {
   if (orphanParts.length > 0) {
     lines.push(`Orphaned editorial keys (warning): ${orphanParts.join(' | ')}`);
   }
-  if (report.alertAction) {
-    lines.push(`Alert issue: ${report.alertAction}`);
+  const safeAlertAction = formatAlertActionSummary(report.alertAction);
+  if (safeAlertAction) {
+    lines.push(`Alert delivery: ${safeAlertAction}`);
   }
   if (Array.isArray(report.errors) && report.errors.length > 0) {
     const safeErrors = report.errors.map((err) => sanitizeDiagnosticText(err)).filter(Boolean);

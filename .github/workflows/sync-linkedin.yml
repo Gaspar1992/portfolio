@@ -340,6 +340,8 @@ jobs:
       - name: Manage sync alert issue and publish status summary
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SYNC_ALERT_GITHUB_ISSUES: ${{ vars.SYNC_ALERT_GITHUB_ISSUES }}
+          SYNC_ALERT_WEBHOOK_URL: ${{ secrets.SYNC_ALERT_WEBHOOK_URL }}
           VERIFY_OUTCOME: ${{ needs.sync-and-verify.outputs.verify_outcome }}
           PR_OUTCOME: ${{ needs.publish-pr.result }}
           PR_OPENED: ${{ needs.publish-pr.outputs.pr_opened }}

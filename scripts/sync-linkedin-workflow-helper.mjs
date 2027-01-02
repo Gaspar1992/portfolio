@@ -3,8 +3,9 @@
 /**
  * GitHub Actions helper for the LinkedIn sync workflow.
  * - Evaluates final workflow status + profile freshness
- * - Opens, updates, or closes the single idempotent alert issue via `gh`
+ * - Dispatches alerts via pluggable channels (GitHub Issues + optional webhook)
  * - Writes the plain-text status summary to stdout and $GITHUB_STEP_SUMMARY
+ * - Fails loud (::error:: + exit code 1) when an alert is required and no channel delivers
  */
 
 import { execFileSync } from 'node:child_process';
@@ -18,6 +19,8 @@ import {
   evaluateProfileFreshness,
   formatAlertIssueBody,
   formatSyncSummary,
+  sanitizeDiagnosticText,
+  sanitizeSecret,
   TRACKED_FIELDS,
   wrapInCodeFence,
 } from './linkedin-sync-core.mjs';
@@ -26,8 +29,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const DEFAULT_PROFILE_PATH = join(__dirname, '..', 'src', 'assets', 'data', 'profile.synced.json');
 
+export const DEFAULT_WEBHOOK_TIMEOUT_MS = 10_000;
 export const TRUSTED_ALERT_ISSUE_AUTHOR = 'app/github-actions';
 const TRUSTED_ALERT_ISSUE_AUTHOR_LOGINS = new Set(['app/github-actions', 'github-actions[bot]']);
+const DISABLED_ISSUES_PATTERN = /has disabled issues|issues are disabled/i;
+const FALSY_TOGGLE_VALUES = new Set(['false', '0', 'no', 'off']);
 
 export function isTrustedAlertIssueAuthor(issue) {
   const login = issue?.author?.login;
@@ -36,10 +42,80 @@ export function isTrustedAlertIssueAuthor(issue) {
   );
 }
 
+export function isGitHubIssuesAlertEnabled(rawValue = process.env.SYNC_ALERT_GITHUB_ISSUES) {
+  if (rawValue === undefined || rawValue === null) return true;
+  const normalized = String(rawValue).trim().toLowerCase();
+  if (!normalized) return true;
+  return !FALSY_TOGGLE_VALUES.has(normalized);
+}
+
+function collectSecrets(env = process.env) {
+  const secrets = [];
+  const ghToken = env.GH_TOKEN?.trim();
+  if (ghToken) {
+    secrets.push(ghToken);
+  }
+  const webhookUrl = env.SYNC_ALERT_WEBHOOK_URL?.trim();
+  if (webhookUrl) {
+    secrets.push(webhookUrl);
+    try {
+      const parsed = new URL(webhookUrl);
+      if (parsed.href && parsed.href !== webhookUrl) {
+        secrets.push(parsed.href);
+      }
+    } catch {
+      // Ignore invalid URL while still redacting the raw value
+    }
+  }
+  return secrets;
+}
+
+export function redactSecrets(text, secrets = []) {
+  if (typeof text !== 'string') return '';
+  let result = text;
+  for (const secret of secrets) {
+    result = sanitizeSecret(result, secret);
+  }
+  return result;
+}
+
+function extractErrorDetails(err) {
+  if (!err) return '';
+  if (typeof err === 'string') return err;
+  const parts = [];
+  const stderr =
+    err.stderr instanceof Uint8Array
+      ? Buffer.from(err.stderr).toString('utf8').trim()
+      : typeof err.stderr === 'string'
+        ? err.stderr.trim()
+        : '';
+  if (stderr) parts.push(stderr);
+  const message = err instanceof Error ? err.message.trim() : String(err).trim();
+  if (message && !parts.includes(message)) parts.push(message);
+  const causeMessage =
+    err.cause instanceof Error
+      ? err.cause.message.trim()
+      : typeof err.cause === 'string'
+        ? err.cause.trim()
+        : '';
+  if (causeMessage && !parts.includes(causeMessage)) parts.push(causeMessage);
+  return parts.join(' | ');
+}
+
+export function isGitHubIssuesDisabledError(err) {
+  return DISABLED_ISSUES_PATTERN.test(extractErrorDetails(err));
+}
+
 function parseMaxAgeDays(rawValue) {
   if (!rawValue) return DEFAULT_MAX_PROFILE_AGE_DAYS;
   const parsed = Number.parseInt(String(rawValue).trim(), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_PROFILE_AGE_DAYS;
+}
+
+function parseWebhookTimeoutMs(rawValue) {
+  if (!rawValue) return DEFAULT_WEBHOOK_TIMEOUT_MS;
+  const parsed = Number.parseInt(String(rawValue).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_WEBHOOK_TIMEOUT_MS;
 }
 
 function writeReport(reportPath, report) {
@@ -121,8 +197,15 @@ export function findExistingAlertIssue(ghRunner = runGh) {
   );
 }
 
-export function manageAlertIssue(report, { shouldAlert, runUrl, ghRunner = runGh }) {
-  if (!process.env.GH_TOKEN) {
+export function manageAlertIssue(
+  report,
+  { shouldAlert, runUrl, ghRunner = runGh, env = process.env }
+) {
+  if (!isGitHubIssuesAlertEnabled(env.SYNC_ALERT_GITHUB_ISSUES)) {
+    return 'disabled (SYNC_ALERT_GITHUB_ISSUES=false)';
+  }
+
+  if (!env.GH_TOKEN?.trim()) {
     return 'skipped (no GH_TOKEN)';
   }
 
@@ -162,7 +245,235 @@ export function manageAlertIssue(report, { shouldAlert, runUrl, ghRunner = runGh
   return 'none';
 }
 
-function main() {
+function runGitHubIssuesChannel(report, { shouldAlert, runUrl, ghRunner, env, secrets }) {
+  if (!isGitHubIssuesAlertEnabled(env.SYNC_ALERT_GITHUB_ISSUES)) {
+    return {
+      channel: 'github-issues',
+      delivered: false,
+      status: 'disabled (SYNC_ALERT_GITHUB_ISSUES=false)',
+    };
+  }
+
+  if (!env.GH_TOKEN?.trim()) {
+    return {
+      channel: 'github-issues',
+      delivered: false,
+      status: 'skipped (no GH_TOKEN)',
+    };
+  }
+
+  try {
+    const action = manageAlertIssue(report, { shouldAlert, runUrl, ghRunner, env });
+    const delivered =
+      Boolean(shouldAlert) && (action.startsWith('created') || action.startsWith('updated'));
+    return {
+      channel: 'github-issues',
+      delivered,
+      status: redactSecrets(action, secrets),
+    };
+  } catch (err) {
+    if (isGitHubIssuesDisabledError(err)) {
+      return {
+        channel: 'github-issues',
+        delivered: false,
+        status: shouldAlert
+          ? 'disabled (repository issues disabled)'
+          : 'skipped (repository issues disabled)',
+      };
+    }
+
+    const safeMessage = sanitizeDiagnosticText(redactSecrets(extractErrorDetails(err), secrets));
+    console.error('Failed to manage sync alert issue:', safeMessage);
+    return {
+      channel: 'github-issues',
+      delivered: false,
+      status: `failed (${safeMessage || 'unknown error'})`,
+    };
+  }
+}
+
+export async function sendWebhookAlert(
+  report,
+  {
+    shouldAlert,
+    runUrl = null,
+    webhookUrl,
+    env = process.env,
+    fetchImpl = globalThis.fetch,
+    timeoutMs = DEFAULT_WEBHOOK_TIMEOUT_MS,
+  } = {}
+) {
+  const rawUrl =
+    typeof webhookUrl === 'string' ? webhookUrl.trim() : env.SYNC_ALERT_WEBHOOK_URL?.trim() || '';
+  const secrets = collectSecrets({
+    ...env,
+    SYNC_ALERT_WEBHOOK_URL: rawUrl || env.SYNC_ALERT_WEBHOOK_URL,
+  });
+
+  if (!rawUrl) {
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: 'skipped (not configured)',
+    };
+  }
+
+  if (!shouldAlert) {
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: 'skipped (no alert needed)',
+    };
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: 'failed (invalid webhook URL)',
+    };
+  }
+
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: 'failed (unsupported webhook protocol)',
+    };
+  }
+
+  const payload = {
+    event: 'linkedin-sync-alert',
+    title: ALERT_ISSUE_TITLE,
+    status: report.status ?? 'unknown',
+    ok: Boolean(report.ok),
+    text: redactSecrets(formatSyncSummary(report), secrets),
+    freshness: report.freshness ?? null,
+    errors: Array.isArray(report.errors)
+      ? report.errors
+          .map((err) => sanitizeDiagnosticText(redactSecrets(String(err ?? ''), secrets)))
+          .filter(Boolean)
+      : [],
+    runUrl: runUrl ?? null,
+    repository: env.GITHUB_REPOSITORY?.trim() || null,
+    timestamp: new Date().toISOString(),
+  };
+
+  try {
+    const response = await fetchImpl(parsedUrl.href, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'user-agent': 'portfolio-linkedin-sync-alert/1.0',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (response.ok) {
+      return {
+        channel: 'webhook',
+        delivered: true,
+        status: `sent (HTTP ${response.status})`,
+      };
+    }
+
+    let snippet = '';
+    try {
+      const responseText = await response.text();
+      snippet = sanitizeDiagnosticText(redactSecrets(responseText, secrets), 120);
+    } catch {
+      // Ignore body read failure on error responses
+    }
+    const statusText = snippet
+      ? `failed (HTTP ${response.status}: ${snippet})`
+      : `failed (HTTP ${response.status})`;
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: statusText,
+    };
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      return {
+        channel: 'webhook',
+        delivered: false,
+        status: `failed (timeout after ${timeoutMs}ms)`,
+      };
+    }
+    const safeMessage = sanitizeDiagnosticText(redactSecrets(extractErrorDetails(err), secrets));
+    return {
+      channel: 'webhook',
+      delivered: false,
+      status: `failed (${safeMessage || 'request failed'})`,
+    };
+  }
+}
+
+export async function dispatchAlerts(
+  report,
+  {
+    shouldAlert,
+    runUrl = null,
+    env = process.env,
+    ghRunner = runGh,
+    fetchImpl = globalThis.fetch,
+    webhookTimeoutMs = parseWebhookTimeoutMs(env.SYNC_ALERT_WEBHOOK_TIMEOUT_MS),
+    channels,
+  } = {}
+) {
+  const secrets = collectSecrets(env);
+  const channelHandlers = channels ?? [
+    (currentReport, ctx) => runGitHubIssuesChannel(currentReport, ctx),
+    (currentReport, ctx) =>
+      sendWebhookAlert(currentReport, {
+        shouldAlert: ctx.shouldAlert,
+        runUrl: ctx.runUrl,
+        env: ctx.env,
+        fetchImpl: ctx.fetchImpl,
+        timeoutMs: ctx.webhookTimeoutMs,
+      }),
+  ];
+
+  const results = [];
+  for (const handler of channelHandlers) {
+    const result = await handler(report, {
+      shouldAlert,
+      runUrl,
+      ghRunner,
+      env,
+      fetchImpl,
+      webhookTimeoutMs,
+      secrets,
+    });
+    if (result && typeof result.channel === 'string' && typeof result.status === 'string') {
+      results.push({
+        channel: result.channel,
+        delivered: Boolean(result.delivered),
+        status: redactSecrets(result.status, secrets),
+      });
+    }
+  }
+
+  const delivered = results.some((result) => result.delivered);
+  const alertAction = redactSecrets(
+    results.map((result) => `${result.channel}: ${result.status}`).join('; '),
+    secrets
+  );
+  const channelMap = Object.fromEntries(results.map((result) => [result.channel, result.status]));
+
+  return {
+    delivered,
+    alertAction,
+    channels: channelMap,
+    results,
+  };
+}
+
+async function main() {
   const args = new Set(process.argv.slice(2));
   const reportPath = process.env.SYNC_REPORT_PATH?.trim() || null;
 
@@ -183,6 +494,7 @@ function main() {
     process.exit(1);
   }
 
+  const secrets = collectSecrets(process.env);
   const report = loadOrBuildReport();
 
   const verifyOutcome = process.env.VERIFY_OUTCOME?.trim() || '';
@@ -220,22 +532,33 @@ function main() {
     Boolean(report.freshness?.isStale) ||
     Boolean(report.orphanedEditorialKeys?.hasOrphans);
 
-  try {
-    report.alertAction = manageAlertIssue(report, { shouldAlert, runUrl });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    report.alertAction = `failed (${message})`;
-    console.error('Failed to manage sync alert issue:', message);
-  }
+  const alertResult = await dispatchAlerts(report, {
+    shouldAlert,
+    runUrl,
+    env: process.env,
+  });
+  report.alertAction = redactSecrets(alertResult.alertAction, secrets);
 
   writeReport(reportPath, report);
 
-  const summary = formatSyncSummary(report);
+  const summary = redactSecrets(formatSyncSummary(report), secrets);
   console.log(summary);
 
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
   if (stepSummaryPath) {
     appendFileSync(stepSummaryPath, `${wrapInCodeFence(summary, 'text')}\n`, 'utf8');
+  }
+
+  if (shouldAlert && !alertResult.delivered) {
+    const safeAnnotation = sanitizeDiagnosticText(
+      redactSecrets(
+        `LinkedIn sync alert delivery failed (${report.alertAction || 'no channels delivered'}). Configure SYNC_ALERT_WEBHOOK_URL or enable GitHub Issues to receive alerts.`,
+        secrets
+      ),
+      600
+    );
+    console.error(`::error::${safeAnnotation}`);
+    process.exitCode = 1;
   }
 }
 
@@ -247,5 +570,10 @@ function isExecutedDirectly() {
 }
 
 if (isExecutedDirectly()) {
-  main();
+  main().catch((err) => {
+    const secrets = collectSecrets(process.env);
+    const safeMessage = sanitizeDiagnosticText(redactSecrets(extractErrorDetails(err), secrets));
+    console.error(`::error::LinkedIn sync alert helper crashed: ${safeMessage || 'unknown error'}`);
+    process.exitCode = 1;
+  });
 }
