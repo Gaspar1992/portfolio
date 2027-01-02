@@ -6,14 +6,16 @@
  *
  * Modes:
  *   --check    Offline contract check: verifies `.github/rulesets/main-protected.json`
- *              matches the exact job names in `.github/workflows/tests.yml` and
- *              deployment guardrails in `.github/workflows/deploy.yml`.
+ *              matches the exact job names across `.github/workflows/tests.yml` and
+ *              `.github/workflows/pr-coordination.yml`.
+ *   --audit    Read-only live drift audit: fetches ruleset 16644123 via GitHub API
+ *              and fails if it diverges from `.github/rulesets/main-protected.json`.
  *   --dry-run  Fetches ruleset 16644123 via GitHub API, merges required_status_checks
  *              and merge_queue while preserving all existing rules, and prints the payload.
  *   --apply    Applies the merged payload via PUT /repos/{owner}/{repo}/rulesets/{id}.
  */
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -28,7 +30,19 @@ export const DEFAULT_RULESET_CONFIG_PATH = join(
   'main-protected.json'
 );
 export const DEFAULT_TESTS_WORKFLOW_PATH = join(REPO_ROOT, '.github', 'workflows', 'tests.yml');
+export const DEFAULT_PR_COORDINATION_WORKFLOW_PATH = join(
+  REPO_ROOT,
+  '.github',
+  'workflows',
+  'pr-coordination.yml'
+);
 export const DEFAULT_DEPLOY_WORKFLOW_PATH = join(REPO_ROOT, '.github', 'workflows', 'deploy.yml');
+export const DEFAULT_DRIFT_AUDIT_WORKFLOW_PATH = join(
+  REPO_ROOT,
+  '.github',
+  'workflows',
+  'audit-main-ruleset.yml'
+);
 
 export function loadRulesetConfig(configPath = DEFAULT_RULESET_CONFIG_PATH) {
   const raw = readFileSync(configPath, 'utf8');
@@ -68,10 +82,15 @@ export function extractWorkflowJobNames(workflowYaml) {
 
 /**
  * Validates that every required status check in the ruleset config exists
- * verbatim as a job name in `.github/workflows/tests.yml` and enforces the
- * repository guardrails (SQUASH, ALLGREEN, bounded batch size, 0 manual approvals).
+ * verbatim as a job name across the configured workflow files (`.github/workflows/tests.yml`
+ * and `.github/workflows/pr-coordination.yml`) and enforces the repository guardrails
+ * (SQUASH, ALLGREEN, bounded batch size, 0 manual approvals).
  */
-export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml) {
+export function validateRulesetConfigAgainstWorkflows(
+  config,
+  testsWorkflowYaml,
+  prCoordinationWorkflowYaml = ''
+) {
   const errors = [];
 
   if (!config || typeof config !== 'object') {
@@ -105,21 +124,45 @@ export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml)
     );
   }
 
-  const workflowJobNames = extractWorkflowJobNames(testsWorkflowYaml);
+  const workflowYamls = Array.isArray(testsWorkflowYaml)
+    ? testsWorkflowYaml
+    : [testsWorkflowYaml, prCoordinationWorkflowYaml].filter(Boolean);
+
+  const workflowJobNames = [];
+  for (const yaml of workflowYamls) {
+    for (const jobName of extractWorkflowJobNames(yaml)) {
+      if (!workflowJobNames.includes(jobName)) {
+        workflowJobNames.push(jobName);
+      }
+    }
+  }
+
   const configuredContexts = (config.requiredStatusChecks?.required_status_checks ?? []).map(
     (entry) => entry.context
   );
 
-  if (configuredContexts.length !== 4) {
-    errors.push(
-      `Expected exactly 4 required_status_checks contexts, found ${configuredContexts.length}.`
-    );
+  if (configuredContexts.length === 0) {
+    errors.push('Expected at least one required_status_checks context, found 0.');
   }
 
+  const seenContexts = new Set();
   for (const context of configuredContexts) {
+    if (seenContexts.has(context)) {
+      errors.push(`Duplicate required status check context "${context}" in ruleset config.`);
+    }
+    seenContexts.add(context);
+
     if (!workflowJobNames.includes(context)) {
       errors.push(
-        `Required status check "${context}" was not found in .github/workflows/tests.yml jobs (${workflowJobNames.join(', ')}).`
+        `Required status check "${context}" was not found in required workflow jobs (${workflowJobNames.join(', ')}).`
+      );
+    }
+  }
+
+  for (const jobName of workflowJobNames) {
+    if (!seenContexts.has(jobName)) {
+      errors.push(
+        `Workflow job "${jobName}" is missing from requiredStatusChecks.required_status_checks.`
       );
     }
   }
@@ -130,6 +173,138 @@ export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml)
     workflowJobNames,
     configuredContexts,
   };
+}
+
+/**
+ * Compares a live GitHub Ruleset response against the repository contract
+ * (`.github/rulesets/main-protected.json`) without mutating anything.
+ */
+export function auditLiveRulesetDrift(liveRuleset, config) {
+  const diffs = [];
+
+  if (!liveRuleset || typeof liveRuleset !== 'object') {
+    return {
+      ok: false,
+      diffs: ['Live ruleset payload is missing or invalid.'],
+      activeRuleCount: 0,
+      activeRuleTypes: [],
+    };
+  }
+
+  if (liveRuleset.id != null && liveRuleset.id !== config.rulesetId) {
+    diffs.push(`Expected ruleset id ${config.rulesetId}, found ${liveRuleset.id}.`);
+  }
+  if (liveRuleset.name !== config.name) {
+    diffs.push(`Expected ruleset name "${config.name}", found "${liveRuleset.name ?? ''}".`);
+  }
+  if (liveRuleset.target !== config.target) {
+    diffs.push(`Expected ruleset target "${config.target}", found "${liveRuleset.target ?? ''}".`);
+  }
+  if (liveRuleset.enforcement !== config.enforcement) {
+    diffs.push(
+      `Expected ruleset enforcement "${config.enforcement}", found "${liveRuleset.enforcement ?? ''}".`
+    );
+  }
+
+  const liveRules = Array.isArray(liveRuleset.rules) ? liveRuleset.rules : [];
+  const activeRuleTypes = liveRules.map((rule) => rule?.type).filter(Boolean);
+  const activeRuleTypeSet = new Set(activeRuleTypes);
+
+  for (const preservedType of config.preservedRuleTypes ?? []) {
+    if (!activeRuleTypeSet.has(preservedType)) {
+      diffs.push(`Missing preserved rule "${preservedType}" in live ruleset.`);
+    }
+  }
+
+  const prRule = liveRules.find((rule) => rule?.type === 'pull_request');
+  if (prRule) {
+    const actualApprovals = prRule.parameters?.required_approving_review_count;
+    const expectedApprovals = config.pullRequest?.required_approving_review_count;
+    if (actualApprovals !== expectedApprovals) {
+      diffs.push(
+        `pull_request.required_approving_review_count drifted: expected ${expectedApprovals}, found ${actualApprovals}.`
+      );
+    }
+  }
+
+  const statusChecksRule = liveRules.find((rule) => rule?.type === 'required_status_checks');
+  if (!statusChecksRule) {
+    diffs.push('Missing required rule "required_status_checks" in live ruleset.');
+  } else {
+    const params = statusChecksRule.parameters ?? {};
+    const expectedParams = config.requiredStatusChecks ?? {};
+
+    if (
+      params.strict_required_status_checks_policy !==
+      expectedParams.strict_required_status_checks_policy
+    ) {
+      diffs.push(
+        `required_status_checks.strict_required_status_checks_policy drifted: expected ${expectedParams.strict_required_status_checks_policy}, found ${params.strict_required_status_checks_policy}.`
+      );
+    }
+    if (params.do_not_enforce_on_create !== expectedParams.do_not_enforce_on_create) {
+      diffs.push(
+        `required_status_checks.do_not_enforce_on_create drifted: expected ${expectedParams.do_not_enforce_on_create}, found ${params.do_not_enforce_on_create}.`
+      );
+    }
+
+    const expectedContexts = (expectedParams.required_status_checks ?? []).map(
+      (entry) => entry.context
+    );
+    const actualContexts = (params.required_status_checks ?? []).map((entry) => entry?.context);
+    const actualContextSet = new Set(actualContexts);
+    const expectedContextSet = new Set(expectedContexts);
+
+    for (const expectedContext of expectedContexts) {
+      if (!actualContextSet.has(expectedContext)) {
+        diffs.push(`Missing required status check context "${expectedContext}" in live ruleset.`);
+      }
+    }
+    for (const actualContext of actualContexts) {
+      if (actualContext && !expectedContextSet.has(actualContext)) {
+        diffs.push(`Unexpected required status check context "${actualContext}" in live ruleset.`);
+      }
+    }
+  }
+
+  const mergeQueueRule = liveRules.find((rule) => rule?.type === 'merge_queue');
+  if (!mergeQueueRule) {
+    diffs.push('Missing required rule "merge_queue" in live ruleset.');
+  } else {
+    const actualQueue = mergeQueueRule.parameters ?? {};
+    for (const [key, expectedValue] of Object.entries(config.mergeQueue ?? {})) {
+      if (actualQueue[key] !== expectedValue) {
+        diffs.push(
+          `merge_queue.${key} drifted: expected ${JSON.stringify(expectedValue)}, found ${JSON.stringify(actualQueue[key])}.`
+        );
+      }
+    }
+  }
+
+  return {
+    ok: diffs.length === 0,
+    diffs,
+    activeRuleCount: liveRules.length,
+    activeRuleTypes,
+  };
+}
+
+export function formatDriftAuditReport(auditResult, config) {
+  const header = `### Main Ruleset Drift Audit (\`${config.rulesetId}\` · \`${config.name}\`)`;
+  if (auditResult.ok) {
+    return [
+      header,
+      '',
+      `✅ Live ruleset matches \`.github/rulesets/main-protected.json\` (${auditResult.activeRuleCount} active rules).`,
+    ].join('\n');
+  }
+
+  return [
+    header,
+    '',
+    `❌ Detected ${auditResult.diffs.length} drift item(s) against \`.github/rulesets/main-protected.json\` (live active rules: ${auditResult.activeRuleCount}):`,
+    ...auditResult.diffs.map((diff) => `- ${diff}`),
+  ].join('\n');
 }
 
 /**
@@ -240,6 +415,14 @@ export function createRulesetApiClient({
   };
 }
 
+function writeStepSummary(markdown) {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
+  if (!summaryPath) {
+    return;
+  }
+  appendFileSync(summaryPath, `${markdown}\n`, 'utf8');
+}
+
 function isExecutedDirectly() {
   if (!process.argv[1]) {
     return false;
@@ -251,7 +434,12 @@ if (isExecutedDirectly()) {
   const args = new Set(process.argv.slice(2));
   const config = loadRulesetConfig();
   const testsWorkflowYaml = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
-  const validation = validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml);
+  const prCoordinationWorkflowYaml = readFileSync(DEFAULT_PR_COORDINATION_WORKFLOW_PATH, 'utf8');
+  const validation = validateRulesetConfigAgainstWorkflows(
+    config,
+    testsWorkflowYaml,
+    prCoordinationWorkflowYaml
+  );
 
   if (!validation.ok) {
     console.error(
@@ -260,9 +448,11 @@ if (isExecutedDirectly()) {
     process.exit(1);
   }
 
-  if (args.has('--check') || (!args.has('--apply') && !args.has('--dry-run'))) {
+  const isCheckOnly =
+    args.has('--check') || (!args.has('--apply') && !args.has('--dry-run') && !args.has('--audit'));
+  if (isCheckOnly) {
     console.log(
-      `✅ Ruleset ${config.rulesetId} (${config.name}) config matches .github/workflows/tests.yml (${validation.configuredContexts.join(', ')}).`
+      `✅ Ruleset ${config.rulesetId} (${config.name}) config matches tests.yml and pr-coordination.yml (${validation.configuredContexts.join(', ')}).`
     );
     process.exit(0);
   }
@@ -274,6 +464,19 @@ if (isExecutedDirectly()) {
   });
 
   const existing = await client.getRuleset(config.rulesetId);
+
+  if (args.has('--audit')) {
+    const audit = auditLiveRulesetDrift(existing, config);
+    const report = formatDriftAuditReport(audit, config);
+    writeStepSummary(report);
+    if (!audit.ok) {
+      console.error(report);
+      process.exit(1);
+    }
+    console.log(report);
+    process.exit(0);
+  }
+
   const payload = buildUpdatedRulesetPayload(existing, config);
 
   if (args.has('--dry-run') && !args.has('--apply')) {

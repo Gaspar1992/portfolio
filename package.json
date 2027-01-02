@@ -34,6 +34,8 @@
     "check:profile": "node scripts/validate-profile.mjs --check",
     "validate:profile": "node scripts/validate-profile.mjs",
     "check:surfaces": "node scripts/validate-loop-surfaces.mjs",
+    "check:ruleset": "node scripts/sync-main-ruleset.mjs --check",
+    "audit:ruleset": "node scripts/sync-main-ruleset.mjs --audit",
     "generate:og": "node scripts/generate-og-card.mjs",
     "generate:llms": "node scripts/generate-llms-txt.mjs",
     "check:llms": "node scripts/generate-llms-txt.mjs --check",

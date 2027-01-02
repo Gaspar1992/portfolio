@@ -20,6 +20,11 @@ import {
   matchesSurfacePatterns,
   normalizeFilePath,
 } from './check-pr-overlap.mjs';
+import {
+  createGitHubMergeGroupClient,
+  extractPrNumbersFromMergeGroup,
+  extractPrNumbersFromText,
+} from './resolve-urgent-fix-bypass.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1564,6 +1569,170 @@ export async function executeBatchPlanInGitHub({
   };
 }
 
+/**
+ * Evaluates the invariant contradiction gate for a GitHub `merge_group` event
+ * in strictly read-only mode (never posts comments or mutates PR labels).
+ */
+export async function executeMergeGroupGateInGitHub({
+  client = null,
+  mergeGroupClient = null,
+  eventPayload = {},
+  baseBranch,
+  registry,
+  recentMergedLimit = DEFAULT_RECENT_MERGED_LIMIT,
+}) {
+  const mergeGroup = eventPayload?.merge_group ?? {};
+  const normalizedBaseBranch = (
+    baseBranch?.trim() ||
+    mergeGroup.base_ref?.trim() ||
+    registry.baseBranch
+  ).replace(/^refs\/heads\//, '');
+  const effectiveRegistry = normalizedBaseBranch
+    ? { ...registry, baseBranch: normalizedBaseBranch }
+    : registry;
+
+  let compareCommits = [];
+  if (mergeGroupClient && mergeGroup.base_sha && mergeGroup.head_sha) {
+    try {
+      compareCommits = await mergeGroupClient.compareCommits(
+        mergeGroup.base_sha,
+        mergeGroup.head_sha
+      );
+    } catch (error) {
+      console.warn(
+        `⚠️ Could not compare ${mergeGroup.base_sha}...${mergeGroup.head_sha} during merge_group gate: ${error.message}`
+      );
+    }
+  }
+
+  const candidateNumbers = new Set(extractPrNumbersFromMergeGroup(mergeGroup, compareCommits));
+
+  if (mergeGroupClient && typeof mergeGroupClient.listCommitPullRequests === 'function') {
+    for (const entry of compareCommits) {
+      const message = entry?.commit?.message ?? entry?.message ?? '';
+      const commitSha = entry?.sha;
+      if (commitSha && extractPrNumbersFromText(message).length === 0) {
+        try {
+          const prs = await mergeGroupClient.listCommitPullRequests(commitSha);
+          for (const pr of prs) {
+            const parsed = Number(pr?.number);
+            if (Number.isInteger(parsed) && parsed > 0) {
+              candidateNumbers.add(parsed);
+            }
+          }
+        } catch (error) {
+          console.warn(`⚠️ Could not list PRs for commit ${commitSha}: ${error.message}`);
+        }
+      }
+    }
+  }
+
+  const prNumbers = [...candidateNumbers].sort((a, b) => a - b);
+
+  if (!client || prNumbers.length === 0) {
+    const reason = !client
+      ? 'GitHub API client is not configured'
+      : 'no pull request numbers were resolved from merge_group metadata';
+    const summaryMarkdown = [
+      '### Merge Group Coordination Gate (Read-Only)',
+      '',
+      `- Base branch: \`${effectiveRegistry.baseBranch}\``,
+      `- Resolved PRs: ${prNumbers.length > 0 ? prNumbers.map((n) => `#${n}`).join(', ') : 'none'}`,
+      `- Status: ✅ Passed (${reason}; no PR comments or labels mutated).`,
+    ].join('\n');
+
+    return {
+      checkStatus: 'pass',
+      prNumbers,
+      evaluatedPrNumbers: [],
+      failedPrNumbers: [],
+      plan: null,
+      summaryMarkdown,
+    };
+  }
+
+  const rawOpenPrs = await client.listOpenPullRequests(effectiveRegistry.baseBranch);
+  const openPrList = [...rawOpenPrs];
+
+  for (const prNumber of prNumbers) {
+    if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
+      try {
+        const fetchedPr = await client.getPullRequest(prNumber);
+        if (fetchedPr) {
+          openPrList.push(fetchedPr);
+        }
+      } catch (error) {
+        console.warn(`⚠️ Could not fetch PR #${prNumber} for merge_group gate: ${error.message}`);
+      }
+    }
+  }
+
+  const rawMergedPrs = client.listRecentMergedPullRequests
+    ? await client.listRecentMergedPullRequests(effectiveRegistry.baseBranch, recentMergedLimit)
+    : [];
+
+  const hydrate = async (pr) => {
+    const fileDetails = await client.listPullRequestFileDetails(pr.number);
+    return {
+      number: pr.number,
+      title: pr.title,
+      url: pr.html_url ?? pr.url ?? '',
+      headRef: pr.head?.ref ?? pr.headRef ?? '',
+      baseRef: pr.base?.ref ?? pr.baseRef ?? effectiveRegistry.baseBranch,
+      createdAt: pr.created_at ?? pr.createdAt ?? '',
+      mergedAt: pr.merged_at ?? pr.mergedAt ?? '',
+      labels: extractLabelNames(pr.labels),
+      files: fileDetails,
+    };
+  };
+
+  const hydratedOpenPrs = await Promise.all(openPrList.map(hydrate));
+  const hydratedMergedPrs = await Promise.all(rawMergedPrs.map(hydrate));
+
+  const plan = planPrBatches({
+    openPrs: hydratedOpenPrs,
+    recentMergedPrs: hydratedMergedPrs,
+    registry: effectiveRegistry,
+  });
+
+  const evaluatedPrNumbers = [];
+  const failedPrNumbers = [];
+
+  for (const prNumber of prNumbers) {
+    const verdict = plan.prVerdicts[prNumber];
+    if (!verdict) {
+      continue;
+    }
+    evaluatedPrNumbers.push(prNumber);
+    if (verdict.checkStatus === 'fail') {
+      failedPrNumbers.push(prNumber);
+    }
+  }
+
+  const checkStatus = failedPrNumbers.length > 0 ? 'fail' : 'pass';
+  const summaryLines = [
+    '### Merge Group Coordination Gate (Read-Only)',
+    '',
+    `- Base branch: \`${effectiveRegistry.baseBranch}\``,
+    `- Resolved PRs: ${prNumbers.map((n) => `#${n}`).join(', ')}`,
+    `- Evaluated PRs: ${evaluatedPrNumbers.length > 0 ? evaluatedPrNumbers.map((n) => `#${n}`).join(', ') : 'none'}`,
+    `- Status: ${
+      checkStatus === 'pass'
+        ? '✅ Passed (no architectural invariant contradictions; no PR comments or labels mutated).'
+        : `❌ Failed (architectural invariant contradictions in ${failedPrNumbers.map((n) => `#${n}`).join(', ')}).`
+    }`,
+  ];
+
+  return {
+    checkStatus,
+    prNumbers,
+    evaluatedPrNumbers,
+    failedPrNumbers,
+    plan,
+    summaryMarkdown: summaryLines.join('\n'),
+  };
+}
+
 function parseCliArgs(argv) {
   const options = {
     loopSurfacesPath: DEFAULT_LOOP_SURFACES_PATH,
@@ -1571,6 +1740,8 @@ function parseCliArgs(argv) {
     prNumber: null,
     dryRun: false,
     json: false,
+    mergeGroup: false,
+    eventPath: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -1584,6 +1755,11 @@ function parseCliArgs(argv) {
     } else if (arg === '--pr' && argv[i + 1]) {
       options.prNumber = Number.parseInt(argv[i + 1], 10);
       i += 1;
+    } else if (arg === '--event-path' && argv[i + 1]) {
+      options.eventPath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (arg === '--merge-group') {
+      options.mergeGroup = true;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
     } else if (arg === '--json') {
@@ -1648,10 +1824,42 @@ async function main() {
     return;
   }
 
-  const prNumber = cli.prNumber ?? Number.parseInt(process.env.PR_NUMBER ?? '', 10);
+  const eventName = String(process.env.GITHUB_EVENT_NAME ?? '').trim();
   const repository = process.env.GITHUB_REPOSITORY?.trim();
   const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
-  const baseBranch = process.env.BASE_BRANCH?.trim() || registry.baseBranch;
+  const baseBranch = (process.env.BASE_BRANCH?.trim() || registry.baseBranch).replace(
+    /^refs\/heads\//,
+    ''
+  );
+
+  if (cli.mergeGroup || eventName === 'merge_group') {
+    const eventPath = cli.eventPath ?? process.env.GITHUB_EVENT_PATH?.trim();
+    const eventPayload = eventPath ? JSON.parse(readFileSync(eventPath, 'utf8')) : {};
+    const client = token && repository ? createBatchGitHubClient({ token, repository }) : null;
+    const mergeGroupClient =
+      token && repository ? createGitHubMergeGroupClient({ token, repository }) : null;
+
+    const result = await executeMergeGroupGateInGitHub({
+      client,
+      mergeGroupClient,
+      eventPayload,
+      baseBranch,
+      registry,
+    });
+
+    console.log(result.summaryMarkdown);
+    writeStepSummary(result.summaryMarkdown);
+
+    if (result.checkStatus === 'fail') {
+      console.error(
+        `Coordination check failed for merge_group PR(s) ${result.failedPrNumbers.map((n) => `#${n}`).join(', ')} due to architectural invariant contradiction(s).`
+      );
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  const prNumber = cli.prNumber ?? Number.parseInt(process.env.PR_NUMBER ?? '', 10);
 
   if (!Number.isFinite(prNumber) || prNumber <= 0) {
     throw new Error('PR_NUMBER environment variable (or --pr) must be a positive integer.');

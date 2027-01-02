@@ -23,6 +23,9 @@
       },
       {
         "context": "E2E Tests (Playwright Chromium)"
+      },
+      {
+        "context": "Detect Surface Overlap & Fast-Track Lane"
       }
     ]
   },

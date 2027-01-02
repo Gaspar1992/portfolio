@@ -4,13 +4,20 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: pr-coordination-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    pr-coordination-${{
+      github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) ||
+      github.event_name == 'merge_group' && format('merge-group-{0}', github.event.merge_group.head_ref || github.ref) ||
+      github.ref
+    }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +36,7 @@ jobs:
           node-version: 22
 
       - name: Analyze PR surface overlap and update coordination status
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -40,6 +48,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref }}
         run: node scripts/plan-pr-batches.mjs

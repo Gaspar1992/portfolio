@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +13,7 @@ import {
   detectRecentMergeDuplicates,
   evaluateContradictionGate,
   executeBatchPlanInGitHub,
+  executeMergeGroupGateInGitHub,
   formatBatchPlanComment,
   loadUnifiedSurfaceRegistry,
   planPrBatches,
@@ -745,7 +748,100 @@ describe('idempotent comment upsert, managed labels, and workflow integration', 
     );
     expect(workflow).toContain('contents: read');
     expect(workflow).toContain('pull-requests: write');
+    expect(workflow).toContain('merge_group:');
     expect(workflow).toContain('node scripts/check-pr-overlap.mjs');
     expect(workflow).toContain('node scripts/plan-pr-batches.mjs');
+  });
+
+  it('evaluates merge_group events in read-only mode without mutating PR comments or labels', async () => {
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+    const client = {
+      listOpenPullRequests: vi.fn(async () => [
+        {
+          number: 701,
+          title: 'Safe typography tweak',
+          html_url: 'https://github.com/Gaspar1992/portfolio/pull/701',
+          head: { ref: 'feat/safe-tweak' },
+          base: { ref: 'main' },
+          created_at: '2026-06-01T10:00:00Z',
+          labels: [],
+        },
+      ]),
+      getPullRequest: vi.fn(),
+      listRecentMergedPullRequests: vi.fn(async () => []),
+      listPullRequestFileDetails: vi.fn(async () => [
+        {
+          filename: 'src/app/sections/hero/hero.component.scss',
+          status: 'modified',
+          patch: '@@ -1,2 +1,2 @@\n-.hero { gap: 1rem; }\n+.hero { gap: 1.25rem; }',
+        },
+      ]),
+      listIssueComments: vi.fn(),
+      createIssueComment: vi.fn(),
+      updateIssueComment: vi.fn(),
+      addLabels: vi.fn(),
+      removeLabel: vi.fn(),
+    };
+
+    const result = await executeMergeGroupGateInGitHub({
+      client,
+      eventPayload: {
+        merge_group: {
+          base_ref: 'refs/heads/main',
+          head_ref: 'refs/heads/gh-readonly-queue/main/pr-701-abcdef',
+          head_commit: { message: 'Merge pull request #701 from Gaspar1992/feat/safe-tweak' },
+        },
+      },
+      baseBranch: 'refs/heads/main',
+      registry,
+    });
+
+    expect(result.checkStatus).toBe('pass');
+    expect(result.prNumbers).toEqual([701]);
+    expect(result.evaluatedPrNumbers).toEqual([701]);
+    expect(result.failedPrNumbers).toEqual([]);
+    expect(client.createIssueComment).not.toHaveBeenCalled();
+    expect(client.updateIssueComment).not.toHaveBeenCalled();
+    expect(client.addLabels).not.toHaveBeenCalled();
+    expect(client.removeLabel).not.toHaveBeenCalled();
+  });
+
+  it('completes CLI execution for merge_group events without PR_NUMBER', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'merge-group-gate-'));
+    try {
+      const eventPath = join(tempDir, 'merge-group-event.json');
+      writeFileSync(
+        eventPath,
+        JSON.stringify({
+          merge_group: {
+            base_ref: 'refs/heads/main',
+            head_ref: 'refs/heads/gh-readonly-queue/main/pr-702-123456',
+            head_commit: { message: 'Safe change (#702)' },
+          },
+        }),
+        'utf8'
+      );
+
+      const output = execFileSync('node', [join(REPO_ROOT, 'scripts', 'plan-pr-batches.mjs')], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: 'merge_group',
+          GITHUB_EVENT_PATH: eventPath,
+          PR_NUMBER: '',
+          BASE_BRANCH: 'refs/heads/main',
+          GITHUB_TOKEN: '',
+          GH_TOKEN: '',
+          GITHUB_REPOSITORY: '',
+        },
+      });
+
+      expect(output).toContain('Merge Group Coordination Gate (Read-Only)');
+      expect(output).toContain('#702');
+      expect(output).toContain('Passed');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

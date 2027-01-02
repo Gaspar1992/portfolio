@@ -1,0 +1,39 @@
+name: Audit Main Ruleset Drift
+
+on:
+  schedule:
+    # Daily at 07:00 UTC
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-main-ruleset
+  cancel-in-progress: false
+
+jobs:
+  audit-ruleset-drift:
+    name: Audit Main Ruleset Drift (Read-Only)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Validate ruleset contract against workflows
+        run: node scripts/sync-main-ruleset.mjs --check
+
+      - name: Audit live ruleset 16644123 against repository contract
+        env:
+          GITHUB_TOKEN: ${{ secrets.RULESET_AUDIT_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node scripts/sync-main-ruleset.mjs --audit
