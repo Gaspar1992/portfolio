@@ -118,11 +118,10 @@ describe('sync-main-ruleset', () => {
     });
   });
 
-  it('configures tests.yml concurrency for merge_group and main push SHA isolation without label triggers', () => {
+  it('configures tests.yml concurrency for merge_group and main push SHA isolation without unlabeled trigger or bundle-audit steps', () => {
     const testsWorkflow = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
 
-    expect(testsWorkflow).toContain('types: [opened, synchronize, reopened]');
-    expect(testsWorkflow).not.toContain('labeled');
+    expect(testsWorkflow).toContain('types: [opened, synchronize, reopened, labeled]');
     expect(testsWorkflow).not.toContain('unlabeled');
     expect(testsWorkflow).toContain("github.event_name == 'merge_group'");
     expect(testsWorkflow).toContain('github.event.merge_group.head_ref || github.ref');
@@ -131,9 +130,11 @@ describe('sync-main-ruleset', () => {
     );
     expect(testsWorkflow).not.toContain('pull-requests: read');
     expect(testsWorkflow).not.toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+    expect(testsWorkflow).not.toContain('id: urgent_fix_bypass');
+    expect(testsWorkflow).not.toContain('id: audit_context');
   });
 
-  it('configures bundle-audit.yml triggers, concurrency isolation, and urgent-fix resolver', () => {
+  it('configures bundle-audit.yml triggers, concurrency isolation, and unified audit_context resolver', () => {
     const bundleAuditWorkflow = readFileSync(DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH, 'utf8');
 
     expect(bundleAuditWorkflow).toContain('branches: [main, develop]');
@@ -151,10 +152,19 @@ describe('sync-main-ruleset', () => {
       /cancel-in-progress:\s*\$\{\{\s*github\.ref != 'refs\/heads\/main'\s*\}\}/
     );
     expect(bundleAuditWorkflow).toContain('pull-requests: read');
-    expect(bundleAuditWorkflow).toContain('node scripts/resolve-urgent-fix-bypass.mjs');
-    expect(bundleAuditWorkflow).toMatch(
-      /URGENT_FIX_BYPASS:\s*\$\{\{\s*steps\.urgent_fix_bypass\.outputs\.urgent_fix_bypass\s*\}\}/
+    expect(bundleAuditWorkflow).not.toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+    expect(bundleAuditWorkflow).not.toContain('id: urgent_fix_bypass');
+    expect(bundleAuditWorkflow).toContain('id: audit_context');
+    expect(bundleAuditWorkflow).toContain(
+      'node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context'
     );
+    expect(bundleAuditWorkflow).toMatch(
+      /URGENT_FIX_BYPASS:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass\s*\}\}/
+    );
+    expect(bundleAuditWorkflow).toMatch(
+      /BUNDLE_BASE_SHA:\s*\$\{\{\s*steps\.audit_context\.outputs\.base_sha\s*\}\}/
+    );
+    expect(bundleAuditWorkflow).not.toMatch(/continue-on-error:\s*true\b/);
 
     const usesLines = bundleAuditWorkflow
       .split('\n')
