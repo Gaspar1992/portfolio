@@ -5,26 +5,9 @@
 }
 
 .playbill-inner-frame,
-.playbill-panel,
-.playbill-brief-column,
-.playbill-preview-shell,
-.playbill-preview-box,
-.brief-inquiry-block {
+.playbill-panel {
   display: flex;
   flex-direction: column;
-}
-
-.playbill-role-bar,
-.playbill-copy-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.playbill-inner-frame,
-.brief-inquiry-block {
-  border: 1px solid var(--l);
 }
 
 .playbill-inner-frame {
@@ -34,6 +17,7 @@
   overflow: hidden;
   padding: 1rem 1.1rem;
   gap: 1rem;
+  border: 1px solid var(--l);
   background: var(--surface-card);
 }
 
@@ -44,12 +28,8 @@
   border-bottom: 1px solid var(--l);
 }
 
-.playbill-tab,
-.playbill-role-btn {
-  min-height: 44px;
-}
-
 .playbill-tab {
+  min-height: 44px;
   padding: 0.5rem 0.25rem;
   background: transparent;
   border: 0;
@@ -70,147 +50,12 @@
   }
 }
 
-.playbill-panel,
-.playbill-brief-column {
-  gap: 0.85rem;
-}
-
 .playbill-panel {
   flex: 1 1 auto;
   min-height: 0;
+  gap: 0.85rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.playbill-role-bar {
-  justify-content: space-between;
-  padding-bottom: 0.9rem;
-  border-bottom: 1px solid var(--ls);
-}
-
-.playbill-role-group {
-  flex-wrap: wrap;
-}
-
-.playbill-role-btn {
-  min-width: 44px;
-  padding: 0.45rem 0.75rem;
-  border-left: 1px solid var(--border-control-gold);
-
-  &:first-child {
-    border-left: 0;
-  }
-}
-
-.playbill-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(240px, 1fr);
-  gap: 1.2rem;
-}
-
-.playbill-brief-column {
-  justify-content: space-between;
-  min-width: 0;
-}
-
-.playbill-preview-shell {
-  border: 1px solid var(--border-control-gold);
-  background: var(--surface-subtle);
-  padding: 4px;
-}
-
-.playbill-preview-box {
-  border: 1px solid var(--ls);
-  background: var(--surface-elevated);
-  padding: 1rem 1.15rem;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  user-select: all;
-  gap: 0.5rem;
-
-  p {
-    margin: 0;
-    color: var(--ink-secondary);
-  }
-}
-
-.brief-headline,
-.brief-inquiry-heading {
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.brief-label {
-  color: var(--ink-bronze);
-  font-weight: 600;
-}
-
-.brief-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.55rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid var(--ls);
-  user-select: text;
-  font-size: 0.84rem;
-  color: var(--ink-muted);
-}
-
-.brief-link {
-  color: var(--ink-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.brief-inquiry-block {
-  margin-top: 0.35rem;
-  padding: 0.7rem 0.85rem;
-  background: color-mix(in srgb, var(--accent-gold), transparent 92%);
-  gap: 0.2rem;
-  font-size: 0.82rem;
-}
-
-.playbill-primary-btn,
-.playbill-secondary-btn {
-  padding: 0.6rem 1rem;
-  font-size: 0.72rem;
-  border-color: var(--border-control-gold-strong);
-}
-
-.playbill-copy-helper {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
-.playbill-copy-fallback {
-  margin: 0;
-  padding: 0.7rem 0.9rem;
-  border: 1px solid var(--color-warning);
-  background: color-mix(in srgb, var(--color-warning), transparent 88%);
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
-@media (max-width: 768px) {
-  .playbill-columns {
-    grid-template-columns: 1fr;
-  }
-
-  .playbill-role-group {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .playbill-role-btn {
-    border-left: 0;
-    border-top: 1px solid var(--border-control-gold);
-
-    &:first-child {
-      border-top: 0;
-    }
-  }
 }
 
 @media (max-width: 640px) {

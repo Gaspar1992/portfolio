@@ -1,5 +1,11 @@
 import { signal, type WritableSignal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
   type LinkedInProfile,
   LocaleService,
@@ -9,6 +15,8 @@ import {
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PlaybillBriefPanelComponent } from './playbill-brief-panel.component';
+import { PlaybillCvPanelComponent } from './playbill-cv-panel.component';
 import { PlaybillDossierComponent } from './playbill-dossier.component';
 
 describe('PlaybillDossierComponent', () => {
@@ -46,6 +54,7 @@ describe('PlaybillDossierComponent', () => {
     profileSignal = signal<LinkedInProfile | null>(null);
 
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       imports: [PlaybillDossierComponent],
       providers: [
         {
@@ -84,7 +93,15 @@ describe('PlaybillDossierComponent', () => {
     fixture = TestBed.createComponent(PlaybillDossierComponent);
     playbillService.open({ tab: 'brief' });
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   });
+
+  async function flushDeferredTab(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
 
   afterEach(() => {
     playbillService.close();
@@ -150,11 +167,11 @@ describe('PlaybillDossierComponent', () => {
     expect(fallback?.textContent).toContain('Select and copy');
   });
 
-  it('switches to CV Preview tab, renders featured projects from profile shell, and toggles EN/ES PDF edition', () => {
+  it('switches to CV Preview tab, renders featured projects from profile shell, and toggles EN/ES PDF edition', async () => {
     const host = fixture.nativeElement as HTMLElement;
     const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
     cvTab?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     expect(host.querySelector('[data-testid="playbill-panel-cv"]')).toBeTruthy();
     const projectsGrid = host.querySelector('[data-testid="playbill-cv-featured-projects"]');
@@ -197,7 +214,7 @@ describe('PlaybillDossierComponent', () => {
     expect(host.querySelector('#playbill-panel-cv')).toBeTruthy();
   });
 
-  it('renders candidate links as a named <nav class="brief-links"> landmark and exposes accessible EN/ES edition toggles', () => {
+  it('renders candidate links as a named <nav class="brief-links"> landmark and exposes accessible EN/ES edition toggles', async () => {
     const host = fixture.nativeElement as HTMLElement;
     const linksNav = host.querySelector<HTMLElement>('nav.brief-links');
     expect(linksNav).toBeTruthy();
@@ -219,7 +236,7 @@ describe('PlaybillDossierComponent', () => {
 
     // Switch to CV tab and verify its edition toggles too
     host.querySelector<HTMLButtonElement>('#playbill-tab-cv')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const cvEn = host.querySelector<HTMLButtonElement>(
       '[data-testid="playbill-cv-tab-edition-en"]'
@@ -250,7 +267,7 @@ describe('PlaybillDossierComponent', () => {
 
     const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
     cvTab?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const skillChips = Array.from(host.querySelectorAll('.cv-skill-chip')).map((el) =>
       el.textContent?.trim()
@@ -362,13 +379,13 @@ describe('PlaybillDossierComponent', () => {
     expect(briefProjects?.textContent).not.toContain('Angular & Nx Platform');
     expect(briefProjects?.textContent).not.toContain('AI Systems & MCPs');
 
-    // Hydrate full profile and switch to CV Preview tab
+    // Hydrate full profile and verify Brief panel featured projects before switching to CV Preview tab
     profileSignal.set(spanishProfile);
-    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
-    cvTab?.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.featuredProjects()).toEqual([
+    const briefPanel = fixture.debugElement.query(By.directive(PlaybillBriefPanelComponent))
+      ?.componentInstance as PlaybillBriefPanelComponent;
+    expect(briefPanel.featuredProjects()).toEqual([
       {
         id: 'proj-004',
         name: 'Angular-helpers',
@@ -388,6 +405,10 @@ describe('PlaybillDossierComponent', () => {
         description: 'Servidores MCP y flujos de ingeniería asistidos por IA.',
       },
     ]);
+
+    const cvTab = host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]');
+    cvTab?.click();
+    await flushDeferredTab();
 
     const cvProjectsGrid = host.querySelector('[data-testid="playbill-cv-featured-projects"]');
     expect(cvProjectsGrid?.textContent).toContain('Plataforma Angular y Nx');
@@ -422,10 +443,10 @@ describe('PlaybillDossierComponent', () => {
     expect(playbillService.isOpen()).toBe(false);
   });
 
-  it('places edition switch and download CTA in the sticky top bar above .cv-folio-card and keeps .cv-folio-footer clean', () => {
+  it('places edition switch and download CTA in the sticky top bar above .cv-folio-card and keeps .cv-folio-footer clean', async () => {
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const stickyBar = host.querySelector('[data-testid="playbill-cv-sticky-bar"]');
     const folioCard = host.querySelector('.cv-folio-card');
@@ -536,7 +557,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -589,7 +610,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -616,7 +637,7 @@ describe('PlaybillDossierComponent', () => {
     expect(localeService.locale()).toBe('en');
   });
 
-  it('falls back to synced role description and omits false Present or empty periods for non-current roles', () => {
+  it('falls back to synced role description and omits false Present or empty periods for non-current roles', async () => {
     const mockSyncedProfile: LinkedInProfile = {
       _meta: { source: 'linkedin', syncedAt: '2026-04-01T00:00:00Z', profileId: 'gaspar-synced' },
       firstName: 'Gaspar',
@@ -688,12 +709,13 @@ describe('PlaybillDossierComponent', () => {
         summary: null,
       },
     ];
-    expect(fixture.componentInstance.recentExperience()).toEqual(expected);
-    expect(fixture.componentInstance.cvEditionRecentExperience()).toEqual(expected);
-
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
+
+    const cvPanel = fixture.debugElement.query(By.directive(PlaybillCvPanelComponent))
+      ?.componentInstance as PlaybillCvPanelComponent;
+    expect(cvPanel.cvEditionRecentExperience()).toEqual(expected);
 
     const tiles = host.querySelectorAll('.cv-experience-tile');
     expect(tiles.length).toBe(2);
@@ -705,7 +727,7 @@ describe('PlaybillDossierComponent', () => {
     expect(tiles[1]?.querySelector('.cv-experience-summary')).toBeNull();
   });
 
-  it('ignores unparseable role dates without emitting NaN or Present for non-current roles', () => {
+  it('ignores unparseable role dates without emitting NaN or Present for non-current roles', async () => {
     const mockInvalidDatesProfile: LinkedInProfile = {
       _meta: {
         source: 'linkedin',
@@ -762,15 +784,16 @@ describe('PlaybillDossierComponent', () => {
     };
 
     profileSignal.set(mockInvalidDatesProfile);
-    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    await flushDeferredTab();
 
-    expect(fixture.componentInstance.recentExperience().map((item) => item.period)).toEqual([
+    const cvPanel = fixture.debugElement.query(By.directive(PlaybillCvPanelComponent))
+      ?.componentInstance as PlaybillCvPanelComponent;
+    expect(cvPanel.cvEditionRecentExperience().map((item) => item.period)).toEqual([
       '2019',
       '2021',
     ]);
-    expect(
-      fixture.componentInstance.cvEditionRecentExperience().map((item) => item.period)
-    ).toEqual(['2019', '2021']);
   });
 
   it('keeps cvEditionFeaturedProjects in selected edition shell locale while loading and after rejection', async () => {
@@ -795,7 +818,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -845,7 +868,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -949,7 +972,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -1054,7 +1077,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const esBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="playbill-cv-tab-edition-es"]'
@@ -1139,7 +1162,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
@@ -1163,13 +1186,15 @@ describe('PlaybillDossierComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
+    const cvPanel = fixture.debugElement.query(By.directive(PlaybillCvPanelComponent))
+      ?.componentInstance as PlaybillCvPanelComponent;
     expect(fixture.componentInstance.cvEdition()).toBe('en');
-    expect(fixture.componentInstance.cvEditionError()).toBe(false);
+    expect(cvPanel.cvEditionError()).toBe(false);
     expect(host.querySelector('.cv-folio-card')?.getAttribute('lang')).toBe('en');
     expect(host.querySelector('.cv-folio-summary')?.textContent).not.toContain('Stale ES summary');
   });
 
-  it('includes only projects with featured: true and excludes false and undefined in dossier and CV preview', () => {
+  it('includes only projects with featured: true and excludes false and undefined in dossier and CV preview', async () => {
     const mixedProfile: LinkedInProfile = {
       _meta: {
         source: 'test',
@@ -1237,15 +1262,22 @@ describe('PlaybillDossierComponent', () => {
     profileSignal.set(mixedProfile);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.featuredProjects().map((p) => p.name)).toEqual([
-      'Featured True Production',
-    ]);
-    expect(fixture.componentInstance.cvEditionFeaturedProjects().map((p) => p.name)).toEqual([
+    const briefPanel = fixture.debugElement.query(By.directive(PlaybillBriefPanelComponent))
+      ?.componentInstance as PlaybillBriefPanelComponent;
+    expect(briefPanel.featuredProjects().map((p) => p.name)).toEqual(['Featured True Production']);
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
+    await flushDeferredTab();
+
+    const cvPanel = fixture.debugElement.query(By.directive(PlaybillCvPanelComponent))
+      ?.componentInstance as PlaybillCvPanelComponent;
+    expect(cvPanel.cvEditionFeaturedProjects().map((p) => p.name)).toEqual([
       'Featured True Production',
     ]);
   });
 
-  it('resets active panel scrollTop to 0 when switching between Recruiter Brief and CV Preview tabs', () => {
+  it('resets active panel scrollTop to 0 when switching between Recruiter Brief and CV Preview tabs', async () => {
     const host = fixture.nativeElement as HTMLElement;
     const briefPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-brief"]');
     expect(briefPanel).toBeTruthy();
@@ -1256,7 +1288,7 @@ describe('PlaybillDossierComponent', () => {
     }
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const cvPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-cv"]');
     expect(cvPanel).toBeTruthy();
@@ -1268,7 +1300,7 @@ describe('PlaybillDossierComponent', () => {
     }
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-brief"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const nextBriefPanel = host.querySelector<HTMLElement>('[data-testid="playbill-panel-brief"]');
     expect(nextBriefPanel).toBeTruthy();
@@ -1316,7 +1348,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -1375,7 +1407,7 @@ describe('PlaybillDossierComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     const folioCard = host.querySelector('.cv-folio-card');
     const statusRegion = host.querySelector('[data-testid="playbill-cv-edition-status"]');
@@ -1414,7 +1446,7 @@ describe('PlaybillDossierComponent', () => {
     expect(playbillService.isDialogMounted()).toBe(false);
   });
 
-  it('renders no header or footer elements inside the dialog across Brief and CV Preview tabs', () => {
+  it('renders no header or footer elements inside the dialog across Brief and CV Preview tabs', async () => {
     const host = fixture.nativeElement as HTMLElement;
     const dialog = host.querySelector<HTMLDialogElement>('#playbill-dossier-dialog');
     expect(dialog).toBeTruthy();
@@ -1423,12 +1455,147 @@ describe('PlaybillDossierComponent', () => {
     expect(dialog?.querySelector('div.modal-header')).toBeTruthy();
 
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-tab-cv"]')?.click();
-    fixture.detectChanges();
+    await flushDeferredTab();
 
     expect(dialog?.querySelector('header')).toBeNull();
     expect(dialog?.querySelector('footer')).toBeNull();
     expect(dialog?.querySelector('div.cv-folio-card')).toBeTruthy();
     expect(dialog?.querySelector('div.cv-folio-header')).toBeTruthy();
     expect(dialog?.querySelector('div.cv-folio-footer')).toBeTruthy();
+  });
+});
+
+describe('PlaybillDossierComponent deferred tab states', () => {
+  let fixture: ComponentFixture<PlaybillDossierComponent>;
+  let playbillService: PlaybillDossierService;
+  let localeService: LocaleService;
+
+  const mockShell: ProfileShell = {
+    firstName: 'Gaspar',
+    lastName: 'Rodríguez Valero',
+    fullName: 'Gaspar Rodríguez Valero',
+    headline: 'Front End Architect · Angular & AI Systems',
+    valueProposition:
+      'Designing scalable Angular platforms, Nx monorepos, and AI-assisted engineering workflows.',
+    locationDisplay: 'Alicante, Spain · CET · Remote',
+    location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+    linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+    featuredSkills: ['Architectural Design', 'Angular', 'TypeScript'],
+    contactInfo: {
+      email: null,
+      website: null,
+      github: 'https://github.com/Gaspar1992',
+      twitter: null,
+    },
+    careerStartYear: 2016,
+    architectSince: 2022,
+    featuredProjects: ['Angular-helpers', 'Angular & Nx Platform'],
+    featuredProjectsCount: 2,
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+      imports: [PlaybillDossierComponent],
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            shell: signal<ProfileShell>(mockShell),
+            profile: signal<LinkedInProfile | null>(null),
+            ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
+          },
+        },
+        {
+          provide: ContactContextService,
+          useValue: {
+            context: signal(null),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    playbillService = TestBed.inject(PlaybillDossierService);
+    localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('en');
+
+    fixture = TestBed.createComponent(PlaybillDossierComponent);
+  });
+
+  afterEach(() => {
+    playbillService.close();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps #playbill-panel-brief and aria-controls valid during @loading/@error and recovers via inline retry', async () => {
+    playbillService.open({ tab: 'brief' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const briefTab = host.querySelector<HTMLButtonElement>('#playbill-tab-brief');
+    expect(briefTab?.getAttribute('aria-controls')).toBe('playbill-panel-brief');
+    expect(host.querySelector('#playbill-panel-brief')).toBeTruthy();
+
+    const [briefDefer] = await fixture.getDeferBlocks();
+    expect(briefDefer).toBeTruthy();
+
+    await briefDefer.render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="playbill-brief-defer-loading"]')).toBeTruthy();
+    expect(host.querySelector('#playbill-panel-brief')).toBeTruthy();
+
+    await briefDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-brief-defer-retry"]'
+    );
+    expect(retryBtn).toBeTruthy();
+
+    retryBtn?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-brief-preview"]')).toBeTruthy();
+    });
+
+    // Edition toggle inside retried Brief panel stays synchronized with the shell
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-es"]')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cvEdition()).toBe('es');
+  });
+
+  it('keeps #playbill-panel-cv and aria-controls valid during @loading/@error and recovers via inline retry', async () => {
+    playbillService.open({ tab: 'cv' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const cvTab = host.querySelector<HTMLButtonElement>('#playbill-tab-cv');
+    expect(cvTab?.getAttribute('aria-controls')).toBe('playbill-panel-cv');
+    expect(host.querySelector('#playbill-panel-cv')).toBeTruthy();
+
+    const [cvDefer] = await fixture.getDeferBlocks();
+    expect(cvDefer).toBeTruthy();
+
+    await cvDefer.render(DeferBlockState.Loading);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="playbill-cv-defer-loading"]')).toBeTruthy();
+    expect(host.querySelector('#playbill-panel-cv')).toBeTruthy();
+
+    await cvDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+    const retryBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="playbill-cv-defer-retry"]'
+    );
+    expect(retryBtn).toBeTruthy();
+
+    retryBtn?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-sticky-bar"]')).toBeTruthy();
+    });
+
+    // Edition toggle inside retried CV panel stays synchronized with the shell
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.cvEdition()).toBe('es');
   });
 });
