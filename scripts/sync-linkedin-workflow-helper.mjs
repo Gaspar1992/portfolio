@@ -48,10 +48,11 @@ function writeReport(reportPath, report) {
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 }
 
-function buildErrorReport({ status, profile, maxAgeDays, errors }) {
+function buildErrorReport({ status, provider = 'apify', profile, maxAgeDays, errors }) {
   return {
     ok: false,
     status,
+    provider,
     hasChanges: false,
     changedFields: [],
     matchedHandle: null,
@@ -69,6 +70,25 @@ function buildErrorReport({ status, profile, maxAgeDays, errors }) {
     pullRequestNumber: null,
     alertAction: null,
   };
+}
+
+function resolveReportedProvider() {
+  const raw = process.env.LINKEDIN_SYNC_PROVIDER?.trim().toLowerCase();
+  if (!raw || raw === 'auto') return 'apify';
+  return raw;
+}
+
+function getMissingCredentialsMessage(provider) {
+  if (provider === 'http-json') {
+    return 'Missing LINKEDIN_PROVIDER_URL repository variable. Configure LINKEDIN_PROVIDER_URL to enable http-json LinkedIn profile sync.';
+  }
+  if (provider === 'linkedin-export' || provider === 'json-payload') {
+    return `Missing payload_json input for ${provider} workflow_dispatch fallback mode.`;
+  }
+  if (provider !== 'apify') {
+    return `Unsupported LINKEDIN_SYNC_PROVIDER "${provider}". Supported providers: apify, http-json, linkedin-export, json-payload.`;
+  }
+  return 'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.';
 }
 
 function loadOrBuildReport() {
@@ -169,14 +189,20 @@ function main() {
   if (args.has('--report-missing-credentials')) {
     const profilePath = process.env.PROFILE_PATH?.trim() || DEFAULT_PROFILE_PATH;
     const maxAgeDays = parseMaxAgeDays(process.env.PROFILE_MAX_AGE_DAYS);
+    const provider = resolveReportedProvider();
     const profile = JSON.parse(readFileSync(profilePath, 'utf8'));
     const report = buildErrorReport({
-      status: 'missing-credentials',
+      status:
+        provider === 'apify' ||
+        provider === 'http-json' ||
+        provider === 'linkedin-export' ||
+        provider === 'json-payload'
+          ? 'missing-credentials'
+          : 'configuration-error',
+      provider,
       profile,
       maxAgeDays,
-      errors: [
-        'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.',
-      ],
+      errors: [getMissingCredentialsMessage(provider)],
     });
     writeReport(reportPath, report);
     console.error(formatSyncSummary(report));

@@ -5,6 +5,7 @@ import {
   extractLinkedInHandle,
   formatAlertIssueBody,
   formatSyncSummary,
+  isProviderPlanBlockedError,
   mapApifyProfile,
   processApifySync,
   sanitizeSecret,
@@ -259,6 +260,39 @@ describe('LinkedIn Apify sync core', () => {
         expect(result.status).toBe('validation-failed');
         expect(result.errors[0]).toContain('error payload');
       }
+    });
+
+    it('classifies plan, billing, and API-access rejections as provider-plan-blocked', () => {
+      const existing = createExistingProfile();
+      const planBlockedPayloads = [
+        [
+          {
+            error:
+              '❌ Users on the free Apify plan can run the actor through the UI and not via other methods.',
+          },
+        ],
+        [{ statusCode: 402, message: 'Payment required' }],
+        [{ error: 'API access is restricted on your current plan. Upgrade your billing tier.' }],
+        [{ errorCode: 'INSUFFICIENT_CREDITS', error: 'Out of credits' }],
+      ];
+
+      for (const payload of planBlockedPayloads) {
+        const result = processApifySync(payload, existing, { now: fixedNow, provider: 'apify' });
+        expect(result.ok).toBe(false);
+        expect(result.status).toBe('provider-plan-blocked');
+        expect(result.provider).toBe('apify');
+      }
+
+      expect(isProviderPlanBlockedError('Profile blocked by LinkedIn auth wall')).toBe(false);
+      expect(isProviderPlanBlockedError('Rate limit exceeded')).toBe(false);
+
+      const alertBody = formatAlertIssueBody(
+        processApifySync(planBlockedPayloads[0], existing, { now: fixedNow, provider: 'apify' }),
+        { runUrl: 'https://github.com/Gaspar1992/portfolio/actions/runs/53151907541' }
+      );
+      expect(alertBody).toContain('Source status: provider-plan-blocked');
+      expect(alertBody).toContain('LINKEDIN_SYNC_PROVIDER');
+      expect(alertBody).toContain('provider=linkedin-export');
     });
   });
 

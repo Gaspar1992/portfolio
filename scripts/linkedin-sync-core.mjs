@@ -165,44 +165,89 @@ function getRawHeadline(raw) {
   );
 }
 
-function getRawErrorReason(item) {
+const PLAN_BLOCKED_PATTERNS = [
+  /\bfree\s+(?:apify\s+)?plan\b/i,
+  /\b(?:paid|pro|starter|team|enterprise|business)\s+plan\b/i,
+  /\b(?:upgrade|subscribe)\b.*\b(?:plan|account|subscription|billing|tier)\b/i,
+  /\b(?:plan|subscription|tier)\b.*\b(?:required|upgrade|limit|restrict|block|not\s+(?:allow|support|permit|enable|include)|does\s+not\s+include)\b/i,
+  /\brun\s+the\s+actor\s+through\s+the\s+ui\b/i,
+  /\bnot\s+via\s+(?:other\s+methods|api)\b/i,
+  /\bapi\s+access\b.*\b(?:blocked|disabled|restricted|denied|requires|not\s+(?:available|allowed|enabled|included))\b/i,
+  /\b(?:payment\s+required|insufficient\s+credits?|out\s+of\s+credits?|monthly\s+usage\s+limit|usage\s+limit\s+exceeded|quota\s+exceeded|billing\s+(?:required|limit|error|issue|blocked|suspended))\b/i,
+];
+
+const PLAN_BLOCKED_ERROR_CODES = new Set([
+  'PAYMENT_REQUIRED',
+  'PLAN_LIMIT',
+  'PLAN_RESTRICTED',
+  'FREE_PLAN',
+  'BILLING_REQUIRED',
+  'INSUFFICIENT_CREDITS',
+  'QUOTA_EXCEEDED',
+  'API_ACCESS_DENIED',
+  'SUBSCRIPTION_REQUIRED',
+]);
+
+export function isProviderPlanBlockedError(message, item = null) {
+  if (isPlainObject(item)) {
+    if (item.statusCode === 402 || item.httpStatus === 402) {
+      return true;
+    }
+    const rawCode =
+      cleanString(item.errorCode) ??
+      cleanString(item.code) ??
+      (isPlainObject(item.error) ? cleanString(item.error.code) : null);
+    if (rawCode && PLAN_BLOCKED_ERROR_CODES.has(rawCode.toUpperCase())) {
+      return true;
+    }
+  }
+
+  const normalized = sanitizeDiagnosticText(message, 600);
+  if (!normalized) return false;
+
+  return PLAN_BLOCKED_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+function getRawErrorReason(item, providerLabel = 'Apify') {
+  const unknownError = `Unknown ${providerLabel} error`;
   if (item.error) {
     if (typeof item.error === 'string') {
-      return sanitizeDiagnosticText(item.error) || 'Unknown Apify error';
+      return sanitizeDiagnosticText(item.error) || unknownError;
     }
     if (isPlainObject(item.error) && typeof item.error.message === 'string') {
       return (
         sanitizeDiagnosticText(item.error.message) ||
         sanitizeDiagnosticText(item.error) ||
-        'Unknown Apify error'
+        unknownError
       );
     }
-    return sanitizeDiagnosticText(item.error) || 'Unknown Apify error';
+    return sanitizeDiagnosticText(item.error) || unknownError;
   }
   if (cleanString(item.errorMessage)) {
-    return sanitizeDiagnosticText(item.errorMessage) || 'Unknown Apify error';
+    return sanitizeDiagnosticText(item.errorMessage) || unknownError;
   }
   if (cleanString(item.errorDescription)) {
-    return sanitizeDiagnosticText(item.errorDescription) || 'Unknown Apify error';
+    return sanitizeDiagnosticText(item.errorDescription) || unknownError;
   }
   if (typeof item.status === 'string' && /^(error|failed)$/i.test(item.status.trim())) {
     return (
       sanitizeDiagnosticText(
-        cleanString(item.message) ?? `Apify item status is "${item.status.trim()}"`
-      ) || 'Apify item reported error status'
+        cleanString(item.message) ?? `${providerLabel} item status is "${item.status.trim()}"`
+      ) || `${providerLabel} item reported error status`
     );
   }
   if (typeof item.statusCode === 'number' && item.statusCode >= 400) {
     return (
       sanitizeDiagnosticText(
-        cleanString(item.message) ?? `Apify item returned HTTP status ${item.statusCode}`
-      ) || `Apify item returned HTTP status ${item.statusCode}`
+        cleanString(item.message) ?? `${providerLabel} item returned HTTP status ${item.statusCode}`
+      ) || `${providerLabel} item returned HTTP status ${item.statusCode}`
     );
   }
   if (item.success === false) {
     return (
-      sanitizeDiagnosticText(cleanString(item.message) ?? 'Apify item reported success=false') ||
-      'Apify item reported success=false'
+      sanitizeDiagnosticText(
+        cleanString(item.message) ?? `${providerLabel} item reported success=false`
+      ) || `${providerLabel} item reported success=false`
     );
   }
   return null;
@@ -248,7 +293,8 @@ function resolveExpectedHandles(existing, expectedProfileUrl) {
   return [...handles];
 }
 
-export function validateApifyPayload(items, existing, expectedProfileUrl) {
+export function validateApifyPayload(items, existing, expectedProfileUrl, options = {}) {
+  const providerLabel = cleanString(options.providerLabel) ?? 'Apify';
   const errors = [];
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -256,7 +302,8 @@ export function validateApifyPayload(items, existing, expectedProfileUrl) {
       valid: false,
       item: null,
       matchedHandle: null,
-      errors: ['Apify dataset response is empty or not an array.'],
+      errorStatus: 'validation-failed',
+      errors: [`${providerLabel} dataset response is empty or not an array.`],
     };
   }
 
@@ -266,17 +313,20 @@ export function validateApifyPayload(items, existing, expectedProfileUrl) {
       valid: false,
       item: null,
       matchedHandle: null,
-      errors: ['First Apify dataset item is not a JSON object.'],
+      errorStatus: 'validation-failed',
+      errors: [`First ${providerLabel} dataset item is not a JSON object.`],
     };
   }
 
-  const errorReason = getRawErrorReason(item);
+  const errorReason = getRawErrorReason(item, providerLabel);
   if (errorReason) {
+    const planBlocked = isProviderPlanBlockedError(errorReason, item);
     return {
       valid: false,
       item: null,
       matchedHandle: null,
-      errors: [`Apify returned an error payload: ${errorReason}`],
+      errorStatus: planBlocked ? 'provider-plan-blocked' : 'validation-failed',
+      errors: [`${providerLabel} returned an error payload: ${errorReason}`],
     };
   }
 
@@ -345,6 +395,7 @@ export function validateApifyPayload(items, existing, expectedProfileUrl) {
     valid: errors.length === 0,
     item: errors.length === 0 ? item : null,
     matchedHandle,
+    errorStatus: errors.length === 0 ? null : 'validation-failed',
     errors,
   };
 }
@@ -678,6 +729,8 @@ export function stripSyncTimestamp(profile) {
 
 export function mapApifyProfile(raw, existing, options = {}) {
   const nowIso = (options.now instanceof Date ? options.now : new Date()).toISOString();
+  const metaSource = cleanString(options.metaSource) ?? 'apify-linkedin';
+  const metaNote = cleanString(options.metaNote) ?? 'Synced from LinkedIn public profile via Apify';
   const liveFields = [];
   const fallbackFields = [];
 
@@ -752,10 +805,10 @@ export function mapApifyProfile(raw, existing, options = {}) {
     ...existing,
     _meta: {
       ...existing._meta,
-      source: 'apify-linkedin',
+      source: metaSource,
       syncedAt: nowIso,
       lastVerifiedAt: nowIso,
-      note: 'Synced from LinkedIn public profile via Apify',
+      note: metaNote,
     },
     firstName,
     lastName,
@@ -938,6 +991,8 @@ export function processApifySync(items, existing, options = {}) {
   const nowIso = now.toISOString();
   const maxAgeDays = options.maxAgeDays ?? DEFAULT_MAX_PROFILE_AGE_DAYS;
   const expectedProfileUrl = options.expectedProfileUrl ?? existing?.linkedInUrl ?? null;
+  const provider = cleanString(options.provider) ?? 'apify';
+  const providerLabel = cleanString(options.providerLabel) ?? 'Apify';
 
   const emptyTelemetry = {
     liveFields: [],
@@ -949,12 +1004,13 @@ export function processApifySync(items, existing, options = {}) {
 
   const emptyOrphans = createEmptyOrphans();
 
-  const validation = validateApifyPayload(items, existing, expectedProfileUrl);
+  const validation = validateApifyPayload(items, existing, expectedProfileUrl, { providerLabel });
   if (!validation.valid) {
     const freshness = evaluateProfileFreshness(existing, { now, maxAgeDays });
     return {
       ok: false,
-      status: 'validation-failed',
+      status: validation.errorStatus ?? 'validation-failed',
+      provider,
       profile: null,
       hasChanges: false,
       changedFields: [],
@@ -967,12 +1023,17 @@ export function processApifySync(items, existing, options = {}) {
     };
   }
 
-  const mapped = mapApifyProfile(validation.item, existing, { now });
+  const mapped = mapApifyProfile(validation.item, existing, {
+    now,
+    metaSource: options.metaSource,
+    metaNote: options.metaNote,
+  });
   if (mapped.telemetry.liveCount === 0) {
     const freshness = evaluateProfileFreshness(existing, { now, maxAgeDays });
     return {
       ok: false,
       status: 'fallback-only',
+      provider,
       profile: null,
       hasChanges: false,
       changedFields: [],
@@ -996,6 +1057,7 @@ export function processApifySync(items, existing, options = {}) {
   return {
     ok: true,
     status: mapped.hasChanges ? 'updated' : 'healthy-no-change',
+    provider,
     profile: mapped.profile,
     hasChanges: mapped.hasChanges,
     changedFields: mapped.changedFields,
@@ -1007,6 +1069,8 @@ export function processApifySync(items, existing, options = {}) {
     errors: [],
   };
 }
+
+export const processProviderSync = processApifySync;
 
 function formatOrphanedEditorialSummaryParts(orphanedEditorialKeys) {
   if (!orphanedEditorialKeys) return [];
@@ -1067,11 +1131,18 @@ export function formatSyncSummary(report) {
     'LinkedIn Profile Sync Summary',
     '=============================',
     `Source status: ${report.status ?? 'unknown'}`,
+  ];
+
+  if (cleanString(report.provider)) {
+    lines.push(`Sync provider: ${cleanString(report.provider)}`);
+  }
+
+  lines.push(
     `Validated field counts: ${telemetry.liveCount}/${telemetry.totalTrackedFields} live, ${telemetry.fallbackCount}/${telemetry.totalTrackedFields} fallback`,
     `Freshness age: ${freshnessAgeText}`,
     `Changed fields: ${changedFieldsText}`,
-    `Pull request opened: ${prStatus}`,
-  ];
+    `Pull request opened: ${prStatus}`
+  );
 
   if (report.verifiedAt) {
     lines.push(`Last verified at: ${report.verifiedAt}`);
@@ -1139,13 +1210,70 @@ export function formatAlertIssueBody(report, options = {}) {
     sections.push('', `**Workflow run:** ${runUrl}`);
   }
 
-  sections.push(
-    '',
-    '### How to Resolve',
-    '1. Verify that the `APIFY_TOKEN` repository secret is configured and valid.',
-    '2. Confirm the configured Apify actor (`APIFY_ACTOR_ID`, default `dev_fusion~linkedin-profile-scraper`) returns public profile fields (`publicIdentifier`/`linkedinUrl`, name, `headline`, and `experiences`).',
-    '3. Re-run the **Sync LinkedIn Profile (Apify)** workflow via `workflow_dispatch` to confirm a healthy sync.'
-  );
+  sections.push('', '### How to Resolve', ...getAlertResolutionSteps(report));
 
   return sections.join('\n');
+}
+
+function getAlertResolutionSteps(report) {
+  const status = cleanString(report.status) ?? 'unknown';
+  const provider = (cleanString(report.provider) ?? 'apify').toLowerCase();
+
+  if (status === 'provider-plan-blocked') {
+    if (provider === 'apify') {
+      return [
+        '1. The configured Apify actor (`APIFY_ACTOR_ID`) rejected API execution on the current Apify plan or billing tier. Upgrade the Apify plan, switch `APIFY_ACTOR_ID` to an API-accessible actor, or switch `LINKEDIN_SYNC_PROVIDER` to an alternative provider (such as `http-json` with `LINKEDIN_PROVIDER_URL`).',
+        '2. For an immediate fallback sync without Apify, run the **Sync LinkedIn Profile** workflow via `workflow_dispatch` with `provider=linkedin-export` or `provider=json-payload` and provide your official LinkedIn export or profile JSON in `payload_json`.',
+        '3. Alternatively, export your LinkedIn data locally and run `pnpm run import:linkedin` to update `src/assets/data/profile.synced.json`.',
+      ];
+    }
+
+    return [
+      `1. The configured sync provider (\`${provider}\`) rejected API access due to plan, billing, or quota restrictions. Review the provider account tier or switch \`LINKEDIN_SYNC_PROVIDER\` to another configured provider.`,
+      '2. For an immediate fallback sync, trigger the **Sync LinkedIn Profile** workflow via `workflow_dispatch` with `provider=linkedin-export` or `provider=json-payload` and supply your official LinkedIn export or profile JSON in `payload_json`.',
+      '3. Verify provider credentials and configuration variables before re-running scheduled syncs.',
+    ];
+  }
+
+  if (status === 'missing-credentials') {
+    if (provider === 'http-json') {
+      return [
+        '1. Configure the `LINKEDIN_PROVIDER_URL` repository variable (and `LINKEDIN_PROVIDER_TOKEN` secret if required by your endpoint).',
+        '2. Alternatively, trigger the **Sync LinkedIn Profile** workflow via `workflow_dispatch` with `provider=linkedin-export` or `provider=json-payload` and provide `payload_json`.',
+        '3. Re-run the **Sync LinkedIn Profile** workflow via `workflow_dispatch` to confirm a healthy sync.',
+      ];
+    }
+    if (provider === 'linkedin-export' || provider === 'json-payload') {
+      return [
+        `1. Trigger the **Sync LinkedIn Profile** workflow via \`workflow_dispatch\` with \`provider=${provider}\` and provide the required JSON payload in \`payload_json\`.`,
+        '2. Alternatively, run `pnpm run import:linkedin` locally with your official LinkedIn export directory.',
+      ];
+    }
+    return [
+      '1. Verify that the `APIFY_TOKEN` repository secret is configured and valid, or switch `LINKEDIN_SYNC_PROVIDER` to an alternative provider (such as `http-json`).',
+      '2. For an immediate fallback sync without Apify credentials, run the **Sync LinkedIn Profile** workflow via `workflow_dispatch` with `provider=linkedin-export` or `provider=json-payload`.',
+      '3. Re-run the **Sync LinkedIn Profile** workflow via `workflow_dispatch` to confirm a healthy sync.',
+    ];
+  }
+
+  if (provider === 'http-json') {
+    return [
+      '1. Verify that `LINKEDIN_PROVIDER_URL` (and `LINKEDIN_PROVIDER_TOKEN` if required) are configured and reachable.',
+      '2. Confirm the provider response returns public profile fields (`publicIdentifier`/`linkedinUrl`, name, `headline`, and `experiences`).',
+      '3. Re-run the **Sync LinkedIn Profile** workflow via `workflow_dispatch`, or use `provider=linkedin-export` / `provider=json-payload` as a fallback.',
+    ];
+  }
+
+  if (provider === 'linkedin-export' || provider === 'json-payload') {
+    return [
+      '1. Verify the supplied fallback payload includes valid LinkedIn profile identity (`Public Profile URL`/`publicIdentifier`/`linkedinUrl`), name, `headline`, and non-empty experience/positions entries.',
+      '2. Re-run the **Sync LinkedIn Profile** workflow via `workflow_dispatch` with a corrected `payload_json`, or run `pnpm run import:linkedin` locally.',
+    ];
+  }
+
+  return [
+    '1. Verify that the `APIFY_TOKEN` repository secret is configured and valid.',
+    '2. Confirm the configured Apify actor (`APIFY_ACTOR_ID`, default `dev_fusion~linkedin-profile-scraper`) returns public profile fields (`publicIdentifier`/`linkedinUrl`, name, `headline`, and `experiences`).',
+    '3. Re-run the **Sync LinkedIn Profile** workflow via `workflow_dispatch`, or switch `LINKEDIN_SYNC_PROVIDER` / use `provider=linkedin-export` or `provider=json-payload` as a fallback.',
+  ];
 }

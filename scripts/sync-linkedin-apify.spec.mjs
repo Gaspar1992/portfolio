@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1030,5 +1031,301 @@ describe('sync-linkedin-apify', () => {
       'proj-appended-cli-2',
     ]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('exits non-zero with status provider-plan-blocked for mocked Apify free-plan HTTP 200 error payload without modifying profile', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-apify-plan-blocked-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const payloadPath = join(dir, 'payload.json');
+    const reportPath = join(dir, 'report.json');
+
+    const baseProfile = createBaseProfile();
+    baseProfile.email = null;
+    baseProfile.contactInfo.email = null;
+    const originalContent = `${JSON.stringify(baseProfile, null, 2)}\n`;
+
+    writeFileSync(profilePath, originalContent, 'utf8');
+    writeFileSync(
+      payloadPath,
+      JSON.stringify([
+        {
+          error:
+            '❌ Users on the free Apify plan can run the actor through the UI and not via other methods.',
+        },
+      ]),
+      'utf8'
+    );
+
+    const run = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...process.env,
+        PROFILE_PATH: profilePath,
+        APIFY_PAYLOAD_FILE: payloadPath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(run.status).toBe(1);
+    expect(readFileSync(profilePath, 'utf8')).toBe(originalContent);
+    expect(run.stderr).toContain('Source status: provider-plan-blocked');
+    expect(run.stderr).toContain('Sync provider: apify');
+
+    const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(report.ok).toBe(false);
+    expect(report.status).toBe('provider-plan-blocked');
+    expect(report.provider).toBe('apify');
+    expect(report.hasChanges).toBe(false);
+    expect(report.errors[0]).toContain('free Apify plan');
+  });
+
+  it('executes http-json provider without APIFY_TOKEN, validates via parseLinkedInProfile, and redacts provider tokens on failure', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-http-json-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const reportPath = join(dir, 'report.json');
+    const secretToken = 'provider_secret_tok_987654';
+
+    const baseProfile = createBaseProfile();
+    baseProfile.email = null;
+    baseProfile.contactInfo.email = null;
+    writeFileSync(profilePath, `${JSON.stringify(baseProfile, null, 2)}\n`, 'utf8');
+
+    let mode = 'success';
+    let receivedAuthHeader = null;
+    let receivedUrlQuery = null;
+
+    const server = createServer((req, res) => {
+      receivedAuthHeader = req.headers.authorization ?? null;
+      const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+      receivedUrlQuery = reqUrl.searchParams.get('url');
+
+      if (mode === 'plan-blocked') {
+        res.writeHead(402, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            error: `Payment required for token ${secretToken}: upgrade your billing plan.`,
+          })
+        );
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          data: {
+            publicIdentifier: 'grodriguez1992',
+            linkedinUrl: 'https://www.linkedin.com/in/grodriguez1992/',
+            firstName: 'Gaspar',
+            lastName: 'Rodríguez Valero',
+            fullName: 'Gaspar Rodríguez Valero',
+            headline:
+              'Software Engineer (Systems & Frontend Architecture) | End-to-End Delivery, APIs, Performance & DX',
+            experiences: [
+              {
+                id: 'exp-001',
+                title: 'Front End Architect',
+                company: 'knowmad mood',
+                startDate: '2022-07-01',
+                isCurrent: true,
+              },
+            ],
+          },
+        })
+      );
+    });
+
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    const providerUrl = `http://127.0.0.1:${address.port}/profile`;
+
+    const runScriptAsync = (envOverrides) =>
+      new Promise((resolveRun) => {
+        const cleanEnv = { ...process.env };
+        delete cleanEnv.APIFY_TOKEN;
+        delete cleanEnv.APIFY_PAYLOAD_FILE;
+        const child = spawn(process.execPath, [SYNC_SCRIPT_PATH], {
+          env: { ...cleanEnv, ...envOverrides },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk) => {
+          stdout += chunk.toString();
+        });
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk.toString();
+        });
+        child.on('close', (status) => resolveRun({ status, stdout, stderr }));
+      });
+
+    try {
+      const okRun = await runScriptAsync({
+        LINKEDIN_SYNC_PROVIDER: 'http-json',
+        LINKEDIN_PROVIDER_URL: providerUrl,
+        LINKEDIN_PROVIDER_TOKEN: secretToken,
+        PROFILE_PATH: profilePath,
+        SYNC_REPORT_PATH: reportPath,
+      });
+
+      expect(okRun.status).toBe(0);
+      expect(receivedAuthHeader).toBe(`Bearer ${secretToken}`);
+      expect(receivedUrlQuery).toBe('https://linkedin.com/in/grodriguez1992');
+
+      const updatedProfile = JSON.parse(readFileSync(profilePath, 'utf8'));
+      expect(updatedProfile._meta.source).toBe('http-json-linkedin');
+      expect(updatedProfile.headline).toBe(
+        'Software Engineer (Systems & Frontend Architecture) | End-to-End Delivery, APIs, Performance & DX'
+      );
+
+      const okReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+      expect(okReport.ok).toBe(true);
+      expect(okReport.status).toBe('updated');
+      expect(okReport.provider).toBe('http-json');
+      expect(okReport.changedFields).toContain('headline');
+
+      mode = 'plan-blocked';
+      const beforeFailContent = readFileSync(profilePath, 'utf8');
+      const failRun = await runScriptAsync({
+        LINKEDIN_SYNC_PROVIDER: 'http-json',
+        LINKEDIN_PROVIDER_URL: providerUrl,
+        LINKEDIN_PROVIDER_TOKEN: secretToken,
+        PROFILE_PATH: profilePath,
+        SYNC_REPORT_PATH: reportPath,
+      });
+
+      expect(failRun.status).toBe(1);
+      expect(readFileSync(profilePath, 'utf8')).toBe(beforeFailContent);
+      expect(failRun.stderr).not.toContain(secretToken);
+      expect(failRun.stderr).toContain('[REDACTED]');
+
+      const failReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+      expect(failReport.ok).toBe(false);
+      expect(failReport.status).toBe('provider-plan-blocked');
+      expect(failReport.provider).toBe('http-json');
+      expect(failReport.errors[0]).not.toContain(secretToken);
+      expect(failReport.errors[0]).toContain('[REDACTED]');
+    } finally {
+      await new Promise((resolveClose) => server.close(resolveClose));
+    }
+  });
+
+  it('supports linkedin-export and json-payload fallback modes without APIFY_TOKEN and enforces strict identity matching', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sync-linkedin-fallback-'));
+    tempDirs.push(dir);
+
+    const profilePath = join(dir, 'profile.synced.json');
+    const reportPath = join(dir, 'report.json');
+
+    const baseProfile = createBaseProfile();
+    baseProfile.email = null;
+    baseProfile.contactInfo.email = null;
+    writeFileSync(profilePath, `${JSON.stringify(baseProfile, null, 2)}\n`, 'utf8');
+
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.APIFY_TOKEN;
+    delete cleanEnv.APIFY_PAYLOAD_FILE;
+
+    // 1) linkedin-export fallback via LINKEDIN_FALLBACK_PAYLOAD_JSON (simulating workflow_dispatch)
+    const exportBundle = {
+      'Profile.csv':
+        'First Name,Last Name,Headline,Summary,Industry,Geo Location,Public Profile URL\n' +
+        'Gaspar,Rodríguez Valero,"Software Engineer (Systems & Frontend Architecture)",Updated summary,Software Development,"Alicante, Spain",https://linkedin.com/in/grodriguez1992\n',
+      'Positions.csv':
+        'Company Name,Title,Description,Location,Started On,Finished On,Skills\n' +
+        'knowmad mood,Front End Architect,Architecture,"Spain · Remote",Jul 2022,,"Angular, TypeScript"\n',
+    };
+
+    const exportRun = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...cleanEnv,
+        LINKEDIN_SYNC_PROVIDER: 'linkedin-export',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: JSON.stringify(exportBundle),
+        PROFILE_PATH: profilePath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(exportRun.status).toBe(0);
+    const updatedFromExport = JSON.parse(readFileSync(profilePath, 'utf8'));
+    expect(updatedFromExport._meta.source).toBe('linkedin-export');
+    expect(updatedFromExport.headline).toBe('Software Engineer (Systems & Frontend Architecture)');
+
+    const exportReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(exportReport.ok).toBe(true);
+    expect(exportReport.status).toBe('updated');
+    expect(exportReport.provider).toBe('linkedin-export');
+    expect(exportReport.changedFields).toContain('headline');
+
+    // 2) linkedin-export rejects missing identity without modifying profile
+    const beforeRejectContent = readFileSync(profilePath, 'utf8');
+    const missingIdentityBundle = {
+      Profile: {
+        'First Name': 'Gaspar',
+        'Last Name': 'Rodríguez Valero',
+        Headline: 'Tampered Headline',
+      },
+      Positions: [
+        { Title: 'Front End Architect', 'Company Name': 'knowmad mood', 'Started On': 'Jul 2022' },
+      ],
+    };
+
+    const rejectRun = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...cleanEnv,
+        LINKEDIN_SYNC_PROVIDER: 'linkedin-export',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: JSON.stringify(missingIdentityBundle),
+        PROFILE_PATH: profilePath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(rejectRun.status).toBe(1);
+    expect(readFileSync(profilePath, 'utf8')).toBe(beforeRejectContent);
+    const rejectReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(rejectReport.ok).toBe(false);
+    expect(rejectReport.status).toBe('validation-failed');
+    expect(rejectReport.errors[0]).toContain('missing LinkedIn profile identity');
+
+    // 3) json-payload fallback via LINKEDIN_FALLBACK_PAYLOAD_JSON
+    const jsonPayloadRun = spawnSync(process.execPath, [SYNC_SCRIPT_PATH], {
+      env: {
+        ...cleanEnv,
+        LINKEDIN_SYNC_PROVIDER: 'json-payload',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: JSON.stringify({
+          publicIdentifier: 'grodriguez1992',
+          firstName: 'Gaspar',
+          lastName: 'Rodríguez Valero',
+          fullName: 'Gaspar Rodríguez Valero',
+          headline: 'Staff Frontend Architect',
+          experiences: [
+            {
+              title: 'Front End Architect',
+              company: 'knowmad mood',
+              startDate: '2022-07-01',
+              isCurrent: true,
+            },
+          ],
+        }),
+        PROFILE_PATH: profilePath,
+        SYNC_REPORT_PATH: reportPath,
+      },
+      encoding: 'utf8',
+    });
+
+    expect(jsonPayloadRun.status).toBe(0);
+    const updatedFromJson = JSON.parse(readFileSync(profilePath, 'utf8'));
+    expect(updatedFromJson._meta.source).toBe('json-payload-linkedin');
+    expect(updatedFromJson.headline).toBe('Staff Frontend Architect');
+
+    const jsonReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    expect(jsonReport.ok).toBe(true);
+    expect(jsonReport.status).toBe('updated');
+    expect(jsonReport.provider).toBe('json-payload');
   });
 });

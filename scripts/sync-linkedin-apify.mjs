@@ -17,6 +17,7 @@ import {
   DEFAULT_MAX_PROFILE_AGE_DAYS,
   evaluateProfileFreshness,
   formatSyncSummary,
+  isProviderPlanBlockedError,
   mapApifyProfile as mapApifyProfileCore,
   normalizeCertifications as normalizeCertificationsCore,
   normalizeEducation as normalizeEducationCore,
@@ -25,10 +26,17 @@ import {
   normalizeProjects as normalizeProjectsCore,
   normalizeSkills as normalizeSkillsCore,
   processApifySync,
+  processProviderSync,
   sanitizeDiagnosticText,
-  sanitizeSecret,
   TRACKED_FIELDS,
 } from './linkedin-sync-core.mjs';
+import {
+  DEFAULT_ACTOR_ID,
+  normalizeProviderName,
+  redactSecrets,
+  resolveSyncProvider,
+  SUPPORTED_SYNC_PROVIDERS,
+} from './linkedin-sync-providers.mjs';
 
 export function normalizeExperience(rawList, fallback) {
   return normalizeExperienceCore(rawList, fallback).value;
@@ -48,7 +56,7 @@ export function normalizeProjects(rawList, fallback) {
 export function normalizeHonors(rawList, fallback) {
   return normalizeHonorsCore(rawList, fallback).value;
 }
-export { formatSyncSummary, processApifySync };
+export { formatSyncSummary, processApifySync, processProviderSync, resolveSyncProvider };
 
 export function mapApifyProfile(raw, existing, options = {}) {
   return parseLinkedInProfile(mapApifyProfileCore(raw, existing, options).profile);
@@ -74,7 +82,6 @@ const DEFAULT_EDITORIAL_ES_PATH = join(
   'data',
   'profile.editorial.es.json'
 );
-const DEFAULT_ACTOR_ID = 'dev_fusion~linkedin-profile-scraper';
 
 function parseMaxAgeDays(rawValue) {
   if (!rawValue) return DEFAULT_MAX_PROFILE_AGE_DAYS;
@@ -88,6 +95,7 @@ function writeReportIfConfigured(reportPath, report) {
   const serializable = {
     ok: report.ok,
     status: report.status,
+    provider: report.provider ?? 'apify',
     hasChanges: report.hasChanges,
     changedFields: report.changedFields,
     matchedHandle: report.matchedHandle,
@@ -103,10 +111,11 @@ function writeReportIfConfigured(reportPath, report) {
   writeFileSync(reportPath, `${JSON.stringify(serializable, null, 2)}\n`, 'utf8');
 }
 
-function buildErrorReport({ status, existing, maxAgeDays, errors }) {
+function buildErrorReport({ status, provider = 'apify', existing, maxAgeDays, errors }) {
   return {
     ok: false,
     status,
+    provider,
     profile: null,
     hasChanges: false,
     changedFields: [],
@@ -137,33 +146,9 @@ function buildErrorReport({ status, existing, maxAgeDays, errors }) {
   };
 }
 
-async function fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile }) {
-  if (payloadFile) {
-    const rawText = readFileSync(payloadFile, 'utf8');
-    return JSON.parse(rawText);
-  }
-
-  const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items`;
-  console.log(`Running Apify actor "${actorId}" for ${profileUrl}...`);
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ profileUrls: [profileUrl] }),
-  });
-
-  if (!response.ok) {
-    const rawErrorText = await response.text();
-    const safeErrorText = sanitizeDiagnosticText(sanitizeSecret(rawErrorText, token));
-    throw new Error(
-      `Apify API error (${response.status}): ${safeErrorText || 'Empty error response'}`
-    );
-  }
-
-  return response.json();
+function sanitizeErrors(errors, secrets) {
+  if (!Array.isArray(errors)) return [];
+  return errors.map((err) => sanitizeDiagnosticText(redactSecrets(err, secrets))).filter(Boolean);
 }
 
 async function main() {
@@ -181,13 +166,36 @@ async function main() {
     ? JSON.parse(readFileSync(editorialEsPath, 'utf8'))
     : null;
 
+  const providerName = normalizeProviderName(process.env.LINKEDIN_SYNC_PROVIDER);
+  const provider = resolveSyncProvider(providerName);
+
   if (args.has('--report-missing-credentials')) {
+    const missingMessage =
+      providerName === 'http-json'
+        ? 'Missing LINKEDIN_PROVIDER_URL configuration for http-json provider.'
+        : providerName === 'linkedin-export' || providerName === 'json-payload'
+          ? `Missing fallback payload input for ${providerName} provider.`
+          : 'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.';
     const report = buildErrorReport({
       status: 'missing-credentials',
+      provider: providerName,
+      existing,
+      maxAgeDays,
+      errors: [missingMessage],
+    });
+    writeReportIfConfigured(reportPath, report);
+    console.error(formatSyncSummary(report));
+    process.exit(1);
+  }
+
+  if (!provider) {
+    const report = buildErrorReport({
+      status: 'configuration-error',
+      provider: providerName,
       existing,
       maxAgeDays,
       errors: [
-        'Missing APIFY_TOKEN secret. Configure APIFY_TOKEN in repository secrets to enable LinkedIn profile sync.',
+        `Unsupported LINKEDIN_SYNC_PROVIDER "${providerName}". Supported providers: ${SUPPORTED_SYNC_PROVIDERS.join(', ')}.`,
       ],
     });
     writeReportIfConfigured(reportPath, report);
@@ -195,27 +203,30 @@ async function main() {
     process.exit(1);
   }
 
-  const token = process.env.APIFY_TOKEN?.trim();
-  const payloadFile = process.env.APIFY_PAYLOAD_FILE?.trim() || null;
-
-  if (!token && !payloadFile) {
+  const secrets = provider.getSecrets(process.env);
+  const configValidation = provider.validateConfig({ env: process.env });
+  if (!configValidation.ok) {
     const report = buildErrorReport({
-      status: 'missing-credentials',
+      status: configValidation.status ?? 'configuration-error',
+      provider: provider.id,
       existing,
       maxAgeDays,
-      errors: ['Missing APIFY_TOKEN environment variable.'],
+      errors: sanitizeErrors(
+        configValidation.errors ?? ['Invalid provider configuration.'],
+        secrets
+      ),
     });
     writeReportIfConfigured(reportPath, report);
     console.error(formatSyncSummary(report));
     process.exit(1);
   }
 
-  const actorId = process.env.APIFY_ACTOR_ID?.trim() || DEFAULT_ACTOR_ID;
   const profileUrl = process.env.LINKEDIN_PROFILE_URL?.trim() || existing.linkedInUrl;
 
   if (!profileUrl) {
     const report = buildErrorReport({
       status: 'configuration-error',
+      provider: provider.id,
       existing,
       maxAgeDays,
       errors: ['Missing LINKEDIN_PROFILE_URL and existing linkedInUrl in profile.json.'],
@@ -227,14 +238,25 @@ async function main() {
 
   let items;
   try {
-    items = await fetchApifyDatasetItems({ actorId, token, profileUrl, payloadFile });
+    items = await provider.fetchPayload({
+      env: process.env,
+      profileUrl,
+      existing,
+      defaultActorId: DEFAULT_ACTOR_ID,
+    });
   } catch (err) {
+    const rawMessage = err instanceof Error ? err.message : String(err);
     const safeMessage =
-      sanitizeDiagnosticText(
-        sanitizeSecret(err instanceof Error ? err.message : String(err), token)
-      ) || 'Apify fetch failed';
+      sanitizeDiagnosticText(redactSecrets(rawMessage, secrets)) ||
+      `${provider.displayName} fetch failed`;
+    const explicitStatus =
+      err && typeof err === 'object' && typeof err.syncStatus === 'string' ? err.syncStatus : null;
+    const status =
+      explicitStatus ??
+      (isProviderPlanBlockedError(safeMessage) ? 'provider-plan-blocked' : 'fetch-failed');
     const report = buildErrorReport({
-      status: 'fetch-failed',
+      status,
+      provider: provider.id,
       existing,
       maxAgeDays,
       errors: [safeMessage],
@@ -244,17 +266,19 @@ async function main() {
     process.exit(1);
   }
 
-  const result = processApifySync(items, existing, {
+  const result = processProviderSync(items, existing, {
     maxAgeDays,
     expectedProfileUrl: profileUrl,
+    provider: provider.id,
+    providerLabel: provider.displayName,
+    metaSource: provider.metaSource,
+    metaNote: provider.metaNote,
     editorial,
     editorialEs,
   });
 
   if (Array.isArray(result.errors) && result.errors.length > 0) {
-    result.errors = result.errors
-      .map((err) => sanitizeDiagnosticText(sanitizeSecret(err, token)))
-      .filter(Boolean);
+    result.errors = sanitizeErrors(result.errors, secrets);
   }
 
   if (!result.ok) {
@@ -270,12 +294,13 @@ async function main() {
     } catch (err) {
       const safeMessage =
         sanitizeDiagnosticText(
-          sanitizeSecret(err instanceof Error ? err.message : String(err), token)
+          redactSecrets(err instanceof Error ? err.message : String(err), secrets)
         ) || 'Mapped LinkedIn profile failed schema validation.';
       const report = {
         ...result,
         ok: false,
         status: 'validation-failed',
+        provider: provider.id,
         profile: null,
         hasChanges: false,
         changedFields: [],
@@ -290,10 +315,10 @@ async function main() {
       process.exit(1);
     }
     writeFileSync(profilePath, `${JSON.stringify(validated, null, 2)}\n`, 'utf8');
-    console.log(`Updated ${profilePath} successfully.`);
+    console.log(`Updated ${profilePath} successfully via ${provider.displayName}.`);
   } else {
     console.log(
-      `Verified live LinkedIn profile (${result.matchedHandle}) with no changes. Skipping profile.json write.`
+      `Verified live LinkedIn profile (${result.matchedHandle}) via ${provider.displayName} with no changes. Skipping profile.json write.`
     );
   }
 
@@ -305,7 +330,10 @@ const isMainModule = process.argv[1] && resolve(process.argv[1]) === __filename;
 if (isMainModule) {
   main().catch((err) => {
     const safeMessage = sanitizeDiagnosticText(
-      sanitizeSecret(err instanceof Error ? err.message : String(err), process.env.APIFY_TOKEN)
+      redactSecrets(err instanceof Error ? err.message : String(err), [
+        process.env.APIFY_TOKEN,
+        process.env.LINKEDIN_PROVIDER_TOKEN,
+      ])
     );
     console.error('LinkedIn sync failed:', safeMessage);
     process.exit(1);

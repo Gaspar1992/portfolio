@@ -810,3 +810,158 @@ test('CLI does not close an external-user issue on recovery', () => {
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('CLI alert issue displays provider-plan-blocked and provider-aware remediation steps', () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-helper-plan-blocked-'));
+  try {
+    const reportPath = join(tempDir, 'sync-report.json');
+    const capturedBodyPath = join(tempDir, 'captured-issue-body.md');
+    const planBlockedReport = {
+      ...buildSyncReport({ ok: false }),
+      status: 'provider-plan-blocked',
+      provider: 'apify',
+      errors: [
+        'Apify returned an error payload: Users on the free Apify plan can run the actor through the UI and not via other methods.',
+      ],
+    };
+    writeFileSync(reportPath, JSON.stringify(planBlockedReport, null, 2), 'utf8');
+
+    const binDir = join(tempDir, 'bin');
+    const mockGhPath = join(binDir, 'gh');
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(
+      mockGhPath,
+      `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+if (args[0] === 'issue' && args[1] === 'list') {
+  process.stdout.write('[]');
+  process.exit(0);
+}
+if (args[0] === 'issue' && args[1] === 'create') {
+  const bodyIndex = args.indexOf('--body');
+  if (bodyIndex !== -1) {
+    writeFileSync(process.env.CAPTURED_BODY_PATH, args[bodyIndex + 1], 'utf8');
+  }
+  process.stdout.write('https://github.com/Gaspar1992/portfolio/issues/2027\\n');
+  process.exit(0);
+}
+process.exit(1);
+`,
+      'utf8'
+    );
+    chmodSync(mockGhPath, 0o755);
+
+    const result = spawnSync(process.execPath, [HELPER_PATH], {
+      cwd: ROOT_DIR,
+      env: createCleanEnv({
+        PATH: `${binDir}${delimiter}${process.env.PATH ?? ''}`,
+        GH_TOKEN: 'mock-token',
+        SYNC_REPORT_PATH: reportPath,
+        CAPTURED_BODY_PATH: capturedBodyPath,
+      }),
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    const issueBody = readFileSync(capturedBodyPath, 'utf8');
+    assert.match(issueBody, /Source status: provider-plan-blocked/);
+    assert.match(issueBody, /Sync provider: apify/);
+    assert.match(issueBody, /LINKEDIN_SYNC_PROVIDER/);
+    assert.match(issueBody, /provider=linkedin-export/);
+    assert.doesNotMatch(
+      issueBody,
+      /Confirm the configured Apify actor .* returns public profile fields/
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('sync-linkedin.yml defines workflow_dispatch inputs and skips APIFY_TOKEN gate for non-Apify providers', () => {
+  const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+  assert.match(workflow, /workflow_dispatch:\s*\n\s+inputs:/);
+  assert.match(workflow, /\bprovider:\s*\n/);
+  assert.match(workflow, /\bpayload_json:\s*\n/);
+  assert.match(workflow, /- linkedin-export/);
+  assert.match(workflow, /- json-payload/);
+  assert.match(workflow, /- http-json/);
+
+  const stepHeader = '      - name: Resolve sync provider and verify credentials\n';
+  const stepStart = workflow.indexOf(stepHeader);
+  assert.notEqual(stepStart, -1, 'Expected Resolve sync provider and verify credentials step');
+  const runMarker = '        run: |\n';
+  const runStart = workflow.indexOf(runMarker, stepStart);
+  assert.notEqual(runStart, -1, 'Expected run block in credential resolution step');
+
+  const scriptLines = [];
+  for (const line of workflow.slice(runStart + runMarker.length).split('\n')) {
+    if (line.length > 0 && !line.startsWith('          ')) {
+      break;
+    }
+    scriptLines.push(line.startsWith('          ') ? line.slice(10) : '');
+  }
+  const checkScript = scriptLines.join('\n');
+
+  const tempDir = mkdtempSync(join(tmpdir(), 'linkedin-workflow-gate-'));
+  try {
+    const githubOutputPath = join(tempDir, 'github-output.txt');
+
+    // http-json succeeds without APIFY_TOKEN
+    writeFileSync(githubOutputPath, '', 'utf8');
+    const httpJsonRun = spawnSync('bash', ['-euo', 'pipefail', '-c', checkScript], {
+      cwd: ROOT_DIR,
+      env: createCleanEnv({
+        GITHUB_OUTPUT: githubOutputPath,
+        INPUT_PROVIDER: 'auto',
+        VAR_PROVIDER: 'http-json',
+        APIFY_TOKEN: '',
+        LINKEDIN_PROVIDER_URL: 'https://provider.example.com/profile',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: '',
+      }),
+      encoding: 'utf8',
+    });
+    assert.equal(httpJsonRun.status, 0, httpJsonRun.stderr);
+    assert.match(readFileSync(githubOutputPath, 'utf8'), /^provider=http-json$/m);
+
+    // linkedin-export fallback succeeds without APIFY_TOKEN
+    writeFileSync(githubOutputPath, '', 'utf8');
+    const exportFallbackRun = spawnSync('bash', ['-euo', 'pipefail', '-c', checkScript], {
+      cwd: ROOT_DIR,
+      env: createCleanEnv({
+        GITHUB_OUTPUT: githubOutputPath,
+        INPUT_PROVIDER: 'linkedin-export',
+        VAR_PROVIDER: 'apify',
+        APIFY_TOKEN: '',
+        LINKEDIN_PROVIDER_URL: '',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: '{"Profile":{}}',
+      }),
+      encoding: 'utf8',
+    });
+    assert.equal(exportFallbackRun.status, 0, exportFallbackRun.stderr);
+    assert.match(readFileSync(githubOutputPath, 'utf8'), /^provider=linkedin-export$/m);
+
+    // apify fails without APIFY_TOKEN and writes missing-credentials report
+    const reportPath = join(tempDir, 'missing-apify-report.json');
+    writeFileSync(githubOutputPath, '', 'utf8');
+    const apifyMissingRun = spawnSync('bash', ['-euo', 'pipefail', '-c', checkScript], {
+      cwd: ROOT_DIR,
+      env: createCleanEnv({
+        GITHUB_OUTPUT: githubOutputPath,
+        SYNC_REPORT_PATH: reportPath,
+        INPUT_PROVIDER: 'auto',
+        VAR_PROVIDER: '',
+        APIFY_TOKEN: '',
+        LINKEDIN_PROVIDER_URL: '',
+        LINKEDIN_FALLBACK_PAYLOAD_JSON: '',
+      }),
+      encoding: 'utf8',
+    });
+    assert.equal(apifyMissingRun.status, 1);
+    const missingReport = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.equal(missingReport.status, 'missing-credentials');
+    assert.equal(missingReport.provider, 'apify');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

@@ -29,6 +29,7 @@ export interface ValidationResult {
   valid: boolean;
   item: Record<string, unknown> | null;
   matchedHandle: string | null;
+  errorStatus: 'provider-plan-blocked' | 'validation-failed' | null;
   errors: string[];
 }
 
@@ -46,6 +47,7 @@ export interface SyncOrphanedEditorialKeys extends OrphanedEditorialKeys {
 export interface SyncReport {
   ok: boolean;
   status: string;
+  provider?: string;
   profile: Record<string, unknown> | null;
   hasChanges: boolean;
   changedFields: string[];
@@ -67,17 +69,22 @@ export function wrapInCodeFence(text: string, language?: string): string;
 export function extractLinkedInHandle(value: unknown): string | null;
 export function toIsoDate(value: unknown): string | null;
 export function stripSyncTimestamp<T extends Record<string, unknown>>(profile: T): T;
+export function isProviderPlanBlockedError(
+  message: unknown,
+  item?: Record<string, unknown> | null
+): boolean;
 
 export function validateApifyPayload(
   items: unknown,
   existing: Record<string, unknown>,
-  expectedProfileUrl?: string | null
+  expectedProfileUrl?: string | null,
+  options?: { providerLabel?: string }
 ): ValidationResult;
 
 export function mapApifyProfile(
   raw: Record<string, unknown>,
   existing: Record<string, unknown>,
-  options?: { now?: Date }
+  options?: { now?: Date; metaSource?: string; metaNote?: string }
 ): MapProfileResult;
 
 export function evaluateProfileFreshness(
@@ -92,11 +99,17 @@ export function processApifySync(
     now?: Date;
     maxAgeDays?: number;
     expectedProfileUrl?: string | null;
+    provider?: string;
+    providerLabel?: string;
+    metaSource?: string;
+    metaNote?: string;
     editorial?: ProfileEditorialOverrides | null;
     editorialEs?: ProfileEditorialOverrides | null;
     editorials?: Record<string, ProfileEditorialOverrides | null> | null;
   }
 ): SyncReport;
+
+export const processProviderSync: typeof processApifySync;
 
 export function formatSyncSummary(report: Partial<SyncReport>): string;
 export function formatAlertIssueBody(

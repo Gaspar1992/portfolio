@@ -1,10 +1,32 @@
-name: Sync LinkedIn Profile (Apify)
+name: Sync LinkedIn Profile
 
 on:
   schedule:
     # 1st day of every month at 06:00 UTC
     - cron: "0 6 1 * *"
   workflow_dispatch:
+    inputs:
+      provider:
+        description: "Sync provider (auto uses LINKEDIN_SYNC_PROVIDER variable or apify)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - apify
+          - http-json
+          - linkedin-export
+          - json-payload
+      payload_json:
+        description: "Fallback JSON payload (profile JSON for json-payload, or export tables/files map for linkedin-export)"
+        required: false
+        default: ""
+        type: string
+      profile_url:
+        description: "Optional LinkedIn profile URL override"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -32,17 +54,53 @@ jobs:
         with:
           node-version: 22
 
-      - name: Verify APIFY_TOKEN secret
+      - name: Resolve sync provider and verify credentials
         id: check_token
         env:
+          INPUT_PROVIDER: ${{ inputs.provider }}
+          VAR_PROVIDER: ${{ vars.LINKEDIN_SYNC_PROVIDER }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          LINKEDIN_PROVIDER_URL: ${{ vars.LINKEDIN_PROVIDER_URL }}
+          LINKEDIN_FALLBACK_PAYLOAD_JSON: ${{ inputs.payload_json }}
         run: |
-          if [ -z "$APIFY_TOKEN" ]; then
-            echo "::error::APIFY_TOKEN secret is not configured. LinkedIn sync cannot run."
-            node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
-            exit 1
+          PROVIDER="${INPUT_PROVIDER}"
+          if [ -z "$PROVIDER" ] || [ "$PROVIDER" = "auto" ]; then
+            PROVIDER="${VAR_PROVIDER:-apify}"
           fi
-          echo "has_token=true" >> "$GITHUB_OUTPUT"
+          PROVIDER=$(printf '%s' "$PROVIDER" | tr '[:upper:]' '[:lower:]' | xargs)
+          echo "provider=${PROVIDER}" >> "$GITHUB_OUTPUT"
+
+          case "$PROVIDER" in
+            apify)
+              if [ -z "$APIFY_TOKEN" ]; then
+                echo "::error::APIFY_TOKEN secret is not configured. LinkedIn sync cannot run."
+                LINKEDIN_SYNC_PROVIDER="$PROVIDER" node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
+                exit 1
+              fi
+              echo "has_token=true" >> "$GITHUB_OUTPUT"
+              ;;
+            http-json)
+              if [ -z "$LINKEDIN_PROVIDER_URL" ]; then
+                echo "::error::LINKEDIN_PROVIDER_URL repository variable is not configured for http-json provider."
+                LINKEDIN_SYNC_PROVIDER="$PROVIDER" node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
+                exit 1
+              fi
+              echo "has_token=true" >> "$GITHUB_OUTPUT"
+              ;;
+            linkedin-export|json-payload)
+              if [ -z "$LINKEDIN_FALLBACK_PAYLOAD_JSON" ]; then
+                echo "::error::payload_json input is required for ${PROVIDER} workflow_dispatch fallback mode."
+                LINKEDIN_SYNC_PROVIDER="$PROVIDER" node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
+                exit 1
+              fi
+              echo "has_token=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Unsupported LINKEDIN_SYNC_PROVIDER: ${PROVIDER}"
+              LINKEDIN_SYNC_PROVIDER="$PROVIDER" node scripts/sync-linkedin-workflow-helper.mjs --report-missing-credentials
+              exit 1
+              ;;
+          esac
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -56,12 +114,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Sync LinkedIn profile via Apify
+      - name: Sync LinkedIn profile
         id: sync
         env:
+          LINKEDIN_SYNC_PROVIDER: ${{ steps.check_token.outputs.provider }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           APIFY_ACTOR_ID: ${{ vars.APIFY_ACTOR_ID }}
-          LINKEDIN_PROFILE_URL: ${{ vars.LINKEDIN_PROFILE_URL }}
+          LINKEDIN_PROVIDER_URL: ${{ vars.LINKEDIN_PROVIDER_URL }}
+          LINKEDIN_PROVIDER_TOKEN: ${{ secrets.LINKEDIN_PROVIDER_TOKEN }}
+          LINKEDIN_PROVIDER_METHOD: ${{ vars.LINKEDIN_PROVIDER_METHOD }}
+          LINKEDIN_PROVIDER_AUTH_HEADER: ${{ vars.LINKEDIN_PROVIDER_AUTH_HEADER }}
+          LINKEDIN_FALLBACK_PAYLOAD_JSON: ${{ inputs.payload_json }}
+          LINKEDIN_PROFILE_URL: ${{ inputs.profile_url || vars.LINKEDIN_PROFILE_URL }}
         run: pnpm run sync:linkedin
 
       - name: Check for profile changes
@@ -264,8 +328,9 @@ jobs:
           git push --force-with-lease origin chore/sync-linkedin-profile
 
           CHANGED_FIELDS=$(node -e "const fs = require('node:fs'); const p = process.env.SYNC_REPORT_PATH; const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {}; console.log((r.changedFields || []).join(', ') || 'profile metadata');")
+          SYNC_PROVIDER=$(node -e "const fs = require('node:fs'); const p = process.env.SYNC_REPORT_PATH; const r = p && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {}; console.log(r.provider || 'apify');")
           PR_BODY=$(cat <<EOF
-          Automated LinkedIn profile sync via Apify.
+          Automated LinkedIn profile sync via ${SYNC_PROVIDER}.
 
           **Changed fields:** ${CHANGED_FIELDS}
 
