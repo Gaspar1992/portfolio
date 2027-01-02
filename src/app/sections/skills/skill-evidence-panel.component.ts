@@ -7,7 +7,12 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
+import {
+  LocaleService,
+  type ProfileCertification,
+  type ProfileExperience,
+  type ProfileProject,
+} from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
 import { resolveSkillSlug } from '@core/utils/skill-slug';
@@ -16,6 +21,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
 export interface SkillEvidence {
   experiences: ProfileExperience[];
   projects: ProfileProject[];
+  certifications: ProfileCertification[];
 }
 
 @Component({
@@ -114,7 +120,39 @@ export interface SkillEvidence {
           </div>
         }
 
-        @if (evidence().experiences.length === 0 && evidence().projects.length === 0) {
+        @if (evidence().certifications.length > 0) {
+          <div class="evidence-subsection" data-testid="evidence-certifications-group">
+            <p class="evidence-subsection-label deco-kicker deco-kicker--bronze">{{ copy().skillEvidence.certificationsHeading }} ({{ evidence().certifications.length }})</p>
+            <ul class="evidence-list deco-list" role="list">
+              @for (cert of evidence().certifications; track cert.id) {
+                <li class="evidence-list-item">
+                  <button
+                    type="button"
+                    class="evidence-entry-btn deco-row-btn"
+                    (click)="certificationSelect.emit(cert.id)"
+                    data-testid="evidence-certification-item">
+                    <span class="evidence-entry-main">
+                      <strong>{{ cert.name }}</strong>
+                      <span class="evidence-entry-meta">— {{ cert.issuingOrganization }}@if (getCertificationYear(cert.issueDate); as year) { ({{ year }})}</span>
+                    </span>
+                    <span class="evidence-entry-arrow" aria-hidden="true">→</span>
+                  </button>
+                </li>
+              }
+            </ul>
+            <div class="evidence-actions">
+              <button
+                type="button"
+                class="evidence-jump-btn"
+                (click)="viewAllCertifications.emit()"
+                data-testid="evidence-view-certifications">
+                {{ copy().skillEvidence.viewInCertifications }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (evidence().experiences.length === 0 && evidence().projects.length === 0 && evidence().certifications.length === 0) {
           <p class="evidence-empty" data-testid="evidence-empty">
             {{ copy().skillEvidence.emptyPrefix }}{{ displaySkillName() }}{{ copy().skillEvidence.emptySuffix }}
           </p>
@@ -303,6 +341,8 @@ export class SkillEvidencePanelComponent {
   readonly viewAllExperiences = output<void>();
   readonly projectSelect = output<string>();
   readonly viewAllProjects = output<void>();
+  readonly certificationSelect = output<string>();
+  readonly viewAllCertifications = output<void>();
 
   focusPanel(options?: FocusOptions): void {
     const panel = this.panelRef()?.nativeElement;
@@ -323,6 +363,12 @@ export class SkillEvidencePanelComponent {
     'm.youtube.com',
     'youtu.be',
   ]);
+
+  getCertificationYear(dateString: string | null): string {
+    if (!dateString?.trim()) return '';
+    const parsed = new Date(dateString);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.getUTCFullYear().toString();
+  }
 
   getProjectSubtitle(project: ProfileProject): string {
     if (project.category) return project.category;

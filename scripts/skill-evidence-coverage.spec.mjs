@@ -20,6 +20,14 @@ const EDITORIAL_PROFILE_PATH = join(
   'data',
   'profile.editorial.json'
 );
+const EDITORIAL_ES_PROFILE_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.editorial.es.json'
+);
 
 function buildEvidenceIndex(profile) {
   const index = new Map();
@@ -27,7 +35,7 @@ function buildEvidenceIndex(profile) {
   const getOrCreate = (key) => {
     let entry = index.get(key);
     if (!entry) {
-      entry = { experiences: [], projects: [] };
+      entry = { experiences: [], projects: [], certifications: [] };
       index.set(key, entry);
     }
     return entry;
@@ -52,6 +60,17 @@ function buildEvidenceIndex(profile) {
         if (seen.has(key)) continue;
         seen.add(key);
         getOrCreate(key).projects.push(project);
+      }
+    }
+  }
+
+  for (const cert of profile.certifications ?? []) {
+    const seen = new Set();
+    for (const skillName of cert.relatedSkills ?? []) {
+      for (const key of resolveSkillEvidenceKeys(skillName)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        getOrCreate(key).certifications.push(cert);
       }
     }
   }
@@ -206,7 +225,75 @@ describe('skill evidence coverage guard', () => {
         (t) => normalizeSkillName(t) !== 'rxjs'
       );
     }
+    for (const cert of brokenMerged.certifications) {
+      cert.relatedSkills = (cert.relatedSkills ?? []).filter(
+        (s) => normalizeSkillName(s) !== 'rxjs'
+      );
+    }
     const brokenIndex = buildEvidenceIndex(brokenMerged);
     expect(findUnlinkedCuratedSkills(brokenMerged, editorial, brokenIndex)).toContain('RxJS');
+  });
+
+  it('verifies bidirectional evidence graph across EN and ES (relatedProjectIds, manifesto targetSubPath, and certification relatedSkills)', () => {
+    const editorialEs = JSON.parse(readFileSync(EDITORIAL_ES_PROFILE_PATH, 'utf8'));
+
+    for (const [locale, ed] of [
+      ['en', editorial],
+      ['es', editorialEs],
+    ]) {
+      const profile = mergeProfileData(synced, ed);
+      const idx = buildEvidenceIndex(profile);
+
+      // Senior architecture roles link verifiable featured projects and proj-angular-helpers is not orphaned
+      const byCompany = new Map(profile.experience.map((exp) => [exp.company, exp]));
+      expect(byCompany.get('knowmad mood')?.relatedProjectIds, `${locale} knowmad mood`).toEqual([
+        'proj-angular-nx-platform',
+        'proj-ai-systems-mcps',
+      ]);
+      expect(byCompany.get('Tasafy')?.relatedProjectIds, `${locale} Tasafy`).toEqual([
+        'proj-angular-nx-platform',
+        'proj-angular-helpers',
+      ]);
+      expect(
+        byCompany.get('Accenture España')?.relatedProjectIds,
+        `${locale} Accenture España`
+      ).toEqual(['proj-angular-nx-platform']);
+
+      const linkedProjectIds = new Set(
+        profile.experience.flatMap((exp) => exp.relatedProjectIds ?? [])
+      );
+      for (const project of profile.projects.filter((p) => p.featured === true)) {
+        expect(linkedProjectIds.has(project.id), `${locale} featured project ${project.id}`).toBe(
+          true
+        );
+      }
+
+      // All 3 About Manifesto pillars define valid deep-link targetSubPaths
+      const pillars = profile.aboutManifesto?.pillars ?? [];
+      expect(pillars, `${locale} pillars`).toHaveLength(3);
+      expect(pillars.map((p) => `${p.targetSection}/${p.targetSubPath}`)).toEqual([
+        'projects/angular-nx-platform',
+        'projects/angular-helpers',
+        'projects/ai-systems-mcps',
+      ]);
+
+      // All 11 certificationEnrichments declare relatedSkills and key skills resolve to certifications
+      expect(ed.certificationEnrichments).toHaveLength(11);
+      for (const entry of ed.certificationEnrichments) {
+        expect(Array.isArray(entry.relatedSkills), `${locale} cert ${entry.match?.name}`).toBe(
+          true
+        );
+      }
+      expect(idx.get(normalizeSkillName('Angular'))?.certifications.length).toBeGreaterThanOrEqual(
+        4
+      );
+      expect(idx.get(normalizeSkillName('RxJS'))?.certifications.length).toBeGreaterThanOrEqual(1);
+      expect(idx.get(normalizeSkillName('Node.js'))?.certifications.length).toBeGreaterThanOrEqual(
+        2
+      );
+      expect(
+        idx.get(normalizeSkillName('Ionic Framework'))?.certifications.length
+      ).toBeGreaterThanOrEqual(1);
+    }
   });
 });

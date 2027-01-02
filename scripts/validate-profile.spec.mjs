@@ -833,8 +833,10 @@ describe('validate-profile', () => {
       const merged = validateMergedProfile(DEFAULT_PROFILE_PATH, editorialPath);
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
-      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
-      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[0].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBe('angular-nx-platform');
+      expect(merged.aboutManifesto?.pillars[1].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBe('angular-helpers');
       expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
       expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.modes.length).toBeGreaterThanOrEqual(3);
@@ -944,5 +946,21 @@ describe('validate-profile', () => {
     expect(() =>
       validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badExpEditorial))
     ).toThrow(/experience.*unresolved relatedProjectIds entry "proj-nonexistent-exp"/i);
+  });
+
+  it('rejects unresolved aboutManifesto targetSubPath and unknown certification relatedSkills', () => {
+    const badPillarEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badPillarEditorial.aboutManifesto.pillars[0].targetSubPath = 'nonexistent-project-slug';
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badPillarEditorial))
+    ).toThrow(/aboutManifesto\.pillars\[0\].*unresolved targetSubPath "nonexistent-project-slug"/i);
+
+    const badCertEditorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    badCertEditorial.certificationEnrichments[0].relatedSkills = ['Angular', 'UnknownSkillXYZ'];
+
+    expect(() =>
+      validateMergedProfile(DEFAULT_PROFILE_PATH, writeTempEditorial(badCertEditorial))
+    ).toThrow(/certifications\[.*\].*unresolved relatedSkills entry "UnknownSkillXYZ"/i);
   });
 });

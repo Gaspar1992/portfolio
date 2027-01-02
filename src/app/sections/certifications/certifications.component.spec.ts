@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type LinkedInProfile, ProfileService } from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CertificationsComponent } from './certifications.component';
 
@@ -417,5 +418,56 @@ describe('CertificationsComponent', () => {
     ).toBe('★');
     expect(honorCards[0].querySelector('.star-shape')).toBeNull();
     expect(fixture.nativeElement.querySelector('.star-shape')).toBeNull();
+  });
+
+  it('should highlight featured and archived certifications and auto-open archive disclosure', () => {
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const curatedCerts = [
+      {
+        ...mockProfile.certifications[0],
+        id: 'cert-featured-1',
+        name: 'Featured Cert',
+        featured: true,
+        order: 1,
+      },
+      {
+        ...mockProfile.certifications[1],
+        id: 'cert-archived-1',
+        name: 'Archived Cert',
+        featured: false,
+        order: 2,
+      },
+    ];
+    profileService.profile.set({ ...mockProfile, certifications: curatedCerts });
+    fixture.detectChanges();
+
+    // Featured cert highlight
+    highlightService.highlightedCertificationIds.set(new Set(['cert-featured-1']));
+    fixture.detectChanges();
+
+    const featuredCard = fixture.nativeElement.querySelector(
+      '#cert-item-cert-featured-1'
+    ) as HTMLElement;
+    expect(featuredCard).toBeTruthy();
+    expect(featuredCard.classList.contains('is-highlighted')).toBe(true);
+    expect(featuredCard.getAttribute('tabindex')).toBe('-1');
+    expect(component.isArchiveOpen()).toBe(false);
+
+    // Archived cert highlight auto-opens disclosure and highlights archived card
+    highlightService.highlightedCertificationIds.set(new Set(['cert-archived-1']));
+    fixture.detectChanges();
+
+    expect(component.isArchiveOpen()).toBe(true);
+    const archivedCard = fixture.nativeElement.querySelector(
+      '#cert-item-cert-archived-1'
+    ) as HTMLElement;
+    expect(archivedCard).toBeTruthy();
+    expect(archivedCard.classList.contains('is-highlighted')).toBe(true);
+    expect(archivedCard.getAttribute('tabindex')).toBe('-1');
+
+    highlightService.clearHighlights();
+    fixture.detectChanges();
+    expect(archivedCard.classList.contains('is-highlighted')).toBe(false);
+    expect(archivedCard.getAttribute('tabindex')).toBeNull();
   });
 });

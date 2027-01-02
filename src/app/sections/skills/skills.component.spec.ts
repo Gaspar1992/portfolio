@@ -1317,6 +1317,106 @@ describe('SkillsComponent', () => {
       fixture.detectChanges();
       expect(component.selectedSkillName()).toBeNull();
     });
+
+    it('should index certifications, render certifications evidence subsection, announce count, and navigate to certifications', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      const highlightSpy = vi.spyOn(highlightService, 'highlightAndNavigate');
+
+      profileService.profile.set({
+        ...mockProfile,
+        experience: [
+          {
+            id: 'exp-1',
+            title: 'Front End Architect',
+            company: 'knowmad mood',
+            companyLogoUrl: null,
+            location: 'Remote',
+            employmentType: 'Full-time',
+            startDate: '2022-07-01',
+            endDate: null,
+            isCurrent: true,
+            description: 'Leading Angular architecture.',
+            skills: ['Angular'],
+          } as ProfileExperience,
+        ],
+        projects: [
+          {
+            id: 'proj-1',
+            name: 'Angular Platform',
+            description: 'Platform',
+            url: null,
+            technologies: ['Angular'],
+            startDate: '2025-01-01',
+            endDate: null,
+          },
+        ],
+        certifications: [
+          {
+            id: 'cert-007',
+            name: 'Advanced Angular Architecture (MEAN Stack)',
+            issuingOrganization: 'Udemy',
+            issueDate: '2019-07-01',
+            expirationDate: null,
+            credentialUrl: 'https://www.udemy.com/certificate/UC-S3CAR5MY',
+            featured: true,
+            order: 1,
+            relatedSkills: ['Angular'],
+          },
+          {
+            id: 'cert-002',
+            name: 'Ionic 5: iOS, Android & PWA Apps with Angular',
+            issuingOrganization: 'Udemy',
+            issueDate: '2019-12-01',
+            expirationDate: null,
+            credentialUrl: 'https://www.udemy.com/certificate/UC-GQAS37AE',
+            featured: false,
+            order: 6,
+            relatedSkills: ['Angular'],
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      component.toggleSkill('Angular', 'headliners');
+      fixture.detectChanges();
+
+      const certsGroup = fixture.nativeElement.querySelector(
+        '[data-testid="evidence-certifications-group"]'
+      ) as HTMLElement;
+      expect(certsGroup).toBeTruthy();
+      const certButtons = certsGroup.querySelectorAll(
+        '[data-testid="evidence-certification-item"]'
+      );
+      expect(certButtons.length).toBe(2);
+      expect(certButtons[0].textContent).toContain('Advanced Angular Architecture (MEAN Stack)');
+      expect(certButtons[0].textContent).toContain('Udemy (2019)');
+
+      const statusEl = fixture.nativeElement.querySelector(
+        '[data-testid="skills-evidence-status"]'
+      ) as HTMLElement;
+      expect(statusEl.textContent).toContain(
+        'Showing evidence for Angular: 1 role, 1 project and 2 certifications.'
+      );
+
+      (certButtons[1] as HTMLButtonElement).click();
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'certifications',
+        itemIds: ['cert-002'],
+        focusItemId: 'cert-002',
+        skillName: 'Angular',
+      });
+
+      const viewAllBtn = certsGroup.querySelector(
+        '[data-testid="evidence-view-certifications"]'
+      ) as HTMLButtonElement;
+      viewAllBtn.click();
+      expect(highlightSpy).toHaveBeenCalledWith({
+        section: 'certifications',
+        itemIds: ['cert-007', 'cert-002'],
+        focusItemId: 'cert-007',
+        skillName: 'Angular',
+      });
+    });
   });
 
   describe('role lens prioritization', () => {

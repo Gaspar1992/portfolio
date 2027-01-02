@@ -211,6 +211,8 @@ export interface UiCopy {
     viewInExperience: string;
     projectsHeading: string;
     viewInProjects: string;
+    certificationsHeading: string;
+    viewInCertifications: string;
     emptyPrefix: string;
     emptySuffix: string;
     featuredProductionFallback: string;
@@ -219,6 +221,8 @@ export interface UiCopy {
     statusClosedSuffix: string;
     statusProjectSingular: string;
     statusProjectPlural: string;
+    statusCertificationSingular: string;
+    statusCertificationPlural: string;
     statusAndSeparator: string;
   };
   education: {

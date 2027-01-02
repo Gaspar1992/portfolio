@@ -15,13 +15,15 @@
         "title": "Fronteras Modulares",
         "summary": "Contratos estrictos entre librerías Nx y capas de dominio desacopladas.",
         "targetSection": "projects",
-        "ctaLabel": "Explorar Proyectos"
+        "targetSubPath": "angular-nx-platform",
+        "ctaLabel": "Ver Plataforma Nx"
       },
       {
         "title": "Calidad Determinista",
         "summary": "Puertas automatizadas de WCAG AA, análisis estático y verificación en navegador.",
-        "targetSection": "experience",
-        "ctaLabel": "Ver Experiencia"
+        "targetSection": "projects",
+        "targetSubPath": "angular-helpers",
+        "ctaLabel": "Ver Angular-helpers"
       },
       {
         "title": "Oficio Asistido por IA",
@@ -169,6 +171,7 @@
       ],
       "scope": "Arquitectura frontend, entrega multiplataforma web y móvil, organización de workspace Nx y arquitectura de estado NgRx.",
       "impact": "Mejoró la reutilización de código entre aplicaciones web y móviles y redujo las regresiones de estado entre lanzamientos.",
+      "relatedProjectIds": ["proj-angular-nx-platform", "proj-angular-helpers"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -198,6 +201,7 @@
       ],
       "scope": "Aplicaciones empresariales Angular 2+, librerías en monorrepo Nx y entrega remota integrada entre múltiples equipos.",
       "impact": "Reforzó la modularidad y la fiabilidad de las entregas en bases de código frontend empresariales compartidas.",
+      "relatedProjectIds": ["proj-angular-nx-platform"],
       "skills": [
         "Front-End Development",
         "HTML",
@@ -313,7 +317,8 @@
       },
       "name": "Angular Avanzado: Lleva tus bases al siguiente nivel (Stack MEAN)",
       "featured": true,
-      "order": 1
+      "order": 1,
+      "relatedSkills": ["Angular", "TypeScript", "Node.js", "Architectural Design"]
     },
     {
       "match": {
@@ -321,7 +326,8 @@
       },
       "name": "Redux en Angular con NgRx: De las bases a la práctica",
       "featured": true,
-      "order": 2
+      "order": 2,
+      "relatedSkills": ["Angular", "RxJS", "TypeScript", "Design Patterns"]
     },
     {
       "match": {
@@ -329,7 +335,8 @@
       },
       "name": "Angular: De cero a experto creando aplicaciones",
       "featured": true,
-      "order": 3
+      "order": 3,
+      "relatedSkills": ["Angular", "TypeScript", "Front-End Development"]
     },
     {
       "match": {
@@ -337,7 +344,8 @@
       },
       "name": "Scrum, Lean y Kanban: Metodologías ágiles de gestión de proyectos",
       "featured": true,
-      "order": 4
+      "order": 4,
+      "relatedSkills": ["Team Management", "Mentoring"]
     },
     {
       "match": {
@@ -345,7 +353,8 @@
       },
       "name": "PWA - Aplicaciones Web Progresivas: De cero a experto",
       "featured": false,
-      "order": 5
+      "order": 5,
+      "relatedSkills": ["JavaScript", "Browser APIs", "Front-End Development", "Web Workers"]
     },
     {
       "match": {
@@ -353,7 +362,8 @@
       },
       "name": "Ionic 5: Aplicaciones iOS, Android y PWAs con Angular",
       "featured": false,
-      "order": 6
+      "order": 6,
+      "relatedSkills": ["Ionic Framework", "Angular", "TypeScript"]
     },
     {
       "match": {
@@ -361,7 +371,8 @@
       },
       "name": "Desarrollo web Full-Stack con JavaScript, Angular, Node.js y MongoDB",
       "featured": false,
-      "order": 7
+      "order": 7,
+      "relatedSkills": ["JavaScript", "Angular", "Node.js", "Front-End Development"]
     },
     {
       "match": {
@@ -369,7 +380,8 @@
       },
       "name": "Node.js: De cero a experto",
       "featured": false,
-      "order": 8
+      "order": 8,
+      "relatedSkills": ["Node.js", "JavaScript"]
     },
     {
       "match": {
@@ -377,7 +389,8 @@
       },
       "name": "Spring Framework 5: Aplicaciones web de cero a experto",
       "featured": false,
-      "order": 9
+      "order": 9,
+      "relatedSkills": ["Java", "Design Patterns"]
     },
     {
       "match": {
@@ -385,14 +398,16 @@
       },
       "name": "Flutter: Guía completa de desarrollo para iOS y Android",
       "featured": false,
-      "order": 10
+      "order": 10,
+      "relatedSkills": ["Front-End Development", "Design Patterns"]
     },
     {
       "match": {
         "name": "Preliminary English Test"
       },
       "featured": false,
-      "order": 11
+      "order": 11,
+      "relatedSkills": []
     }
   ],
   "projectEnrichments": [
