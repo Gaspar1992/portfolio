@@ -29,12 +29,16 @@ describe('NavigationComponent', () => {
     navigateToSection: vi.fn(),
     requestSectionPrefetch: vi.fn(),
     isMobileMenuOpen: signal(false),
+    isReelIndexOpen: signal(false),
+    toggleReelIndex: vi.fn(),
   };
 
   beforeEach(async () => {
     mockKeyboardNav.navigateToSection.mockClear();
     mockKeyboardNav.requestSectionPrefetch.mockClear();
+    mockKeyboardNav.toggleReelIndex.mockClear();
     mockKeyboardNav.isMobileMenuOpen.set(false);
+    mockKeyboardNav.isReelIndexOpen.set(false);
 
     await TestBed.configureTestingModule({
       imports: [NavigationComponent],
@@ -833,5 +837,38 @@ describe('NavigationComponent', () => {
       globalThis.ResizeObserver = originalResizeObserver;
       document.documentElement.style.removeProperty('--nav-height');
     }
+  });
+
+  it('should render nav-reel-index-trigger only outside Desktop Cinema Mode and toggle Reel Index with trigger element', () => {
+    // Hidden in Desktop Cinema Mode (.screen-indicator owns the trigger)
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="nav-reel-index-trigger"]')
+    ).toBeNull();
+
+    // Visible in Classic Mode
+    viewModeService.mode.set('standard');
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="nav-reel-index-trigger"]'
+    ) as HTMLButtonElement | null;
+    expect(trigger).toBeTruthy();
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+
+    trigger?.click();
+    expect(mockKeyboardNav.toggleReelIndex).toHaveBeenCalledWith(trigger);
+
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+
+    // Visible on mobile even when preferred mode is cinema
+    viewModeService.mode.set('cinema');
+    viewModeService.isDesktop.set(false);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="nav-reel-index-trigger"]')
+    ).toBeTruthy();
   });
 });

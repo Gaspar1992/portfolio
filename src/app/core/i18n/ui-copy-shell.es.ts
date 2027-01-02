@@ -106,6 +106,7 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     classicShortLabel: 'Clásico',
     switchToClassic: 'Cambiar a vista clásica',
     switchToCinema: 'Cambiar a modo cine',
+    reelIndexLabel: 'Índice',
   },
   hero: {
     sectionAriaLabel: 'Presentación principal',

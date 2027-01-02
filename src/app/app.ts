@@ -127,7 +127,22 @@ export class App {
   private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
-  protected readonly reelIndexTriggerEl = signal<HTMLButtonElement | null>(null);
+  protected readonly cinemaReelIndexTriggerEl = signal<HTMLButtonElement | null>(null);
+  protected readonly reelIndexTriggerEl = computed<HTMLElement | null>(() => {
+    this.isDesktopCinema();
+    this.isReelIndexOpen();
+    const recorded = this.keyboardNav.reelIndexTriggerElement?.();
+    if (recorded?.isConnected) {
+      return recorded;
+    }
+    const cinemaTrigger = this.cinemaReelIndexTriggerEl();
+    if (cinemaTrigger?.isConnected) {
+      return cinemaTrigger;
+    }
+    return (
+      this.document?.querySelector<HTMLElement>('[data-testid="nav-reel-index-trigger"]') ?? null
+    );
+  });
   private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
   protected readonly keyboardToggleEl = computed(
     () => this.keyboardToggleRef()?.nativeElement ?? null

@@ -30,7 +30,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       [attr.aria-describedby]="describedBy()"
       [appOverlayFocus]="isOpen"
       [overlayTrigger]="triggerElement()"
-      [overlayInitialFocus]="closeBtn"
+      [overlayInitialFocus]="initialFocus() ?? closeBtn"
       [overlayRestoreFocusOnClose]="restoreFocusOnClose()"
       (overlayEscape)="requestClose()"
       (cancel)="onDialogCancel($event)"
@@ -327,6 +327,7 @@ export class ModalDialogComponent {
   readonly describedBy = input<string | null>(null);
   readonly closeLabel = input<string | null>(null);
   readonly triggerElement = input<HTMLElement | null>(null);
+  readonly initialFocus = input<HTMLElement | string | null>(null);
   readonly restoreFocusOnClose = input<boolean>(true);
   readonly passthroughKeys = input<readonly string[]>([]);
 

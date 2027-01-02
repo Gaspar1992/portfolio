@@ -1,4 +1,5 @@
 import { DestroyRef, DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import type { HashParamInput } from '../utils/hash-navigation';
 import { resolveSkillSlug } from '../utils/skill-slug';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { ViewModeService } from './view-mode.service';
@@ -11,6 +12,7 @@ export interface HighlightTargetRequest {
   focusItemId?: string;
   skillName?: string;
   subPath?: string;
+  params?: HashParamInput | null;
 }
 
 export interface SkillSelectionRequest {
@@ -74,11 +76,17 @@ export class SectionHighlightService {
       candidateIds,
       'push',
       request.subPath ?? undefined,
-      { focusTarget: !candidateIds }
+      { focusTarget: !candidateIds, params: request.params ?? undefined }
     );
 
     if (candidateIds) {
-      this.focusElementWhenAvailable(request.section, candidateIds, behavior, request.subPath);
+      this.focusElementWhenAvailable(
+        request.section,
+        candidateIds,
+        behavior,
+        request.subPath,
+        request.params
+      );
     } else {
       this.scheduleHighlightClear();
     }
@@ -122,7 +130,8 @@ export class SectionHighlightService {
     section: HighlightSection,
     elementIds: readonly string[],
     behavior: ScrollBehavior,
-    subPath?: string
+    subPath?: string,
+    params?: HashParamInput | null
   ): void {
     const existing = this.findTargetElement(elementIds);
     if (existing) {
@@ -146,7 +155,7 @@ export class SectionHighlightService {
           target,
           subPath ? 'replace' : 'push',
           subPath ?? undefined,
-          { focusTarget: false }
+          { focusTarget: false, params: params ?? undefined }
         );
         this.focusElement(target);
         this.scheduleHighlightClear();

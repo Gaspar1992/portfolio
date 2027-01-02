@@ -209,6 +209,26 @@ export function createKeyboardShortcutController(
       return;
     }
 
+    const lowerKey = event.key.toLowerCase();
+
+    // Handle universal Cmd+K / Ctrl+K Command Palette shortcut regardless of mode or focus
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && lowerKey === 'k') {
+      if (host.nav.isMobileMenuOpen() || host.nav.isKeyboardPanelOpen()) {
+        return;
+      }
+      const openDialog = host.document?.querySelector?.('dialog[open]');
+      if (!host.nav.isReelIndexOpen?.() && openDialog && openDialog.id !== 'reel-index-dialog') {
+        return;
+      }
+      event.preventDefault();
+      if (typeof host.nav.toggleReelIndex === 'function') {
+        host.nav.toggleReelIndex();
+      } else {
+        host.nav.isReelIndexOpen?.update((open) => !open);
+      }
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
@@ -237,9 +257,9 @@ export function createKeyboardShortcutController(
       return;
     }
 
-    // Handle Cinema Mode Reel Index quick-jump dialog toggle (single-character shortcut)
-    if (event.key.toLowerCase() === 'k') {
-      if (!singleKeyEnabled || !(host.viewMode.isCinema() && host.isDesktopViewport())) {
+    // Handle universal Reel Index / Command Palette quick-jump dialog toggle (single-character shortcut)
+    if (lowerKey === 'k') {
+      if (!singleKeyEnabled) {
         return;
       }
       const openDialog = host.document?.querySelector?.('dialog[open]');
@@ -247,7 +267,11 @@ export function createKeyboardShortcutController(
         return;
       }
       event.preventDefault();
-      host.nav.isReelIndexOpen?.update((open) => !open);
+      if (typeof host.nav.toggleReelIndex === 'function') {
+        host.nav.toggleReelIndex();
+      } else {
+        host.nav.isReelIndexOpen?.update((open) => !open);
+      }
       return;
     }
 
@@ -300,7 +324,6 @@ export function createKeyboardShortcutController(
     }
 
     // Handle global projection controls
-    const lowerKey = event.key.toLowerCase();
     if (lowerKey === 'c') {
       if (!host.isDesktopViewport()) {
         return;

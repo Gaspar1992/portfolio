@@ -364,10 +364,13 @@ describe('ReelIndexComponent', () => {
       mockKeyboardNav.isReelIndexOpen.set(true);
       fixture.detectChanges();
 
+      const searchInput = fixture.nativeElement.querySelector(
+        '[data-testid="reel-index-search"]'
+      ) as HTMLInputElement;
       const closeBtn = fixture.nativeElement.querySelector(
         '[data-testid="reel-index-close"]'
       ) as HTMLButtonElement;
-      expect(document.activeElement).toBe(closeBtn);
+      expect(document.activeElement).toBe(searchInput);
 
       closeBtn.click();
       fixture.detectChanges();
@@ -610,5 +613,222 @@ describe('ReelIndexComponent', () => {
     fixture.detectChanges();
 
     expect(component.featuredProjects().map((p) => p.id)).toEqual(['proj-true']);
+  });
+
+  it('should filter Reels, Featured + Vault productions, ADRs, profile skills, and Quick Actions via instant search', () => {
+    mockProfileService.profile.set({
+      ...sampleProfile,
+      skills: [
+        { name: 'Angular', expert: true },
+        { name: 'WebMCP', expert: true },
+      ],
+      projects: [
+        ...sampleProfile.projects.slice(0, 3),
+        {
+          id: 'proj-vesper',
+          slug: 'vesper',
+          name: 'Vesper',
+          description: 'Classic RPG engine',
+          url: null,
+          technologies: ['C++'],
+          startDate: null,
+          endDate: null,
+          featured: false,
+        },
+        {
+          id: 'proj-adr-host',
+          slug: 'angular-nx-platform',
+          name: 'Nx Architecture Host',
+          description: 'Monorepo governance',
+          url: null,
+          technologies: ['Nx'],
+          startDate: null,
+          endDate: null,
+          featured: true,
+          decisions: [
+            {
+              id: 'adr-002',
+              code: 'ADR-002',
+              title: 'Module Boundary Enforcement via Nx Tags',
+              context: 'Scale',
+              decision: 'Enforce tags',
+              tradeoff: 'Initial setup',
+              alternatives: ['Manual review'],
+              evidence: 'eslint.config.mjs',
+              layerId: 'governance-layer',
+            },
+          ],
+        },
+      ],
+    });
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const searchInput = host.querySelector<HTMLInputElement>('#reel-index-search');
+    expect(searchInput).toBeTruthy();
+    expect(searchInput?.getAttribute('role')).toBe('combobox');
+    expect(searchInput?.getAttribute('aria-controls')).toBe('reel-index-listbox');
+
+    const typeSearch = (value: string) => {
+      if (!searchInput) return;
+      searchInput.value = value;
+      searchInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    // Search for Vault project "Vesper"
+    typeSearch('Vesper');
+    const vaultBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-vault-proj-vesper"]'
+    );
+    expect(vaultBtn).toBeTruthy();
+    expect(host.querySelector('[data-testid="reel-index-search-status"]')?.textContent).toContain(
+      '1'
+    );
+
+    vaultBtn?.click();
+    expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockHighlightService.highlightAndNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        section: 'projects',
+        itemIds: ['proj-vesper'],
+        focusItemId: 'proj-vesper',
+        subPath: 'vesper',
+      })
+    );
+
+    // Search ADR by code and verify params forwarding
+    mockHighlightService.highlightAndNavigate.mockClear();
+    mockKeyboardNav.closeReelIndex.mockClear();
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    typeSearch('ADR-002');
+    const adrBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="reel-index-adr-proj-adr-host-adr-002"]'
+    );
+    expect(adrBtn).toBeTruthy();
+    adrBtn?.click();
+    expect(mockHighlightService.highlightAndNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        section: 'projects',
+        itemIds: ['proj-adr-host'],
+        focusItemId: 'proj-adr-host',
+        subPath: 'angular-nx-platform',
+        params: { adr: 'ADR-002', layer: 'governance-layer' },
+      })
+    );
+
+    // Search non-featured full-profile skill "WebMCP"
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+    typeSearch('WebMCP');
+    expect(host.querySelector('[data-testid="reel-index-skill-webmcp"]')).toBeTruthy();
+
+    // Empty search state
+    typeSearch('zzzz-no-match-999');
+    expect(host.querySelector('[data-testid="reel-index-empty-search"]')).toBeTruthy();
+    expect(
+      host.querySelector('[data-testid="reel-index-search-status"]')?.textContent?.trim()
+    ).toContain('zzzz-no-match-999');
+  });
+
+  it('should support ArrowDown, ArrowUp, Home, End, and Enter combobox keyboard navigation', () => {
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const searchInput = host.querySelector<HTMLInputElement>('#reel-index-search');
+    expect(searchInput).toBeTruthy();
+
+    // Initially no option is active until arrow navigation or search input
+    expect(component.activeOptionId()).toBeNull();
+
+    const dispatchKey = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      component.onSearchKeydown(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const firstDown = dispatchKey('ArrowDown');
+    expect(firstDown.defaultPrevented).toBe(true);
+    expect(component.activeOptionId()).toBe('reel-opt-reel-hero');
+    expect(searchInput?.getAttribute('aria-activedescendant')).toBe('reel-opt-reel-hero');
+
+    const secondDown = dispatchKey('ArrowDown');
+    expect(secondDown.defaultPrevented).toBe(true);
+    expect(component.activeOptionId()).toBe('reel-opt-reel-about');
+
+    const endEvt = dispatchKey('End');
+    expect(endEvt.defaultPrevented).toBe(true);
+    const lastOptionId = component.activeOptionId();
+    expect(lastOptionId).toMatch(/^reel-opt-action-/);
+
+    const homeEvt = dispatchKey('Home');
+    expect(homeEvt.defaultPrevented).toBe(true);
+    expect(component.activeOptionId()).toBe('reel-opt-reel-hero');
+
+    const upEvt = dispatchKey('ArrowUp');
+    expect(upEvt.defaultPrevented).toBe(true);
+    expect(component.activeOptionId()).toBe(lastOptionId);
+
+    // Move to About and activate via Enter
+    dispatchKey('Home');
+    dispatchKey('ArrowDown');
+    const enterEvt = dispatchKey('Enter');
+    expect(enterEvt.defaultPrevented).toBe(true);
+    expect(mockKeyboardNav.closeReelIndex).toHaveBeenCalledTimes(1);
+    expect(mockKeyboardNav.navigateToSection).toHaveBeenCalledWith(1);
+  });
+
+  it('should execute Quick Actions and close palette synchronously before opening Playbill', async () => {
+    const { PlaybillDossierService, ViewModeService } = await import('@core');
+    const playbill = TestBed.inject(PlaybillDossierService);
+    const viewMode = TestBed.inject(ViewModeService);
+    const locale = TestBed.inject(LocaleService);
+    const callOrder: string[] = [];
+
+    mockKeyboardNav.closeReelIndex.mockImplementation(() => {
+      callOrder.push('closeReelIndex');
+      mockKeyboardNav.isReelIndexOpen.set(false);
+    });
+    const openPlaybillSpy = vi.spyOn(playbill, 'open').mockImplementation(() => {
+      callOrder.push('playbill.open');
+    });
+    const toggleThemeSpy = vi.spyOn(viewMode, 'toggleTheme');
+    const toggleModeSpy = vi.spyOn(viewMode, 'toggleMode');
+    const setLocaleSpy = vi.spyOn(locale, 'setLocale');
+
+    viewMode.isDesktop.set(true);
+    mockKeyboardNav.isReelIndexOpen.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    // Open Playbill must close palette before opening Playbill so two <dialog open> never coexist
+    host.querySelector<HTMLButtonElement>('[data-testid="reel-index-action-playbill"]')?.click();
+    expect(callOrder).toEqual(['closeReelIndex', 'playbill.open']);
+    expect(openPlaybillSpy).toHaveBeenCalledWith(expect.objectContaining({ tab: 'brief' }));
+
+    // Toggle Theme
+    host.querySelector<HTMLButtonElement>('[data-testid="reel-index-action-theme"]')?.click();
+    expect(toggleThemeSpy).toHaveBeenCalledTimes(1);
+
+    // Toggle Language
+    host.querySelector<HTMLButtonElement>('[data-testid="reel-index-action-locale"]')?.click();
+    expect(setLocaleSpy).toHaveBeenCalledWith('es');
+    locale.setLocale('en');
+
+    // Toggle Cinema/Classic Mode (visible on desktop, hidden on mobile)
+    const modeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-action-mode"]');
+    expect(modeBtn).toBeTruthy();
+    modeBtn?.click();
+    expect(toggleModeSpy).toHaveBeenCalledTimes(1);
+
+    viewMode.isDesktop.set(false);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="reel-index-action-mode"]')).toBeNull();
   });
 });

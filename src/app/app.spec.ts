@@ -392,7 +392,7 @@ describe('App', () => {
     expect(container.querySelector(':scope > app-footer')).toBeNull();
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // Index 7 is the deferred <app-footer> (after the 7 below-the-fold sections)
+    // Index 7 is the deferred <app-footer> (after 7 below-the-fold sections)
     await deferBlocks[7].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
@@ -1533,10 +1533,12 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="reel-index-search"]');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
     expect(dialogEl).toBeTruthy();
+    expect(searchInput).toBeTruthy();
     expect(closeBtn).toBeTruthy();
-    expect(document.activeElement).toBe(closeBtn);
+    expect(document.activeElement).toBe(searchInput);
 
     // Closing the modal restores focus to the #reelIndexTrigger button
     closeBtn?.click();
@@ -1563,10 +1565,12 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="reel-index-search"]');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
     expect(dialogEl).toBeTruthy();
+    expect(searchInput).toBeTruthy();
     expect(closeBtn).toBeTruthy();
-    expect(document.activeElement).toBe(closeBtn);
+    expect(document.activeElement).toBe(searchInput);
   });
 
   it('should hydrate all 7 deferred sections and request full profile on beforeprint, then reset on afterprint', async () => {

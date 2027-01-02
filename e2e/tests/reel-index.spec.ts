@@ -235,4 +235,101 @@ test.describe('Cinema Mode Reel Index & Navigable Hero Metrics', () => {
       insideDialog: true,
     });
   });
+
+  test('opens universal Command Palette in Classic Mode via nav trigger and Ctrl+K, searches Nx/Vesper/ADR, and runs Quick Actions', async ({
+    page,
+  }) => {
+    // Switch to Classic Mode
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('[data-testid="reel-index-trigger"]')).toHaveCount(0);
+
+    const navTrigger = page.locator('[data-testid="nav-reel-index-trigger"]');
+    await expect(navTrigger).toBeVisible();
+    await expect(navTrigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Open via nav trigger
+    await navTrigger.click();
+    const dialog = page.locator('#reel-index-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(navTrigger).toHaveAttribute('aria-expanded', 'true');
+
+    const searchInput = dialog.locator('[data-testid="reel-index-search"]');
+    await expect(searchInput).toBeFocused();
+    await expect(dialog.locator('.reel-index-reel-btn')).toHaveCount(8);
+
+    // WCAG 2.2 AA axe-core audit in Classic Mode Sepia
+    const classicAxe = await new AxeBuilder({ page })
+      .include('#reel-index-dialog')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(classicAxe.violations).toEqual([]);
+
+    // Escape closes and restores focus to navTrigger
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(navTrigger).toBeFocused();
+
+    // Reopen via Control+k, search "Nx", verify Featured Production + ADRs + Skills
+    await page.keyboard.press('Control+k');
+    await expect(dialog).toBeVisible();
+    await searchInput.fill('Nx');
+    await expect(
+      dialog.locator('[data-testid="reel-index-project-proj-angular-nx-platform"]')
+    ).toBeVisible();
+    await expect(
+      dialog.locator('[data-testid="reel-index-adrs-list"] button').first()
+    ).toBeVisible();
+
+    // Search Vault project "Vesper" and activate via ArrowDown + Enter
+    await searchInput.fill('Vesper');
+    const vesperBtn = dialog.locator('[data-testid^="reel-index-vault-"]').first();
+    await expect(vesperBtn).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('app-projects')).toBeVisible();
+    await expect(page.locator('#projects')).toContainText(/Vesper/i);
+
+    // Quick Action: Open Playbill must close Command Palette synchronously so only 1 dialog[open] exists
+    await page.keyboard.press('Control+k');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-testid="reel-index-action-playbill"]').click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await expect(page.locator('#playbill-dossier-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#playbill-dossier-dialog')).not.toBeVisible();
+
+    // Quick Action: Toggle Theme (Sepia -> Film Noir)
+    await page.keyboard.press('Control+k');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-testid="reel-index-action-theme"]').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-theme', 'noir');
+  });
+
+  test('opens universal Command Palette on mobile viewport via nav trigger and passes WCAG 2.2 AA', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForSelector('app-hero');
+
+    const navTrigger = page.locator('[data-testid="nav-reel-index-trigger"]');
+    await expect(navTrigger).toBeVisible();
+    await navTrigger.click();
+
+    const dialog = page.locator('#reel-index-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-testid="reel-index-action-mode"]')).toHaveCount(0);
+
+    const mobileAxe = await new AxeBuilder({ page })
+      .include('#reel-index-dialog')
+      .withTags([...WCAG_22_TAGS])
+      .analyze();
+    expect(mobileAxe.violations).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(navTrigger).toBeFocused();
+  });
 });

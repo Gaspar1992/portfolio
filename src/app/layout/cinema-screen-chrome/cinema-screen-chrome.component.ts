@@ -42,7 +42,7 @@ import {
         data-testid="reel-index-trigger"
         (mouseenter)="prefetchReelIndexData()"
         (focus)="prefetchReelIndexData()"
-        (click)="toggleReelIndex()"
+        (click)="toggleReelIndex(reelIndexTrigger)"
       >
         <span class="screen-indicator-text">
           {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
@@ -89,15 +89,6 @@ import {
       <span class="screen-hint">{{ screenHint() }}</span>
     </div>
 
-    <span
-      class="sr-only"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      data-testid="reel-index-defer-status"
-      >{{ reelIndexDeferStatusMessage() }}</span
-    >
-
     <div
       class="cinema-scroll-cue cinema-scroll-cue-top"
       [class.visible]="viewportOverflowTop()"
@@ -119,7 +110,6 @@ export class CinemaScreenChromeComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isReelIndexMounted = input(false);
-  readonly reelIndexDeferStatusMessage = input('');
   readonly reelIndexTriggerChange = output<HTMLButtonElement | null>();
 
   protected readonly theme = this.viewModeService.theme;
@@ -180,8 +170,8 @@ export class CinemaScreenChromeComponent {
     this.keyboardNav.navigateToSection(index);
   }
 
-  protected toggleReelIndex(): void {
-    this.keyboardNav.toggleReelIndex?.();
+  protected toggleReelIndex(trigger?: HTMLElement | null): void {
+    this.keyboardNav.toggleReelIndex?.(trigger);
   }
 
   protected prefetchReelIndexData(): void {

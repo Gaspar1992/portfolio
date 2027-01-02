@@ -6,6 +6,7 @@
   closeButtonTestId="reel-index-close"
   titleId="reel-index-title"
   titleClass="modal-title--diamond"
+  initialFocus="#reel-index-search"
   [title]="copy().reelIndex.title"
   [closeLabel]="copy().reelIndex.closeLabel"
   [open]="isOpen"
@@ -14,149 +15,292 @@
   [passthroughKeys]="['k', 'K']"
   (closed)="close()"
 >
-  <div class="reel-index-grid">
-    <!-- Left Column: Reels (01–09) -->
-    <section class="reel-index-column reel-index-reels" aria-labelledby="reel-index-reels-heading">
-      <h4
-        id="reel-index-reels-heading"
-        class="reel-index-section-heading deco-kicker deco-kicker--accent"
-      >
-        {{ copy().reelIndex.reelsHeading }} (01–{{ totalReelsFormatted() }})
-      </h4>
+  <!-- Art Deco Instant Search Combobox -->
+  <div class="ri-search">
+    <span class="ri-icon" aria-hidden="true">⌕</span>
+    <input
+      #searchInput
+      id="reel-index-search"
+      type="search"
+      class="ri-input"
+      role="combobox"
+      aria-expanded="true"
+      autocomplete="off"
+      spellcheck="false"
+      aria-autocomplete="list"
+      aria-controls="reel-index-listbox"
+      [attr.aria-label]="copy().reelIndex.searchAriaLabel"
+      [attr.placeholder]="copy().reelIndex.searchPlaceholder"
+      [attr.aria-expanded]="totalMatches() > 0"
+      [attr.aria-activedescendant]="activeOptionId()"
+      [value]="searchQuery()"
+      (input)="onSearchInput($event)"
+      (keydown)="onSearchKeydown($event)"
+      data-testid="reel-index-search"
+    >
+    <span class="ri-meta" aria-hidden="true">
+      <span class="ri-count" data-testid="reel-index-match-count">{{ matchCountLabel() }}</span>
+      <kbd class="ri-kbd">⌘K</kbd>
+    </span>
+  </div>
 
-      <ul class="reel-index-list deco-list" data-testid="reel-index-reels-list">
-        @for (section of sections(); track section.id; let i = $index) {
-        <li class="reel-index-list-item">
-          <button
-            type="button"
-            class="reel-index-reel-btn deco-row-btn"
-            [class.is-active]="currentSectionIndex() === i"
-            [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
-            [attr.data-testid]="'reel-index-reel-' + section.id"
-            (mouseenter)="prefetchSection(section.id)"
-            (focus)="prefetchSection(section.id)"
-            (click)="selectReel(i)"
-          >
-            <span class="reel-item-text">
-              <span class="reel-item-number">{{ formatReelNumber(i + 1) }}</span>
-              <span class="reel-item-label">{{ section.label }}</span>
-            </span>
-            @if (currentSectionIndex() === i) {
-            <span class="reel-active-diamond" aria-hidden="true"></span>
-            }
-          </button>
-        </li>
-        }
-      </ul>
-    </section>
+  <!-- Persistent polite live regions (outside listbox for strict ARIA compliance) -->
+  <div
+    class="sr-only"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    data-testid="reel-index-search-status"
+  >
+    {{ searchStatusMessage() }}
+  </div>
 
-    <!-- Right Column: Featured Productions & Key Repertoire -->
-    <div class="reel-index-column reel-index-evidence">
-      <section class="reel-index-group" aria-labelledby="reel-index-productions-heading">
-        <h4
-          id="reel-index-productions-heading"
-          class="reel-index-section-heading deco-kicker deco-kicker--accent"
-        >
-          {{ copy().reelIndex.featuredProductionsHeading }}
-        </h4>
+  <div
+    class="sr-only"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    data-testid="reel-index-productions-status"
+  >
+    {{ productionsStatusMessage() }}
+  </div>
 
+  @if (featuredProjects().length > 0 && localeSwitchError()) {
+  <div class="ri-banner ri-locale" role="alert" data-testid="reel-index-locale-error">
+    <p class="ri-locale-text deco-kicker deco-kicker--accent">
+      {{ copy().sectionState.localeSwitchBannerTitle }}
+    </p>
+    <button
+      type="button"
+      class="btn-deco btn-gold ri-retry"
+      [disabled]="isProfileLoading()"
+      (click)="retryLoad()"
+      data-testid="reel-index-locale-retry"
+    >
+      {{
+        isProfileLoading()
+          ? copy().sectionState.retryingButton
+          : copy().sectionState.localeSwitchRetryButton
+      }}
+    </button>
+  </div>
+  } @if (profile() === null && profileError() && !hasSearchQuery()) {
+  <div class="ri-banner ri-err" role="alert" data-testid="reel-index-productions-error">
+    <p class="ri-err-title deco-kicker deco-kicker--accent">
+      {{ copy().reelIndex.productionsErrorTitle }}
+    </p>
+    <p class="ri-err-desc">{{ copy().reelIndex.productionsErrorDescription }}</p>
+    <button
+      type="button"
+      class="btn-deco btn-gold ri-retry"
+      [disabled]="isProfileLoading()"
+      (click)="retryLoad()"
+      data-testid="reel-index-productions-retry"
+    >
+      {{
+        isProfileLoading()
+          ? copy().sectionState.retryingButton
+          : copy().sectionState.retryButton
+      }}
+    </button>
+  </div>
+  } @if (!hasSearchQuery() && profile() !== null && featuredProjects().length === 0) {
+  <p class="ri-note" data-testid="reel-index-productions-empty">
+    {{ copy().reelIndex.emptyProductions }}
+  </p>
+  } @else if (!hasSearchQuery() && profile() === null && !profileError()) {
+  <p class="ri-note" data-testid="reel-index-productions-loading">
+    {{ copy().reelIndex.loadingProductions }}
+  </p>
+  } @if (hasSearchQuery() && totalMatches() === 0) {
+  <div class="ri-empty" data-testid="reel-index-empty-search">
+    <p class="ri-empty-title">
+      {{ copy().reelIndex.noMatchesPrefix }} “{{ searchQuery().trim() }}”
+    </p>
+    <p class="ri-note">{{ copy().reelIndex.noMatchesHint }}</p>
+  </div>
+  }
+
+  <!-- biome-ignore-start lint/a11y/useSemanticElements: ARIA listbox requires role="group" containers rather than fieldset -->
+  <div
+    id="reel-index-listbox"
+    class="ri-grid"
+    role="listbox"
+    [attr.aria-label]="copy().reelIndex.resultsAriaLabel"
+    [hidden]="hasSearchQuery() && totalMatches() === 0"
+  >
+    <!-- Left Column: Reels, Productions & Vault, Architecture Decisions -->
+    @if (hasLeftColumnContent()) {
+    <div class="ri-col ri-left" role="presentation">
+      @if (filteredReels().length > 0) {
+      <div role="group" aria-labelledby="reel-index-reels-heading">
         <div
-          class="sr-only"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="reel-index-productions-status"
+          id="reel-index-reels-heading"
+          class="ri-hd deco-kicker deco-kicker--accent"
+          role="presentation"
         >
-          {{ productionsStatusMessage() }}
+          {{ copy().reelIndex.reelsHeading }} (01–{{ totalReelsFormatted() }})
         </div>
 
-        @if (featuredProjects().length > 0) { @if (localeSwitchError()) {
-        <div class="reel-index-locale-banner" role="alert" data-testid="reel-index-locale-error">
-          <p class="reel-index-locale-text deco-kicker deco-kicker--accent">
-            {{ copy().sectionState.localeSwitchBannerTitle }}
-          </p>
-          <button
-            type="button"
-            class="btn-deco btn-gold reel-index-locale-retry"
-            [disabled]="isProfileLoading()"
-            (click)="retryLoad()"
-            data-testid="reel-index-locale-retry"
-          >
-            {{
-              isProfileLoading()
-                ? copy().sectionState.retryingButton
-                : copy().sectionState.localeSwitchRetryButton
-            }}
-          </button>
-        </div>
-        }
-        <ul class="reel-productions-list deco-list" data-testid="reel-index-productions-list">
-          @for (project of featuredProjects(); track project.id) {
-          <li>
+        <ul class="deco-list" role="presentation" data-testid="reel-index-reels-list">
+          @for (item of filteredReels(); track item.section.id) {
+          <li class="ri-li" role="presentation">
             <button
               type="button"
-              class="reel-production-btn deco-row-btn"
-              [attr.data-testid]="'reel-index-project-' + project.id"
-              (mouseenter)="prefetchSection('projects')"
-              (focus)="prefetchSection('projects')"
-              (click)="selectProject(project)"
+              role="option"
+              class="ri-row reel-index-reel-btn deco-row-btn"
+              [id]="item.optionId"
+              [class.is-active]="currentSectionIndex() === item.index"
+              [class.is-highlighted]="activeOptionId() === item.optionId"
+              [attr.aria-selected]="activeOptionId() === item.optionId"
+              [attr.aria-current]="currentSectionIndex() === item.index ? 'step' : null"
+              [attr.data-testid]="'reel-index-reel-' + item.section.id"
+              (mouseenter)="prefetchSection(item.section.id)"
+              (focus)="prefetchSection(item.section.id)"
+              (click)="selectReel(item.index)"
             >
-              <span class="reel-production-name">
-                {{ project.name }}
-                <span class="sr-only">{{ copy().reelIndex.openProductionSrSuffix }}</span>
+              <span class="ri-reel-txt">
+                <span class="ri-num">{{ item.number }}</span>
+                <span>{{ item.section.label }}</span>
               </span>
-              <span class="reel-production-arrow" aria-hidden="true">→</span>
+              @if (currentSectionIndex() === item.index) {
+              <span class="ri-diamond" aria-hidden="true"></span>
+              }
             </button>
           </li>
           }
         </ul>
-        } @else if (profile() === null && profileError()) {
-        <div class="reel-index-error-card" role="alert" data-testid="reel-index-productions-error">
-          <p class="reel-index-error-title deco-kicker deco-kicker--accent">
-            {{ copy().reelIndex.productionsErrorTitle }}
-          </p>
-          <p class="reel-index-error-desc">{{ copy().reelIndex.productionsErrorDescription }}</p>
-          <button
-            type="button"
-            class="btn-deco btn-gold reel-index-retry-btn"
-            [disabled]="isProfileLoading()"
-            (click)="retryLoad()"
-            data-testid="reel-index-productions-retry"
-          >
-            {{
-              isProfileLoading()
-                ? copy().sectionState.retryingButton
-                : copy().sectionState.retryButton
-            }}
-          </button>
-        </div>
-        } @else if (profile() !== null && featuredProjects().length === 0) {
-        <p class="reel-index-empty" data-testid="reel-index-productions-empty">
-          {{ copy().reelIndex.emptyProductions }}
-        </p>
-        } @else {
-        <p class="reel-index-loading" data-testid="reel-index-productions-loading">
-          {{ copy().reelIndex.loadingProductions }}
-        </p>
-        }
-      </section>
-
-      @if (featuredSkills().length > 0) {
-      <section class="reel-index-group" aria-labelledby="reel-index-skills-heading">
-        <h4
-          id="reel-index-skills-heading"
-          class="reel-index-section-heading deco-kicker deco-kicker--accent"
+      </div>
+      } @if (showProductionsGroup()) {
+      <div role="group" aria-labelledby="reel-index-productions-heading">
+        <div
+          id="reel-index-productions-heading"
+          class="ri-hd deco-kicker deco-kicker--accent"
+          role="presentation"
         >
-          {{ copy().reelIndex.keyRepertoireHeading }}
-        </h4>
+          {{
+            hasSearchQuery()
+              ? copy().reelIndex.productionsAndVaultHeading
+              : copy().reelIndex.featuredProductionsHeading
+          }}
+        </div>
 
-        <ul class="reel-skills-list deco-list" data-testid="reel-index-skills-list">
-          @for (skill of featuredSkills(); track skill.key) {
-          <li>
+        @if (filteredFeaturedProjects().length > 0 || filteredVaultProjects().length > 0) {
+        <ul
+          class="ri-prods deco-list"
+          role="presentation"
+          data-testid="reel-index-productions-list"
+        >
+          @for (item of filteredFeaturedProjects(); track item.project.id) {
+          <li role="presentation">
             <button
               type="button"
+              role="option"
+              class="ri-card reel-production-btn deco-row-btn"
+              [id]="item.optionId"
+              [class.is-highlighted]="activeOptionId() === item.optionId"
+              [attr.aria-selected]="activeOptionId() === item.optionId"
+              [attr.data-testid]="'reel-index-project-' + item.project.id"
+              (mouseenter)="prefetchSection('projects')"
+              (focus)="prefetchSection('projects')"
+              (click)="selectProject(item.project)"
+            >
+              <span>
+                {{ item.project.name }}
+                <span class="sr-only">{{ copy().reelIndex.openProductionSrSuffix }}</span>
+              </span>
+              <span class="ri-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+          } @for (item of filteredVaultProjects(); track item.project.id) {
+          <li role="presentation">
+            <button
+              type="button"
+              role="option"
+              class="ri-card reel-vault-btn deco-row-btn"
+              [id]="item.optionId"
+              [class.is-highlighted]="activeOptionId() === item.optionId"
+              [attr.aria-selected]="activeOptionId() === item.optionId"
+              [attr.data-testid]="'reel-index-vault-' + item.project.id"
+              (mouseenter)="prefetchSection('projects')"
+              (focus)="prefetchSection('projects')"
+              (click)="selectProject(item.project)"
+            >
+              <span>
+                {{ item.project.name }}
+                <span class="ri-vault">({{ copy().reelIndex.vaultBadge }})</span>
+                <span class="sr-only">{{ copy().reelIndex.openVaultSrSuffix }}</span>
+              </span>
+              <span class="ri-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+          }
+        </ul>
+        }
+      </div>
+      } @if (filteredDecisions().length > 0) {
+      <div role="group" aria-labelledby="reel-index-adrs-heading">
+        <div
+          id="reel-index-adrs-heading"
+          class="ri-hd deco-kicker deco-kicker--accent"
+          role="presentation"
+        >
+          {{ copy().reelIndex.architectureDecisionsHeading }}
+        </div>
+
+        <ul class="deco-list" role="presentation" data-testid="reel-index-adrs-list">
+          @for (item of filteredDecisions(); track item.optionId) {
+          <li class="ri-li" role="presentation">
+            <button
+              type="button"
+              role="option"
+              class="ri-row ri-adr deco-row-btn"
+              [id]="item.optionId"
+              [class.is-highlighted]="activeOptionId() === item.optionId"
+              [attr.aria-selected]="activeOptionId() === item.optionId"
+              [attr.data-testid]="item.testId"
+              (mouseenter)="prefetchSection('projects')"
+              (focus)="prefetchSection('projects')"
+              (click)="selectDecision(item.project, item.decision)"
+            >
+              <span>
+                {{ item.decision.title }} — {{ item.project.name }}
+                <span class="sr-only">{{ copy().reelIndex.openDecisionSrSuffix }}</span>
+              </span>
+              <span class="ri-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+          }
+        </ul>
+      </div>
+      }
+    </div>
+    }
+
+    <!-- Right Column: Key Repertoire & Quick Actions -->
+    @if (hasRightColumnContent()) {
+    <div class="ri-col ri-right" role="presentation">
+      @if (filteredSkills().length > 0) {
+      <div role="group" aria-labelledby="reel-index-skills-heading">
+        <div
+          id="reel-index-skills-heading"
+          class="ri-hd deco-kicker deco-kicker--accent"
+          role="presentation"
+        >
+          {{ copy().reelIndex.keyRepertoireHeading }}
+        </div>
+
+        <ul class="ri-skills deco-list" role="presentation" data-testid="reel-index-skills-list">
+          @for (skill of filteredSkills(); track skill.key) {
+          <li role="presentation">
+            <button
+              type="button"
+              role="option"
               class="reel-skill-btn deco-btn deco-btn--chip"
-              [attr.data-testid]="'reel-index-skill-' + skill.key.toLowerCase().replaceAll(' ', '-')"
+              [id]="skill.optionId"
+              [class.is-highlighted]="activeOptionId() === skill.optionId"
+              [attr.aria-selected]="activeOptionId() === skill.optionId"
+              [attr.data-testid]="skill.testId"
               (mouseenter)="prefetchSection('skills')"
               (focus)="prefetchSection('skills')"
               (click)="selectSkill(skill.key)"
@@ -167,8 +311,46 @@
           </li>
           }
         </ul>
-      </section>
+      </div>
+      } @if (filteredQuickActions().length > 0) {
+      <div role="group" aria-labelledby="reel-index-actions-heading">
+        <div
+          id="reel-index-actions-heading"
+          class="ri-hd deco-kicker deco-kicker--accent"
+          role="presentation"
+        >
+          {{ copy().reelIndex.quickActionsHeading }}
+        </div>
+
+        <ul class="deco-list" role="presentation" data-testid="reel-index-actions-list">
+          @for (action of filteredQuickActions(); track action.id) {
+          <li class="ri-li" role="presentation">
+            <button
+              type="button"
+              role="option"
+              class="ri-row ri-act deco-row-btn"
+              [id]="action.optionId"
+              [class.is-highlighted]="activeOptionId() === action.optionId"
+              [attr.aria-selected]="activeOptionId() === action.optionId"
+              [attr.data-testid]="'reel-index-action-' + action.id"
+              (click)="selectQuickAction(action.id)"
+            >
+              <span>{{ action.label }}</span>
+              <span class="ri-arrow" aria-hidden="true">→</span>
+            </button>
+          </li>
+          }
+        </ul>
+      </div>
       }
     </div>
+    }
+  </div>
+  <!-- biome-ignore-end lint/a11y/useSemanticElements: end -->
+
+  <!-- Art Deco Keyboard Legend Footer -->
+  <div class="ri-foot" aria-hidden="true">
+    <span>{{ copy().reelIndex.keyboardHint }}</span>
+    <span class="ri-badge">◆ {{ copy().reelIndex.archivalBadge }}</span>
   </div>
 </app-modal-dialog>

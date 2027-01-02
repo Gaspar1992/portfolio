@@ -41,32 +41,30 @@ import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-
     WebMcpInspectorModalComponent,
   ],
   template: `
-    @if (isDesktopCinema()) {
-      @if (reelIndexRetry.attempt() === 0) {
-        @defer (when isReelIndexOpen()) {
-          <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
-        } @loading (after 150ms; minimum 150ms) {
-          <ng-container
-            [ngTemplateOutlet]="reelIndexDeferModal"
-            [ngTemplateOutletContext]="{ isError: false }"
-          ></ng-container>
-        } @error {
-          <ng-container
-            [ngTemplateOutlet]="reelIndexDeferModal"
-            [ngTemplateOutletContext]="{ isError: true }"
-          ></ng-container>
-        }
-      } @else if (reelIndexRetry.component(); as comp) {
-        <app-deferred-retry-outlet
-          [component]="comp"
-          [inputs]="reelIndexRetryInputs()"
-        ></app-deferred-retry-outlet>
-      } @else {
+    @if (reelIndexRetry.attempt() === 0) {
+      @defer (when isReelIndexOpen()) {
+        <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
+      } @loading (after 150ms; minimum 150ms) {
         <ng-container
           [ngTemplateOutlet]="reelIndexDeferModal"
-          [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
+          [ngTemplateOutletContext]="{ isError: false }"
+        ></ng-container>
+      } @error {
+        <ng-container
+          [ngTemplateOutlet]="reelIndexDeferModal"
+          [ngTemplateOutletContext]="{ isError: true }"
         ></ng-container>
       }
+    } @else if (reelIndexRetry.component(); as comp) {
+      <app-deferred-retry-outlet
+        [component]="comp"
+        [inputs]="reelIndexRetryInputs()"
+      ></app-deferred-retry-outlet>
+    } @else {
+      <ng-container
+        [ngTemplateOutlet]="reelIndexDeferModal"
+        [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
+      ></ng-container>
     }
 
     <!-- Keyboard shortcuts panel loaded on demand -->
@@ -292,7 +290,7 @@ export class DeferredModalsHostComponent {
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly isDesktopCinema = input(false);
-  readonly reelIndexTriggerEl = input<HTMLButtonElement | null>(null);
+  readonly reelIndexTriggerEl = input<HTMLElement | null>(null);
   readonly keyboardToggleEl = input<HTMLButtonElement | null>(null);
 
   readonly reelIndexMountedChange = output<boolean>();
