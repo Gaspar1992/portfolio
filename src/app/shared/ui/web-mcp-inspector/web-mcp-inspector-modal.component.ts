@@ -113,27 +113,27 @@ function buildDefaultFormValues(
           {{ catalogError() }}
         </p>
       } @else if (isLoadingCatalog()) {
-        <p class="wm-box" role="status" data-testid="webmcp-loading">
+        <p class="wm-box" data-testid="webmcp-loading">
           {{ inspectorCopy().loadingCatalog }}
         </p>
       } @else {
         <div class="wm-grid">
-          <aside class="wm-tools" [attr.aria-label]="inspectorCopy().toolListAriaLabel">
+          <aside class="wm-tl" [attr.aria-label]="inspectorCopy().toolListAriaLabel">
             <ul #toolListEl class="wm-col wm-list deco-list" data-testid="webmcp-tool-list">
               @for (tool of catalog(); track tool.name) {
                 <li>
                   <button
                     type="button"
-                    class="wm-item"
+                    class="wm-col wm-item"
                     [class.is-sel]="selectedToolName() === tool.name"
                     [attr.aria-current]="selectedToolName() === tool.name ? 'true' : null"
                     [attr.data-testid]="'webmcp-tool-' + tool.name"
                     (click)="selectTool(tool.name)"
                   >
-                    <span class="wm-row wm-between wm-chip">
-                      <span class="wm-name">{{ tool.name }}</span>
+                    <span class="wm-row wm-bw wm-chip">
+                      <span class="wm-name" lang="en">{{ tool.name }}</span>
                       <span
-                        class="wm-badge"
+                        class="wm-bd"
                         [class.is-int]="!tool.readOnly"
                         [attr.data-testid]="'webmcp-badge-' + tool.name"
                       >
@@ -144,7 +144,12 @@ function buildDefaultFormValues(
                         }}
                       </span>
                     </span>
-                    <span class="wm-sum">{{ getToolSummary(tool) }}</span>
+                    <span
+                      class="wm-sum"
+                      [attr.lang]="hasLocalizedToolSummary(tool) ? null : 'en'"
+                    >
+                      {{ getToolSummary(tool) }}
+                    </span>
                   </button>
                 </li>
               }
@@ -153,16 +158,16 @@ function buildDefaultFormValues(
 
           @if (selectedTool(); as tool) {
             <section
-              class="wm-col wm-panel"
+              class="wm-col wm-pn"
               [attr.aria-label]="inspectorCopy().executionPanelAriaLabel"
               data-testid="webmcp-execution-panel"
             >
               <div class="wm-head">
-                <div class="wm-row wm-between">
-                  <h4 class="wm-name wm-name--lg" data-testid="webmcp-selected-tool">
+                <div class="wm-row wm-bw">
+                  <h4 class="wm-name wm-lg" lang="en" data-testid="webmcp-selected-tool">
                     {{ tool.name }}
                   </h4>
-                  <span class="wm-badge" [class.is-int]="!tool.readOnly">
+                  <span class="wm-bd" [class.is-int]="!tool.readOnly">
                     {{
                       tool.readOnly
                         ? inspectorCopy().readOnlyBadge
@@ -170,7 +175,12 @@ function buildDefaultFormValues(
                     }}
                   </span>
                 </div>
-                <p class="wm-desc">{{ tool.description }}</p>
+                <p
+                  class="wm-desc"
+                  [attr.lang]="hasLocalizedToolDescription(tool) ? null : 'en'"
+                >
+                  {{ getToolDescription(tool) }}
+                </p>
               </div>
 
               @if (!tool.readOnly) {
@@ -181,12 +191,12 @@ function buildDefaultFormValues(
 
               <form class="wm-row wm-form" (submit)="onRunSubmit($event)" data-testid="webmcp-params-form">
                 @if (selectedParams().length === 0) {
-                  <span class="wm-empty">{{ inspectorCopy().noParamsNote }}</span>
+                  <span class="wm-em">{{ inspectorCopy().noParamsNote }}</span>
                 } @else {
                   @for (param of selectedParams(); track param.key) {
                     @if (param.type === 'boolean') {
                       <label
-                        class="wm-check"
+                        class="wm-ck"
                         [attr.for]="paramInputId(tool.name, param.key)"
                       >
                         <input
@@ -197,15 +207,18 @@ function buildDefaultFormValues(
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (change)="onCheckboxChange(param.key, $event)"
                         />
-                        <span>{{ param.key }}</span>
+                        <span [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'">
+                          {{ getParamLabel(param.key) }}
+                        </span>
                       </label>
                     } @else if (param.enumValues && param.enumValues.length > 0) {
-                      <div class="wm-field">
+                      <div class="wm-fd">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <select
                           class="wm-in"
@@ -216,17 +229,25 @@ function buildDefaultFormValues(
                           (change)="onTextChange(param.key, $event)"
                         >
                           @for (option of param.enumValues; track option) {
-                            <option [value]="option">{{ option }}</option>
+                            <option
+                              [value]="option"
+                              [attr.lang]="
+                                hasLocalizedEnumOptionLabel(param.key, option) ? null : 'en'
+                              "
+                            >
+                              {{ getEnumOptionLabel(param.key, option) }}
+                            </option>
                           }
                         </select>
                       </div>
                     } @else if (param.type === 'integer' || param.type === 'number') {
-                      <div class="wm-field">
+                      <div class="wm-fd">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -241,12 +262,13 @@ function buildDefaultFormValues(
                         />
                       </div>
                     } @else {
-                      <div class="wm-field">
+                      <div class="wm-fd">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -274,14 +296,20 @@ function buildDefaultFormValues(
                 </button>
               </form>
 
+              @if (runError(); as errorMessage) {
+                <p class="wm-box wm-err" role="alert" data-testid="webmcp-run-error">
+                  {{ errorMessage }}
+                </p>
+              }
+
               <div class="wm-col">
-                <div class="wm-row wm-between">
+                <div class="wm-row wm-bw">
                   <span class="wm-lbl">{{ inspectorCopy().outputHeading }}</span>
                   <div class="wm-row">
                     @if (!tool.readOnly && lastResult()) {
                       <button
                         type="button"
-                        class="wm-out-btn"
+                        class="wm-ob"
                         data-testid="webmcp-go-contact-btn"
                         (click)="navigateToContact()"
                       >
@@ -290,7 +318,7 @@ function buildDefaultFormValues(
                     }
                     <button
                       type="button"
-                      class="wm-out-btn"
+                      class="wm-ob"
                       [disabled]="!formattedJson()"
                       data-testid="webmcp-copy-json-btn"
                       (click)="copyJson()"
@@ -308,7 +336,7 @@ function buildDefaultFormValues(
                   [attr.aria-label]="inspectorCopy().jsonOutputAriaLabel"
                   data-testid="webmcp-json-output"
                 >
-                  <pre class="wm-pre"><code>{{ formattedJson() }}</code></pre>
+                  <pre class="wm-pre" lang="en"><code>{{ formattedJson() }}</code></pre>
                 </div>
               </div>
             </section>
@@ -329,61 +357,62 @@ function buildDefaultFormValues(
   `,
   styles: [
     `
-      :host { --modal-max-width: 1040px; --m: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); --t: var(--transition-fast); }
-      .wm-row, .wm-env, .wm-check { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-      .wm-between { justify-content: space-between; width: 100%; }
-      .wm-col, .wm-field { display: flex; flex-direction: column; gap: .5rem; }
-      .wm-env, .wm-box, .wm-item, .wm-in, .wm-check, .wm-out-btn { border: 1px solid var(--b); border-radius: 0; background: var(--e); color: var(--ink-primary); }
+      :host { --modal-max-width: 1040px; --m: ui-monospace, Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); --t: var(--transition-fast); }
+      .wm-row, .wm-env, .wm-ck { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+      .wm-bw { justify-content: space-between; width: 100%; }
+      .wm-col, .wm-fd { display: flex; flex-direction: column; gap: .5rem; }
+      .wm-env, .wm-box, .wm-item, .wm-in, .wm-ck, .wm-ob { border: 1px solid var(--b); background: var(--e); color: var(--ink-primary); }
       .wm-env { padding: .45rem .75rem; color: var(--ink-secondary); font: 500 .72rem/1.3 var(--m); }
-      .wm-dot { width: 8px; height: 8px; background: var(--accent-gold); transform: rotate(45deg); }
-      .wm-dot, .wm-list > li { flex: none; }
-      .wm-dot.is-on { background: var(--color-success); }
-      .wm-box, .wm-name, .wm-note, .wm-pre { margin: 0; }
-      .wm-box { padding: 1rem; }
+      .wm-dot { width: 8px; height: 8px; flex: none; background: var(--accent-gold); transform: rotate(45deg); }
+      .wm-list > li { flex: none; }
+      .is-on { background: var(--color-success); }
+      .wm-box { margin: 0; padding: 1rem; }
+      .wm-err { border-left: 3px solid var(--color-error, #b91c1c); padding: .7rem .9rem; font: 500 .82rem/1.45 var(--font-body); }
       .wm-grid { display: grid; grid-template-columns: minmax(250px, 38%) minmax(0, 1fr); gap: 1.1rem; align-items: start; }
-      button { min-height: 44px; border-radius: 0; cursor: pointer; transition: background-color var(--t), border-color var(--t), color var(--t); }
-      .wm-item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .65rem .85rem; text-align: start; }
+      button { min-height: 44px; cursor: pointer; transition: background var(--t), border var(--t), color var(--t); }
+      button, .wm-in { border-radius: 0; }
+      .wm-item { width: 100%; align-items: flex-start; gap: .25rem; padding: .65rem .85rem; text-align: left; }
       .wm-item:not(.is-sel):hover { border-color: var(--g); background: var(--surface-subtle); }
       .is-sel { background: light-dark(#141311, #0a0a0c); border-color: var(--g); color: #e7d29e; box-shadow: inset 3px 0 0 var(--accent-gold-soft); }
-      .is-sel .wm-badge { color: #e0c684; }
+      .is-sel .wm-bd { color: #e0c684; }
       .is-sel .wm-sum { color: #f5e6d3; }
-      .wm-name { font: 600 .78rem/1.3 var(--m); word-break: break-word; }
-      .wm-name--lg { font-size: 1rem; }
-      .wm-badge, .wm-lbl { font: 600 .65rem/1 var(--m); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-accent); }
-      .wm-badge.is-int { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 3px; }
+      .wm-name { margin: 0; font: 600 .78rem/1.3 var(--m); word-break: break-word; }
+      .wm-lg { font-size: 1rem; }
+      .wm-bd, .wm-lbl { font: 600 .65rem/1 var(--m); letter-spacing: .1em; color: var(--ink-accent); }
+      .wm-bd, .wm-lbl, .wm-run { text-transform: uppercase; }
+      .is-int { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 3px; }
       .wm-sum, .wm-desc, .wm-note { font: 400 .84rem/1.4 var(--font-body); color: var(--ink-secondary); }
       .wm-grid > * { min-width: 0; }
-      .wm-panel { gap: .8rem; }
+      .wm-pn { gap: .8rem; }
       .wm-head { padding-bottom: .65rem; border-bottom: 1px solid var(--b); }
       .wm-desc { margin: .35rem 0 0; }
-      .wm-note { padding: .55rem .75rem; border-left: 3px solid var(--g); background: var(--e); font-size: .8rem; }
+      .wm-note { margin: 0; padding: .55rem .75rem; border-left: 3px solid var(--g); background: var(--e); font-size: .8rem; }
       .wm-form { align-items: flex-end; gap: .65rem; }
-      .wm-field { gap: .25rem; flex: 1 1 135px; min-width: 110px; }
-      .wm-in, .wm-check { min-height: 44px; font: 400 .8rem/1.2 var(--m); }
+      .wm-fd { gap: .25rem; flex: 1 1 135px; min-width: 110px; }
+      .wm-in, .wm-ck { min-height: 44px; font: 400 .8rem/1.2 var(--m); }
       .wm-in { width: 100%; padding: .5rem .65rem; }
-      .wm-check { padding: 0 .75rem; cursor: pointer; }
-      .wm-check input { width: 16px; height: 16px; accent-color: var(--accent-gold-fill); }
-      .wm-empty { flex: 1 1 auto; font: 400 .8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
-      .wm-run, .wm-out-btn { padding: .5rem .95rem; }
-      .wm-run { border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 .72rem/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; }
+      .wm-ck { padding: 0 .75rem; cursor: pointer; }
+      .wm-ck input { width: 16px; height: 16px; accent-color: var(--accent-gold-fill); }
+      .wm-em { flex: 1 1 auto; font: 400 .8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
+      .wm-run { padding: .5rem .95rem; border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 .72rem/1 var(--font-display); letter-spacing: .14em; }
       .wm-run:hover:enabled { background: light-dark(#2a2620, #d8bc78); }
-      .wm-out-btn { font: 500 .74rem/1 var(--m); }
-      .wm-out-btn:hover:enabled { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
+      .wm-ob { padding: .5rem .95rem; font: 500 .74rem/1 var(--m); }
+      .wm-ob:hover:enabled { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
       button:disabled { opacity: .6; cursor: not-allowed; }
       :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
       .wm-json { max-height: 310px; overflow: auto; border: 1px solid var(--b); background: light-dark(#faf5e8, #0f1014); padding: .85rem 1rem; }
-      .wm-pre { font: 400 .76rem/1.55 var(--m); color: var(--ink-primary); white-space: pre-wrap; word-break: break-word; }
+      .wm-pre { margin: 0; font: 400 .76rem/1.55 var(--m); color: var(--ink-primary); white-space: pre-wrap; word-break: break-word; }
       @media (max-width: 768px) {
-        .wm-grid { grid-template-columns: minmax(0, 1fr); }
-        .wm-grid, .wm-panel { gap: .6rem; }
-        .wm-tools { padding-bottom: .5rem; border-bottom: 1px solid var(--b); }
+        .wm-grid { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+        .wm-pn { gap: .6rem; }
+        .wm-tl { padding-bottom: .5rem; border-bottom: 1px solid var(--b); }
         .wm-list { flex-flow: row nowrap; overflow: auto hidden; padding: 5px 4px; scrollbar-width: none; }
         .wm-list::-webkit-scrollbar, .wm-sum { display: none; }
         .wm-item { width: auto; padding: .45rem .75rem; justify-content: center; white-space: nowrap; }
         .wm-chip { flex-wrap: nowrap; width: auto; gap: .45rem; }
         .wm-desc { margin-top: .25rem; font-size: .8rem; line-height: 1.35; }
-        .wm-check, .wm-run { flex: 1 1 100%; }
-        .wm-field { flex: 1 1 45%; }
+        .wm-ck, .wm-run { flex: 1 1 100%; }
+        .wm-fd { flex: 1 1 45%; }
         .wm-json { max-height: 220px; padding: .7rem; }
       }
       @media (prefers-reduced-motion: reduce) { button { transition: none; } }
@@ -396,6 +425,7 @@ export class WebMcpInspectorModalComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modalDialog = viewChild(ModalDialogComponent);
 
   private readonly toolListRef = viewChild<ElementRef<HTMLElement>>('toolListEl');
 
@@ -416,6 +446,7 @@ export class WebMcpInspectorModalComponent {
   protected readonly formValues = signal<FormValues>({});
   protected readonly isRunning = signal(false);
   protected readonly lastResult = signal<WebMcpToolResult | null>(null);
+  protected readonly runError = signal<string | null>(null);
   protected readonly jsonCopied = signal(false);
   protected readonly statusMessage = signal('');
 
@@ -443,8 +474,11 @@ export class WebMcpInspectorModalComponent {
   });
 
   constructor() {
+    this.inspectorService.setDialogMounted(true);
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
+      this.inspectorService.setDialogMounted(false);
       this.clearTimers();
     });
 
@@ -484,6 +518,7 @@ export class WebMcpInspectorModalComponent {
     this.formValues.set(buildDefaultFormValues(match.name, params));
     this.jsonCopied.set(false);
     this.lastResult.set(null);
+    this.runError.set(null);
 
     if (match.readOnly) {
       void this.runSelectedTool(true);
@@ -494,12 +529,51 @@ export class WebMcpInspectorModalComponent {
     return `webmcp-param-${toolName}-${key}`;
   }
 
+  hasLocalizedToolSummary(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolSummaries, tool.name);
+  }
+
   getToolSummary(tool: WebMcpToolCatalogEntry): string {
-    return this.inspectorCopy().toolSummaries[tool.name] ?? tool.description;
+    return this.hasLocalizedToolSummary(tool)
+      ? this.inspectorCopy().toolSummaries[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedToolDescription(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolDescriptions, tool.name);
+  }
+
+  getToolDescription(tool: WebMcpToolCatalogEntry): string {
+    return this.hasLocalizedToolDescription(tool)
+      ? this.inspectorCopy().toolDescriptions[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedParamLabel(key: string): boolean {
+    return Object.hasOwn(this.inspectorCopy().paramLabels, key);
+  }
+
+  getParamLabel(key: string): string {
+    return this.hasLocalizedParamLabel(key) ? this.inspectorCopy().paramLabels[key] : key;
+  }
+
+  hasLocalizedEnumOptionLabel(paramKey: string, option: string): boolean {
+    const paramEnumLabels = this.inspectorCopy().enumLabels;
+    return (
+      Object.hasOwn(paramEnumLabels, paramKey) && Object.hasOwn(paramEnumLabels[paramKey], option)
+    );
+  }
+
+  getEnumOptionLabel(paramKey: string, option: string): string {
+    return this.hasLocalizedEnumOptionLabel(paramKey, option)
+      ? this.inspectorCopy().enumLabels[paramKey][option]
+      : option;
   }
 
   getParamPlaceholder(key: string): string {
-    return this.inspectorCopy().paramPlaceholders[key] ?? '';
+    return Object.hasOwn(this.inspectorCopy().paramPlaceholders, key)
+      ? this.inspectorCopy().paramPlaceholders[key]
+      : '';
   }
 
   isChecked(key: string): boolean {
@@ -545,23 +619,42 @@ export class WebMcpInspectorModalComponent {
     }
 
     const input = this.buildExecutionInput(tool);
+    const shouldNavigateAfterRun =
+      tool.name === 'prepare_contact_inquiry' && input['navigateToContact'] === true;
+    const invocationInput = shouldNavigateAfterRun ? { ...input, navigateToContact: false } : input;
+
     this.isRunning.set(true);
     this.jsonCopied.set(false);
+    this.runError.set(null);
 
     try {
-      const result = await service.invokeTool(tool.name, input);
+      const result = await service.invokeTool(tool.name, invocationInput);
       if (this.isDestroyed || requestId !== this.runSequence) return;
       this.lastResult.set(result);
       this.announceStatus(
         `${this.inspectorCopy().statusRanPrefix}${tool.name}${this.inspectorCopy().statusRanSuffix}`
       );
 
-      if (tool.name === 'prepare_contact_inquiry' && input['navigateToContact'] === true) {
-        this.close(false);
+      if (shouldNavigateAfterRun) {
+        const navParams = await this.resolveContactNavigationParams(input, result);
+        if (this.isDestroyed || requestId !== this.runSequence) return;
+        this.closeForNavigation(() => {
+          this.keyboardNav.navigateToSectionById(
+            'contact',
+            'smooth',
+            undefined,
+            'replace',
+            undefined,
+            { params: navParams }
+          );
+        });
       }
     } catch {
       if (this.isDestroyed || requestId !== this.runSequence) return;
-      this.announceStatus(`${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`);
+      const errorMessage = `${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`;
+      this.lastResult.set(null);
+      this.runError.set(errorMessage);
+      this.announceStatus(errorMessage);
     } finally {
       if (!this.isDestroyed && requestId === this.runSequence) {
         this.isRunning.set(false);
@@ -601,8 +694,46 @@ export class WebMcpInspectorModalComponent {
   }
 
   navigateToContact(): void {
+    this.closeForNavigation(() => {
+      this.keyboardNav.navigateToSectionById('contact');
+    });
+  }
+
+  private closeForNavigation(navigate: () => void): void {
     this.close(false);
-    this.keyboardNav.navigateToSectionById('contact');
+    this.modalDialog()?.closeImmediately(true);
+    navigate();
+  }
+
+  private async resolveContactNavigationParams(
+    input: Record<string, unknown>,
+    result: WebMcpToolResult
+  ): Promise<Record<string, string>> {
+    const content = result.structuredContent;
+    if (content['source'] === 'project') {
+      try {
+        const { ContactContextService } = await import('@core/services/contact-context.service');
+        if (!this.isDestroyed) {
+          const projectSlug = this.injector.get(ContactContextService).context()?.projectSlug;
+          if (projectSlug) {
+            return { project: projectSlug };
+          }
+        }
+      } catch {
+        // Fall back to raw project input if ContactContextService lookup fails
+      }
+      const rawProject = input['projectSlugOrId'];
+      if (typeof rawProject === 'string' && rawProject.trim().length > 0) {
+        return { project: rawProject.trim().toLowerCase() };
+      }
+      return {};
+    }
+
+    const topic = content['topic'];
+    if (typeof topic === 'string' && topic.trim().length > 0 && topic !== 'advisory') {
+      return { topic: topic.trim().toLowerCase() };
+    }
+    return {};
   }
 
   private async initializeForOpen(requestedTool: string): Promise<void> {
@@ -660,6 +791,7 @@ export class WebMcpInspectorModalComponent {
 
     this.isLoadingCatalog.set(true);
     this.catalogError.set(null);
+    this.announceStatus(this.inspectorCopy().loadingCatalog);
 
     try {
       const { WebMcpService: WebMcpServiceClass } = await import('@core/services/web-mcp.service');
@@ -669,11 +801,13 @@ export class WebMcpInspectorModalComponent {
       this.catalog.set(service.getToolCatalog());
       this.modelContextSupported.set(service.hasModelContextSupport());
       this.isLoadingCatalog.set(false);
+      this.announceStatus(this.inspectorCopy().statusCatalogLoaded);
       return service;
     } catch {
       if (!this.isDestroyed) {
         this.isLoadingCatalog.set(false);
         this.catalogError.set(this.inspectorCopy().catalogLoadError);
+        this.statusMessage.set('');
       }
       return null;
     }
