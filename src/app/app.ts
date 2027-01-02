@@ -166,9 +166,21 @@ export class App {
   protected readonly briefStatusMessage = signal('');
   private readonly reelIndexTriggerRef =
     viewChild<ElementRef<HTMLButtonElement>>('reelIndexTrigger');
-  protected readonly reelIndexTriggerEl = computed(
-    () => this.reelIndexTriggerRef()?.nativeElement ?? null
-  );
+  protected readonly reelIndexTriggerEl = computed(() => {
+    this.isDesktopCinema();
+    this.isReelIndexOpen();
+    const recorded = this.keyboardNav.reelIndexTriggerElement?.();
+    if (recorded?.isConnected) {
+      return recorded;
+    }
+    const cinemaTrigger = this.reelIndexTriggerRef()?.nativeElement;
+    if (cinemaTrigger?.isConnected) {
+      return cinemaTrigger;
+    }
+    return (
+      this.document?.querySelector<HTMLElement>('[data-testid="nav-reel-index-trigger"]') ?? null
+    );
+  });
   private readonly reelIndexRef = viewChild('reelIndex');
   private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
   protected readonly keyboardToggleEl = computed(
@@ -296,8 +308,8 @@ export class App {
     this.keyboardNav.navigateToSection(index);
   }
 
-  toggleReelIndex(): void {
-    this.keyboardNav.toggleReelIndex?.();
+  toggleReelIndex(trigger?: HTMLElement | null): void {
+    this.keyboardNav.toggleReelIndex?.(trigger);
   }
 
   closeReelIndex(): void {

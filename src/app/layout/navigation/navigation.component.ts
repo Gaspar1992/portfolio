@@ -18,6 +18,7 @@ import {
   type Locale,
   LocaleService,
   OverlayFocusDirective,
+  ProfileService,
   ViewModeService,
 } from '@core';
 import { LocaleToggleGroupComponent } from '@shared/ui/locale-toggle-group/locale-toggle-group.component';
@@ -37,6 +38,7 @@ import { NavControlsComponent } from './nav-controls.component';
 })
 export class NavigationComponent implements AfterViewInit {
   private readonly keyboardNav = inject(KeyboardNavigationService);
+  private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
@@ -178,6 +180,10 @@ export class NavigationComponent implements AfterViewInit {
   readonly isCinemaMode = computed(() => this.viewModeService.isCinema());
   readonly isNoir = computed(() => this.viewModeService.isNoir());
   readonly effectsPaused = this.viewModeService.effectsPaused;
+  readonly isReelIndexOpen = computed(() => this.keyboardNav.isReelIndexOpen?.() ?? false);
+  readonly singleKeyShortcutsEnabled = computed(
+    () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
+  );
   readonly sections = computed(() => this.keyboardNav.getAllSections());
   readonly totalReelsFormatted = computed(() => String(this.sections().length).padStart(2, '0'));
   readonly activeSection = computed(() => this.keyboardNav.getCurrentSection()?.id ?? 'hero');
@@ -212,6 +218,17 @@ export class NavigationComponent implements AfterViewInit {
 
   toggleEffects(): void {
     this.viewModeService.toggleEffects();
+  }
+
+  toggleReelIndex(trigger?: HTMLElement | null): void {
+    this.mobileMenuOpen.set(false);
+    this.keyboardNav.toggleReelIndex?.(trigger);
+  }
+
+  prefetchReelIndexData(): void {
+    void this.profileService.ensureFullProfileLoaded?.().catch(() => {
+      // Deferred sections or dialog open can retry later
+    });
   }
 
   toggleMobileMenu(trigger?: HTMLElement | null): void {

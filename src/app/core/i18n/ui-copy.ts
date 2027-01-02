@@ -55,6 +55,7 @@ export interface UiCopy {
     classicShortLabel: string;
     switchToClassic: string;
     switchToCinema: string;
+    reelIndexLabel: string;
   };
   hero: {
     sectionAriaLabel: string;
@@ -384,9 +385,29 @@ export interface UiCopy {
     openTriggerSr: string;
     title: string;
     closeLabel: string;
+    searchPlaceholder: string;
+    searchAriaLabel: string;
+    resultsAriaLabel: string;
+    matchSingular: string;
+    matchPlural: string;
+    noMatchesPrefix: string;
+    noMatchesHint: string;
     reelsHeading: string;
     featuredProductionsHeading: string;
+    productionsAndVaultHeading: string;
+    vaultBadge: string;
+    architectureDecisionsHeading: string;
     keyRepertoireHeading: string;
+    quickActionsHeading: string;
+    actionOpenPlaybill: string;
+    actionSwitchToNoir: string;
+    actionSwitchToSepia: string;
+    actionSwitchToSpanish: string;
+    actionSwitchToEnglish: string;
+    actionSwitchToCinema: string;
+    actionSwitchToClassic: string;
+    keyboardHint: string;
+    archivalBadge: string;
     loadingProductions: string;
     emptyProductions: string;
     productionsErrorTitle: string;
@@ -396,6 +417,8 @@ export interface UiCopy {
     dialogErrorDescription: string;
     closeDialogButton: string;
     openProductionSrSuffix: string;
+    openVaultSrSuffix: string;
+    openDecisionSrSuffix: string;
     openSkillSrSuffix: string;
   };
   modalDialog: {

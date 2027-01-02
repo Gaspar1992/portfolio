@@ -93,7 +93,7 @@
           data-testid="reel-index-trigger"
           (mouseenter)="prefetchReelIndexData()"
           (focus)="prefetchReelIndexData()"
-          (click)="toggleReelIndex()"
+          (click)="toggleReelIndex(reelIndexTrigger)"
         >
           <span class="screen-indicator-text">
             {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
@@ -419,7 +419,6 @@
         </section>
         } }
       </div>
-      @if (isDesktopCinema()) {
       <span
         class="sr-only"
         role="status"
@@ -452,7 +451,7 @@
         [ngTemplateOutlet]="reelIndexDeferModal"
         [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
       ></ng-container>
-      }
+      } @if (isDesktopCinema()) {
       <div
         class="cinema-scroll-cue cinema-scroll-cue-top"
         [class.visible]="viewportOverflowTop()"

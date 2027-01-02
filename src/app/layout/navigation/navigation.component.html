@@ -193,10 +193,15 @@
   <!-- Language, CV & View Mode Controls -->
   <app-nav-controls
     [locale]="locale()"
+    [showReelIndexTrigger]="!viewModeService.isDesktopCinema()"
+    [isReelIndexOpen]="isReelIndexOpen()"
+    [singleKeyShortcutsEnabled]="singleKeyShortcutsEnabled()"
     [showEffectsToggle]="viewModeService.isDesktopCinema()"
     [effectsPaused]="effectsPaused()"
     [isNoir]="isNoir()"
     [isCinemaMode]="isCinemaMode()"
+    (reelIndexToggle)="toggleReelIndex($event)"
+    (reelIndexPrefetch)="prefetchReelIndexData()"
     (localeSelect)="setLocale($event)"
     (effectsToggle)="toggleEffects()"
     (themeToggle)="toggleTheme()"

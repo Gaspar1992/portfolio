@@ -279,8 +279,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
-    expect(deferBlocks.length).toBe(11);
+    // 7 below-the-fold sections + 1 reel index + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
+    expect(deferBlocks.length).toBe(12);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -349,8 +349,8 @@ describe('App', () => {
     expect(container.querySelector(':scope > app-footer')).toBeNull();
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // Index 7 is the deferred <app-footer> (after the 7 below-the-fold sections)
-    await deferBlocks[7].render(DeferBlockState.Complete);
+    // Index 8 is the deferred <app-footer> (after 7 below-the-fold sections + 1 universal Reel Index)
+    await deferBlocks[8].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
     const hydratedFooter = container.querySelector('footer[data-testid="footer"]');
@@ -1382,10 +1382,12 @@ describe('App deferred keyboard shortcuts trigger', () => {
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="reel-index-search"]');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
     expect(dialogEl).toBeTruthy();
+    expect(searchInput).toBeTruthy();
     expect(closeBtn).toBeTruthy();
-    expect(document.activeElement).toBe(closeBtn);
+    expect(document.activeElement).toBe(searchInput);
 
     // Closing the modal restores focus to the #reelIndexTrigger button
     closeBtn?.click();
@@ -1412,10 +1414,12 @@ describe('App deferred keyboard shortcuts trigger', () => {
 
     expect(host.querySelector('app-reel-index')).toBeTruthy();
     const dialogEl = host.querySelector<HTMLDialogElement>('#reel-index-dialog');
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="reel-index-search"]');
     const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-close"]');
     expect(dialogEl).toBeTruthy();
+    expect(searchInput).toBeTruthy();
     expect(closeBtn).toBeTruthy();
-    expect(document.activeElement).toBe(closeBtn);
+    expect(document.activeElement).toBe(searchInput);
   });
 
   it('should hydrate all 7 deferred sections and request full profile on beforeprint, then reset on afterprint', async () => {

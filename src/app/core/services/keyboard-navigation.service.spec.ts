@@ -4139,4 +4139,79 @@ describe('KeyboardNavigationService lazy controller loading', () => {
     expect(retryPrevent).toHaveBeenCalledTimes(1);
     expect(service.isKeyboardPanelOpen()).toBe(true);
   });
+
+  it('opens Reel Index via Cmd+K and Ctrl+K across Classic Mode, mobile, and when single-key shortcuts are disabled', async () => {
+    mediaQueryMatches = false;
+    const { createKeyboardShortcutController } = await import('./keyboard-shortcut.controller');
+    const keyboardLoader = vi.fn(() => Promise.resolve(createKeyboardShortcutController));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CINEMA_CONTROLLER_LOADER, useValue: vi.fn() },
+        { provide: KEYBOARD_CONTROLLER_LOADER, useValue: keyboardLoader },
+      ],
+    });
+
+    const viewModeService = TestBed.inject(ViewModeService);
+    viewModeService.mode.set('standard');
+    const service = TestBed.inject(KeyboardNavigationService);
+    service.setSingleKeyShortcutsEnabled(false);
+
+    // Ctrl+K works even when single-key shortcuts are disabled and in Classic/mobile mode
+    const ctrlPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'k',
+      ctrlKey: true,
+      target: document.body,
+      preventDefault: ctrlPrevent,
+    });
+    expect(ctrlPrevent).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+    expect(service.isReelIndexOpen()).toBe(true);
+
+    // Cmd+K closes it
+    const metaPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'k',
+      metaKey: true,
+      target: document.body,
+      preventDefault: metaPrevent,
+    });
+    expect(metaPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isReelIndexOpen()).toBe(false);
+
+    // Single-key K works in Classic Mode when single-key shortcuts are enabled
+    service.setSingleKeyShortcutsEnabled(true);
+    const singleKPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'k',
+      target: document.body,
+      preventDefault: singleKPrevent,
+    });
+    expect(singleKPrevent).toHaveBeenCalledTimes(1);
+    expect(service.isReelIndexOpen()).toBe(true);
+
+    // Plain K inside an input must NOT close/toggle the palette
+    const input = document.createElement('input');
+    const inputKPrevent = vi.fn();
+    triggerEvent('keydown', {
+      key: 'k',
+      target: input,
+      preventDefault: inputKPrevent,
+    });
+    expect(inputKPrevent).not.toHaveBeenCalled();
+    expect(service.isReelIndexOpen()).toBe(true);
+
+    // Switching Cinema/Classic mode does not force-close the palette
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    expect(service.isReelIndexOpen()).toBe(true);
+
+    // toggleReelIndex records the opening trigger element
+    const triggerBtn = document.createElement('button');
+    service.closeReelIndex();
+    service.toggleReelIndex(triggerBtn);
+    expect(service.isReelIndexOpen()).toBe(true);
+    expect(service.reelIndexTriggerElement()).toBe(triggerBtn);
+  });
 });

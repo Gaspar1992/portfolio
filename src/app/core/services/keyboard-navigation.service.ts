@@ -193,6 +193,7 @@ export class KeyboardNavigationService {
   isNavigatingWithKeyboard = signal(false);
   isKeyboardPanelOpen = signal(false);
   isReelIndexOpen = signal(false);
+  readonly reelIndexTriggerElement = signal<HTMLElement | null>(null);
   isMobileMenuOpen = signal(false);
   readonly singleKeyShortcutsEnabled = signal<boolean>(this.getInitialSingleKeyShortcutsEnabled());
   readonly activeSlideOverflowTop = signal(false);
@@ -246,16 +247,6 @@ export class KeyboardNavigationService {
       const maxIndex = Math.max(0, this.sectionIds().length - 1);
       if (untracked(() => this.currentSectionIndex()) > maxIndex) {
         this.currentSectionIndex.set(maxIndex);
-      }
-    });
-
-    effect(() => {
-      if (!this.isDesktopCinema()) {
-        untracked(() => {
-          if (this.isReelIndexOpen()) {
-            this.isReelIndexOpen.set(false);
-          }
-        });
       }
     });
 
@@ -523,9 +514,9 @@ export class KeyboardNavigationService {
     return this.readStorage(SINGLE_KEY_SHORTCUTS_STORAGE_KEY) !== 'false';
   }
 
-  toggleReelIndex(): void {
-    if (!this.isDesktopCinema()) {
-      return;
+  toggleReelIndex(trigger?: HTMLElement | null): void {
+    if (!this.isReelIndexOpen()) {
+      this.reelIndexTriggerElement.set(trigger ?? null);
     }
     this.isReelIndexOpen.update((open) => !open);
   }
@@ -770,12 +761,27 @@ export class KeyboardNavigationService {
     }
   }
 
+  private isCommandPaletteShortcut(event: KeyboardEvent): boolean {
+    return Boolean(
+      (event.metaKey || event.ctrlKey) && !event.altKey && event.key?.toLowerCase() === 'k'
+    );
+  }
+
   private shouldLoadKeyboardControllerForEvent(event: KeyboardEvent): boolean {
     const key = event.key;
     if (!key) {
       return false;
     }
     if (key === 'Tab') {
+      return true;
+    }
+    if (this.isCommandPaletteShortcut(event)) {
+      if (this.isMobileMenuOpen() || this.isKeyboardPanelOpen()) {
+        return false;
+      }
+      if (!this.isReelIndexOpen() && this.hasOtherOpenDialog()) {
+        return false;
+      }
       return true;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) {
@@ -809,6 +815,10 @@ export class KeyboardNavigationService {
 
       if (!this.shouldLoadKeyboardControllerForEvent(event)) {
         return;
+      }
+
+      if (this.isCommandPaletteShortcut(event)) {
+        event.preventDefault();
       }
 
       this.pendingKeyEvents.push(event);
