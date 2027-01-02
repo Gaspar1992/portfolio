@@ -84,6 +84,26 @@ describe('audit-deferred-bundle', () => {
     }
   });
 
+  it('fails if any deferred modal host, fallback, retry, or cv-paths module returns to the main entry chunk', () => {
+    const deferredModalModules = [
+      'src/app/layout/deferred-modals-host/deferred-modals-host.component.ts',
+      'src/app/shared/ui/deferred-view-fallback/deferred-view-fallback.component.ts',
+      'src/app/shared/ui/deferred-view-fallback/deferred-chunk-retry.ts',
+      'src/app/core/utils/cv-paths.ts',
+    ];
+
+    for (const modulePath of deferredModalModules) {
+      expect(DEFERRED_ONLY_MODULES).toContain(modulePath);
+
+      const stats = createCleanStats();
+      stats.outputs['main-CLEAN123.js'].inputs[modulePath] = { bytesInOutput: 512 };
+
+      const result = auditDeferredBundleStats(stats);
+      expect(result.ok).toBe(false);
+      expect(result.hoistedModules).toEqual([{ modulePath, bytesInOutput: 512 }]);
+    }
+  });
+
   it('fails when KeyboardShortcutsComponent has no dedicated lazy chunk', () => {
     const stats = createCleanStats();
     delete stats.outputs['chunk-KBSHORT1.js'];

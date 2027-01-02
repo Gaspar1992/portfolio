@@ -72,11 +72,28 @@ test.describe('Deferred View Fallback E2E Tests', () => {
     }
   });
 
+  async function waitForIdlePrefetch(page: import('@playwright/test').Page): Promise<void> {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number })
+            .requestIdleCallback;
+          if (typeof idle === 'function') {
+            idle(() => resolve());
+          } else {
+            setTimeout(resolve, 50);
+          }
+        })
+    );
+    await page.waitForLoadState('networkidle');
+  }
+
   test('Playbill Dossier fallback exposes working EN/ES CV PDF links and recovers in-place on Retry', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     let navigations = 0;
     page.on('framenavigated', () => {
@@ -124,6 +141,7 @@ test.describe('Deferred View Fallback E2E Tests', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     let blockChunks = true;
     await page.route(CHUNK_URL_RE, (route) =>
@@ -155,6 +173,7 @@ test.describe('Deferred View Fallback E2E Tests', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     await page.route(CHUNK_URL_RE, (route) => route.abort('failed'));
 

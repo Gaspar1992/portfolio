@@ -430,29 +430,6 @@
           reelIndexDeferStatusMessage()
         }}</span
       >
-      @if (reelIndexRetry.attempt() === 0) { @defer (when isReelIndexOpen()) {
-      <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
-      } @loading (after 150ms; minimum 150ms) {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: false }"
-      ></ng-container>
-      } @error {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: true }"
-      ></ng-container>
-      } } @else if (reelIndexRetry.component(); as comp) {
-      <app-deferred-retry-outlet
-        [component]="comp"
-        [inputs]="reelIndexRetryInputs()"
-      ></app-deferred-retry-outlet>
-      } @else {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
-      ></ng-container>
-      }
       <div
         class="cinema-scroll-cue cinema-scroll-cue-top"
         [class.visible]="viewportOverflowTop()"
@@ -497,153 +474,46 @@
     <span class="toggle-icon" aria-hidden="true">⌘</span>
   </button>
 
-  <!-- Keyboard shortcuts panel loaded on demand -->
-  @if (keyboardShortcutsRetry.attempt() === 0) { @defer (when isKeyboardPanelOpen()) {
-  <app-keyboard-shortcuts [triggerElement]="keyboardToggle"></app-keyboard-shortcuts>
-  } @loading (after 150ms; minimum 150ms) { @if (isKeyboardPanelOpen()) {
-  <ng-container
-    *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'loading' }"
-  ></ng-container>
-  } } @error { @if (isKeyboardPanelOpen()) {
-  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'error' }"></ng-container>
-  } } } @else if (keyboardShortcutsRetry.component(); as comp) {
-  <app-deferred-retry-outlet
-    [component]="comp"
-    [inputs]="keyboardShortcutsRetryInputs()"
-  ></app-deferred-retry-outlet>
-  } @else if (isKeyboardPanelOpen()) {
-  <ng-container
-    *ngTemplateOutlet="
-      deferredModal;
-      context: { v: 'kb', m: keyboardShortcutsRetry.isLoading() ? 'loading' : 'error' }
-    "
-  ></ng-container>
-  }
-
-  <!-- Recruiter Playbill Dossier (deferred until opened) -->
-  @if (playbillRetry.attempt() === 0) { @defer (when playbillService.hasOpened()) {
-  <app-playbill-dossier></app-playbill-dossier>
-  } @loading (after 150ms; minimum 150ms) { @if (playbillService.isOpen()) {
-  <ng-container
-    *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'loading' }"
-  ></ng-container>
-  } } @error { @if (playbillService.isOpen()) {
-  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'error' }"></ng-container>
-  } } } @else if (playbillRetry.component(); as comp) {
-  <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
-  } @else if (playbillService.isOpen()) {
-  <ng-container
-    *ngTemplateOutlet="
-      deferredModal;
-      context: { v: 'pb', m: playbillRetry.isLoading() ? 'loading' : 'error' }
-    "
-  ></ng-container>
-  }
+  <!-- On-demand modals host (Reel Index, Keyboard Shortcuts, Playbill Dossier) -->
+  @defer (when hasRequestedModal(); prefetch on idle) {
+  <app-deferred-modals-host
+    [isDesktopCinema]="isDesktopCinema()"
+    [reelIndexTriggerEl]="reelIndexTriggerEl()"
+    [keyboardToggleEl]="keyboardToggleEl()"
+    (reelIndexMountedChange)="isReelIndexMounted.set($event)"
+    (reelIndexDeferStatusChange)="reelIndexDeferStatusMessage.set($event)"
+    (reloadRequested)="reloadPage()"
+  ></app-deferred-modals-host>
+  } @error { @if (hasOpenModal()) {
+  <div class="modal-host-error-backdrop" data-testid="deferred-modals-host-error">
+    <div class="section-error-card" role="alert">
+      <p>{{ copy().deferredFallback.errorDescription }}</p>
+      <div class="modal-host-error-actions">
+        <button
+          type="button"
+          class="btn-deco btn-gold"
+          data-testid="deferred-modals-host-reload"
+          (click)="reloadPage()"
+        >
+          {{ copy().deferredFallback.reloadPage }}
+        </button>
+        <button
+          type="button"
+          class="btn-deco"
+          data-testid="deferred-modals-host-close"
+          (click)="closeActiveModal()"
+        >
+          {{ copy().deferredFallback.closeButton }}
+        </button>
+      </div>
+    </div>
+  </div>
+  } }
 
   <!-- WebMCP Live Inspector (deferred until opened) -->
   @defer (when webMcpInspector.hasOpened()) {
   <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
   }
-
-  <ng-template #deferredModal let-v="v" let-m="m">
-    @let f = modalFallback(v, m);
-    <app-deferred-view-fallback
-      [mode]="m"
-      [containerId]="f.id"
-      [testIdPrefix]="f.prefix"
-      [kicker]="f.kicker"
-      [title]="f.title"
-      [description]="f.desc"
-      [closeLabel]="f.close"
-      [triggerElement]="f.trigger"
-      (retry)="onModalRetry(v)"
-      (reload)="reloadPage()"
-      (closed)="onModalClose(v)"
-    >
-      @if (v === 'pb' && m === 'error') {
-      <div class="playbill-fallback-cv-links" data-testid="playbill-defer-cv-links">
-        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
-        <a class="btn-deco btn-gold" [href]="cvPathEn" download data-testid="playbill-defer-cv-en">
-          {{ copy().playbill.downloadCvEn }}
-        </a>
-        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
-        <a class="btn-deco" [href]="cvPathEs" download data-testid="playbill-defer-cv-es">
-          {{ copy().playbill.downloadCvEs }}
-        </a>
-      </div>
-      }
-    </app-deferred-view-fallback>
-  </ng-template>
-
-  <ng-template #reelIndexDeferModal let-isError="isError">
-    <dialog
-      #deferDialog
-      id="reel-index-dialog"
-      class="rid-dialog"
-      data-testid="reel-index-dialog"
-      aria-labelledby="reel-index-defer-title"
-      [attr.aria-describedby]="isError && isReelIndexOpen() ? 'reel-index-defer-error-desc' : null"
-      [appOverlayFocus]="isReelIndexOpen"
-      [overlayTrigger]="reelIndexTriggerEl()"
-      [overlayInitialFocus]="deferCloseBtn"
-      (overlayEscape)="closeReelIndex()"
-    >
-      <div class="rid-card">
-        <div class="rid-head">
-          <h3 id="reel-index-defer-title" class="rid-title">
-            {{ isError ? copy().reelIndex.dialogErrorTitle : copy().reelIndex.title }}
-          </h3>
-          <button
-            #deferCloseBtn
-            type="button"
-            class="btn-deco"
-            [attr.aria-label]="copy().reelIndex.closeLabel"
-            data-testid="reel-index-defer-header-close"
-            (click)="closeReelIndex()"
-          >
-            <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
-          </button>
-        </div>
-        @if (isReelIndexOpen()) { @if (isError) {
-        <div role="alert" data-testid="reel-index-defer-error">
-          <p id="reel-index-defer-error-desc" class="rid-desc">
-            {{ copy().reelIndex.dialogErrorDescription }}
-          </p>
-          <div class="rid-actions">
-            <button
-              type="button"
-              class="btn-deco btn-gold"
-              data-testid="reel-index-defer-retry"
-              (click)="retryReelIndex()"
-            >
-              {{ copy().deferredFallback.retryButton }}
-            </button>
-            <button
-              type="button"
-              class="btn-deco"
-              data-testid="reel-index-defer-reload"
-              (click)="reloadPage()"
-            >
-              {{ copy().sectionState.reloadPage }}
-            </button>
-            <button
-              type="button"
-              class="btn-deco"
-              data-testid="reel-index-defer-close"
-              (click)="closeReelIndex()"
-            >
-              {{ copy().reelIndex.closeDialogButton }}
-            </button>
-          </div>
-        </div>
-        } @else {
-        <div #deferLoading data-testid="reel-index-defer-loading">
-          <p class="section-loading-caption">{{ copy().reelIndex.loadingDialog }}</p>
-        </div>
-        } }
-      </div>
-    </dialog>
-  </ng-template>
 
   <ng-template #sectionLoading let-id="id" let-label="label">
     <section
