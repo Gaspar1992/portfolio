@@ -8,7 +8,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { KeyboardNavigationService, LocaleService, WebMcpInspectorService } from '@core';
+import {
+  KeyboardNavigationService,
+  type Locale,
+  LocaleService,
+  type WebMcpInspectorInitialArgs,
+  WebMcpInspectorService,
+} from '@core';
 import type {
   WebMcpService,
   WebMcpToolCatalogEntry,
@@ -27,6 +33,21 @@ interface SchemaPropertySpec {
 }
 
 type FormValues = Record<string, string | boolean>;
+
+interface ToolSessionCacheEntry {
+  formValues: FormValues;
+  result: WebMcpToolResult | null;
+}
+
+function isTriStateBooleanParam(toolName: string, key: string): boolean {
+  return toolName === 'get_projects' && key === 'featured';
+}
+
+function normalizeTriStateValue(raw: unknown): 'all' | 'true' | 'false' {
+  if (raw === true || raw === 'true') return 'true';
+  if (raw === false || raw === 'false') return 'false';
+  return 'all';
+}
 
 function extractSchemaParams(schema: Record<string, unknown>): readonly SchemaPropertySpec[] {
   const rawProps = schema['properties'];
@@ -61,16 +82,48 @@ function buildDefaultFormValues(
 ): FormValues {
   const values: FormValues = {};
   for (const param of params) {
-    if (param.type === 'boolean') {
-      if (toolName === 'get_projects' && param.key === 'featured') {
-        values[param.key] = true;
-      } else {
-        // Explicit safe default: navigateToContact stays false so the modal stays open
-        values[param.key] = false;
-      }
+    if (isTriStateBooleanParam(toolName, param.key)) {
+      values[param.key] = 'true';
+    } else if (param.type === 'boolean') {
+      // Explicit safe default: navigateToContact stays false so the modal stays open
+      values[param.key] = false;
     } else if (param.enumValues && param.enumValues.length > 0) {
       values[param.key] = param.enumValues[0];
     } else {
+      values[param.key] = '';
+    }
+  }
+  return values;
+}
+
+function applyInitialArgs(
+  toolName: string,
+  params: readonly SchemaPropertySpec[],
+  defaults: FormValues,
+  initialArgs?: WebMcpInspectorInitialArgs | null
+): FormValues {
+  if (!initialArgs) {
+    return defaults;
+  }
+
+  const values: FormValues = { ...defaults };
+  for (const param of params) {
+    if (!Object.hasOwn(initialArgs, param.key)) {
+      continue;
+    }
+    const raw = initialArgs[param.key];
+    if (raw === undefined) {
+      continue;
+    }
+    if (isTriStateBooleanParam(toolName, param.key)) {
+      values[param.key] = normalizeTriStateValue(raw);
+    } else if (param.type === 'boolean') {
+      values[param.key] = raw === true || raw === 'true';
+    } else if (typeof raw === 'string') {
+      values[param.key] = raw;
+    } else if (typeof raw === 'number') {
+      values[param.key] = String(raw);
+    } else if (raw === null) {
       values[param.key] = '';
     }
   }
@@ -106,9 +159,17 @@ function buildDefaultFormValues(
       </div>
 
       @if (catalogError()) {
-        <p class="wm-box" role="alert" data-testid="webmcp-error">
-          {{ catalogError() }}
-        </p>
+        <div class="wm-box wm-alert wm-row wm-between" role="alert" data-testid="webmcp-error">
+          <p class="wm-alert-msg">{{ catalogError() }}</p>
+          <button
+            type="button"
+            class="wm-out-btn"
+            data-testid="webmcp-catalog-retry-btn"
+            (click)="retryCatalogLoad()"
+          >
+            {{ inspectorCopy().retryAction }}
+          </button>
+        </div>
       } @else if (isLoadingCatalog()) {
         <p class="wm-box" role="status" data-testid="webmcp-loading">
           {{ inspectorCopy().loadingCatalog }}
@@ -181,7 +242,34 @@ function buildDefaultFormValues(
                   <span class="wm-empty">{{ inspectorCopy().noParamsNote }}</span>
                 } @else {
                   @for (param of selectedParams(); track param.key) {
-                    @if (param.type === 'boolean') {
+                    @if (isTriStateBoolean(tool.name, param.key)) {
+                      <div class="wm-field">
+                        <label
+                          class="wm-lbl"
+                          [attr.for]="paramInputId(tool.name, param.key)"
+                        >
+                          {{ param.key }}
+                        </label>
+                        <select
+                          class="wm-in"
+                          [id]="paramInputId(tool.name, param.key)"
+                          [name]="param.key"
+                          [value]="getStringValue(param.key)"
+                          [attr.data-testid]="'webmcp-param-' + param.key"
+                          (change)="onTextChange(param.key, $event)"
+                        >
+                          <option value="all" [selected]="getStringValue(param.key) === 'all'">
+                            {{ inspectorCopy().featuredAllOption }}
+                          </option>
+                          <option value="true" [selected]="getStringValue(param.key) === 'true'">
+                            {{ inspectorCopy().featuredOnlyOption }}
+                          </option>
+                          <option value="false" [selected]="getStringValue(param.key) === 'false'">
+                            {{ inspectorCopy().featuredArchiveOption }}
+                          </option>
+                        </select>
+                      </div>
+                    } @else if (param.type === 'boolean') {
                       <label
                         class="wm-check"
                         [attr.for]="paramInputId(tool.name, param.key)"
@@ -271,6 +359,21 @@ function buildDefaultFormValues(
                 </button>
               </form>
 
+              @if (executionError()) {
+                <div class="wm-alert wm-row wm-between" role="alert" data-testid="webmcp-run-error">
+                  <p class="wm-alert-msg">{{ executionError() }}</p>
+                  <button
+                    type="button"
+                    class="wm-out-btn"
+                    [disabled]="isRunning()"
+                    data-testid="webmcp-run-retry-btn"
+                    (click)="runSelectedTool()"
+                  >
+                    {{ inspectorCopy().retryAction }}
+                  </button>
+                </div>
+              }
+
               <div class="wm-col">
                 <div class="wm-row wm-between">
                   <span class="wm-lbl">{{ inspectorCopy().outputHeading }}</span>
@@ -297,6 +400,20 @@ function buildDefaultFormValues(
                   </div>
                 </div>
 
+                @if (copyError()) {
+                  <div class="wm-alert wm-row wm-between" role="alert" data-testid="webmcp-copy-error">
+                    <p class="wm-alert-msg">{{ copyError() }}</p>
+                    <button
+                      type="button"
+                      class="wm-out-btn"
+                      data-testid="webmcp-copy-error-dismiss-btn"
+                      (click)="dismissCopyError()"
+                    >
+                      {{ inspectorCopy().dismissAction }}
+                    </button>
+                  </div>
+                }
+
                 <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: Scrollable JSON output region must be keyboard-focusable per WCAG 2.1.1 -->
                 <div
                   class="wm-json"
@@ -305,7 +422,19 @@ function buildDefaultFormValues(
                   [attr.aria-label]="inspectorCopy().jsonOutputAriaLabel"
                   data-testid="webmcp-json-output"
                 >
-                  <pre class="wm-pre"><code>{{ formattedJson() }}</code></pre>
+                  @if (formattedJson()) {
+                    <pre class="wm-pre"><code>{{ formattedJson() }}</code></pre>
+                  } @else {
+                    <p class="wm-json-empty" data-testid="webmcp-json-empty">
+                      {{
+                        isRunning()
+                          ? inspectorCopy().runningOutputHint
+                          : tool.readOnly
+                            ? inspectorCopy().emptyOutputHint
+                            : inspectorCopy().interactiveEmptyOutputHint
+                      }}
+                    </p>
+                  }
                 </div>
               </div>
             </section>
@@ -326,11 +455,11 @@ function buildDefaultFormValues(
   `,
   styles: [
     `
-      :host { --modal-max-width: 1040px; --m: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); }
+      :host { --modal-max-width: 1040px; --m: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); --r: light-dark(var(--color-error), #e57373); }
       .wm-row, .wm-env, .wm-check { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
       .wm-between { justify-content: space-between; width: 100%; }
       .wm-col, .wm-field { display: flex; flex-direction: column; gap: 0.5rem; }
-      .wm-env, .wm-box, .wm-item, .wm-in, .wm-check, .wm-out-btn { border: 1px solid var(--b); border-radius: 0; background: var(--e); color: var(--ink-primary); }
+      .wm-env, .wm-box, .wm-item, .wm-in, .wm-check, .wm-out-btn, .wm-alert { border: 1px solid var(--b); border-radius: 0; background: var(--e); color: var(--ink-primary); }
       .wm-env { padding: 0.45rem 0.75rem; color: var(--ink-secondary); font: 500 0.72rem/1.3 var(--m); }
       .wm-dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--accent-gold); transform: rotate(45deg); }
       .wm-dot.is-on { background: var(--color-success); }
@@ -346,7 +475,7 @@ function buildDefaultFormValues(
       .wm-name--lg { font-size: 1rem; }
       .wm-badge, .wm-lbl { font: 600 0.65rem/1 var(--m); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-accent); }
       .wm-badge.is-int { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 3px; }
-      .wm-sum, .wm-desc, .wm-note { font: 400 0.84rem/1.4 var(--font-body); color: var(--ink-secondary); }
+      .wm-sum, .wm-desc, .wm-note, .wm-json-empty { font: 400 0.84rem/1.4 var(--font-body); color: var(--ink-secondary); }
       .wm-panel { gap: 0.8rem; min-width: 0; }
       .wm-head { padding-bottom: 0.65rem; border-bottom: 1px solid var(--b); }
       .wm-desc { margin: 0.35rem 0 0; }
@@ -361,8 +490,11 @@ function buildDefaultFormValues(
       .wm-run, .wm-out-btn { padding: 0.5rem 0.95rem; border-radius: 0; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); }
       .wm-run { border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
       .wm-run:hover:not(:disabled) { background: light-dark(#2a2620, #d8bc78); }
-      .wm-out-btn { font: 500 0.74rem/1 var(--m); }
+      .wm-out-btn { min-width: 44px; font: 500 0.74rem/1 var(--m); }
       .wm-out-btn:hover:not(:disabled) { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
+      .wm-alert { padding: 0.65rem 0.85rem; border-color: var(--r); border-left-width: 3px; }
+      .wm-alert-msg, .wm-json-empty { margin: 0; }
+      .wm-alert-msg { flex: 1 1 200px; font: 400 0.82rem/1.45 var(--font-body); }
       :is(.wm-run, .wm-out-btn):disabled { opacity: 0.6; cursor: not-allowed; }
       :is(.wm-item, .wm-in, .wm-run, .wm-out-btn, .wm-json):focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
       .wm-json { max-height: 310px; overflow: auto; border: 1px solid var(--b); background: light-dark(#faf5e8, #0f1014); padding: 0.85rem 1rem; }
@@ -380,6 +512,10 @@ export class WebMcpInspectorModalComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private webMcpService: WebMcpService | null = null;
+  private readonly toolCache = new Map<string, ToolSessionCacheEntry>();
+  private runRequestId = 0;
+  private lastLocale: Locale = this.localeService.locale();
+  private hasInitializedOpen = false;
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private statusResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
@@ -390,6 +526,8 @@ export class WebMcpInspectorModalComponent {
   protected readonly catalog = signal<readonly WebMcpToolCatalogEntry[]>([]);
   protected readonly isLoadingCatalog = signal(true);
   protected readonly catalogError = signal<string | null>(null);
+  protected readonly executionError = signal<string | null>(null);
+  protected readonly copyError = signal<string | null>(null);
   protected readonly modelContextSupported = signal(false);
   protected readonly selectedToolName = signal<string>('get_projects');
   protected readonly formValues = signal<FormValues>({});
@@ -430,9 +568,24 @@ export class WebMcpInspectorModalComponent {
     effect(() => {
       const open = this.inspectorService.isOpen();
       const requestedTool = this.inspectorService.initialTool();
+      const requestedArgs = this.inspectorService.initialArgs();
       if (open) {
         untracked(() => {
-          void this.initializeForOpen(requestedTool);
+          void this.initializeForOpen(requestedTool, requestedArgs);
+        });
+      } else {
+        untracked(() => {
+          this.resetSessionState();
+        });
+      }
+    });
+
+    effect(() => {
+      const locale = this.localeService.locale();
+      if (locale !== this.lastLocale) {
+        this.lastLocale = locale;
+        untracked(() => {
+          this.handleLocaleChange();
         });
       }
     });
@@ -442,15 +595,23 @@ export class WebMcpInspectorModalComponent {
     this.inspectorService.close(restoreFocus);
   }
 
-  selectTool(toolName: string): void {
-    const match = this.catalog().find((tool) => tool.name === toolName);
-    if (!match) return;
+  isTriStateBoolean(toolName: string, key: string): boolean {
+    return isTriStateBooleanParam(toolName, key);
+  }
 
-    this.selectedToolName.set(match.name);
-    const params = extractSchemaParams(match.inputSchema);
-    this.formValues.set(buildDefaultFormValues(match.name, params));
-    this.jsonCopied.set(false);
-    this.lastResult.set(null);
+  selectTool(toolName: string): void {
+    void this.activateTool(toolName, { force: false });
+  }
+
+  retryCatalogLoad(): void {
+    void this.initializeForOpen(
+      this.inspectorService.initialTool(),
+      this.inspectorService.initialArgs()
+    );
+  }
+
+  dismissCopyError(): void {
+    this.copyError.set(null);
   }
 
   paramInputId(toolName: string, key: string): string {
@@ -501,19 +662,31 @@ export class WebMcpInspectorModalComponent {
       return;
     }
 
+    const requestId = ++this.runRequestId;
+    const input = this.buildExecutionInput(tool);
+    const snapshotFormValues: FormValues = { ...this.formValues() };
+
+    this.isRunning.set(true);
+    this.executionError.set(null);
+    this.copyError.set(null);
+    this.jsonCopied.set(false);
+
     const service = await this.ensureWebMcpService();
-    if (!service || this.isDestroyed) {
+    if (!service || this.isDestroyed || requestId !== this.runRequestId) {
+      if (!this.isDestroyed && requestId === this.runRequestId) {
+        this.isRunning.set(false);
+      }
       return;
     }
 
-    const input = this.buildExecutionInput(tool);
-    this.isRunning.set(true);
-    this.jsonCopied.set(false);
-
     try {
       const result = await service.invokeTool(tool.name, input);
-      if (this.isDestroyed) return;
+      if (this.isDestroyed || requestId !== this.runRequestId) return;
       this.lastResult.set(result);
+      this.toolCache.set(tool.name, {
+        formValues: snapshotFormValues,
+        result,
+      });
       this.announceStatus(
         `${this.inspectorCopy().statusRanPrefix}${tool.name}${this.inspectorCopy().statusRanSuffix}`
       );
@@ -522,10 +695,10 @@ export class WebMcpInspectorModalComponent {
         this.close(false);
       }
     } catch {
-      if (this.isDestroyed) return;
-      this.announceStatus(`${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`);
+      if (this.isDestroyed || requestId !== this.runRequestId) return;
+      this.executionError.set(`${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`);
     } finally {
-      if (!this.isDestroyed) {
+      if (!this.isDestroyed && requestId === this.runRequestId) {
         this.isRunning.set(false);
       }
     }
@@ -547,11 +720,10 @@ export class WebMcpInspectorModalComponent {
 
     if (this.isDestroyed) return;
     this.jsonCopied.set(copied);
-    this.announceStatus(
-      copied ? this.inspectorCopy().statusCopied : this.inspectorCopy().statusCopyError
-    );
 
     if (copied) {
+      this.copyError.set(null);
+      this.announceStatus(this.inspectorCopy().statusCopied);
       if (this.copyResetTimerId !== null) {
         clearTimeout(this.copyResetTimerId);
       }
@@ -559,6 +731,8 @@ export class WebMcpInspectorModalComponent {
         this.copyResetTimerId = null;
         this.jsonCopied.set(false);
       }, 2000);
+    } else {
+      this.copyError.set(this.inspectorCopy().statusCopyError);
     }
   }
 
@@ -567,9 +741,14 @@ export class WebMcpInspectorModalComponent {
     this.keyboardNav.navigateToSectionById('contact');
   }
 
-  private async initializeForOpen(requestedTool: string): Promise<void> {
+  private async initializeForOpen(
+    requestedTool: string,
+    requestedArgs: WebMcpInspectorInitialArgs | null
+  ): Promise<void> {
+    this.resetSessionState();
+
     const service = await this.ensureWebMcpService();
-    if (!service || this.isDestroyed) {
+    if (!service || this.isDestroyed || !this.inspectorService.isOpen()) {
       return;
     }
 
@@ -578,10 +757,105 @@ export class WebMcpInspectorModalComponent {
     const targetTool =
       tools.find((tool) => tool.name === requestedTool)?.name ?? tools[0]?.name ?? 'get_projects';
 
-    this.selectTool(targetTool);
-    if (tools.find((tool) => tool.name === targetTool)?.readOnly) {
+    await this.activateTool(targetTool, {
+      initialArgs: requestedArgs,
+      force: true,
+    });
+  }
+
+  private async activateTool(
+    toolName: string,
+    options: { initialArgs?: WebMcpInspectorInitialArgs | null; force: boolean }
+  ): Promise<void> {
+    const match = this.catalog().find((tool) => tool.name === toolName);
+    if (!match) return;
+
+    if (!options.force && this.hasInitializedOpen && this.selectedToolName() === match.name) {
+      return;
+    }
+
+    if (!options.force && this.hasInitializedOpen) {
+      const previousName = this.selectedToolName();
+      if (previousName) {
+        this.toolCache.set(previousName, {
+          formValues: { ...this.formValues() },
+          result: this.lastResult(),
+        });
+      }
+    }
+
+    this.runRequestId++;
+    this.isRunning.set(false);
+    this.executionError.set(null);
+    this.copyError.set(null);
+    this.jsonCopied.set(false);
+
+    this.selectedToolName.set(match.name);
+    this.hasInitializedOpen = true;
+
+    const cached = options.force ? undefined : this.toolCache.get(match.name);
+    if (cached) {
+      this.formValues.set({ ...cached.formValues });
+      this.lastResult.set(cached.result);
+      if (match.readOnly && !cached.result) {
+        await this.runSelectedTool();
+      }
+      return;
+    }
+
+    const params = extractSchemaParams(match.inputSchema);
+    const defaults = buildDefaultFormValues(match.name, params);
+    const nextValues = applyInitialArgs(match.name, params, defaults, options.initialArgs);
+    this.formValues.set(nextValues);
+    this.lastResult.set(null);
+    this.toolCache.set(match.name, {
+      formValues: { ...nextValues },
+      result: null,
+    });
+
+    if (match.readOnly) {
       await this.runSelectedTool();
     }
+  }
+
+  private handleLocaleChange(): void {
+    for (const [name, entry] of this.toolCache.entries()) {
+      this.toolCache.set(name, {
+        formValues: { ...entry.formValues },
+        result: null,
+      });
+    }
+
+    if (!this.inspectorService.isOpen() || !this.hasInitializedOpen) {
+      return;
+    }
+
+    const activeTool = this.selectedTool();
+    if (!activeTool) {
+      return;
+    }
+
+    this.runRequestId++;
+    this.isRunning.set(false);
+    this.lastResult.set(null);
+    this.executionError.set(null);
+    this.copyError.set(null);
+    this.jsonCopied.set(false);
+
+    if (activeTool.readOnly) {
+      void this.runSelectedTool();
+    }
+  }
+
+  private resetSessionState(): void {
+    this.runRequestId++;
+    this.toolCache.clear();
+    this.hasInitializedOpen = false;
+    this.isRunning.set(false);
+    this.lastResult.set(null);
+    this.executionError.set(null);
+    this.copyError.set(null);
+    this.jsonCopied.set(false);
   }
 
   private async ensureWebMcpService(): Promise<WebMcpService | null> {
@@ -597,8 +871,9 @@ export class WebMcpInspectorModalComponent {
       const { WebMcpService: WebMcpServiceClass } = await import('@core/services/web-mcp.service');
       if (this.isDestroyed) return null;
       const service = this.injector.get(WebMcpServiceClass);
+      const catalog = service.getToolCatalog();
       this.webMcpService = service;
-      this.catalog.set(service.getToolCatalog());
+      this.catalog.set(catalog);
       this.modelContextSupported.set(service.hasModelContextSupport());
       this.isLoadingCatalog.set(false);
       return service;
@@ -618,7 +893,13 @@ export class WebMcpInspectorModalComponent {
 
     for (const param of params) {
       const raw = values[param.key];
-      if (param.type === 'boolean') {
+      if (isTriStateBooleanParam(tool.name, param.key)) {
+        if (raw === 'true' || raw === true) {
+          payload[param.key] = true;
+        } else if (raw === 'false' || raw === false) {
+          payload[param.key] = false;
+        }
+      } else if (param.type === 'boolean') {
         if (tool.name === 'prepare_contact_inquiry' && param.key === 'navigateToContact') {
           payload[param.key] = raw === true;
         } else if (raw === true) {

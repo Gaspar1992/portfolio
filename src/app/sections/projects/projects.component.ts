@@ -304,7 +304,7 @@ type Project = PortfolioProject;
                             class="btn-deco"
                             aria-haspopup="dialog"
                             [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
-                            (click)="openWebMcpInspector($event)"
+                            (click)="openWebMcpInspector($event, project)"
                             data-testid="project-inspect-webmcp-btn">
                             <span>{{ copy().projects.inspectWebMcp }}</span>
                           </button>
@@ -991,10 +991,13 @@ export class ProjectsComponent {
     return project.id === 'proj-006' || resolveProjectSlug(project) === 'ai-systems-mcps';
   }
 
-  openWebMcpInspector(event: Event): void {
+  openWebMcpInspector(event: Event, project?: Project): void {
     const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const activeProject = project ?? this.featuredProjects()[this.selectedTabIndex()];
+    const slug = activeProject ? resolveProjectSlug(activeProject) : '';
     this.webMcpInspector.open({
       initialTool: 'get_projects',
+      initialArgs: slug ? { slugOrId: slug, featured: 'all' } : undefined,
       trigger,
     });
   }

@@ -1952,4 +1952,37 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.lightboxProject()).toBeNull();
   });
+
+  it('should open WebMCP inspector with active project slugOrId and featured=all', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+    }).compileComponents();
+
+    const { WebMcpInspectorService } = await import('@core');
+    const inspectorService = TestBed.inject(WebMcpInspectorService);
+    const openSpy = vi.spyOn(inspectorService, 'open');
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    const trigger = document.createElement('button');
+    const clickEvent = { currentTarget: trigger } as unknown as Event;
+    fixture.componentInstance.openWebMcpInspector(clickEvent, {
+      id: 'proj-006',
+      slug: 'ai-systems-mcps',
+      name: 'AI Systems & MCPs',
+      description: 'Agentic engineering tooling.',
+      url: null,
+      technologies: ['Angular', 'MCP'],
+      startDate: '2025-01-01',
+      endDate: null,
+      featured: true,
+    });
+
+    expect(openSpy).toHaveBeenCalledWith({
+      initialTool: 'get_projects',
+      initialArgs: { slugOrId: 'ai-systems-mcps', featured: 'all' },
+      trigger,
+    });
+  });
 });

@@ -65,16 +65,26 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     const toolButtons = dialog.locator('button[data-testid^="webmcp-tool-"]');
     await expect(toolButtons).toHaveCount(6);
 
-    // get_projects is selected by default with featured=true
+    // Opening from AI Systems & MCPs card prefills slugOrId and featured=all and returns that project first
     await expect(page.locator('[data-testid="webmcp-selected-tool"]')).toHaveText('get_projects');
-    const featuredCheckbox = page.locator('[data-testid="webmcp-param-featured"]');
-    await expect(featuredCheckbox).toBeChecked();
-
-    // Toggle featured off, run get_projects, verify structured JSON output
-    await featuredCheckbox.uncheck();
-    await page.locator('[data-testid="webmcp-run-btn"]').click();
+    const featuredSelect = page.locator('[data-testid="webmcp-param-featured"]');
+    const slugInput = page.locator('[data-testid="webmcp-param-slugOrId"]');
+    await expect(featuredSelect).toHaveValue('all');
+    await expect(slugInput).toHaveValue('ai-systems-mcps');
     const jsonOutput = page.locator('[data-testid="webmcp-json-output"]');
     await expect(jsonOutput).toContainText('"items"');
+    await expect(jsonOutput).toContainText('proj-ai-systems-mcps');
+
+    // Clear slugOrId and filter by Archive (featured=false) to return the 3 archived projects
+    await slugInput.fill('');
+    await featuredSelect.selectOption('false');
+    await page.locator('[data-testid="webmcp-run-btn"]').click();
+    await expect(jsonOutput).toContainText('"count": 3');
+
+    // Switch to All (omits featured) to return all 6 projects
+    await featuredSelect.selectOption('all');
+    await page.locator('[data-testid="webmcp-run-btn"]').click();
+    await expect(jsonOutput).toContainText('"count": 6');
     await expect(jsonOutput).toContainText('proj-ai-systems-mcps');
 
     // Mock clipboard writeText and verify Copy JSON updates button label and aria-live region
@@ -91,7 +101,7 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     await expect(copyBtn).toContainText('Copied');
     await expect(page.locator('[data-testid="webmcp-live-status"]')).toContainText('copied');
 
-    // Execute the remaining read-only tools
+    // Switching to remaining read-only tools auto-runs them without an extra Run click
     const readOnlyTools: Array<{ name: string; expectedKey: string }> = [
       { name: 'get_profile_summary', expectedKey: '"fullName"' },
       { name: 'get_experience', expectedKey: '"items"' },
@@ -102,15 +112,19 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     for (const tool of readOnlyTools) {
       await page.locator(`[data-testid="webmcp-tool-${tool.name}"]`).click();
       await expect(page.locator('[data-testid="webmcp-selected-tool"]')).toHaveText(tool.name);
-      await page.locator('[data-testid="webmcp-run-btn"]').click();
       await expect(jsonOutput).toContainText(tool.expectedKey);
     }
 
-    // Execute interactive prepare_contact_inquiry with safe default navigateToContact=false
+    // Returning to get_projects restores cached output immediately
+    await page.locator('[data-testid="webmcp-tool-get_projects"]').click();
+    await expect(jsonOutput).toContainText('"count": 6');
+
+    // Interactive prepare_contact_inquiry does not auto-run and shows guided empty-state prompt
     await page.locator('[data-testid="webmcp-tool-prepare_contact_inquiry"]').click();
     await expect(
       page.locator('[data-testid="webmcp-badge-prepare_contact_inquiry"]')
     ).toContainText('Interactive');
+    await expect(page.locator('[data-testid="webmcp-json-empty"]')).toBeVisible();
     const navCheckbox = page.locator('[data-testid="webmcp-param-navigateToContact"]');
     await expect(navCheckbox).not.toBeChecked();
 

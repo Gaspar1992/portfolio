@@ -1,7 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 
+export type WebMcpInspectorInitialArgs = Record<string, string | boolean | null | undefined>;
+
 export interface OpenWebMcpInspectorOptions {
   initialTool?: string;
+  initialArgs?: WebMcpInspectorInitialArgs;
   trigger?: HTMLElement | null;
 }
 
@@ -12,11 +15,13 @@ export class WebMcpInspectorService {
   readonly isOpen = signal(false);
   readonly hasOpened = signal(false);
   readonly initialTool = signal<string>('get_projects');
+  readonly initialArgs = signal<WebMcpInspectorInitialArgs | null>(null);
   readonly triggerElement = signal<HTMLElement | null>(null);
   readonly restoreFocusOnClose = signal(true);
 
   open(options: OpenWebMcpInspectorOptions = {}): void {
     this.initialTool.set(options.initialTool?.trim() || 'get_projects');
+    this.initialArgs.set(options.initialArgs ? { ...options.initialArgs } : null);
     this.restoreFocusOnClose.set(true);
 
     if (options.trigger !== undefined) {
@@ -31,6 +36,7 @@ export class WebMcpInspectorService {
 
   close(restoreFocus = true): void {
     this.restoreFocusOnClose.set(restoreFocus);
+    this.initialArgs.set(null);
     this.isOpen.set(false);
   }
 }
