@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -11,13 +12,17 @@ import {
   computeEffectiveWave,
   computeLabelDiff,
   coordinatePullRequests,
+  createGitHubClient,
   DEFAULT_SURFACE_CONFIG_PATH,
   detectPriorityLane,
   evaluateInvariants,
   formatCoordinationComment,
   loadSurfaceConfig,
+  parseCliArgs,
+  SNAPSHOT_SCHEMA_VERSION,
   upsertCoordinationComment,
   validateSurfaceConfig,
+  writeCoordinationSnapshot,
 } from './check-pr-overlap.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -729,6 +734,9 @@ describe('GitHub workflow guardrails', () => {
     expect(coordWorkflow).toContain('contents: read');
     expect(coordWorkflow).toContain('pull-requests: write');
     expect(coordWorkflow).toContain('node scripts/check-pr-overlap.mjs');
+    expect(coordWorkflow).toContain(
+      'PR_COORDINATION_SNAPSHOT_PATH: ${{ runner.temp }}/pr-coordination-snapshot.json'
+    );
 
     const usesLines = coordWorkflow
       .split('\n')
@@ -737,6 +745,243 @@ describe('GitHub workflow guardrails', () => {
     expect(usesLines.length).toBeGreaterThanOrEqual(2);
     for (const line of usesLines) {
       expect(line).toMatch(/@[0-9a-f]{40}\b/);
+    }
+  });
+});
+
+describe('PR hydration snapshot serialization and resilience', () => {
+  it('fetches full file metadata in createGitHubClient and maps filenames for overlap analysis', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: async () =>
+        JSON.stringify([
+          {
+            filename: 'src/app/core/i18n/ui-copy.es.ts',
+            previous_filename: 'src/app/core/i18n/copy.es.ts',
+            status: 'renamed',
+            patch: '@@ -1,2 +1,2 @@\n-old\n+new',
+          },
+        ]),
+    }));
+
+    const client = createGitHubClient({
+      token: 'test-token',
+      repository: 'Gaspar1992/portfolio',
+      fetchImpl,
+    });
+
+    const details = await client.listPullRequestFileDetails(42);
+    expect(details).toEqual([
+      {
+        filename: 'src/app/core/i18n/ui-copy.es.ts',
+        previous_filename: 'src/app/core/i18n/copy.es.ts',
+        status: 'renamed',
+        patch: '@@ -1,2 +1,2 @@\n-old\n+new',
+      },
+    ]);
+
+    const filenames = await client.listPullRequestFiles(42);
+    expect(filenames).toEqual(['src/app/core/i18n/ui-copy.es.ts']);
+  });
+
+  it('writes a versioned snapshot with full file details, post-Step-1 labels, and cached issue comments', async () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+    const tempDir = mkdtempSync(join(tmpdir(), 'pr-overlap-snapshot-'));
+    const snapshotPath = join(tempDir, 'snapshot.json');
+
+    try {
+      const prComments = new Map([
+        [10, [{ id: 500, body: 'Existing reviewer note' }]],
+        [11, []],
+      ]);
+      const openPrs = [
+        {
+          number: 10,
+          title: 'hotfix: urgent i18n fallback',
+          html_url: 'https://github.com/Gaspar1992/portfolio/pull/10',
+          head: { ref: 'hotfix/i18n-fallback' },
+          base: { ref: 'main' },
+          created_at: '2026-12-30T12:00:00Z',
+          labels: [{ name: 'priority:p1' }],
+        },
+        {
+          number: 11,
+          title: 'feat(i18n): refine spanish labels',
+          html_url: 'https://github.com/Gaspar1992/portfolio/pull/11',
+          head: { ref: 'feat/i18n-es' },
+          base: { ref: 'main' },
+          created_at: '2026-12-30T11:00:00Z',
+          labels: [{ name: 'loop:a11y' }],
+        },
+      ];
+      const filesByPr = new Map([
+        [
+          10,
+          [
+            {
+              filename: 'src/app/core/i18n/ui-copy.es.ts',
+              previous_filename: null,
+              status: 'modified',
+              patch: '+fallback',
+            },
+          ],
+        ],
+        [
+          11,
+          [
+            {
+              filename: 'src/app/core/i18n/ui-copy.es.ts',
+              previous_filename: null,
+              status: 'modified',
+              patch: '+spanish',
+            },
+          ],
+        ],
+      ]);
+
+      const client = {
+        listOpenPullRequests: vi.fn(async () => openPrs),
+        getPullRequest: vi.fn(async (num) => openPrs.find((pr) => pr.number === num)),
+        listPullRequestFileDetails: vi.fn(async (num) => filesByPr.get(num) ?? []),
+        listIssueComments: vi.fn(async (num) => [...(prComments.get(num) ?? [])]),
+        createIssueComment: vi.fn(async (num, body) => {
+          const list = prComments.get(num);
+          const created = { id: num * 100 + list.length + 1, body };
+          list.push(created);
+          return created;
+        }),
+        updateIssueComment: vi.fn(async (id, body) => ({ id, body })),
+        addLabels: vi.fn(async () => []),
+        removeLabel: vi.fn(async () => {}),
+      };
+
+      const result = await coordinatePullRequests({
+        client,
+        prNumber: 10,
+        baseBranch: 'main',
+        config,
+        syncPeers: true,
+        repository: 'Gaspar1992/portfolio',
+        snapshotPath,
+      });
+
+      const persisted = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+      expect(persisted).toEqual(result.snapshot);
+      expect(persisted.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
+      expect(persisted.repository).toBe('Gaspar1992/portfolio');
+      expect(persisted.baseBranch).toBe('main');
+      expect(persisted.prNumber).toBe(10);
+      expect(typeof persisted.createdAt).toBe('string');
+
+      const pr10 = persisted.openPrs.find((pr) => pr.number === 10);
+      expect(pr10.files).toEqual(filesByPr.get(10));
+      expect(pr10.labels).toEqual(
+        expect.arrayContaining([
+          'priority:p1',
+          'surface:i18n-localization',
+          'overlap:detected',
+          'lane:fast-track',
+        ])
+      );
+
+      const pr11 = persisted.openPrs.find((pr) => pr.number === 11);
+      expect(pr11.labels).toEqual(
+        expect.arrayContaining(['loop:a11y', 'surface:i18n-localization', 'overlap:detected'])
+      );
+
+      expect(persisted.issueComments['10']).toHaveLength(2);
+      expect(persisted.issueComments['10'][0]).toEqual({
+        id: 500,
+        body: 'Existing reviewer note',
+      });
+      expect(persisted.issueComments['10'][1].body).toContain(COMMENT_MARKER);
+      expect(persisted.issueComments['11']).toHaveLength(1);
+      expect(persisted.issueComments['11'][0].body).toContain(COMMENT_MARKER);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('still writes a valid snapshot when write mutations fail with HTTP 403', async () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+    const tempDir = mkdtempSync(join(tmpdir(), 'pr-overlap-403-'));
+    const snapshotPath = join(tempDir, 'snapshot.json');
+    const forkError = Object.assign(new Error('Resource not accessible by integration'), {
+      status: 403,
+    });
+
+    try {
+      const client = {
+        listOpenPullRequests: vi.fn(async () => [
+          {
+            number: 601,
+            title: 'docs: fork contribution',
+            html_url: 'https://github.com/Gaspar1992/portfolio/pull/601',
+            head: { ref: 'fork-branch' },
+            base: { ref: 'main' },
+            created_at: '2026-12-31T10:00:00Z',
+            labels: [],
+          },
+        ]),
+        getPullRequest: vi.fn(),
+        listPullRequestFileDetails: vi.fn(async () => [
+          {
+            filename: 'src/app/sections/hero/hero.component.html',
+            previous_filename: null,
+            status: 'modified',
+            patch: '+<!-- fork -->',
+          },
+        ]),
+        listIssueComments: vi.fn(async () => []),
+        createIssueComment: vi.fn(async () => {
+          throw forkError;
+        }),
+        updateIssueComment: vi.fn(),
+        addLabels: vi.fn(async () => {
+          throw forkError;
+        }),
+        removeLabel: vi.fn(),
+      };
+
+      await expect(
+        coordinatePullRequests({
+          client,
+          prNumber: 601,
+          baseBranch: 'main',
+          config,
+          syncPeers: true,
+          repository: 'Gaspar1992/portfolio',
+          snapshotPath,
+        })
+      ).rejects.toMatchObject({ status: 403 });
+
+      expect(existsSync(snapshotPath)).toBe(true);
+      const persisted = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+      expect(persisted.schemaVersion).toBe(SNAPSHOT_SCHEMA_VERSION);
+      expect(persisted.prNumber).toBe(601);
+      expect(persisted.openPrs).toHaveLength(1);
+      expect(persisted.openPrs[0].files[0].patch).toBe('+<!-- fork -->');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('parses --snapshot-out CLI flag and ignores unwritable snapshot paths without throwing', () => {
+    const parsed = parseCliArgs(['--pr', '42', '--snapshot-out', 'tmp/snap.json']);
+    expect(parsed.prNumber).toBe(42);
+    expect(parsed.snapshotOutPath).toBe(resolve('tmp/snap.json'));
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const ok = writeCoordinationSnapshot('/dev/null/cannot-create-dir/snapshot.json', {
+        schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+      });
+      expect(ok).toBe(false);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
     }
   });
 });

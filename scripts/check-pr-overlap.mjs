@@ -14,7 +14,7 @@
  * - Publishes or updates a single idempotent coordination comment per PR
  */
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -24,6 +24,7 @@ const __dirname = dirname(__filename);
 export const DEFAULT_SURFACE_CONFIG_PATH = join(__dirname, '..', '.github', 'loop-surfaces.json');
 export const COMMENT_MARKER = '<!-- pr-surface-overlap-coordinator -->';
 export const MAX_INLINE_SHARED_FILES = 12;
+export const SNAPSHOT_SCHEMA_VERSION = 1;
 
 const SURFACE_ID_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -1185,8 +1186,63 @@ export function formatCoordinationComment(analysis) {
   return `${lines.join('\n')}\n`;
 }
 
-export async function upsertCoordinationComment(client, prNumber, body) {
+function normalizeCachedComment(comment) {
+  return {
+    id: comment?.id ?? null,
+    body: typeof comment?.body === 'string' ? comment.body : '',
+  };
+}
+
+function normalizeFileDetail(file) {
+  if (typeof file === 'string') {
+    return {
+      filename: file,
+      previous_filename: null,
+      status: 'modified',
+      patch: '',
+    };
+  }
+  return {
+    filename: file?.filename ?? '',
+    previous_filename: file?.previous_filename ?? null,
+    status: file?.status ?? 'modified',
+    patch: file?.patch ?? '',
+  };
+}
+
+export function applyLabelDiff(existingLabels, diff) {
+  const removeSet = new Set(diff?.toRemove ?? []);
+  const nextLabels = (existingLabels ?? []).filter((label) => !removeSet.has(label));
+  for (const label of diff?.toAdd ?? []) {
+    if (!nextLabels.includes(label)) {
+      nextLabels.push(label);
+    }
+  }
+  return nextLabels;
+}
+
+export function writeCoordinationSnapshot(snapshotPath, snapshot) {
+  if (!snapshotPath) return false;
+  try {
+    mkdirSync(dirname(snapshotPath), { recursive: true });
+    writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+    return true;
+  } catch (err) {
+    console.warn(
+      `Failed to write PR coordination snapshot to ${snapshotPath}: ${err instanceof Error ? err.message : String(err)}`
+    );
+    return false;
+  }
+}
+
+export async function upsertCoordinationComment(client, prNumber, body, { commentCache } = {}) {
   const comments = await client.listIssueComments(prNumber);
+  const cacheKey = String(prNumber);
+  const cachedEntries = comments.map(normalizeCachedComment);
+  if (commentCache) {
+    commentCache[cacheKey] = cachedEntries;
+  }
+
   const existing = comments.find(
     (comment) => typeof comment?.body === 'string' && comment.body.includes(COMMENT_MARKER)
   );
@@ -1195,11 +1251,24 @@ export async function upsertCoordinationComment(client, prNumber, body) {
     if (existing.body.trim() === body.trim()) {
       return { action: 'unchanged', commentId: existing.id };
     }
-    await client.updateIssueComment(existing.id, body);
+    const updated = await client.updateIssueComment(existing.id, body);
+    if (commentCache) {
+      commentCache[cacheKey] = cachedEntries.map((entry) =>
+        entry.id === existing.id
+          ? { id: updated?.id ?? existing.id, body: updated?.body ?? body }
+          : entry
+      );
+    }
     return { action: 'updated', commentId: existing.id };
   }
 
   const created = await client.createIssueComment(prNumber, body);
+  if (commentCache) {
+    commentCache[cacheKey] = [
+      ...cachedEntries,
+      { id: created?.id ?? null, body: created?.body ?? body },
+    ];
+  }
   return { action: 'created', commentId: created?.id ?? null };
 }
 
@@ -1313,9 +1382,13 @@ export function createGitHubClient({
       const { data } = await request(`/pulls/${prNumber}`);
       return data;
     },
-    async listPullRequestFiles(prNumber) {
+    async listPullRequestFileDetails(prNumber) {
       const files = await paginate(`/pulls/${prNumber}/files?per_page=100`);
-      return files.map((file) => file.filename).filter(Boolean);
+      return files.filter((file) => Boolean(file?.filename)).map(normalizeFileDetail);
+    },
+    async listPullRequestFiles(prNumber) {
+      const files = await this.listPullRequestFileDetails(prNumber);
+      return files.map((file) => file.filename);
     },
     listIssueComments(prNumber) {
       return paginate(`/issues/${prNumber}/comments?per_page=100`);
@@ -1360,6 +1433,8 @@ export async function coordinatePullRequests({
   baseBranch,
   config,
   syncPeers = true,
+  repository = '',
+  snapshotPath = null,
 }) {
   const effectiveConfig = baseBranch ? { ...config, baseBranch } : config;
   const rawOpenPrs = await client.listOpenPullRequests(effectiveConfig.baseBranch);
@@ -1372,10 +1447,16 @@ export async function coordinatePullRequests({
     }
   }
 
-  const hydratedPrs = await Promise.all(
+  const hydratedEntries = await Promise.all(
     openPrList.map(async (pr) => {
-      const files = await client.listPullRequestFiles(pr.number);
-      return {
+      const rawFiles = client.listPullRequestFileDetails
+        ? await client.listPullRequestFileDetails(pr.number)
+        : await client.listPullRequestFiles(pr.number);
+      const fileDetails = (Array.isArray(rawFiles) ? rawFiles : [])
+        .map(normalizeFileDetail)
+        .filter((file) => Boolean(file.filename));
+      const filenames = fileDetails.map((file) => file.filename);
+      const baseRecord = {
         number: pr.number,
         title: pr.title,
         url: pr.html_url ?? pr.url ?? '',
@@ -1383,10 +1464,36 @@ export async function coordinatePullRequests({
         baseRef: pr.base?.ref ?? pr.baseRef ?? effectiveConfig.baseBranch,
         createdAt: pr.created_at ?? pr.createdAt ?? '',
         labels: extractLabelNames(pr.labels),
-        files,
+      };
+
+      return {
+        analysisPr: {
+          ...baseRecord,
+          files: filenames,
+        },
+        snapshotPr: {
+          ...baseRecord,
+          mergedAt: pr.merged_at ?? pr.mergedAt ?? '',
+          labels: [...baseRecord.labels],
+          files: fileDetails,
+        },
       };
     })
   );
+
+  const hydratedPrs = hydratedEntries.map((entry) => entry.analysisPr);
+  const snapshotOpenPrs = hydratedEntries.map((entry) => entry.snapshotPr);
+  const snapshotPrByNumber = new Map(snapshotOpenPrs.map((pr) => [Number(pr.number), pr]));
+  const issueComments = {};
+  const snapshot = {
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    repository: repository ?? '',
+    baseBranch: effectiveConfig.baseBranch,
+    prNumber: Number(prNumber),
+    createdAt: new Date().toISOString(),
+    openPrs: snapshotOpenPrs,
+    issueComments,
+  };
 
   const targetPr = hydratedPrs.find((pr) => Number(pr.number) === Number(prNumber));
   if (!targetPr) {
@@ -1396,41 +1503,63 @@ export async function coordinatePullRequests({
   const analysis = analyzePullRequest(targetPr, hydratedPrs, effectiveConfig);
   const commentBody = formatCoordinationComment(analysis);
 
-  const labelDiff = await syncPullRequestLabels(
-    client,
-    targetPr.number,
-    targetPr.labels,
-    analysis.managedLabels,
-    effectiveConfig
-  );
-  const commentResult = await upsertCoordinationComment(client, targetPr.number, commentBody);
-
+  let labelDiff;
+  let commentResult;
   const peerUpdates = [];
-  if (syncPeers && analysis.overlaps.length > 0) {
-    for (const overlap of analysis.overlaps) {
-      const peerPr = hydratedPrs.find((pr) => pr.number === overlap.number);
-      if (!peerPr) continue;
 
-      const peerAnalysis = analyzePullRequest(peerPr, hydratedPrs, effectiveConfig);
-      const peerCommentBody = formatCoordinationComment(peerAnalysis);
-      const peerLabelDiff = await syncPullRequestLabels(
-        client,
-        peerPr.number,
-        peerPr.labels,
-        peerAnalysis.managedLabels,
-        effectiveConfig
-      );
-      const peerCommentResult = await upsertCoordinationComment(
-        client,
-        peerPr.number,
-        peerCommentBody
-      );
+  try {
+    labelDiff = await syncPullRequestLabels(
+      client,
+      targetPr.number,
+      targetPr.labels,
+      analysis.managedLabels,
+      effectiveConfig
+    );
+    const targetSnapshotPr = snapshotPrByNumber.get(Number(targetPr.number));
+    if (targetSnapshotPr) {
+      targetSnapshotPr.labels = applyLabelDiff(targetSnapshotPr.labels, labelDiff);
+    }
 
-      peerUpdates.push({
-        number: peerPr.number,
-        labelDiff: peerLabelDiff,
-        commentResult: peerCommentResult,
-      });
+    commentResult = await upsertCoordinationComment(client, targetPr.number, commentBody, {
+      commentCache: issueComments,
+    });
+
+    if (syncPeers && analysis.overlaps.length > 0) {
+      for (const overlap of analysis.overlaps) {
+        const peerPr = hydratedPrs.find((pr) => pr.number === overlap.number);
+        if (!peerPr) continue;
+
+        const peerAnalysis = analyzePullRequest(peerPr, hydratedPrs, effectiveConfig);
+        const peerCommentBody = formatCoordinationComment(peerAnalysis);
+        const peerLabelDiff = await syncPullRequestLabels(
+          client,
+          peerPr.number,
+          peerPr.labels,
+          peerAnalysis.managedLabels,
+          effectiveConfig
+        );
+        const peerSnapshotPr = snapshotPrByNumber.get(Number(peerPr.number));
+        if (peerSnapshotPr) {
+          peerSnapshotPr.labels = applyLabelDiff(peerSnapshotPr.labels, peerLabelDiff);
+        }
+
+        const peerCommentResult = await upsertCoordinationComment(
+          client,
+          peerPr.number,
+          peerCommentBody,
+          { commentCache: issueComments }
+        );
+
+        peerUpdates.push({
+          number: peerPr.number,
+          labelDiff: peerLabelDiff,
+          commentResult: peerCommentResult,
+        });
+      }
+    }
+  } finally {
+    if (snapshotPath) {
+      writeCoordinationSnapshot(snapshotPath, snapshot);
     }
   }
 
@@ -1440,15 +1569,17 @@ export async function coordinatePullRequests({
     labelDiff,
     commentResult,
     peerUpdates,
+    snapshot,
   };
 }
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const options = {
     configPath: DEFAULT_SURFACE_CONFIG_PATH,
     fixturePath: null,
     prNumber: null,
     dryRun: false,
+    snapshotOutPath: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -1461,6 +1592,9 @@ function parseCliArgs(argv) {
       i += 1;
     } else if (arg === '--pr' && argv[i + 1]) {
       options.prNumber = Number.parseInt(argv[i + 1], 10);
+      i += 1;
+    } else if (arg === '--snapshot-out' && argv[i + 1]) {
+      options.snapshotOutPath = resolve(argv[i + 1]);
       i += 1;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
@@ -1513,6 +1647,8 @@ async function main() {
   }
 
   const client = createGitHubClient({ token, repository });
+  const envSnapshotPath = process.env.PR_COORDINATION_SNAPSHOT_PATH?.trim();
+  const snapshotPath = cli.snapshotOutPath ?? (envSnapshotPath ? resolve(envSnapshotPath) : null);
 
   try {
     const result = await coordinatePullRequests({
@@ -1521,6 +1657,8 @@ async function main() {
       baseBranch,
       config,
       syncPeers: !cli.dryRun,
+      repository,
+      snapshotPath,
     });
 
     console.log(result.commentBody);

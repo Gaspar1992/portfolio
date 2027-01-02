@@ -34,6 +34,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          PR_COORDINATION_SNAPSHOT_PATH: ${{ runner.temp }}/pr-coordination-snapshot.json
         run: node scripts/check-pr-overlap.mjs
 
       - name: Plan PR wave batches and enforce invariant contradiction gate
@@ -42,4 +43,5 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          PR_COORDINATION_SNAPSHOT_PATH: ${{ runner.temp }}/pr-coordination-snapshot.json
         run: node scripts/plan-pr-batches.mjs

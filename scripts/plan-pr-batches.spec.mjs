@@ -1,20 +1,32 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  coordinatePullRequests,
+  createGitHubClient,
+  DEFAULT_SURFACE_CONFIG_PATH,
+  loadSurfaceConfig,
+  SNAPSHOT_SCHEMA_VERSION,
+} from './check-pr-overlap.mjs';
 import {
   BATCH_COMMENT_MARKER,
   BATCH_LABELS,
   buildCollisionGraph,
   computeBatchLabelDiff,
+  createBatchGitHubClient,
   DEFAULT_LOOP_SURFACES_PATH,
   detectRecentMergeDuplicates,
   evaluateContradictionGate,
   executeBatchPlanInGitHub,
   formatBatchPlanComment,
   loadUnifiedSurfaceRegistry,
+  parseCliArgs,
   planPrBatches,
+  readCoordinationSnapshot,
   upsertBatchPlanComment,
+  validateCoordinationSnapshot,
 } from './plan-pr-batches.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -747,5 +759,454 @@ describe('idempotent comment upsert, managed labels, and workflow integration', 
     expect(workflow).toContain('pull-requests: write');
     expect(workflow).toContain('node scripts/check-pr-overlap.mjs');
     expect(workflow).toContain('node scripts/plan-pr-batches.mjs');
+    expect(workflow).toContain(
+      'PR_COORDINATION_SNAPSHOT_PATH: ${{ runner.temp }}/pr-coordination-snapshot.json'
+    );
+  });
+});
+
+function createMockGitHubApi({
+  openPrs,
+  filesByPr,
+  initialComments = new Map(),
+  write403 = false,
+}) {
+  const prsState = openPrs.map((pr) => ({
+    ...pr,
+    labels: (pr.labels ?? []).map((label) => (typeof label === 'string' ? { name: label } : label)),
+  }));
+  const commentsByPr = new Map(
+    prsState.map((pr) => [
+      pr.number,
+      (initialComments.get(pr.number) ?? []).map((comment) => ({ ...comment })),
+    ])
+  );
+  let nextCommentId = 9000;
+  const requests = [];
+
+  const jsonResponse = (data, status = 200) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers(),
+    text: async () => (status === 204 ? '' : JSON.stringify(data)),
+  });
+
+  const fetchImpl = vi.fn(async (url, init = {}) => {
+    const method = init.method ?? 'GET';
+    const parsedUrl = new URL(url);
+    const pathname = parsedUrl.pathname.replace(/^\/repos\/[^/]+\/[^/]+/, '');
+    const search = parsedUrl.search;
+    requests.push({ method, pathname, search });
+
+    if (method !== 'GET' && write403) {
+      return jsonResponse({ message: 'Resource not accessible by integration' }, 403);
+    }
+
+    if (method === 'GET' && pathname === '/pulls') {
+      const state = parsedUrl.searchParams.get('state');
+      if (state === 'open') {
+        return jsonResponse(prsState);
+      }
+      if (state === 'closed') {
+        return jsonResponse([]);
+      }
+    }
+
+    const prMatch = pathname.match(/^\/pulls\/(\d+)$/);
+    if (method === 'GET' && prMatch) {
+      const num = Number(prMatch[1]);
+      return jsonResponse(prsState.find((pr) => pr.number === num) ?? null);
+    }
+
+    const filesMatch = pathname.match(/^\/pulls\/(\d+)\/files$/);
+    if (method === 'GET' && filesMatch) {
+      const num = Number(filesMatch[1]);
+      return jsonResponse(filesByPr.get(num) ?? []);
+    }
+
+    const commentsMatch = pathname.match(/^\/issues\/(\d+)\/comments$/);
+    if (commentsMatch) {
+      const num = Number(commentsMatch[1]);
+      if (method === 'GET') {
+        return jsonResponse([...(commentsByPr.get(num) ?? [])]);
+      }
+      if (method === 'POST') {
+        const payload = JSON.parse(init.body);
+        nextCommentId += 1;
+        const created = { id: nextCommentId, body: payload.body };
+        const list = commentsByPr.get(num) ?? [];
+        list.push(created);
+        commentsByPr.set(num, list);
+        return jsonResponse(created, 201);
+      }
+    }
+
+    const commentUpdateMatch = pathname.match(/^\/issues\/comments\/(\d+)$/);
+    if (method === 'PATCH' && commentUpdateMatch) {
+      const id = Number(commentUpdateMatch[1]);
+      const payload = JSON.parse(init.body);
+      for (const list of commentsByPr.values()) {
+        const existing = list.find((c) => c.id === id);
+        if (existing) {
+          existing.body = payload.body;
+          return jsonResponse(existing);
+        }
+      }
+      return jsonResponse({ id, body: payload.body });
+    }
+
+    const labelsMatch = pathname.match(/^\/issues\/(\d+)\/labels$/);
+    if (method === 'POST' && labelsMatch) {
+      const num = Number(labelsMatch[1]);
+      const payload = JSON.parse(init.body);
+      const pr = prsState.find((item) => item.number === num);
+      if (pr) {
+        const existing = new Set(pr.labels.map((l) => l.name));
+        for (const name of payload.labels ?? []) {
+          if (!existing.has(name)) {
+            pr.labels.push({ name });
+            existing.add(name);
+          }
+        }
+      }
+      return jsonResponse(pr?.labels ?? []);
+    }
+
+    const removeLabelMatch = pathname.match(/^\/issues\/(\d+)\/labels\/(.+)$/);
+    if (method === 'DELETE' && removeLabelMatch) {
+      const num = Number(removeLabelMatch[1]);
+      const labelName = decodeURIComponent(removeLabelMatch[2]);
+      const pr = prsState.find((item) => item.number === num);
+      if (pr) {
+        pr.labels = pr.labels.filter((l) => l.name !== labelName);
+      }
+      return jsonResponse(null, 204);
+    }
+
+    throw new Error(`Unhandled mock GitHub API request: ${method} ${pathname}${search}`);
+  });
+
+  return { fetchImpl, requests };
+}
+
+function buildScenarioFixture(count, mode) {
+  const openPrs = [];
+  const filesByPr = new Map();
+
+  for (let i = 1; i <= count; i += 1) {
+    const isTarget = i === 1;
+    const isFastTrack = mode === 'overlapping-fast-track' && isTarget;
+    openPrs.push({
+      number: 100 + i,
+      title: isFastTrack ? `hotfix: urgent fix #${100 + i}` : `feat(ui): update module #${100 + i}`,
+      html_url: `https://github.com/Gaspar1992/portfolio/pull/${100 + i}`,
+      head: { ref: isFastTrack ? `hotfix/urgent-${100 + i}` : `feat/module-${100 + i}` },
+      base: { ref: 'main' },
+      created_at: `2026-12-30T10:${String(i).padStart(2, '0')}:00Z`,
+      labels: isFastTrack ? [{ name: 'priority:p0' }] : [],
+    });
+
+    const filename =
+      mode === 'overlapping-fast-track'
+        ? 'src/app/shared/ui/modal-dialog/modal-dialog.component.ts'
+        : `src/app/sections/feature-${i}/feature-${i}.component.ts`;
+
+    filesByPr.set(100 + i, [
+      {
+        filename,
+        previous_filename: null,
+        status: 'modified',
+        patch: `+export const pr${100 + i} = true;`,
+      },
+    ]);
+  }
+
+  return { targetPrNumber: 101, openPrs, filesByPr };
+}
+
+describe('PR hydration snapshot handoff, zero-duplicate GET regression, and fallback', () => {
+  for (const mode of ['disjoint', 'overlapping-fast-track']) {
+    for (const count of [5, 10, 20]) {
+      it(`eliminates all duplicate GET calls and preserves byte-for-byte output for ${mode} PRs at N=${count}`, async () => {
+        const surfaceConfig = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+        const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+        const repository = 'Gaspar1992/portfolio';
+        const fixture = buildScenarioFixture(count, mode);
+        const tempDir = mkdtempSync(join(tmpdir(), `pr-snapshot-${mode}-${count}-`));
+        const snapshotPath = join(tempDir, 'pr-coordination-snapshot.json');
+
+        try {
+          // Baseline run without snapshot
+          const baselineApi = createMockGitHubApi(fixture);
+          const baselineStep1Client = createGitHubClient({
+            token: 'test-token',
+            repository,
+            fetchImpl: baselineApi.fetchImpl,
+          });
+          const baselineStep2Client = createBatchGitHubClient({
+            token: 'test-token',
+            repository,
+            fetchImpl: baselineApi.fetchImpl,
+          });
+
+          await coordinatePullRequests({
+            client: baselineStep1Client,
+            prNumber: fixture.targetPrNumber,
+            baseBranch: 'main',
+            config: surfaceConfig,
+            syncPeers: true,
+            repository,
+          });
+          const baselineStep1Count = baselineApi.requests.length;
+
+          const baselineStep2 = await executeBatchPlanInGitHub({
+            client: baselineStep2Client,
+            prNumber: fixture.targetPrNumber,
+            baseBranch: 'main',
+            registry,
+            syncPeers: true,
+            repository,
+          });
+          const baselineStep2Gets = baselineApi.requests
+            .slice(baselineStep1Count)
+            .filter((req) => req.method === 'GET' && !req.search.includes('state=closed'));
+          const expectedBaselineDuplicates = mode === 'disjoint' ? count + 2 : count * 2 + 1;
+          expect(baselineStep2Gets).toHaveLength(expectedBaselineDuplicates);
+
+          // Snapshot run with shared file on disk
+          const snapshotApi = createMockGitHubApi(fixture);
+          const snapshotStep1Client = createGitHubClient({
+            token: 'test-token',
+            repository,
+            fetchImpl: snapshotApi.fetchImpl,
+          });
+          const snapshotStep2Client = createBatchGitHubClient({
+            token: 'test-token',
+            repository,
+            fetchImpl: snapshotApi.fetchImpl,
+          });
+
+          await coordinatePullRequests({
+            client: snapshotStep1Client,
+            prNumber: fixture.targetPrNumber,
+            baseBranch: 'main',
+            config: surfaceConfig,
+            syncPeers: true,
+            repository,
+            snapshotPath,
+          });
+          const snapshotStep1Count = snapshotApi.requests.length;
+
+          const loadedSnapshot = readCoordinationSnapshot(snapshotPath);
+          const snapshotStep2 = await executeBatchPlanInGitHub({
+            client: snapshotStep2Client,
+            prNumber: fixture.targetPrNumber,
+            baseBranch: 'main',
+            registry,
+            syncPeers: true,
+            snapshot: loadedSnapshot,
+            repository,
+          });
+
+          const snapshotStep2Gets = snapshotApi.requests
+            .slice(snapshotStep1Count)
+            .filter((req) => req.method === 'GET');
+
+          // Only recent merged PRs (state=closed) should be fetched by Step 2
+          const duplicateGets = snapshotStep2Gets.filter(
+            (req) => !(req.pathname === '/pulls' && req.search.includes('state=closed'))
+          );
+          expect(duplicateGets).toEqual([]);
+          expect(snapshotStep2Gets).toHaveLength(1);
+
+          // Byte-for-byte parity with baseline uncached run
+          expect(snapshotStep2.commentBody).toBe(baselineStep2.commentBody);
+          expect(snapshotStep2.labelDiff).toEqual(baselineStep2.labelDiff);
+          expect(snapshotStep2.peerUpdates).toEqual(baselineStep2.peerUpdates);
+          expect(snapshotStep2.verdict.checkStatus).toBe(baselineStep2.verdict.checkStatus);
+        } finally {
+          rmSync(tempDir, { recursive: true, force: true });
+        }
+      });
+    }
+  }
+
+  it('reuses snapshot produced during an HTTP 403 fork PR run without re-fetching open PRs', async () => {
+    const surfaceConfig = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+    const repository = 'Gaspar1992/portfolio';
+    const fixture = buildScenarioFixture(5, 'disjoint');
+    const api = createMockGitHubApi({ ...fixture, write403: true });
+    const tempDir = mkdtempSync(join(tmpdir(), 'pr-snapshot-403-'));
+    const snapshotPath = join(tempDir, 'pr-coordination-snapshot.json');
+
+    try {
+      const step1Client = createGitHubClient({
+        token: 'test-token',
+        repository,
+        fetchImpl: api.fetchImpl,
+      });
+      const step2Client = createBatchGitHubClient({
+        token: 'test-token',
+        repository,
+        fetchImpl: api.fetchImpl,
+      });
+
+      await expect(
+        coordinatePullRequests({
+          client: step1Client,
+          prNumber: fixture.targetPrNumber,
+          baseBranch: 'main',
+          config: surfaceConfig,
+          syncPeers: true,
+          repository,
+          snapshotPath,
+        })
+      ).rejects.toMatchObject({ status: 403 });
+
+      const step1ReqCount = api.requests.length;
+      const loadedSnapshot = readCoordinationSnapshot(snapshotPath);
+      expect(loadedSnapshot).not.toBeNull();
+
+      const step2Result = await executeBatchPlanInGitHub({
+        client: step2Client,
+        prNumber: fixture.targetPrNumber,
+        baseBranch: 'main',
+        registry,
+        syncPeers: true,
+        snapshot: loadedSnapshot,
+        repository,
+      });
+
+      const step2Gets = api.requests.slice(step1ReqCount).filter((req) => req.method === 'GET');
+      expect(step2Gets.filter((req) => req.search.includes('state=open'))).toEqual([]);
+      expect(step2Gets.filter((req) => /^\/pulls\/\d+\/files$/.test(req.pathname))).toEqual([]);
+      expect(step2Result.writeRestricted).toBe(true);
+      expect(step2Result.verdict.checkStatus).toBe('pass');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('logs a warning and falls back to live GitHub API hydration when snapshot is missing, malformed, or mismatched', async () => {
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+    const tempDir = mkdtempSync(join(tmpdir(), 'pr-snapshot-fallback-'));
+    const malformedPath = join(tempDir, 'malformed.json');
+    const missingPath = join(tempDir, 'missing.json');
+    writeFileSync(malformedPath, '{not-valid-json', 'utf8');
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(readCoordinationSnapshot(missingPath)).toBeNull();
+      expect(readCoordinationSnapshot(malformedPath)).toBeNull();
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+
+      const wrongBranchSnapshot = {
+        schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+        repository: 'Gaspar1992/portfolio',
+        baseBranch: 'develop',
+        prNumber: 101,
+        openPrs: [{ number: 101, files: [] }],
+        issueComments: {},
+      };
+      expect(
+        validateCoordinationSnapshot(wrongBranchSnapshot, {
+          repository: 'Gaspar1992/portfolio',
+          baseBranch: 'main',
+          prNumber: 101,
+        }).valid
+      ).toBe(false);
+
+      const fixture = buildScenarioFixture(2, 'disjoint');
+      const api = createMockGitHubApi(fixture);
+      const client = createBatchGitHubClient({
+        token: 'test-token',
+        repository: 'Gaspar1992/portfolio',
+        fetchImpl: api.fetchImpl,
+      });
+
+      const result = await executeBatchPlanInGitHub({
+        client,
+        prNumber: fixture.targetPrNumber,
+        baseBranch: 'main',
+        registry,
+        syncPeers: true,
+        snapshot: wrongBranchSnapshot,
+        repository: 'Gaspar1992/portfolio',
+      });
+
+      expect(result.verdict.checkStatus).toBe('pass');
+      expect(
+        api.requests.some((req) => req.pathname === '/pulls' && req.search.includes('state=open'))
+      ).toBe(true);
+      expect(warnSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      warnSpy.mockRestore();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('fetches only peer issue comments missing from snapshot.issueComments while skipping open PR and file reads', async () => {
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+    const repository = 'Gaspar1992/portfolio';
+    const fixture = buildScenarioFixture(2, 'overlapping-fast-track');
+    const api = createMockGitHubApi({
+      ...fixture,
+      initialComments: new Map([
+        [101, [{ id: 1, body: '<!-- pr-surface-overlap-coordinator -->\nstep1\n' }]],
+        [102, [{ id: 2, body: 'Existing reviewer note on peer' }]],
+      ]),
+    });
+    const client = createBatchGitHubClient({
+      token: 'test-token',
+      repository,
+      fetchImpl: api.fetchImpl,
+    });
+
+    const partialSnapshot = {
+      schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+      repository,
+      baseBranch: 'main',
+      prNumber: 101,
+      createdAt: '2026-12-31T10:00:00Z',
+      openPrs: fixture.openPrs.map((pr) => ({
+        number: pr.number,
+        title: pr.title,
+        url: pr.html_url,
+        headRef: pr.head.ref,
+        baseRef: pr.base.ref,
+        createdAt: pr.created_at,
+        mergedAt: '',
+        labels: pr.labels.map((l) => l.name),
+        files: fixture.filesByPr.get(pr.number),
+      })),
+      // Target PR #101 comments are cached, peer PR #102 comments are intentionally absent
+      issueComments: {
+        101: [{ id: 1, body: '<!-- pr-surface-overlap-coordinator -->\nstep1\n' }],
+      },
+    };
+
+    const result = await executeBatchPlanInGitHub({
+      client,
+      prNumber: 101,
+      baseBranch: 'main',
+      registry,
+      syncPeers: true,
+      snapshot: partialSnapshot,
+      repository,
+    });
+
+    expect(result.peerUpdates).toHaveLength(1);
+    const getRequests = api.requests.filter((req) => req.method === 'GET');
+    expect(getRequests.map((req) => `${req.pathname}${req.search}`)).toEqual([
+      '/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=50',
+      '/issues/102/comments?per_page=100',
+    ]);
+  });
+
+  it('parses --snapshot-in CLI flag', () => {
+    const parsed = parseCliArgs(['--pr', '55', '--snapshot-in', 'tmp/in.json']);
+    expect(parsed.prNumber).toBe(55);
+    expect(parsed.snapshotInPath).toBe(resolve('tmp/in.json'));
   });
 });

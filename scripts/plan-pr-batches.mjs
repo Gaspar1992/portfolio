@@ -19,6 +19,7 @@ import {
   loadSurfaceConfig,
   matchesSurfacePatterns,
   normalizeFilePath,
+  SNAPSHOT_SCHEMA_VERSION,
 } from './check-pr-overlap.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1260,8 +1261,103 @@ export function formatBatchPlanComment(plan, targetPrNumber) {
   return `${lines.join('\n')}\n`;
 }
 
-export async function upsertBatchPlanComment(client, prNumber, body) {
-  const comments = await client.listIssueComments(prNumber);
+function normalizeSnapshotFileDetail(file) {
+  if (typeof file === 'string') {
+    return {
+      filename: file,
+      previous_filename: null,
+      status: 'modified',
+      patch: '',
+    };
+  }
+  return {
+    filename: file?.filename ?? '',
+    previous_filename: file?.previous_filename ?? null,
+    status: file?.status ?? 'modified',
+    patch: file?.patch ?? '',
+  };
+}
+
+export function readCoordinationSnapshot(snapshotPath) {
+  if (!snapshotPath) return null;
+  try {
+    const raw = readFileSync(snapshotPath, 'utf8');
+    return JSON.parse(raw);
+  } catch (err) {
+    console.warn(
+      `Failed to read PR coordination snapshot from ${snapshotPath} (${err instanceof Error ? err.message : String(err)}); falling back to live GitHub API hydration.`
+    );
+    return null;
+  }
+}
+
+export function validateCoordinationSnapshot(snapshot, { repository, baseBranch, prNumber }) {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    return { valid: false, reason: 'snapshot is not a JSON object' };
+  }
+  if (snapshot.schemaVersion !== SNAPSHOT_SCHEMA_VERSION) {
+    return {
+      valid: false,
+      reason: `unsupported schemaVersion ${String(snapshot.schemaVersion)} (expected ${SNAPSHOT_SCHEMA_VERSION})`,
+    };
+  }
+  if (repository && snapshot.repository !== repository) {
+    return {
+      valid: false,
+      reason: `repository mismatch (snapshot="${String(snapshot.repository ?? '')}", expected="${repository}")`,
+    };
+  }
+  if (baseBranch && snapshot.baseBranch !== baseBranch) {
+    return {
+      valid: false,
+      reason: `baseBranch mismatch (snapshot="${String(snapshot.baseBranch ?? '')}", expected="${baseBranch}")`,
+    };
+  }
+  if (Number(snapshot.prNumber) !== Number(prNumber)) {
+    return {
+      valid: false,
+      reason: `prNumber mismatch (snapshot=${String(snapshot.prNumber)}, expected=${String(prNumber)})`,
+    };
+  }
+  if (!Array.isArray(snapshot.openPrs) || snapshot.openPrs.length === 0) {
+    return { valid: false, reason: 'openPrs must be a non-empty array' };
+  }
+  for (const pr of snapshot.openPrs) {
+    if (
+      !pr ||
+      typeof pr !== 'object' ||
+      !Number.isFinite(Number(pr.number)) ||
+      !Array.isArray(pr.files)
+    ) {
+      return { valid: false, reason: 'openPrs contains an invalid PR entry' };
+    }
+    for (const file of pr.files) {
+      const validFile =
+        typeof file === 'string' ||
+        (file && typeof file === 'object' && typeof file.filename === 'string');
+      if (!validFile) {
+        return { valid: false, reason: `PR #${pr.number} contains an invalid file entry` };
+      }
+    }
+  }
+  if (!snapshot.openPrs.some((pr) => Number(pr.number) === Number(prNumber))) {
+    return { valid: false, reason: `target PR #${prNumber} not found in snapshot openPrs` };
+  }
+  if (
+    snapshot.issueComments !== undefined &&
+    (typeof snapshot.issueComments !== 'object' ||
+      snapshot.issueComments === null ||
+      Array.isArray(snapshot.issueComments))
+  ) {
+    return { valid: false, reason: 'issueComments must be an object map keyed by PR number' };
+  }
+  return { valid: true, reason: null };
+}
+
+export async function upsertBatchPlanComment(client, prNumber, body, { cachedComments } = {}) {
+  const comments = Array.isArray(cachedComments)
+    ? cachedComments
+    : await client.listIssueComments(prNumber);
   const existing = comments.find(
     (comment) => typeof comment?.body === 'string' && comment.body.includes(BATCH_COMMENT_MARKER)
   );
@@ -1446,21 +1542,10 @@ export async function executeBatchPlanInGitHub({
   registry,
   syncPeers = true,
   recentMergedLimit = DEFAULT_RECENT_MERGED_LIMIT,
+  snapshot = null,
+  repository = '',
 }) {
   const effectiveRegistry = baseBranch ? { ...registry, baseBranch } : registry;
-  const rawOpenPrs = await client.listOpenPullRequests(effectiveRegistry.baseBranch);
-  const openPrList = [...rawOpenPrs];
-
-  if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
-    const currentPr = await client.getPullRequest(prNumber);
-    if (currentPr) {
-      openPrList.push(currentPr);
-    }
-  }
-
-  const rawMergedPrs = client.listRecentMergedPullRequests
-    ? await client.listRecentMergedPullRequests(effectiveRegistry.baseBranch, recentMergedLimit)
-    : [];
 
   const hydrate = async (pr) => {
     const fileDetails = await client.listPullRequestFileDetails(pr.number);
@@ -1477,8 +1562,61 @@ export async function executeBatchPlanInGitHub({
     };
   };
 
-  const hydratedOpenPrs = await Promise.all(openPrList.map(hydrate));
+  let hydratedOpenPrs = null;
+  let cachedIssueComments = null;
+
+  if (snapshot !== null && snapshot !== undefined) {
+    const validation = validateCoordinationSnapshot(snapshot, {
+      repository,
+      baseBranch: effectiveRegistry.baseBranch,
+      prNumber,
+    });
+    if (validation.valid) {
+      hydratedOpenPrs = snapshot.openPrs.map((pr) => ({
+        number: Number(pr.number),
+        title: pr.title ?? '',
+        url: pr.url ?? pr.html_url ?? '',
+        headRef: pr.headRef ?? pr.head?.ref ?? '',
+        baseRef: pr.baseRef ?? pr.base?.ref ?? effectiveRegistry.baseBranch,
+        createdAt: pr.createdAt ?? pr.created_at ?? '',
+        mergedAt: pr.mergedAt ?? pr.merged_at ?? '',
+        labels: extractLabelNames(pr.labels),
+        files: pr.files.map(normalizeSnapshotFileDetail).filter((file) => Boolean(file.filename)),
+      }));
+      cachedIssueComments = snapshot.issueComments ?? {};
+    } else {
+      console.warn(
+        `Ignoring invalid PR coordination snapshot (${validation.reason}); falling back to live GitHub API hydration.`
+      );
+    }
+  }
+
+  if (!hydratedOpenPrs) {
+    const rawOpenPrs = await client.listOpenPullRequests(effectiveRegistry.baseBranch);
+    const openPrList = [...rawOpenPrs];
+
+    if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
+      const currentPr = await client.getPullRequest(prNumber);
+      if (currentPr) {
+        openPrList.push(currentPr);
+      }
+    }
+
+    hydratedOpenPrs = await Promise.all(openPrList.map(hydrate));
+  }
+
+  const rawMergedPrs = client.listRecentMergedPullRequests
+    ? await client.listRecentMergedPullRequests(effectiveRegistry.baseBranch, recentMergedLimit)
+    : [];
   const hydratedMergedPrs = await Promise.all(rawMergedPrs.map(hydrate));
+
+  const getCachedComments = (targetNumber) => {
+    if (!cachedIssueComments) return undefined;
+    const key = String(targetNumber);
+    if (!Object.hasOwn(cachedIssueComments, key)) return undefined;
+    const entries = cachedIssueComments[key];
+    return Array.isArray(entries) ? entries : undefined;
+  };
 
   const plan = planPrBatches({
     openPrs: hydratedOpenPrs,
@@ -1506,7 +1644,9 @@ export async function executeBatchPlanInGitHub({
       targetPr.labels,
       targetVerdict.managedLabels
     );
-    commentResult = await upsertBatchPlanComment(client, targetPr.number, commentBody);
+    commentResult = await upsertBatchPlanComment(client, targetPr.number, commentBody, {
+      cachedComments: getCachedComments(targetPr.number),
+    });
 
     if (syncPeers) {
       const peerNumbersToNotify = new Set();
@@ -1537,7 +1677,12 @@ export async function executeBatchPlanInGitHub({
           peerPr.labels,
           peerVerdict.managedLabels
         );
-        const peerCommentResult = await upsertBatchPlanComment(client, peerNumber, peerCommentBody);
+        const peerCommentResult = await upsertBatchPlanComment(
+          client,
+          peerNumber,
+          peerCommentBody,
+          { cachedComments: getCachedComments(peerNumber) }
+        );
         peerUpdates.push({
           number: peerNumber,
           labelDiff: peerLabelDiff,
@@ -1564,13 +1709,14 @@ export async function executeBatchPlanInGitHub({
   };
 }
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const options = {
     loopSurfacesPath: DEFAULT_LOOP_SURFACES_PATH,
     fixturePath: null,
     prNumber: null,
     dryRun: false,
     json: false,
+    snapshotInPath: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -1583,6 +1729,9 @@ function parseCliArgs(argv) {
       i += 1;
     } else if (arg === '--pr' && argv[i + 1]) {
       options.prNumber = Number.parseInt(argv[i + 1], 10);
+      i += 1;
+    } else if (arg === '--snapshot-in' && argv[i + 1]) {
+      options.snapshotInPath = resolve(argv[i + 1]);
       i += 1;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
@@ -1665,6 +1814,9 @@ async function main() {
   }
 
   const client = createBatchGitHubClient({ token, repository });
+  const envSnapshotPath = process.env.PR_COORDINATION_SNAPSHOT_PATH?.trim();
+  const snapshotPath = cli.snapshotInPath ?? (envSnapshotPath ? resolve(envSnapshotPath) : null);
+  const snapshot = readCoordinationSnapshot(snapshotPath);
 
   try {
     const result = await executeBatchPlanInGitHub({
@@ -1673,6 +1825,8 @@ async function main() {
       baseBranch,
       registry,
       syncPeers: !cli.dryRun,
+      snapshot,
+      repository,
     });
 
     console.log(result.commentBody);
