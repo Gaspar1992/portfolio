@@ -754,13 +754,18 @@ describe('HeroComponent', () => {
       window.history.replaceState({}, '', window.location.pathname);
     });
 
-    it('renders accessible role lens group, updates URL and PlaybillDossierService, and adapts value proposition', () => {
+    it('renders accessible role lens group, updates URL and PlaybillDossierService, and adapts value proposition', async () => {
       const roleLens = TestBed.inject(RoleLensService);
       const playbill = TestBed.inject(PlaybillDossierService);
       fixture.detectChanges();
 
-      const group = fixture.nativeElement.querySelector('[data-testid="hero-role-group"]');
-      expect(group?.getAttribute('role')).toBe('group');
+      const group = await vi.waitFor(() => {
+        fixture.detectChanges();
+        const el = fixture.nativeElement.querySelector('[data-testid="hero-role-group"]');
+        expect(el).toBeTruthy();
+        return el as HTMLElement;
+      });
+      expect(group.getAttribute('role')).toBe('group');
 
       const aiBtn = fixture.nativeElement.querySelector(
         '[data-testid="hero-role-ai-mcp-systems"]'
@@ -796,17 +801,29 @@ describe('HeroComponent', () => {
 
       const localeService = TestBed.inject(LocaleService);
       localeService.locale.set('es');
-      component.selectRoleFocus('staff-engineering');
       fixture.detectChanges();
 
-      await component.copyRoleLensLink();
+      const staffBtn = await vi.waitFor(() => {
+        fixture.detectChanges();
+        const el = fixture.nativeElement.querySelector('[data-testid="hero-role-staff-engineering"]');
+        expect(el).toBeTruthy();
+        return el as HTMLButtonElement;
+      });
+      staffBtn.click();
+      fixture.detectChanges();
+
+      const copyBtn = fixture.nativeElement.querySelector(
+        '[data-testid="hero-role-copy-link"]'
+      ) as HTMLButtonElement;
+      copyBtn.click();
+      await Promise.resolve();
       fixture.detectChanges();
 
       expect(writeText).toHaveBeenCalledTimes(1);
       const copied = new URL(writeText.mock.calls[0][0] as string);
       expect(copied.searchParams.get('focus')).toBe('staff-engineering');
       expect(copied.searchParams.get('lang')).toBe('es');
-      expect(component.copyLinkState()).toBe('copied');
+      expect(copyBtn.classList.contains('is-copied')).toBe(true);
     });
   });
 });

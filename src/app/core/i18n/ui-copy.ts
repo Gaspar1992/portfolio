@@ -64,7 +64,6 @@ export interface UiCopy {
     roleLensCopyLink: string;
     roleLensCopied: string;
     roleLensCopyFailed: string;
-    roleLensCopyAriaPrefix: string;
     roleLensStatusPrefix: string;
     roleLensCopiedStatus: string;
     roleLensCopyErrorStatus: string;

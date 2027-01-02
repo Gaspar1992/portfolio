@@ -112,7 +112,6 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     roleLensCopyLink: 'Copiar enlace',
     roleLensCopied: 'Copiado',
     roleLensCopyFailed: 'Error al copiar',
-    roleLensCopyAriaPrefix: 'Copiar enlace compartible para ',
     roleLensStatusPrefix: 'Enfoque de evaluación cambiado a ',
     roleLensCopiedStatus: 'Enlace compartible del enfoque copiado al portapapeles',
     roleLensCopyErrorStatus: 'No se pudo copiar el enlace compartible del enfoque',

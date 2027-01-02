@@ -65,7 +65,6 @@ export const EN_UI_COPY: UiCopy = {
     roleLensCopyLink: 'Copy Link',
     roleLensCopied: 'Copied',
     roleLensCopyFailed: 'Copy failed',
-    roleLensCopyAriaPrefix: 'Copy shareable link for ',
     roleLensStatusPrefix: 'Evaluation lens set to ',
     roleLensCopiedStatus: 'Shareable role link copied to clipboard',
     roleLensCopyErrorStatus: 'Unable to copy shareable role link',
