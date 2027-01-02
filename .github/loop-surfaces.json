@@ -217,7 +217,10 @@
         "src/app/core/services/view-mode.*",
         "src/app/core/services/cinema-*",
         "src/app/core/services/keyboard-*",
-        "src/app/layout/keyboard-shortcuts/**"
+        "src/app/layout/keyboard-shortcuts/**",
+        "src/app/layout/cinema-stage-environment/**",
+        "src/app/layout/cinema-screen-chrome/**",
+        "src/app/layout/cinema-the-end/**"
       ],
       "invariants": [
         {
@@ -350,6 +353,7 @@
         "src/app/app.*",
         "src/app/shared/ui/deferred-view-fallback/**",
         "src/app/layout/deferred-modals-host/**",
+        "src/app/shared/ui/section-fallback/**",
         "src/app/layout/navigation/**",
         "src/app/layout/footer/**",
         "src/app/layout/index.ts",

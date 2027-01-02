@@ -70,6 +70,7 @@ const DEFERRED_SECTION_IDS: ReadonlySet<string> = new Set([
   'education',
   'certifications',
   'contact',
+  'the-end',
 ]);
 
 function createCachedLoader<T>(importer: () => Promise<T>): {

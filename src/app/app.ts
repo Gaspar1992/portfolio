@@ -1,4 +1,4 @@
-import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -24,11 +24,13 @@ import {
   PrintLifecycleService,
   ProfileService,
   type ProfileShell,
-  UpperCasePipe,
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
 import { NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { CinemaScreenChromeComponent } from '@layout/cinema-screen-chrome/cinema-screen-chrome.component';
+import { CinemaStageEnvironmentComponent } from '@layout/cinema-stage-environment/cinema-stage-environment.component';
+import { CinemaTheEndComponent } from '@layout/cinema-the-end/cinema-the-end.component';
 import { DeferredModalsHostComponent } from '@layout/deferred-modals-host/deferred-modals-host.component';
 import { FooterComponent } from '@layout/footer/footer.component';
 import { AboutComponent } from '@sections/about/about.component';
@@ -39,8 +41,8 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
-import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
-import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
+import { SectionErrorFallbackComponent } from '@shared/ui/section-fallback/section-error-fallback.component';
+import { SectionLoadingFallbackComponent } from '@shared/ui/section-fallback/section-loading-fallback.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -73,12 +75,13 @@ function isModelContextCandidate(candidate: unknown): boolean {
     ContactComponent,
     FooterComponent,
     SectionIndicatorComponent,
+    CinemaStageEnvironmentComponent,
+    CinemaScreenChromeComponent,
+    CinemaTheEndComponent,
     DeferredModalsHostComponent,
-    PlaybillTriggerButtonComponent,
-    ProductionCreditsComponent,
+    SectionLoadingFallbackComponent,
+    SectionErrorFallbackComponent,
     NavigationComponent,
-    NgTemplateOutlet,
-    UpperCasePipe,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -95,13 +98,8 @@ export class App {
   protected readonly theme = this.viewModeService.theme;
   protected readonly effectsPaused = this.viewModeService.effectsPaused;
   private readonly keyboardNav = inject(KeyboardNavigationService);
-  protected readonly sections = computed(() => this.keyboardNav.getAllSections());
-  protected readonly currentSectionIndex = this.keyboardNav.currentSectionIndex;
   protected readonly prefetchedSections = computed<ReadonlySet<string>>(
     () => this.keyboardNav.prefetchedSections?.() ?? EMPTY_PREFETCH_SET
-  );
-  protected readonly singleKeyShortcutsEnabled = computed(
-    () => this.keyboardNav.singleKeyShortcutsEnabled?.() ?? true
   );
   protected readonly isKeyboardPanelOpen = computed(
     () => this.keyboardNav.isKeyboardPanelOpen?.() ?? false
@@ -115,22 +113,6 @@ export class App {
   protected readonly viewportOverflowBottom = computed(
     () => this.isDesktopCinema() && (this.keyboardNav.activeSlideOverflowBottom?.() ?? false)
   );
-  protected readonly screenHint = computed(() => {
-    const themeLabel = this.theme().toUpperCase();
-    const appCopy = this.copy().app;
-    return this.singleKeyShortcutsEnabled()
-      ? `${themeLabel} • ${appCopy.keysHintPrefix}${this.sections().length} • K • ?`
-      : `${themeLabel} • ${appCopy.shortcutsOff}`;
-  });
-  protected readonly totalReelsFormatted = computed(() =>
-    this.formatReelNumber(this.sections().length)
-  );
-  protected readonly currentReelNumber = computed(() =>
-    this.formatReelNumber(this.currentSectionIndex() + 1)
-  );
-  protected readonly currentSectionLabel = computed(
-    () => this.sections()[this.currentSectionIndex()]?.label ?? this.sections()[0]?.label ?? ''
-  );
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private titleService = inject(Title);
@@ -141,19 +123,11 @@ export class App {
   protected readonly isPrinting = this.printLifecycle.isPrinting;
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
-  private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private idleProfileCallbackId: number | null = null;
   private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
-  protected readonly briefCopied = signal(false);
-  protected readonly briefStatusMessage = signal('');
-  private readonly reelIndexTriggerRef =
-    viewChild<ElementRef<HTMLButtonElement>>('reelIndexTrigger');
-  protected readonly reelIndexTriggerEl = computed(
-    () => this.reelIndexTriggerRef()?.nativeElement ?? null
-  );
+  protected readonly reelIndexTriggerEl = signal<HTMLButtonElement | null>(null);
   private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
   protected readonly keyboardToggleEl = computed(
     () => this.keyboardToggleRef()?.nativeElement ?? null
@@ -217,7 +191,6 @@ export class App {
 
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
-      this.clearBriefTimers();
       this.clearIdleProfileSchedule();
     });
   }
@@ -231,38 +204,8 @@ export class App {
     main?.focus({ preventScroll: true });
   }
 
-  protected formatReelNumber(reel: number): string {
-    return String(reel).padStart(2, '0');
-  }
-
   protected shouldPrefetchSection(sectionId: string): boolean {
     return this.prefetchedSections().has(sectionId);
-  }
-
-  prefetchSection(sectionId: string): void {
-    this.keyboardNav.requestSectionPrefetch?.(sectionId);
-  }
-
-  navigateToSection(index: number): void {
-    this.keyboardNav.navigateToSection(index);
-  }
-
-  toggleReelIndex(): void {
-    this.keyboardNav.toggleReelIndex?.();
-  }
-
-  closeReelIndex(): void {
-    this.keyboardNav.closeReelIndex?.();
-  }
-
-  prefetchReelIndexData(): void {
-    void this.profileService.ensureFullProfileLoaded?.().catch(() => {
-      // Deferred sections or dialog open can retry later
-    });
-  }
-
-  rewindToStart(): void {
-    this.keyboardNav.navigateToSection(0);
   }
 
   protected toggleKeyboardPanel(): void {
@@ -277,30 +220,15 @@ export class App {
     this.playbillService.close();
   }
 
+  protected closeReelIndex(): void {
+    this.keyboardNav.closeReelIndex?.();
+  }
+
   protected closeActiveModal(): void {
     if (this.isReelIndexOpen()) this.closeReelIndex();
     if (this.isKeyboardPanelOpen()) this.closeKeyboardPanel();
     if (this.playbillService.isOpen()) this.closePlaybill();
     if (this.webMcpInspector.isOpen()) this.webMcpInspector.close();
-  }
-
-  async copyRecruiterBrief(): Promise<void> {
-    let copied = false;
-    try {
-      const { RecruiterBriefService } = await import('@core/services/recruiter-brief.service');
-      if (this.isDestroyed) return;
-      copied = await this.injector.get(RecruiterBriefService).copyBrief(this.shell());
-    } catch {
-      copied = false;
-    }
-    if (this.isDestroyed) return;
-
-    this.briefCopied.set(copied);
-    this.announceBriefStatus(
-      copied
-        ? this.copy().contact.recruiterBriefCopiedStatus
-        : this.copy().contact.recruiterBriefCopyErrorStatus
-    );
   }
 
   private requestFullProfileForHydration(): void {
@@ -394,37 +322,6 @@ export class App {
       this.injector.get(WebMcpService).registerTools();
     } catch {
       // Ignore chunk load errors in experimental WebMCP browser runtimes
-    }
-  }
-
-  private announceBriefStatus(message: string): void {
-    this.clearBriefTimers();
-
-    if (this.briefStatusMessage() === message) {
-      this.briefStatusMessage.set('');
-      this.briefAnnounceTimeoutId = setTimeout(() => {
-        this.briefAnnounceTimeoutId = null;
-        this.briefStatusMessage.set(message);
-      }, 0);
-    } else {
-      this.briefStatusMessage.set(message);
-    }
-
-    this.briefResetTimeoutId = setTimeout(() => {
-      this.briefResetTimeoutId = null;
-      this.briefCopied.set(false);
-      this.briefStatusMessage.set('');
-    }, 2000);
-  }
-
-  private clearBriefTimers(): void {
-    if (this.briefAnnounceTimeoutId !== null) {
-      clearTimeout(this.briefAnnounceTimeoutId);
-      this.briefAnnounceTimeoutId = null;
-    }
-    if (this.briefResetTimeoutId !== null) {
-      clearTimeout(this.briefResetTimeoutId);
-      this.briefResetTimeoutId = null;
     }
   }
 
