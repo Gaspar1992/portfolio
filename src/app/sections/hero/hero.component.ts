@@ -82,7 +82,9 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
             </div>
           </div>
 
-          <ng-container #roleLensHost />
+          <div class="hero-role-lens-slot">
+            <ng-container #roleLensHost />
+          </div>
 
           <p
             class="hero-subtitle"
@@ -185,6 +187,7 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
       .film-label { font-size: 0.7rem; letter-spacing: 0.5em; }
       .title-accent { color: var(--g); font-weight: 900; }
 
+      .hero-role-lens-slot { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px; }
       .hero-subtitle { font: italic 1.25rem/1.35 var(--font-heading); margin-top: 0.75rem; }
       .hero-value-proposition { margin: 0.65rem auto 0.9rem; font-size: clamp(0.92rem, 1.4vw, 1.1rem); line-height: 1.55; color: var(--ink-muted); }
       .hero-location { font-size: 0.82rem; letter-spacing: 0.2em; color: var(--color-bronze); margin-top: 0.6rem; }
@@ -215,6 +218,10 @@ export function splitProofMetricLabel(label: string): ProofMetricLabelParts {
       @media (max-width: 768px) {
         .hero-actions { flex-direction: column; align-items: center; gap: 0.75rem; }
         h1 { font-size: clamp(1.9rem, 6vw, 2.5rem); }
+      }
+
+      @media (max-width: 600px) {
+        .hero-role-lens-slot { min-height: 117px; }
       }
 
       @media (max-width: 480px) {
