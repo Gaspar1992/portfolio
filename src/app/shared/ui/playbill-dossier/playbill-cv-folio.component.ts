@@ -433,9 +433,7 @@ export class PlaybillCvFolioComponent {
   readonly hasLoadError = input<boolean>(false);
 
   readonly resolvedFolioCopy = computed(() => this.folioCopy() ?? this.copy());
-  readonly folioContentLang = computed<Locale>(() =>
-    this.isLoading() || this.hasLoadError() ? this.uiLocale() : this.cvEdition()
-  );
+  readonly folioContentLang = computed<Locale>(() => this.cvEdition());
   readonly statusMessage = computed(() => {
     if (this.isLoading()) {
       return this.copy().playbill.cvEditionLoadingNotice;

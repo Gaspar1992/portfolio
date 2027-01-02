@@ -171,8 +171,7 @@ type Project = PortfolioProject;
                         @if (project.slug) {
                           <app-section-copy-link
                             [sectionId]="'projects/' + project.slug"
-                            [hashParams]="buildProjectHashParams(project)"
-                            [sectionLabel]="getProjectCopyLabel(project)"
+                            [sectionLabel]="project.name"
                             buttonTestId="project-copy-link" />
                         }
                       </div>

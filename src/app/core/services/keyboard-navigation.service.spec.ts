@@ -1283,6 +1283,25 @@ describe('KeyboardNavigationService', () => {
     document.body.appendChild(projectsEl);
     document.body.appendChild(contactEl);
 
+    const mockLocation = {
+      ...window.location,
+      pathname: '/',
+      search: '?lang=es',
+      hash: '#projects',
+    };
+    const replaceStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+    const pushStateSpy = vi.fn();
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState: pushStateSpy, replaceState: replaceStateSpy },
+    });
+
     flushRenderAndEffects();
 
     // Switch from Cinema to Standard while on 'projects' (index 3)
@@ -1290,23 +1309,314 @@ describe('KeyboardNavigationService', () => {
     viewModeService.setMode('standard');
 
     expect(service.currentSectionIndex()).toBe(3);
+    expect(mockLocation.hash).toBe('#projects');
+    expect(replaceStateSpy).not.toHaveBeenCalled();
     expect(projectsEl.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
       block: 'start',
     });
 
-    // Switch back to Cinema, navigate to 'the-end' (index 8), then switch to Standard -> falls back to 'contact' (index 7)
+    // Switch back to Cinema, navigate to 'the-end' (index 8), then switch to Standard -> falls back to 'contact' (index 7) and normalizes hash
     viewModeService.mode.set('cinema');
     TestBed.flushEffects();
     service.currentSectionIndex.set(8);
+    mockLocation.hash = '#the-end';
     viewModeService.setMode('standard');
 
     expect(service.currentSectionIndex()).toBe(7);
     expect(service.getCurrentSection()?.id).toBe('contact');
+    expect(service.shouldPrefetchSection('contact')).toBe(true);
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/?lang=es#contact');
+    expect(pushStateSpy).not.toHaveBeenCalled();
+    expect(mockLocation.hash).toBe('#contact');
+    expect(service.activeHashSection()).toBe('contact');
+    expect(service.activeHashSubPath()).toBeNull();
+    expect(service.activeHashParams()).toEqual({});
     expect(contactEl.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'instant',
       block: 'start',
     });
+
+    // Valid #contact query parameters are preserved when switching modes
+    replaceStateSpy.mockClear();
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    service.currentSectionIndex.set(7);
+    mockLocation.hash = '#contact?project=ai-systems-mcps&adr=ADR-02';
+    viewModeService.setMode('standard');
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(mockLocation.hash).toBe('#contact?project=ai-systems-mcps&adr=ADR-02');
+  });
+
+  it('should normalize #the-end to #contact via replaceState when resizing viewport below 1024px', () => {
+    const contactEl = document.createElement('section');
+    contactEl.id = 'contact';
+    contactEl.scrollIntoView = vi.fn();
+    document.body.appendChild(contactEl);
+
+    const rafQueue: FrameRequestCallback[] = [];
+    const mockLocation = {
+      ...window.location,
+      pathname: '/',
+      search: '',
+      hash: '#the-end',
+    };
+    const replaceStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+    const pushStateSpy = vi.fn();
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState: pushStateSpy, replaceState: replaceStateSpy },
+    });
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        rafQueue.push(cb);
+        return rafQueue.length;
+      })
+    );
+
+    flushRenderAndEffects();
+    service.currentSectionIndex.set(8);
+
+    triggerMediaQueryChange(false);
+    TestBed.flushEffects();
+
+    while (rafQueue.length > 0) {
+      rafQueue.shift()?.(0);
+    }
+
+    expect(service.currentSectionIndex()).toBe(7);
+    expect(service.getCurrentSection()?.id).toBe('contact');
+    expect(service.shouldPrefetchSection('contact')).toBe(true);
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/#contact');
+    expect(pushStateSpy).not.toHaveBeenCalled();
+    expect(mockLocation.hash).toBe('#contact');
+    expect(service.activeHashSection()).toBe('contact');
+    expect(contactEl.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+  });
+
+  it('should normalize #the-end initial load to #contact in Classic Mode and mobile viewports while preserving Desktop Cinema', () => {
+    const contactEl = document.createElement('section');
+    contactEl.id = 'contact';
+    contactEl.scrollIntoView = vi.fn();
+    const theEndEl = document.createElement('section');
+    theEndEl.id = 'the-end';
+    theEndEl.scrollIntoView = vi.fn();
+    document.body.appendChild(contactEl);
+    document.body.appendChild(theEndEl);
+
+    const runInitialLoadCase = (opts: {
+      storedMode: 'standard' | 'cinema';
+      isDesktop: boolean;
+      initialHash: string;
+      search?: string;
+    }) => {
+      TestBed.resetTestingModule();
+      const rafQueue: FrameRequestCallback[] = [];
+      const localStore: Record<string, string> = {
+        portfolio_view_mode: opts.storedMode,
+      };
+      const mockLocation = {
+        ...window.location,
+        pathname: '/',
+        search: opts.search ?? '',
+        hash: opts.initialHash,
+      };
+      const replaceStateSpy = vi.fn(
+        (_state: unknown, _title: string, url?: string | URL | null) => {
+          if (typeof url === 'string') {
+            const hashIdx = url.indexOf('#');
+            mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+          }
+        }
+      );
+      const pushStateSpy = vi.fn();
+
+      vi.stubGlobal('window', {
+        ...window,
+        localStorage: {
+          getItem: vi.fn((key: string) => localStore[key] ?? null),
+          setItem: vi.fn((key: string, value: string) => {
+            localStore[key] = value;
+          }),
+          removeItem: vi.fn((key: string) => {
+            delete localStore[key];
+          }),
+          clear: vi.fn(),
+        },
+        location: mockLocation,
+        history: { state: null, pushState: pushStateSpy, replaceState: replaceStateSpy },
+        matchMedia: vi.fn((query: string) => ({
+          matches: query === '(min-width: 1024px)' ? opts.isDesktop : false,
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      });
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        vi.fn((cb: FrameRequestCallback) => {
+          rafQueue.push(cb);
+          return rafQueue.length;
+        })
+      );
+
+      TestBed.configureTestingModule({});
+      const freshService = TestBed.inject(KeyboardNavigationService);
+      return { freshService, mockLocation, replaceStateSpy, pushStateSpy, rafQueue };
+    };
+
+    // 1. Classic Desktop cold load of #the-end with unexpected sub-path & params -> normalized to #contact
+    const classicCase = runInitialLoadCase({
+      storedMode: 'standard',
+      isDesktop: true,
+      initialHash: '#the-end/extra?foo=bar',
+      search: '?lang=es',
+    });
+    expect(classicCase.freshService.shouldPrefetchSection('contact')).toBe(true);
+    expect(classicCase.replaceStateSpy).toHaveBeenCalledWith(null, '', '/?lang=es#contact');
+    expect(classicCase.pushStateSpy).not.toHaveBeenCalled();
+    expect(classicCase.mockLocation.hash).toBe('#contact');
+    expect(classicCase.freshService.activeHashSection()).toBe('contact');
+    expect(classicCase.freshService.activeHashSubPath()).toBeNull();
+    expect(classicCase.freshService.activeHashParams()).toEqual({});
+    while (classicCase.rafQueue.length > 0) {
+      classicCase.rafQueue.shift()?.(0);
+    }
+    expect(classicCase.freshService.currentSectionIndex()).toBe(7);
+    expect(contactEl.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+
+    // 2. Mobile (<1024px) cold load of #the-end -> normalized to #contact
+    vi.mocked(contactEl.scrollIntoView).mockClear();
+    const mobileCase = runInitialLoadCase({
+      storedMode: 'cinema',
+      isDesktop: false,
+      initialHash: '#the-end',
+    });
+    expect(mobileCase.freshService.shouldPrefetchSection('contact')).toBe(true);
+    expect(mobileCase.replaceStateSpy).toHaveBeenCalledWith(null, '', '/#contact');
+    expect(mobileCase.mockLocation.hash).toBe('#contact');
+    while (mobileCase.rafQueue.length > 0) {
+      mobileCase.rafQueue.shift()?.(0);
+    }
+    expect(mobileCase.freshService.currentSectionIndex()).toBe(7);
+    expect(contactEl.scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'instant',
+      block: 'start',
+    });
+
+    // 3. Desktop Cinema Mode cold load of #the-end -> preserved as slide 9 (index 8)
+    const cinemaCase = runInitialLoadCase({
+      storedMode: 'cinema',
+      isDesktop: true,
+      initialHash: '#the-end',
+    });
+    expect(cinemaCase.replaceStateSpy).not.toHaveBeenCalled();
+    expect(cinemaCase.mockLocation.hash).toBe('#the-end');
+    while (cinemaCase.rafQueue.length > 0) {
+      cinemaCase.rafQueue.shift()?.(0);
+    }
+    expect(cinemaCase.freshService.currentSectionIndex()).toBe(8);
+    expect(cinemaCase.freshService.getCurrentSection()?.id).toBe('the-end');
+    expect(cinemaCase.mockLocation.hash).toBe('#the-end');
+  });
+
+  it('should normalize #the-end on popstate and hashchange outside Desktop Cinema even when already on contact', () => {
+    const contactEl = document.createElement('section');
+    contactEl.id = 'contact';
+    contactEl.scrollIntoView = vi.fn();
+    const theEndEl = document.createElement('section');
+    theEndEl.id = 'the-end';
+    theEndEl.scrollIntoView = vi.fn();
+    document.body.appendChild(contactEl);
+    document.body.appendChild(theEndEl);
+
+    const mockLocation = {
+      ...window.location,
+      pathname: '/',
+      search: '',
+      hash: '#projects',
+    };
+    const replaceStateSpy = vi.fn((_state: unknown, _title: string, url?: string | URL | null) => {
+      if (typeof url === 'string') {
+        const hashIdx = url.indexOf('#');
+        mockLocation.hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+      }
+    });
+    const pushStateSpy = vi.fn();
+    vi.stubGlobal('window', {
+      ...window,
+      location: mockLocation,
+      history: { state: null, pushState: pushStateSpy, replaceState: replaceStateSpy },
+    });
+
+    flushRenderAndEffects();
+
+    // Switch to Classic Mode while on projects (index 3), then popstate to #the-end
+    viewModeService.mode.set('standard');
+    TestBed.flushEffects();
+    service.currentSectionIndex.set(3);
+    mockLocation.hash = '#the-end/unexpected?foo=bar';
+
+    triggerEvent('popstate', new PopStateEvent('popstate'));
+
+    expect(service.currentSectionIndex()).toBe(7);
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/#contact');
+    expect(pushStateSpy).not.toHaveBeenCalled();
+    expect(mockLocation.hash).toBe('#contact');
+    expect(service.activeHashSection()).toBe('contact');
+    expect(service.activeHashSubPath()).toBeNull();
+    expect(service.activeHashParams()).toEqual({});
+    expect(contactEl.scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // Even when currentSectionIndex is already contact (index 7), popstate to #the-end still normalizes and navigates
+    replaceStateSpy.mockClear();
+    vi.mocked(contactEl.scrollIntoView).mockClear();
+    mockLocation.hash = '#the-end';
+
+    triggerEvent('popstate', new PopStateEvent('popstate'));
+
+    expect(service.currentSectionIndex()).toBe(7);
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/#contact');
+    expect(mockLocation.hash).toBe('#contact');
+    expect(contactEl.scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // hashchange to #the-end outside Desktop Cinema also normalizes to #contact
+    replaceStateSpy.mockClear();
+    vi.mocked(contactEl.scrollIntoView).mockClear();
+    mockLocation.hash = '#the-end';
+
+    triggerEvent('hashchange', new Event('hashchange'));
+
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/#contact');
+    expect(mockLocation.hash).toBe('#contact');
+    expect(contactEl.scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // In Desktop Cinema Mode, popstate to #the-end stays on #the-end without replaceState
+    replaceStateSpy.mockClear();
+    viewModeService.mode.set('cinema');
+    TestBed.flushEffects();
+    service.currentSectionIndex.set(3);
+    mockLocation.hash = '#the-end';
+
+    triggerEvent('popstate', new PopStateEvent('popstate'));
+
+    expect(service.currentSectionIndex()).toBe(8);
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(mockLocation.hash).toBe('#the-end');
   });
 
   it('should suppress single-key and section shortcuts while mobile navigation drawer is open', () => {

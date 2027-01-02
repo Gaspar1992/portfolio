@@ -862,7 +862,7 @@ describe('PlaybillDossierComponent', () => {
     expect(projectsGrid?.textContent).not.toContain('AI Systems & MCPs');
 
     const folioCard = host.querySelector('.cv-folio-card');
-    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(folioCard?.getAttribute('lang')).toBe('es');
     expect(folioCard?.textContent).toContain('Curriculum Vitae — Edición Folio');
     expect(folioCard?.textContent).toContain('Competencias clave');
     expect(folioCard?.textContent).toContain('Proyectos destacados');
@@ -1275,11 +1275,19 @@ describe('PlaybillDossierComponent', () => {
     expect(nextBriefPanel?.scrollTop).toBe(0);
   });
 
-  it('keeps a single persistent status live region and scopes lang to UI locale during loading and to edition after load', async () => {
+  it('keeps a single persistent status live region in UI locale and binds .cv-folio-card lang to edition during loading and after load', async () => {
     let resolveEsProfile!: (value: LinkedInProfile | null) => void;
     const pendingEsProfile = new Promise<LinkedInProfile | null>((resolve) => {
       resolveEsProfile = resolve;
     });
+
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español para el folio del CV.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
 
     const mockEsProfile: LinkedInProfile = {
       _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
@@ -1308,7 +1316,8 @@ describe('PlaybillDossierComponent', () => {
     };
 
     const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
-    profileServiceMock['getShellForLocale'] = () => mockShell;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
     profileServiceMock['getCachedProfileForLocale'] = () => null;
     profileServiceMock['loadProfileForLocale'] = vi.fn((loc: string) =>
       loc === 'es' ? pendingEsProfile : Promise.resolve(null)
@@ -1337,7 +1346,7 @@ describe('PlaybillDossierComponent', () => {
     expect(statusRegion?.textContent?.trim()).toBe('');
     expect(folioCard?.getAttribute('lang')).toBe('en');
 
-    // Loading state: switching to ES keeps .cv-folio-card and loading notice in UI locale ('en')
+    // Loading state: switching to ES tags .cv-folio-card with 'es' while notices stay in UI locale ('en')
     host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-es"]')?.click();
     fixture.detectChanges();
 
@@ -1346,14 +1355,14 @@ describe('PlaybillDossierComponent', () => {
     expect(loadingNotice?.getAttribute('lang')).toBe('en');
     expect(loadingNotice?.getAttribute('role')).toBeNull();
     expect(loadingNotice?.getAttribute('aria-live')).toBeNull();
-    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(folioCard?.getAttribute('lang')).toBe('es');
     expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
     expect(statusRegion?.getAttribute('lang')).toBe('en');
     expect(statusRegion?.textContent?.trim()).toBe(
       localeService.copy().playbill.cvEditionLoadingNotice
     );
 
-    // Loaded state: .cv-folio-card switches to 'es' and persistent live region clears back to empty
+    // Loaded state: .cv-folio-card stays 'es' and persistent live region clears back to empty
     resolveEsProfile(mockEsProfile);
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -1362,12 +1371,22 @@ describe('PlaybillDossierComponent', () => {
 
     expect(folioCard?.getAttribute('lang')).toBe('es');
     expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
+    expect(statusRegion?.getAttribute('lang')).toBe('en');
     expect(statusRegion?.textContent?.trim()).toBe('');
   });
 
-  it('keeps .cv-folio-card and fallback notice in UI locale and announces fallback via the persistent status region', async () => {
+  it('keeps .cv-folio-card lang aligned with edition during fallback while fallback notice and status region stay in UI locale', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español disponible sin red.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
     const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
-    profileServiceMock['getShellForLocale'] = () => mockShell;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
     profileServiceMock['getCachedProfileForLocale'] = () => null;
     profileServiceMock['loadProfileForLocale'] = vi
       .fn()
@@ -1390,7 +1409,7 @@ describe('PlaybillDossierComponent', () => {
     });
 
     const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
-    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(folioCard?.getAttribute('lang')).toBe('es');
     expect(fallbackNotice?.getAttribute('lang')).toBe('en');
     expect(fallbackNotice?.getAttribute('role')).toBeNull();
     expect(fallbackNotice?.getAttribute('aria-live')).toBeNull();
@@ -1404,6 +1423,128 @@ describe('PlaybillDossierComponent', () => {
     expect(statusRegion?.textContent?.trim()).toBe(
       localeService.copy().playbill.cvEditionFallbackNotice
     );
+  });
+
+  it('keeps .cv-folio-card lang aligned with EN edition across loading, fallback, and loaded states on an ES page while notices stay in ES', async () => {
+    const mockEsShell: ProfileShell = {
+      ...mockShell,
+      headline: 'Arquitecto Front End · Angular y Sistemas de IA',
+      valueProposition: 'Resumen shell en español.',
+      locationDisplay: 'Alicante, España · CET · Remoto',
+      featuredProjects: ['Angular-helpers', 'Plataforma Angular y Nx', 'Sistemas de IA y MCPs'],
+    };
+
+    const mockEnProfile: LinkedInProfile = {
+      _meta: { source: 'linkedin', syncedAt: '2026-01-01T00:00:00Z', profileId: 'test' },
+      firstName: 'Gaspar',
+      lastName: 'Rodríguez Valero',
+      fullName: 'Gaspar Rodríguez Valero',
+      headline: 'Front End Architect · Angular & AI Systems',
+      email: null,
+      linkedInUrl: 'https://linkedin.com/in/grodriguez1992',
+      vanityName: 'grodriguez1992',
+      profilePictureUrl: null,
+      location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+      locationDisplay: 'Alicante, Spain · CET · Remote',
+      summary: 'English executive summary loaded for CV folio.',
+      featuredSkills: ['Angular'],
+      industry: 'Technology',
+      experience: [],
+      education: [],
+      skills: [],
+      certifications: [],
+      projects: [],
+      languages: [],
+      contactInfo: { email: null, website: null, github: null, twitter: null },
+      interests: [],
+      honors: [],
+    };
+
+    let rejectFirstEnLoad!: (error: Error) => void;
+    const firstEnLoad = new Promise<LinkedInProfile | null>((_resolve, reject) => {
+      rejectFirstEnLoad = reject;
+    });
+    let resolveRetryEnLoad!: (value: LinkedInProfile | null) => void;
+    const retryEnLoad = new Promise<LinkedInProfile | null>((resolve) => {
+      resolveRetryEnLoad = resolve;
+    });
+
+    let enAttempts = 0;
+    const profileServiceMock = TestBed.inject(ProfileService) as unknown as Record<string, unknown>;
+    profileServiceMock['getShellForLocale'] = (loc: string) =>
+      loc === 'es' ? mockEsShell : mockShell;
+    profileServiceMock['getCachedProfileForLocale'] = () => null;
+    profileServiceMock['loadProfileForLocale'] = vi.fn((loc: string) => {
+      if (loc !== 'en') {
+        return Promise.resolve(null);
+      }
+      enAttempts += 1;
+      return enAttempts === 1 ? firstEnLoad : retryEnLoad;
+    });
+
+    shellSignal.set(mockEsShell);
+    localeService.setLocale('es');
+    playbillService.close();
+    fixture.detectChanges();
+    playbillService.open({ tab: 'cv' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+    });
+
+    const folioCard = host.querySelector('.cv-folio-card');
+    const statusRegion = host.querySelector('[data-testid="playbill-cv-edition-status"]');
+
+    expect(folioCard?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.getAttribute('lang')).toBe('es');
+
+    // Loading state (ES -> EN): folio card switches to 'en', loading notice and live region stay 'es'
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-tab-edition-en"]')?.click();
+    fixture.detectChanges();
+
+    const loadingNotice = host.querySelector('[data-testid="playbill-cv-edition-loading"]');
+    expect(loadingNotice).toBeTruthy();
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(loadingNotice?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.textContent?.trim()).toBe(
+      localeService.copy().playbill.cvEditionLoadingNotice
+    );
+
+    // Fallback state (ES -> EN error): folio card stays 'en', fallback notice and live region stay 'es'
+    rejectFirstEnLoad(new Error('Network offline'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeTruthy();
+    });
+
+    const fallbackNotice = host.querySelector('[data-testid="playbill-cv-edition-fallback"]');
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(fallbackNotice?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.textContent?.trim()).toBe(
+      localeService.copy().playbill.cvEditionFallbackNotice
+    );
+
+    // Loaded state after retry: folio card stays 'en', status region stays 'es' and clears
+    host.querySelector<HTMLButtonElement>('[data-testid="playbill-cv-edition-retry"]')?.click();
+    fixture.detectChanges();
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+
+    resolveRetryEnLoad(mockEnProfile);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-loading"]')).toBeNull();
+      expect(host.querySelector('[data-testid="playbill-cv-edition-fallback"]')).toBeNull();
+    });
+
+    expect(folioCard?.getAttribute('lang')).toBe('en');
+    expect(host.querySelector('[data-testid="playbill-cv-edition-status"]')).toBe(statusRegion);
+    expect(statusRegion?.getAttribute('lang')).toBe('es');
+    expect(statusRegion?.textContent?.trim()).toBe('');
   });
 
   it('tracks mounted dialog state on PlaybillDossierService across mount and destroy', () => {

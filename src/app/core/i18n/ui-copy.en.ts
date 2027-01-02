@@ -106,7 +106,7 @@ export const EN_UI_COPY: UiCopy = {
     showLess: 'SHOW LESS',
     moreSuffix: 'MORE',
     showLessTechAriaPrefix: 'Show less technologies for ',
-    showMoreTechAriaPrefix: 'Show ',
+    showMoreTechAriaPrefix: '+',
     showMoreTechAriaMiddle: ' more technologies for ',
   },
   projects: {
