@@ -310,6 +310,52 @@ describe('App', () => {
     expect(host.querySelector('.cinema-the-end-slide')).toBeNull();
   });
 
+  it('should render six localized Roman-numeral act intertitles outside Desktop Cinema Mode', async () => {
+    const localeService = TestBed.inject(LocaleService);
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('standard');
+    mockIsDesktop.set(false);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const intertitles = Array.from(
+      host.querySelectorAll('.film-strip-separator .intertitle-label')
+    );
+    expect(intertitles.map((el) => el.textContent?.trim())).toEqual([
+      'ACT II • EXPERIENCE',
+      'ACT III • PROJECTS',
+      'ACT IV • SKILLS',
+      'ACT V • EDUCATION',
+      'ACT VI • CERTIFICATIONS',
+      'ACT VII • CONTACT',
+    ]);
+
+    localeService.setLocale('es');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const labels = Array.from(
+        host.querySelectorAll('.film-strip-separator .intertitle-label')
+      ).map((el) => el.textContent?.trim());
+      expect(labels).toEqual([
+        'ACTO II • EXPERIENCIA',
+        'ACTO III • PROYECTOS',
+        'ACTO IV • HABILIDADES',
+        'ACTO V • FORMACIÓN',
+        'ACTO VI • CERTIFICACIONES',
+        'ACTO VII • CONTACTO',
+      ]);
+    });
+
+    // Desktop Cinema Mode omits act intertitles
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.film-strip-separator').length).toBe(0);
+
+    localeService.setLocale('en');
+    fixture.detectChanges();
+  });
+
   it('should defer below-the-fold sections and keyboard shortcuts until triggered', async () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();

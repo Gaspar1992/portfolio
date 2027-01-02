@@ -207,4 +207,10 @@
     (themeToggle)="toggleTheme()"
     (viewModeToggle)="toggleViewMode()"
   ></app-nav-controls>
+
+  @if (!viewModeService.isDesktopCinema()) {
+  <div class="reel-progress" aria-hidden="true" data-testid="reel-progress-bar">
+    <div class="reel-progress-fill"></div>
+  </div>
+  }
 </nav>

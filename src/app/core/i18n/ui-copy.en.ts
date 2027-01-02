@@ -6,6 +6,8 @@ export const EN_UI_COPY: UiCopy = {
     mainAriaLabel: 'Portfolio of Gaspar Rodriguez Valero',
     presentationScreenAriaLabel: 'Portfolio presentation screen',
     reelLabel: 'REEL',
+    actLabel: 'ACT',
+    finaleLabel: 'FINALE',
     chaptersAriaLabel: 'Film reel chapters',
     goToReelPrefix: 'Go to Reel ',
     keysHintPrefix: 'KEYS 1-',

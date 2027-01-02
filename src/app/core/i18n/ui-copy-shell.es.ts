@@ -54,6 +54,8 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     mainAriaLabel: 'Portafolio de Gaspar Rodríguez Valero',
     presentationScreenAriaLabel: 'Pantalla de presentación del portafolio',
     reelLabel: 'CARRETE',
+    actLabel: 'ACTO',
+    finaleLabel: 'FINAL',
     chaptersAriaLabel: 'Capítulos del carrete',
     goToReelPrefix: 'Ir al carrete ',
     keysHintPrefix: 'TECLAS 1-',

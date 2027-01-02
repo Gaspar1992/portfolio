@@ -78,9 +78,17 @@
           [label]="copy().sections.about"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-II">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} II • {{ copy().sections.experience.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
@@ -108,9 +116,17 @@
           [label]="copy().sections.experience"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-III">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} III • {{ copy().sections.projects.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
@@ -138,9 +154,17 @@
           [label]="copy().sections.projects"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-IV">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} IV • {{ copy().sections.skills.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
@@ -168,9 +192,17 @@
           [label]="copy().sections.skills"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-V">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} V • {{ copy().sections.education.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
@@ -198,9 +230,17 @@
           [label]="copy().sections.education"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-VI">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} VI • {{ copy().sections.certifications.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
@@ -228,9 +268,17 @@
           [label]="copy().sections.certifications"
           (reload)="reloadPage()"
         ></app-section-error-fallback>
+        } @if (!isDesktopCinema()) {
+        <div class="film-strip-separator" aria-hidden="true" data-testid="act-intertitle-VII">
+          <span class="intertitle-sprocket"></span>
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-label"
+            >{{ copy().app.actLabel }} VII • {{ copy().sections.contact.toUpperCase() }}</span
+          >
+          <span class="intertitle-rule"></span>
+          <span class="intertitle-sprocket"></span>
+        </div>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
         @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when

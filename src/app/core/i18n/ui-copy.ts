@@ -6,6 +6,8 @@ export interface UiCopy {
     mainAriaLabel: string;
     presentationScreenAriaLabel: string;
     reelLabel: string;
+    actLabel: string;
+    finaleLabel: string;
     chaptersAriaLabel: string;
     goToReelPrefix: string;
     keysHintPrefix: string;

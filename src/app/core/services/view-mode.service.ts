@@ -374,7 +374,7 @@ export class ViewModeService {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (doc?.startViewTransition && !prefersReducedMotion) {
+    if (doc?.startViewTransition && !prefersReducedMotion && !this.effectsPaused()) {
       doc.startViewTransition(performUpdate);
     } else {
       performUpdate();
