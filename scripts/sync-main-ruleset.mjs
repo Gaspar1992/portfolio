@@ -6,8 +6,9 @@
  *
  * Modes:
  *   --check    Offline contract check: verifies `.github/rulesets/main-protected.json`
- *              matches the exact job names in `.github/workflows/tests.yml` and
- *              deployment guardrails in `.github/workflows/deploy.yml`.
+ *              matches the exact job names across `.github/workflows/tests.yml` and
+ *              `.github/workflows/bundle-audit.yml`, and deployment guardrails in
+ *              `.github/workflows/deploy.yml`.
  *   --dry-run  Fetches ruleset 16644123 via GitHub API, merges required_status_checks
  *              and merge_queue while preserving all existing rules, and prints the payload.
  *   --apply    Applies the merged payload via PUT /repos/{owner}/{repo}/rulesets/{id}.
@@ -28,6 +29,12 @@ export const DEFAULT_RULESET_CONFIG_PATH = join(
   'main-protected.json'
 );
 export const DEFAULT_TESTS_WORKFLOW_PATH = join(REPO_ROOT, '.github', 'workflows', 'tests.yml');
+export const DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH = join(
+  REPO_ROOT,
+  '.github',
+  'workflows',
+  'bundle-audit.yml'
+);
 export const DEFAULT_DEPLOY_WORKFLOW_PATH = join(REPO_ROOT, '.github', 'workflows', 'deploy.yml');
 
 export function loadRulesetConfig(configPath = DEFAULT_RULESET_CONFIG_PATH) {
@@ -36,7 +43,7 @@ export function loadRulesetConfig(configPath = DEFAULT_RULESET_CONFIG_PATH) {
 }
 
 /**
- * Extracts job `name:` values from `.github/workflows/tests.yml`.
+ * Extracts job `name:` values from a GitHub Actions workflow YAML file.
  */
 export function extractWorkflowJobNames(workflowYaml) {
   const names = [];
@@ -68,10 +75,11 @@ export function extractWorkflowJobNames(workflowYaml) {
 
 /**
  * Validates that every required status check in the ruleset config exists
- * verbatim as a job name in `.github/workflows/tests.yml` and enforces the
- * repository guardrails (SQUASH, ALLGREEN, bounded batch size, 0 manual approvals).
+ * verbatim as a unique job name across `.github/workflows/tests.yml` and
+ * `.github/workflows/bundle-audit.yml`, and enforces the repository guardrails
+ * (SQUASH, ALLGREEN, bounded batch size, 0 manual approvals).
  */
-export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml) {
+export function validateRulesetConfigAgainstWorkflows(config, workflowYamls) {
   const errors = [];
 
   if (!config || typeof config !== 'object') {
@@ -105,7 +113,20 @@ export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml)
     );
   }
 
-  const workflowJobNames = extractWorkflowJobNames(testsWorkflowYaml);
+  const yamlSources = Array.isArray(workflowYamls) ? workflowYamls : [workflowYamls];
+  const workflowJobNames = yamlSources.flatMap((workflowYaml) =>
+    extractWorkflowJobNames(workflowYaml)
+  );
+  const seenJobNames = new Set();
+  for (const jobName of workflowJobNames) {
+    if (seenJobNames.has(jobName)) {
+      errors.push(
+        `Duplicate workflow job name "${jobName}" found across .github/workflows/tests.yml and .github/workflows/bundle-audit.yml.`
+      );
+    }
+    seenJobNames.add(jobName);
+  }
+
   const configuredContexts = (config.requiredStatusChecks?.required_status_checks ?? []).map(
     (entry) => entry.context
   );
@@ -119,7 +140,7 @@ export function validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml)
   for (const context of configuredContexts) {
     if (!workflowJobNames.includes(context)) {
       errors.push(
-        `Required status check "${context}" was not found in .github/workflows/tests.yml jobs (${workflowJobNames.join(', ')}).`
+        `Required status check "${context}" was not found in .github/workflows/tests.yml or .github/workflows/bundle-audit.yml jobs (${workflowJobNames.join(', ')}).`
       );
     }
   }
@@ -251,7 +272,11 @@ if (isExecutedDirectly()) {
   const args = new Set(process.argv.slice(2));
   const config = loadRulesetConfig();
   const testsWorkflowYaml = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
-  const validation = validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml);
+  const bundleAuditWorkflowYaml = readFileSync(DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH, 'utf8');
+  const validation = validateRulesetConfigAgainstWorkflows(config, [
+    testsWorkflowYaml,
+    bundleAuditWorkflowYaml,
+  ]);
 
   if (!validation.ok) {
     console.error(
@@ -262,7 +287,7 @@ if (isExecutedDirectly()) {
 
   if (args.has('--check') || (!args.has('--apply') && !args.has('--dry-run'))) {
     console.log(
-      `✅ Ruleset ${config.rulesetId} (${config.name}) config matches .github/workflows/tests.yml (${validation.configuredContexts.join(', ')}).`
+      `✅ Ruleset ${config.rulesetId} (${config.name}) config matches .github/workflows/tests.yml and .github/workflows/bundle-audit.yml (${validation.configuredContexts.join(', ')}).`
     );
     process.exit(0);
   }

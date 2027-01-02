@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   buildUpdatedRulesetPayload,
+  DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH,
   DEFAULT_DEPLOY_WORKFLOW_PATH,
   DEFAULT_RULESET_CONFIG_PATH,
   DEFAULT_TESTS_WORKFLOW_PATH,
@@ -11,11 +12,15 @@ import {
 } from './sync-main-ruleset.mjs';
 
 describe('sync-main-ruleset', () => {
-  it('aligns .github/rulesets/main-protected.json with all four job names in tests.yml', () => {
+  it('aligns .github/rulesets/main-protected.json with all four job names across tests.yml and bundle-audit.yml', () => {
     const config = loadRulesetConfig(DEFAULT_RULESET_CONFIG_PATH);
     const testsWorkflowYaml = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
+    const bundleAuditWorkflowYaml = readFileSync(DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH, 'utf8');
 
-    const validation = validateRulesetConfigAgainstWorkflows(config, testsWorkflowYaml);
+    const validation = validateRulesetConfigAgainstWorkflows(config, [
+      testsWorkflowYaml,
+      bundleAuditWorkflowYaml,
+    ]);
 
     expect(validation.ok).toBe(true);
     expect(validation.errors).toEqual([]);
@@ -25,7 +30,14 @@ describe('sync-main-ruleset', () => {
       'Bundle Audit (Deferred Chunks & Budgets)',
       'E2E Tests (Playwright Chromium)',
     ]);
-    expect(extractWorkflowJobNames(testsWorkflowYaml)).toEqual(validation.configuredContexts);
+    expect(extractWorkflowJobNames(testsWorkflowYaml)).toEqual([
+      'Unit Tests (Vitest)',
+      'Lint & Format Check',
+      'E2E Tests (Playwright Chromium)',
+    ]);
+    expect(extractWorkflowJobNames(bundleAuditWorkflowYaml)).toEqual([
+      'Bundle Audit (Deferred Chunks & Budgets)',
+    ]);
   });
 
   it('merges required_status_checks and merge_queue while preserving all existing ruleset 16644123 rules', () => {
@@ -106,19 +118,52 @@ describe('sync-main-ruleset', () => {
     });
   });
 
-  it('configures tests.yml concurrency for merge_group and main push SHA isolation plus urgent-fix resolver', () => {
+  it('configures tests.yml concurrency for merge_group and main push SHA isolation without label triggers', () => {
     const testsWorkflow = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
 
+    expect(testsWorkflow).toContain('types: [opened, synchronize, reopened]');
+    expect(testsWorkflow).not.toContain('labeled');
+    expect(testsWorkflow).not.toContain('unlabeled');
     expect(testsWorkflow).toContain("github.event_name == 'merge_group'");
     expect(testsWorkflow).toContain('github.event.merge_group.head_ref || github.ref');
     expect(testsWorkflow).toContain(
       "(github.event_name == 'push' && github.ref == 'refs/heads/main') && format('main-{0}', github.sha)"
     );
-    expect(testsWorkflow).toContain('pull-requests: read');
-    expect(testsWorkflow).toContain('node scripts/resolve-urgent-fix-bypass.mjs');
-    expect(testsWorkflow).toMatch(
+    expect(testsWorkflow).not.toContain('pull-requests: read');
+    expect(testsWorkflow).not.toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+  });
+
+  it('configures bundle-audit.yml triggers, concurrency isolation, and urgent-fix resolver', () => {
+    const bundleAuditWorkflow = readFileSync(DEFAULT_BUNDLE_AUDIT_WORKFLOW_PATH, 'utf8');
+
+    expect(bundleAuditWorkflow).toContain('branches: [main, develop]');
+    expect(bundleAuditWorkflow).toContain(
+      'types: [opened, synchronize, reopened, labeled, unlabeled]'
+    );
+    expect(bundleAuditWorkflow).toContain('merge_group:');
+    expect(bundleAuditWorkflow).toContain('types: [checks_requested]');
+    expect(bundleAuditWorkflow).toContain("github.event_name == 'merge_group'");
+    expect(bundleAuditWorkflow).toContain('github.event.merge_group.head_ref || github.ref');
+    expect(bundleAuditWorkflow).toContain(
+      "(github.event_name == 'push' && github.ref == 'refs/heads/main') && format('main-{0}', github.sha)"
+    );
+    expect(bundleAuditWorkflow).toMatch(
+      /cancel-in-progress:\s*\$\{\{\s*github\.ref != 'refs\/heads\/main'\s*\}\}/
+    );
+    expect(bundleAuditWorkflow).toContain('pull-requests: read');
+    expect(bundleAuditWorkflow).toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+    expect(bundleAuditWorkflow).toMatch(
       /URGENT_FIX_BYPASS:\s*\$\{\{\s*steps\.urgent_fix_bypass\.outputs\.urgent_fix_bypass\s*\}\}/
     );
+
+    const usesLines = bundleAuditWorkflow
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('uses:'));
+    expect(usesLines.length).toBeGreaterThanOrEqual(4);
+    for (const line of usesLines) {
+      expect(line).toMatch(/@[0-9a-f]{40}\b/);
+    }
   });
 
   it('configures deploy.yml to deploy every validated main commit without stale head_sha skips', () => {

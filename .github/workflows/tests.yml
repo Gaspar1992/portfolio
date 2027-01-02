@@ -5,7 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   merge_group:
     types: [checks_requested]
 
@@ -82,83 +82,6 @@ jobs:
 
       - name: Run HTML lint
         run: pnpm run lint:html
-
-  bundle-audit:
-    name: Bundle Audit (Deferred Chunks & Budgets)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 20
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Resolve urgent-fix bypass for pull_request and merge_group
-        id: urgent_fix_bypass
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-        run: node scripts/resolve-urgent-fix-bypass.mjs
-
-      - name: Resolve base reference and urgent-fix bypass
-        id: audit_context
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-          GITHUB_SHA: ${{ github.sha }}
-          URGENT_FIX_BYPASS: ${{ steps.urgent_fix_bypass.outputs.urgent_fix_bypass }}
-        run: node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context
-
-      - name: Checkout base reference for delta bundle comparison
-        if: steps.audit_context.outputs.base_sha != ''
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.audit_context.outputs.base_sha }}
-          path: .bundle-base
-          persist-credentials: false
-
-      - name: Build base reference bundle stats
-        if: steps.audit_context.outputs.base_sha != ''
-        continue-on-error: true
-        run: |
-          trap 'rm -rf .bundle-base' EXIT
-          if [ -d .bundle-base ]; then
-            cd .bundle-base
-            pnpm install --frozen-lockfile
-            node scripts/generate-favicon.mjs
-            pnpm run build:prod
-            cp dist/portfolio/browser-stats.json "${RUNNER_TEMP}/base-browser-stats.json"
-          fi
-
-      - name: Generate favicons
-        run: node scripts/generate-favicon.mjs
-
-      - name: Build production bundle and audit deferred chunks and budgets
-        env:
-          URGENT_FIX_BYPASS: ${{ steps.audit_context.outputs.urgent_fix_bypass }}
-          URGENT_FIX_BYPASS_REASON: ${{ steps.audit_context.outputs.urgent_fix_bypass_reason }}
-          BUNDLE_BASE_STATS_PATH: ${{ runner.temp }}/base-browser-stats.json
-        run: pnpm run check:bundle
 
   e2e-tests:
     name: E2E Tests (Playwright Chromium)
