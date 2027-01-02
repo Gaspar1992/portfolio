@@ -1,4 +1,4 @@
-import { PLATFORM_ID } from '@angular/core';
+import { ApplicationRef, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrintLifecycleService } from './print-lifecycle.service';
@@ -28,20 +28,25 @@ describe('PrintLifecycleService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should default isPrinting to false and respond to beforeprint and afterprint events', () => {
+  it('should default isPrinting to false, respond to beforeprint/afterprint, and flush ApplicationRef.tick() synchronously', () => {
     TestBed.configureTestingModule({});
+    const appRef = TestBed.inject(ApplicationRef);
+    const tickSpy = vi.spyOn(appRef, 'tick');
     const service = TestBed.inject(PrintLifecycleService);
 
     expect(service.isPrinting()).toBe(false);
+    expect(tickSpy).not.toHaveBeenCalled();
 
     window.dispatchEvent(new Event('beforeprint'));
     expect(service.isPrinting()).toBe(true);
+    expect(tickSpy).toHaveBeenCalledTimes(1);
 
     window.dispatchEvent(new Event('afterprint'));
     expect(service.isPrinting()).toBe(false);
+    expect(tickSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('should initialize from matchMedia("print") and react to media query changes', () => {
+  it('should initialize from matchMedia("print") and react to media query changes with synchronous tick', () => {
     const mediaChangeListeners: Array<(event: MediaQueryListEvent) => void> = [];
     const addEventListener = vi.fn((event: string, listener: (e: MediaQueryListEvent) => void) => {
       if (event === 'change') {
@@ -62,17 +67,22 @@ describe('PrintLifecycleService', () => {
     });
 
     TestBed.configureTestingModule({});
+    const appRef = TestBed.inject(ApplicationRef);
+    const tickSpy = vi.spyOn(appRef, 'tick');
     const service = TestBed.inject(PrintLifecycleService);
 
     expect(service.isPrinting()).toBe(true);
+    expect(tickSpy).not.toHaveBeenCalled();
     expect(addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
     expect(mediaChangeListeners.length).toBe(1);
 
     mediaChangeListeners[0]({ matches: false } as MediaQueryListEvent);
     expect(service.isPrinting()).toBe(false);
+    expect(tickSpy).toHaveBeenCalledTimes(1);
 
     mediaChangeListeners[0]({ matches: true } as MediaQueryListEvent);
     expect(service.isPrinting()).toBe(true);
+    expect(tickSpy).toHaveBeenCalledTimes(2);
 
     TestBed.resetTestingModule();
     expect(removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));

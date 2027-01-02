@@ -1081,7 +1081,7 @@ describe('App', () => {
     );
   });
 
-  it('should not prefetch full profile during idle timeout while prefetchedSections is empty', () => {
+  it('should schedule full profile hydration during browser idle after initial render and cancel on destroy', () => {
     fixture.destroy();
     vi.useFakeTimers();
     try {
@@ -1089,11 +1089,25 @@ describe('App', () => {
       mockProfileService.shell.set(sampleShell);
       idleFixture.detectChanges();
 
-      vi.advanceTimersByTime(5000);
+      // Must not block initial render synchronously before idle fires
+      expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+
+      // Firing the idle fallback timer hydrates full profile once
+      vi.advanceTimersByTime(250);
       TestBed.flushEffects();
 
-      expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+      expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
       idleFixture.destroy();
+
+      // Destroying before idle fires cancels the pending idle schedule
+      mockProfileService.ensureFullProfileLoaded.mockClear();
+      const canceledFixture = TestBed.createComponent(App);
+      mockProfileService.shell.set(sampleShell);
+      canceledFixture.detectChanges();
+      canceledFixture.destroy();
+
+      vi.advanceTimersByTime(500);
+      expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

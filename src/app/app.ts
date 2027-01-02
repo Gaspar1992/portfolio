@@ -1,5 +1,6 @@
 import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -158,6 +159,8 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private idleProfileCallbackId: number | null = null;
+  private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   protected readonly cvPathEn = CV_PATH_EN;
@@ -216,6 +219,10 @@ export class App {
         void this.registerWebMcpTools();
       }
 
+      afterNextRender(() => {
+        this.scheduleIdleProfileHydration();
+      });
+
       effect(() => {
         if (this.prefetchedSections().size > 0) {
           untracked(() => {
@@ -268,6 +275,7 @@ export class App {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.clearIdleProfileSchedule();
     });
   }
 
@@ -392,12 +400,50 @@ export class App {
   }
 
   private requestFullProfileForHydration(): void {
+    this.clearIdleProfileSchedule();
     if (this.profileService.requestFullProfile) {
       this.profileService.requestFullProfile();
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => {
         // Deferred sections or explicit loadProfile() can retry later
       });
+    }
+  }
+
+  private scheduleIdleProfileHydration(): void {
+    if (this.isDestroyed || typeof window === 'undefined') {
+      return;
+    }
+
+    const run = (): void => {
+      this.idleProfileCallbackId = null;
+      this.idleProfileTimeoutId = null;
+      if (this.isDestroyed) {
+        return;
+      }
+      this.requestFullProfileForHydration();
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      this.idleProfileCallbackId = idleWindow.requestIdleCallback(() => run(), { timeout: 2000 });
+    } else {
+      this.idleProfileTimeoutId = setTimeout(run, 200);
+    }
+  }
+
+  private clearIdleProfileSchedule(): void {
+    if (this.idleProfileCallbackId !== null && typeof window !== 'undefined') {
+      const idleWindow = window as Window & { cancelIdleCallback?: (handle: number) => void };
+      idleWindow.cancelIdleCallback?.(this.idleProfileCallbackId);
+      this.idleProfileCallbackId = null;
+    }
+    if (this.idleProfileTimeoutId !== null) {
+      clearTimeout(this.idleProfileTimeoutId);
+      this.idleProfileTimeoutId = null;
     }
   }
 

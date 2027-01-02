@@ -13,6 +13,8 @@ export const EN_UI_COPY: UiCopy = {
     sectionUnavailableSuffix: ' section unavailable',
     sectionLoadError:
       'This section could not be loaded. Check your connection and reload the page to try again.',
+    sectionPrintPlaceholderNote:
+      'Still loading for print — wait a moment and print again for the full portfolio.',
     reloadPage: 'Reload page',
     endSlideAriaLabel: 'End of film presentation',
     endBadge: 'MCMXXVI • REEL FINALE',

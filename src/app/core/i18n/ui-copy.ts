@@ -12,6 +12,7 @@ export interface UiCopy {
     shortcutsOff: string;
     sectionUnavailableSuffix: string;
     sectionLoadError: string;
+    sectionPrintPlaceholderNote: string;
     reloadPage: string;
     endSlideAriaLabel: string;
     endBadge: string;

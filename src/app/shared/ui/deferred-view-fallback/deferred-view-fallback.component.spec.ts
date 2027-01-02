@@ -2,6 +2,7 @@ import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LOCALE_STORAGE_KEY, LocaleService } from '@core';
 import { afterEach, vi } from 'vitest';
+import { ModalScrollLockService } from '../modal-scroll-lock.service';
 import { DeferredRetryOutletComponent, DeferredViewRetry } from './deferred-chunk-retry';
 import { DeferredViewFallbackComponent } from './deferred-view-fallback.component';
 
@@ -24,8 +25,8 @@ class TestRetriedChildComponent {
         [layout]="layout()"
         containerId="test-dialog-id"
         testIdPrefix="test-defer"
-        kicker="Test Kicker"
-        title="Test Error Title"
+        [kicker]="kicker()"
+        [title]="title()"
         [description]="description()"
         [triggerElement]="triggerBtn"
         (retry)="retryCount.set(retryCount() + 1)"
@@ -41,6 +42,8 @@ class FallbackTestHostComponent {
   readonly open = signal(true);
   readonly mode = signal<'loading' | 'error'>('error');
   readonly layout = signal<'modal' | 'inline'>('modal');
+  readonly kicker = signal('Test Kicker');
+  readonly title = signal('Test Error Title');
   readonly description = signal('Custom description');
   readonly retryCount = signal(0);
   readonly reloadCount = signal(0);
@@ -196,5 +199,156 @@ describe('DeferredViewFallbackComponent', () => {
 
     childBtn?.click();
     expect(comp.closedCount()).toBe(1);
+  });
+
+  it('opens a native <dialog> with showModal() once across loading-to-error transitions and manages scroll lock', async () => {
+    const originalShowModal = HTMLDialogElement.prototype.showModal;
+    const originalClose = HTMLDialogElement.prototype.close;
+    const showModalSpy = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    const closeSpy = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+    HTMLDialogElement.prototype.showModal = showModalSpy;
+    HTMLDialogElement.prototype.close = closeSpy;
+
+    try {
+      TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
+      const scrollLock = TestBed.inject(ModalScrollLockService);
+      const fixture = TestBed.createComponent(FallbackTestHostComponent);
+      fixture.componentInstance.mode.set('loading');
+      fixture.detectChanges();
+      TestBed.flushEffects();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const dialog = host.querySelector<HTMLDialogElement>('[data-testid="test-defer-loading"]');
+      expect(dialog?.tagName).toBe('DIALOG');
+      expect(showModalSpy).toHaveBeenCalledTimes(1);
+      expect(dialog?.open).toBe(true);
+      await vi.waitFor(() => {
+        expect(scrollLock.isLocked()).toBe(true);
+      });
+
+      // Switching mode on the same instance must not re-call showModal() on an already-open dialog
+      fixture.componentInstance.mode.set('error');
+      fixture.detectChanges();
+      TestBed.flushEffects();
+
+      expect(showModalSpy).toHaveBeenCalledTimes(1);
+      expect(dialog?.getAttribute('data-testid')).toBe('test-defer-error');
+      expect(dialog?.open).toBe(true);
+      expect(scrollLock.isLocked()).toBe(true);
+
+      fixture.destroy();
+      expect(closeSpy).toHaveBeenCalled();
+      expect(scrollLock.isLocked()).toBe(false);
+    } finally {
+      HTMLDialogElement.prototype.showModal = originalShowModal;
+      HTMLDialogElement.prototype.close = originalClose;
+    }
+  });
+
+  it('binds aria-labelledby to rendered kicker/title and falls back to aria-label when both are absent', () => {
+    TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
+    const fixture = TestBed.createComponent(FallbackTestHostComponent);
+    fixture.componentInstance.mode.set('loading');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dialog = host.querySelector<HTMLDialogElement>('dialog.df-wrap--modal');
+    const loadingLabelledBy = dialog?.getAttribute('aria-labelledby');
+    expect(loadingLabelledBy).toBe('test-dialog-id-kicker');
+    expect(dialog?.getAttribute('aria-label')).toBeNull();
+    expect(host.querySelector(`#${loadingLabelledBy}`)?.textContent?.trim()).toBe('Test Kicker');
+
+    fixture.componentInstance.mode.set('error');
+    fixture.detectChanges();
+    const errorLabelledBy = dialog?.getAttribute('aria-labelledby');
+    expect(errorLabelledBy).toBe('test-dialog-id-title');
+    expect(dialog?.getAttribute('aria-label')).toBeNull();
+    expect(host.querySelector(`#${errorLabelledBy}`)?.textContent?.trim()).toBe('Test Error Title');
+
+    fixture.componentInstance.kicker.set('');
+    fixture.componentInstance.title.set('');
+    fixture.detectChanges();
+    expect(dialog?.getAttribute('aria-labelledby')).toBeNull();
+    expect(dialog?.getAttribute('aria-label')).toBe('Custom description');
+  });
+
+  it('renders a focusable Close button in modal loading mode, focuses it initially, and restores focus on close', async () => {
+    TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
+    const fixture = TestBed.createComponent(FallbackTestHostComponent);
+    fixture.componentInstance.mode.set('loading');
+    fixture.detectChanges();
+    TestBed.flushEffects();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const closeBtn = host.querySelector<HTMLButtonElement>('[data-testid="test-defer-close"]');
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
+
+    const trigger = host.querySelector<HTMLButtonElement>('[data-testid="host-trigger"]');
+    expect(trigger).toBeTruthy();
+    const focusSpy = vi.spyOn(trigger as HTMLButtonElement, 'focus');
+
+    closeBtn?.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles native dialog cancel, backdrop click, and keydown propagation', () => {
+    TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
+    const fixture = TestBed.createComponent(FallbackTestHostComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dialog = host.querySelector<HTMLDialogElement>('dialog.df-wrap--modal');
+    expect(dialog).toBeTruthy();
+
+    // Non-Escape/non-Tab keydown stops propagation; Tab propagates
+    const propagatedKeys: string[] = [];
+    const hostKeyListener = (e: KeyboardEvent) => propagatedKeys.push(e.key);
+    host.addEventListener('keydown', hostKeyListener);
+
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(propagatedKeys).toEqual(['Tab']);
+    host.removeEventListener('keydown', hostKeyListener);
+
+    // Native cancel event calls preventDefault and dismisses
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    dialog?.dispatchEvent(cancelEvent);
+    fixture.detectChanges();
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(fixture.componentInstance.open()).toBe(false);
+
+    // Re-open and test backdrop click (event.target === dialog)
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    const reopenedDialog = host.querySelector<HTMLDialogElement>('dialog.df-wrap--modal');
+    reopenedDialog?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it('preserves inline layout as a non-modal div without dialog semantics, scroll lock, or Close button', () => {
+    TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
+    const scrollLock = TestBed.inject(ModalScrollLockService);
+    const fixture = TestBed.createComponent(FallbackTestHostComponent);
+    fixture.componentInstance.layout.set('inline');
+    fixture.componentInstance.mode.set('loading');
+    fixture.detectChanges();
+    TestBed.flushEffects();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const wrap = host.querySelector<HTMLElement>('[data-testid="test-defer-loading"]');
+    expect(wrap?.tagName).toBe('DIV');
+    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('[data-testid="test-defer-close"]')).toBeNull();
+    expect(scrollLock.isLocked()).toBe(false);
   });
 });
