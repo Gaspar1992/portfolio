@@ -103,14 +103,34 @@ describe('ProjectAdrPanelComponent', () => {
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
     expect(tabs[0].getAttribute('tabindex')).toBe('-1');
     expect(tabs[0].getAttribute('aria-controls')).toBeNull();
+    expect(tabs[0].getAttribute('aria-label')).toBe('ADR-01: Thin Main Thread Facade');
 
     expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     expect(tabs[1].getAttribute('tabindex')).toBe('0');
     expect(tabs[1].classList.contains('active')).toBe(true);
     expect(tabs[1].getAttribute('aria-controls')).toBe('adr-panel-content-adr-02');
+    expect(tabs[1].getAttribute('aria-label')).toBe('ADR-02: Web Worker ReDoS Sandbox');
 
     expect(tabs[2].getAttribute('aria-selected')).toBe('false');
     expect(tabs[2].getAttribute('tabindex')).toBe('-1');
+    expect(tabs[2].getAttribute('aria-label')).toBe('ADR-03: Structured SafeResult Contract');
+
+    const details = fixture.nativeElement.querySelector(
+      '[data-testid="adr-details"]'
+    ) as HTMLElement | null;
+    expect(details).toBeTruthy();
+    expect(details?.getAttribute('aria-live')).toBeNull();
+    expect(details?.getAttribute('aria-atomic')).toBeNull();
+
+    const status = fixture.nativeElement.querySelector(
+      '[data-testid="adr-status"]'
+    ) as HTMLElement | null;
+    expect(status).toBeTruthy();
+    expect(status?.classList.contains('sr-only')).toBe(true);
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(status?.getAttribute('aria-atomic')).toBe('true');
+    expect(status?.textContent?.trim()).toBe('');
 
     const counter = fixture.nativeElement.querySelector(
       '[data-testid="adr-counter"]'
@@ -132,6 +152,7 @@ describe('ProjectAdrPanelComponent', () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="adr-tablist"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="adr-counter"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="adr-status"]')).toBeNull();
   });
 
   it('should emit decisionSelected on tab click and support ArrowRight, ArrowLeft, Home, and End keys', async () => {
@@ -147,7 +168,12 @@ describe('ProjectAdrPanelComponent', () => {
     );
 
     tabs[0].click();
+    fixture.detectChanges();
     expect(emitted[0]?.id).toBe('adr-01');
+    const status = fixture.nativeElement.querySelector(
+      '[data-testid="adr-status"]'
+    ) as HTMLElement | null;
+    expect(status?.textContent?.trim()).toBe('ADR-01: Thin Main Thread Facade. Decision 1 of 3');
 
     const dispatchKey = (el: HTMLElement, key: string) => {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -161,8 +187,12 @@ describe('ProjectAdrPanelComponent', () => {
 
     dispatchKey(tabs[1], 'ArrowRight');
     await Promise.resolve();
+    fixture.detectChanges();
     expect(emitted[1]?.id).toBe('adr-03');
     expect(focusSpies[2]).toHaveBeenCalled();
+    expect(status?.textContent?.trim()).toBe(
+      'ADR-03: Structured SafeResult Contract. Decision 3 of 3'
+    );
 
     dispatchKey(tabs[2], 'ArrowRight');
     await Promise.resolve();
@@ -200,5 +230,16 @@ describe('ProjectAdrPanelComponent', () => {
       '[data-testid="adr-counter"] .sr-only'
     ) as HTMLElement | null;
     expect(counterSr?.textContent?.trim()).toBe('Decisión 2 de 3');
+
+    const tabs: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="adr-tab"]')
+    );
+    tabs[0].click();
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector(
+      '[data-testid="adr-status"]'
+    ) as HTMLElement | null;
+    expect(status?.textContent?.trim()).toBe('ADR-01: Thin Main Thread Facade. Decisión 1 de 3');
   });
 });

@@ -106,8 +106,15 @@ export function createGitHubMergeGroupClient({
   async function requestJson(path) {
     const url = `${apiBaseUrl}/repos/${repository}${path}`;
     const response = await fetchImpl(url, { headers });
-    const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
+    let text = '';
+    let data = null;
+
+    if (typeof response.text === 'function') {
+      text = await response.text();
+      data = text ? JSON.parse(text) : null;
+    } else if (typeof response.json === 'function') {
+      data = await response.json();
+    }
 
     if (!response.ok) {
       const error = new Error(
@@ -137,7 +144,12 @@ export function createGitHubMergeGroupClient({
   };
 }
 
-export async function resolveUrgentFixBypass({ eventName, eventPayload, client = null }) {
+export async function resolveUrgentFixBypass({
+  eventName,
+  eventPayload,
+  client = null,
+  onWarning = (message) => console.warn(message),
+}) {
   if (eventName === 'pull_request') {
     const pr = eventPayload?.pull_request;
     const bypass = hasUrgentFixLabel(pr?.labels);
@@ -158,7 +170,7 @@ export async function resolveUrgentFixBypass({ eventName, eventPayload, client =
       try {
         compareCommits = await client.compareCommits(mergeGroup.base_sha, mergeGroup.head_sha);
       } catch (error) {
-        console.warn(
+        onWarning(
           `⚠️ Could not compare ${mergeGroup.base_sha}...${mergeGroup.head_sha}: ${error.message}`
         );
       }
@@ -180,7 +192,7 @@ export async function resolveUrgentFixBypass({ eventName, eventPayload, client =
               }
             }
           } catch (error) {
-            console.warn(`⚠️ Could not list PRs for commit ${commitSha}: ${error.message}`);
+            onWarning(`⚠️ Could not list PRs for commit ${commitSha}: ${error.message}`);
           }
         }
       }
@@ -197,7 +209,7 @@ export async function resolveUrgentFixBypass({ eventName, eventPayload, client =
             matchedPrNumbers.push(prNumber);
           }
         } catch (error) {
-          console.warn(`⚠️ Could not fetch PR #${prNumber}: ${error.message}`);
+          onWarning(`⚠️ Could not fetch PR #${prNumber}: ${error.message}`);
         }
       }
     }

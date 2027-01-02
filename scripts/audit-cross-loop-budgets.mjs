@@ -31,6 +31,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  createGitHubMergeGroupClient,
+  resolveUrgentFixBypass as resolveEventUrgentFixBypass,
+} from './resolve-urgent-fix-bypass.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -797,14 +801,53 @@ export async function resolveUrgentFixBypass(options = {}) {
     };
   }
 
-  if (eventName === 'pull_request' && hasUrgentFixLabel(eventPayload?.pull_request?.labels)) {
-    const prNumber = eventPayload?.pull_request?.number;
-    const prSuffix = prNumber ? ` #${prNumber}` : '';
-    return {
-      enabled: true,
-      source: 'pull-request-label',
-      reason: `PR${prSuffix} has label "${URGENT_FIX_LABEL}"`,
-    };
+  if (eventName === 'pull_request' || eventName === 'merge_group') {
+    let mergeGroupClient = options.mergeGroupClient ?? null;
+    if (
+      eventName === 'merge_group' &&
+      !mergeGroupClient &&
+      token &&
+      fetchImpl &&
+      VALID_REPO_REGEX.test(repository)
+    ) {
+      mergeGroupClient = createGitHubMergeGroupClient({
+        token,
+        repository,
+        fetchImpl,
+      });
+    }
+
+    const resolved = await resolveEventUrgentFixBypass({
+      eventName,
+      eventPayload,
+      client: mergeGroupClient,
+      onWarning: options.onWarning ?? (() => {}),
+    });
+
+    if (resolved.bypass) {
+      if (eventName === 'pull_request') {
+        const prNumber = resolved.matchedPrNumbers[0] ?? eventPayload?.pull_request?.number;
+        const prSuffix = prNumber ? ` #${prNumber}` : '';
+        return {
+          enabled: true,
+          source: 'pull-request-label',
+          reason: `PR${prSuffix} has label "${URGENT_FIX_LABEL}"`,
+        };
+      }
+
+      const matched = resolved.matchedPrNumbers;
+      const reason =
+        matched.length === 1
+          ? `Referenced PR #${matched[0]} has label "${URGENT_FIX_LABEL}" (merge_group)`
+          : matched.length > 1
+            ? `Referenced PRs ${matched.map((n) => `#${n}`).join(', ')} have label "${URGENT_FIX_LABEL}" (merge_group)`
+            : `Merge group PR has label "${URGENT_FIX_LABEL}" (merge_group)`;
+      return {
+        enabled: true,
+        source: 'github-pr-label',
+        reason,
+      };
+    }
   }
 
   const commitMessages = [];
@@ -917,13 +960,41 @@ export async function resolveUrgentFixBypass(options = {}) {
   };
 }
 
+function resolveGitRevParse(repoRoot = DEFAULT_REPO_ROOT, ref = 'HEAD') {
+  try {
+    const output = execFileSync('git', ['rev-parse', '--verify', ref], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return VALID_SHA_REGEX.test(output) ? output : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Resolves the base commit SHA for delta comparison from a GitHub Actions event payload.
+ * On `pull_request` events, prefers `HEAD^1` when the checked-out commit is a synthetic
+ * merge commit (`HEAD^2` exists), falling back to `eventPayload.pull_request.base.sha`
+ * otherwise.
  */
-export function resolveBaseShaFromEvent(eventName, eventPayload) {
+export function resolveBaseShaFromEvent(eventName, eventPayload, options = {}) {
+  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
+  const resolveGitRef = options.resolveGitRef ?? ((ref) => resolveGitRevParse(repoRoot, ref));
+
   let candidate = '';
   if (eventName === 'pull_request') {
-    candidate = String(eventPayload?.pull_request?.base?.sha ?? '');
+    const secondParent = resolveGitRef('HEAD^2');
+    if (secondParent && secondParent !== ZERO_GIT_SHA && VALID_SHA_REGEX.test(secondParent)) {
+      const firstParent = resolveGitRef('HEAD^1');
+      if (firstParent && firstParent !== ZERO_GIT_SHA && VALID_SHA_REGEX.test(firstParent)) {
+        candidate = firstParent;
+      }
+    }
+    if (!candidate) {
+      candidate = String(eventPayload?.pull_request?.base?.sha ?? '');
+    }
   } else if (eventName === 'merge_group') {
     candidate = String(eventPayload?.merge_group?.base_sha ?? '');
   } else if (eventName === 'push') {
@@ -993,20 +1064,45 @@ export function auditCrossLoopBudgets(statsPath = DEFAULT_STATS_PATH, options = 
     degradedReason = loaded.degradedReason;
   }
 
+  const urgentFixBypass = Boolean(options.urgentFixBypass);
+  const bypassReason = String(options.bypassReason ?? '').trim();
+  const rawBaseSha = String(options.baseSha ?? '').trim();
+  const baseSha = rawBaseSha && rawBaseSha !== ZERO_GIT_SHA ? rawBaseSha : '';
+  const stepSummaryPath = options.stepSummaryPath ?? process.env.GITHUB_STEP_SUMMARY;
+
+  if (baseSha && !baseStats && options.baseInitialBytes === undefined) {
+    const reasonDetail = degradedReason ?? 'no-base-stats-provided';
+    if (!urgentFixBypass) {
+      const failClosedMessage = `[base-stats-missing] Base reference stats are required for base_sha ${baseSha}, but failed to load (${reasonDetail}). Refusing to silently degrade to ceiling-only validation (${formatBytes(options.maxCeilingBytes ?? INITIAL_BUNDLE_MAX_CEILING_BYTES)}) without the "${URGENT_FIX_LABEL}" bypass.`;
+      if (stepSummaryPath) {
+        const failureSummary = [
+          '## ❌ Cross-loop bundle budget audit failed',
+          '',
+          `> **Error:** ${failClosedMessage}`,
+          '',
+        ].join('\n');
+        appendFileSync(stepSummaryPath, `${failureSummary}\n`, 'utf8');
+      }
+      throw new Error(failClosedMessage);
+    }
+
+    const warningMessage = `Base reference stats unavailable for base_sha ${baseSha} (${reasonDetail}); degrading to ceiling-only validation because "${URGENT_FIX_LABEL}" bypass is active${bypassReason ? ` (${bypassReason})` : ''}.`;
+    if (options.onWarning) {
+      options.onWarning(warningMessage);
+    }
+  }
+
   const result = auditCrossLoopBudgetStats(stats, {
     ...options,
     baseStats,
     degradedReason,
   });
-  const urgentFixBypass = Boolean(options.urgentFixBypass);
-  const bypassReason = String(options.bypassReason ?? '').trim();
   const report = formatBudgetReport(result);
   const summaryMarkdown = formatBudgetStepSummary(result, {
     urgentFixBypass,
     bypassReason,
   });
 
-  const stepSummaryPath = options.stepSummaryPath ?? process.env.GITHUB_STEP_SUMMARY;
   if (stepSummaryPath) {
     appendFileSync(stepSummaryPath, `${summaryMarkdown}\n`, 'utf8');
   }
@@ -1093,7 +1189,10 @@ export async function resolveCiAuditContext(options = {}) {
   const env = options.env ?? process.env;
   const eventName = options.eventName ?? env.GITHUB_EVENT_NAME ?? '';
   const eventPayload = options.eventPayload ?? loadEventPayload(env.GITHUB_EVENT_PATH);
-  const baseSha = resolveBaseShaFromEvent(eventName, eventPayload);
+  const baseSha = resolveBaseShaFromEvent(eventName, eventPayload, {
+    repoRoot: options.repoRoot,
+    resolveGitRef: options.resolveGitRef,
+  });
 
   const bypass = await resolveUrgentFixBypass({
     ...options,
@@ -1151,6 +1250,11 @@ async function runCli() {
   );
 
   const eventPayload = loadEventPayload(process.env.GITHUB_EVENT_PATH);
+  const baseSha =
+    parseFlagValue(argv, '--base-sha') ??
+    (process.env.BUNDLE_BASE_SHA !== undefined
+      ? process.env.BUNDLE_BASE_SHA
+      : resolveBaseShaFromEvent(process.env.GITHUB_EVENT_NAME ?? '', eventPayload));
   const bypass = await resolveUrgentFixBypass({
     env: process.env,
     argv,
@@ -1161,11 +1265,18 @@ async function runCli() {
   try {
     const result = auditCrossLoopBudgets(statsPath, {
       baseStatsPath,
+      baseSha,
       baseInitialBytes,
       maxDeltaBytes,
       maxCeilingBytes,
       urgentFixBypass: bypass.enabled,
       bypassReason: bypass.reason,
+      onWarning: (msg) => {
+        console.warn(`⚠️ ${msg}`);
+        if (process.env.GITHUB_ACTIONS === 'true') {
+          console.log(`::warning title=Cross-loop bundle audit degraded::${msg}`);
+        }
+      },
     });
 
     if (result.bypassed) {
