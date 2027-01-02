@@ -135,6 +135,7 @@
         "src/app/shared/ui/web-mcp-inspector/**",
         "src/app/shared/ui/modal-scroll-lock.*",
         "src/app/core/services/playbill-*",
+        "src/app/core/services/role-lens.*",
         "src/app/core/services/web-mcp-inspector.*",
         "src/app/core/utils/cv-paths.*",
         "src/app/core/directives/overlay-focus.*"

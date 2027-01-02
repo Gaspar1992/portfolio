@@ -446,7 +446,7 @@ describe('recruiter-brief utilities', () => {
       expect(preview.links.find((l) => l.id === 'portfolio')).toEqual({
         id: 'portfolio',
         label: 'Portfolio',
-        url: 'https://gaspar1992.github.io/portfolio/',
+        url: 'https://gaspar1992.github.io/portfolio/?focus=ai-mcp-systems',
       });
       expect(
         preview.links.some(
@@ -461,7 +461,7 @@ describe('recruiter-brief utilities', () => {
       expect(esPreview.links.find((l) => l.id === 'portfolio')).toEqual({
         id: 'portfolio',
         label: 'Portafolio',
-        url: 'https://gaspar1992.github.io/portfolio/?lang=es',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es&focus=ai-mcp-systems',
       });
 
       // Role-focused project deep links: ai-mcp-systems prioritizes AI Systems & MCPs first
@@ -472,7 +472,7 @@ describe('recruiter-brief utilities', () => {
         'project:angular-nx-platform',
       ]);
       expect(aiProjectLinks[0].url).toBe(
-        'https://gaspar1992.github.io/portfolio/#projects/ai-systems-mcps'
+        'https://gaspar1992.github.io/portfolio/?focus=ai-mcp-systems#projects/ai-systems-mcps'
       );
 
       // staff-engineering prioritizes Angular & Nx Platform first
@@ -483,13 +483,16 @@ describe('recruiter-brief utilities', () => {
         'project:angular-helpers',
         'project:ai-systems-mcps',
       ]);
+      expect(staffProjectLinks[0].url).toBe(
+        'https://gaspar1992.github.io/portfolio/?focus=staff-engineering#projects/angular-nx-platform'
+      );
 
-      // ES preview preserves ?lang=es#projects/<slug> on all project links
+      // ES preview preserves ?lang=es&focus=ai-mcp-systems#projects/<slug> on all project links
       const esProjectLinks = esPreview.links.filter((l) => l.id.startsWith('project:'));
       expect(esProjectLinks.map((l) => l.url)).toEqual([
-        'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
-        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers',
-        'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        'https://gaspar1992.github.io/portfolio/?lang=es&focus=ai-mcp-systems#projects/ai-systems-mcps',
+        'https://gaspar1992.github.io/portfolio/?lang=es&focus=ai-mcp-systems#projects/angular-helpers',
+        'https://gaspar1992.github.io/portfolio/?lang=es&focus=ai-mcp-systems#projects/angular-nx-platform',
       ]);
     });
 

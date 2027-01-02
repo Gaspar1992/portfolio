@@ -5,6 +5,7 @@ import {
   type LinkedInProfile,
   type ProfileExperience,
   ProfileService,
+  RoleLensService,
 } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1315,6 +1316,58 @@ describe('SkillsComponent', () => {
       keyboardNav.setSectionHashState('skills', 'unknown-skill-xyz', null, 'replace');
       fixture.detectChanges();
       expect(component.selectedSkillName()).toBeNull();
+    });
+  });
+
+  describe('role lens prioritization', () => {
+    afterEach(() => {
+      window.history.replaceState({}, '', window.location.pathname);
+    });
+
+    it('prioritizes and emphasizes role-aligned skills within each group without hiding any skill', () => {
+      const roleLens = TestBed.inject(RoleLensService);
+      profileService.profile.set({
+        ...mockProfile,
+        skills: [
+          { name: 'JavaScript', expert: true },
+          { name: 'AI', expert: true },
+          { name: 'Team Management', expert: true },
+          { name: 'CSS', expert: true },
+          { name: 'Playwright', expert: false },
+        ],
+      });
+      fixture.detectChanges();
+
+      const totalBefore =
+        component.headlinerSkills().length +
+        component.expertSkills().length +
+        component.additionalSkills().length;
+
+      roleLens.setRoleFocus('ai-mcp-systems');
+      fixture.detectChanges();
+
+      const totalAfter =
+        component.headlinerSkills().length +
+        component.expertSkills().length +
+        component.additionalSkills().length;
+      expect(totalAfter).toBe(totalBefore);
+      expect(component.expertSkills()[0].name).toBe('AI');
+      expect(component.isRolePrioritySkill('AI')).toBe(true);
+      expect(component.isRolePrioritySkill('CSS')).toBe(false);
+
+      const badge = fixture.nativeElement.querySelector(
+        '[data-testid="skills-role-lens-badge"]'
+      ) as HTMLElement | null;
+      expect(badge?.textContent?.trim()).toBe('PRIORITIZED FOR AI & MCP Systems');
+
+      const aiBtn = fixture.nativeElement.querySelector(
+        '#skill-btn-ai'
+      ) as HTMLButtonElement | null;
+      expect(aiBtn?.classList.contains('is-role-priority')).toBe(true);
+
+      roleLens.setRoleFocus('staff-engineering');
+      fixture.detectChanges();
+      expect(component.expertSkills()[0].name).toBe('Team Management');
     });
   });
 });

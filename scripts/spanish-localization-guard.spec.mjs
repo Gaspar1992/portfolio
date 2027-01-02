@@ -277,21 +277,21 @@ describe('Spanish skill localization and editorial parity guard', () => {
       {
         id: 'project:angular-nx-platform',
         label: 'Plataforma Angular y Nx',
-        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es&focus=staff-engineering#projects/angular-nx-platform',
       },
       {
         id: 'project:angular-helpers',
         label: 'Angular-helpers',
-        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-helpers',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es&focus=staff-engineering#projects/angular-helpers',
       },
       {
         id: 'project:ai-systems-mcps',
         label: 'Sistemas de IA y MCPs',
-        url: 'https://gaspar1992.github.io/portfolio/?lang=es#projects/ai-systems-mcps',
+        url: 'https://gaspar1992.github.io/portfolio/?lang=es&focus=staff-engineering#projects/ai-systems-mcps',
       },
     ]);
     expect(fullStaffEs.plainText).toContain(
-      'Plataforma Angular y Nx: https://gaspar1992.github.io/portfolio/?lang=es#projects/angular-nx-platform'
+      'Plataforma Angular y Nx: https://gaspar1992.github.io/portfolio/?lang=es&focus=staff-engineering#projects/angular-nx-platform'
     );
 
     const shellStaffEs = buildRecruiterBriefPreview(shellEs, 'es', null, 'staff-engineering');

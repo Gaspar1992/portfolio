@@ -60,6 +60,20 @@ export interface UiCopy {
   hero: {
     sectionAriaLabel: string;
     presents: string;
+    roleLensHeading: string;
+    roleLensGroupAriaLabel: string;
+    roleLensCopyLink: string;
+    roleLensCopied: string;
+    roleLensCopyFailed: string;
+    roleLensCopyAriaPrefix: string;
+    roleLensStatusPrefix: string;
+    roleLensCopiedStatus: string;
+    roleLensCopyErrorStatus: string;
+    roleLensDescriptions: {
+      'frontend-architecture': string;
+      'staff-engineering': string;
+      'ai-mcp-systems': string;
+    };
     proofStripAriaLabel: string;
     proofExperienceActionSr: string;
     proofArchitectActionSr: string;
@@ -111,6 +125,7 @@ export interface UiCopy {
   };
   projects: {
     title: string;
+    roleLensMatchPrefix: string;
     emptyMessage: string;
     tablistAriaLabel: string;
     prodPrefix: string;
@@ -174,6 +189,7 @@ export interface UiCopy {
   };
   skills: {
     title: string;
+    roleLensPriorityPrefix: string;
     leadingRoles: string;
     leadingAriaLabel: string;
     yrsLabel: string;

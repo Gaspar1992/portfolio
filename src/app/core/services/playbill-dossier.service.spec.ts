@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { PlaybillDossierService } from './playbill-dossier.service';
 
 describe('PlaybillDossierService', () => {
+  afterEach(() => {
+    window.history.replaceState({}, '', window.location.pathname);
+  });
+
   it('opens, updates tab and role focus, tracks trigger element, and closes cleanly', () => {
     const service = TestBed.inject(PlaybillDossierService);
     const trigger = document.createElement('button');

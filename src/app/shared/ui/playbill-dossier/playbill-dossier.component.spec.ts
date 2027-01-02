@@ -88,6 +88,7 @@ describe('PlaybillDossierComponent', () => {
 
   afterEach(() => {
     playbillService.close();
+    window.history.replaceState({}, '', window.location.pathname);
     vi.restoreAllMocks();
   });
 

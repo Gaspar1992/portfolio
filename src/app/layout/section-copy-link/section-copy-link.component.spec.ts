@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LOCALE_STORAGE_KEY, LocaleService } from '@core';
+import { LOCALE_STORAGE_KEY, LocaleService, RoleLensService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SectionCopyLinkComponent } from './section-copy-link.component';
 
@@ -215,5 +215,28 @@ describe('SectionCopyLinkComponent', () => {
     expect(copiedUrl.searchParams.get('lang')).toBe('es');
     expect(copiedUrl.searchParams.get('ref')).toBe('techlead');
     expect(copiedUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=0');
+  });
+
+  it('should include active ?focus= alongside ?lang=es in copied section links', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const localeService = TestBed.inject(LocaleService);
+    const roleLensService = TestBed.inject(RoleLensService);
+    localeService.locale.set('es');
+    roleLensService.setRoleFocus('ai-mcp-systems');
+    fixture.detectChanges();
+
+    await component.copySectionLink();
+    fixture.detectChanges();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedUrl.searchParams.get('focus')).toBe('ai-mcp-systems');
+    expect(copiedUrl.hash).toBe('#skills');
   });
 });

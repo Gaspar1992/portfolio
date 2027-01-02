@@ -23,6 +23,7 @@ import {
   type ProfileProjectDecision,
   type ProfileProjectLayer,
   ProfileService,
+  RoleLensService,
   resolveProjectSlug,
   ViewModeService,
   WebMcpInspectorService,
@@ -41,6 +42,12 @@ import {
   normalizeSkillName,
   resolveSkillEvidenceKeys,
 } from '@core/utils/profile-curation.mjs';
+import {
+  getRoleFocusLabel,
+  matchesRoleFocusProject,
+  prioritizeProjectsForRoleFocus,
+  type RecruiterRoleFocus,
+} from '@core/utils/role-lens';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DecoTagStylesComponent } from '@shared/ui/deco-tag-styles/deco-tag-styles.component';
 import {
@@ -98,6 +105,14 @@ type Project = PortfolioProject;
       role="region"
       data-testid="projects-section">
       <div class="container">
+        @if (hasActiveRoleLens()) {
+          <p
+            class="projects-role-lens deco-kicker deco-kicker--accent text-center"
+            data-testid="projects-role-lens-badge"
+          >
+            {{ copy().projects.roleLensMatchPrefix }}{{ activeRoleLabel() }}
+          </p>
+        }
         <div class="section-heading-row">
           <h2 class="text-center" id="projects-title">{{ copy().projects.title }}</h2>
           <app-section-copy-link
@@ -138,6 +153,7 @@ type Project = PortfolioProject;
                     role="tab"
                     class="reel-tab"
                     [class.active]="activeTabIndex() === i"
+                    [class.is-role-match]="isRoleMatchedProject(project)"
                     [id]="'project-tab-' + project.id"
                     [attr.aria-selected]="activeTabIndex() === i"
                     [attr.aria-controls]="activeTabIndex() === i ? 'project-panel-' + project.id : null"
@@ -463,6 +479,8 @@ type Project = PortfolioProject;
     .project-header, .project-narrative, .project-tags { margin-bottom: 1.25rem; }
 
     .projects-marquee { gap: 1.1rem; }
+    .projects-role-lens { margin-bottom: 0.45rem; }
+    .reel-tab.is-role-match:not(.active) { border-bottom-color: color-mix(in srgb, var(--g), transparent 30%); color: var(--ink-accent); }
     .project-card.is-highlighted { outline: 3px solid var(--accent-gold); outline-offset: 4px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%); }
     .reel-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--cb); }
     .reel-tablist, .reel-tab, .playbill-platform { background: var(--cl); }
@@ -525,9 +543,16 @@ export class ProjectsComponent {
   private readonly contactContextService = inject(ContactContextService);
   private readonly profileService = inject(ProfileService);
   private readonly localeService = inject(LocaleService);
+  private readonly roleLensService = inject(RoleLensService);
   private readonly printLifecycle = inject(PrintLifecycleService);
   protected readonly webMcpInspector = inject(WebMcpInspectorService);
   readonly copy = this.localeService.copy;
+  readonly roleFocus = this.roleLensService.roleFocus;
+  readonly hasActiveRoleLens = this.roleLensService.hasActiveLens;
+  readonly activeRoleLabel = computed(() =>
+    getRoleFocusLabel(this.roleFocus(), this.localeService.locale())
+  );
+  private previousRoleFocus: RecruiterRoleFocus | null = null;
   profile = this.profileService.profile;
   readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
   readonly isPrinting = computed(() => this.isPrintingInput() ?? this.printLifecycle.isPrinting());
@@ -749,6 +774,32 @@ export class ProjectsComponent {
         this.archiveExpanded.set(true);
       }
     });
+
+    effect(() => {
+      const currentFocus = this.roleFocus();
+      const prevFocus = this.previousRoleFocus;
+      this.previousRoleFocus = currentFocus;
+      if (prevFocus === null || prevFocus === currentFocus) {
+        return;
+      }
+
+      const section = untracked(() => this.keyboardNav.activeHashSection?.());
+      const subPath = untracked(() => this.keyboardNav.activeHashSubPath?.());
+      const params = untracked(() => this.keyboardNav.activeHashParams?.() ?? {});
+      const hasExplicitProjectDeepLink =
+        section === 'projects' && Boolean(subPath?.trim() || params['project']?.trim());
+
+      if (hasExplicitProjectDeepLink) {
+        return;
+      }
+
+      untracked(() => {
+        if (this.selectedTabIndex() !== 0) {
+          this.selectedTabIndex.set(0);
+          this.resetBriefCopyState();
+        }
+      });
+    });
   }
 
   retryLoad(): void {
@@ -957,8 +1008,15 @@ export class ProjectsComponent {
   });
 
   readonly featuredProjects = computed<Project[]>(() =>
-    this.sortedProjects().filter((project) => isFeaturedProject(project))
+    prioritizeProjectsForRoleFocus(
+      this.sortedProjects().filter((project) => isFeaturedProject(project)),
+      this.roleFocus()
+    )
   );
+
+  isRoleMatchedProject(project: Project): boolean {
+    return this.hasActiveRoleLens() && matchesRoleFocusProject(project, this.roleFocus());
+  }
 
   readonly activeTabIndex = computed<number>(() => {
     const count = this.featuredProjects().length;

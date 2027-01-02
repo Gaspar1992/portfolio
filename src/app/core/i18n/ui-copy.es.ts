@@ -48,6 +48,7 @@ export const ES_UI_COPY: UiCopy = {
   },
   projects: {
     title: 'Proyectos Destacados',
+    roleLensMatchPrefix: 'AFÍN A ',
     emptyMessage: 'No hay proyectos disponibles en este momento.',
     tablistAriaLabel: 'Proyectos destacados',
     prodPrefix: 'PROD.',
@@ -113,6 +114,7 @@ export const ES_UI_COPY: UiCopy = {
   },
   skills: {
     title: 'Habilidades Técnicas',
+    roleLensPriorityPrefix: 'PRIORIZADO PARA ',
     leadingRoles: 'ESPECIALIDADES PRINCIPALES',
     leadingAriaLabel: 'Habilidades principales — más consistentes y actuales',
     yrsLabel: 'años',

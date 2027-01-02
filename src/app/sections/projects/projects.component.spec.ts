@@ -13,6 +13,7 @@ import {
   PrintLifecycleService,
   type ProfileProjectBlueprintsMap,
   ProfileService,
+  RoleLensService,
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
@@ -2231,5 +2232,153 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
     expect(host.querySelector('[data-testid="archive-project-takeaway"]')?.textContent).toContain(
       'Archive takeaway impact text'
     );
+  });
+});
+
+describe('ProjectsComponent role lens synchronization', () => {
+  const roleProjectsProfile: LinkedInProfile = {
+    _meta: {
+      source: 'test',
+      syncedAt: '2026-01-01T00:00:00Z',
+      profileId: 'role-lens-test',
+    },
+    firstName: 'Gaspar',
+    lastName: 'Rodríguez Valero',
+    fullName: 'Gaspar Rodríguez Valero',
+    headline: 'Front End Architect',
+    email: null,
+    linkedInUrl: 'https://linkedin.com/in/gaspar',
+    vanityName: 'gaspar',
+    profilePictureUrl: null,
+    location: { city: 'Alicante', country: 'Spain', countryCode: 'ES' },
+    summary: '',
+    industry: null,
+    contactInfo: { email: null, website: null, github: null, twitter: null },
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    languages: [],
+    interests: [],
+    honors: [],
+    projects: [
+      {
+        id: 'proj-angular-helpers',
+        slug: 'angular-helpers',
+        name: 'Angular-helpers',
+        category: 'GitHub · Open Source',
+        description: 'Angular helper libraries',
+        url: null,
+        technologies: ['Angular', 'TypeScript'],
+        startDate: '2026-03-01',
+        endDate: null,
+        featured: true,
+      },
+      {
+        id: 'proj-angular-nx-platform',
+        slug: 'angular-nx-platform',
+        name: 'Angular & Nx Platform',
+        category: 'Nx Monorepo · Platform Scale',
+        description: 'Enterprise Nx monorepo',
+        url: null,
+        technologies: ['Angular', 'Nx monorepo'],
+        startDate: '2025-06-01',
+        endDate: null,
+        featured: true,
+      },
+      {
+        id: 'proj-ai-systems-mcps',
+        slug: 'ai-systems-mcps',
+        name: 'AI Systems & MCPs',
+        category: 'AI Workflows · Agentic Systems',
+        description: 'MCP server integrations',
+        url: null,
+        technologies: ['AI', 'MCP'],
+        startDate: '2025-01-01',
+        endDate: null,
+        featured: true,
+      },
+    ],
+  };
+
+  afterEach(() => {
+    window.history.replaceState({}, '', window.location.pathname);
+    if (typeof globalThis.localStorage?.removeItem === 'function') {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+  });
+
+  it('prioritizes role-matching production and renders localized affinity badge', async () => {
+    window.history.replaceState({}, '', `${window.location.pathname}?focus=ai-mcp-systems`);
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    const roleLens = TestBed.inject(RoleLensService);
+    const localeService = TestBed.inject(LocaleService);
+    profileService.profile.set(roleProjectsProfile);
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.featuredProjects().map((p) => p.slug)).toEqual([
+      'ai-systems-mcps',
+      'angular-helpers',
+      'angular-nx-platform',
+    ]);
+    expect(fixture.componentInstance.activeFeaturedProject()?.slug).toBe('ai-systems-mcps');
+
+    const badge = fixture.nativeElement.querySelector(
+      '[data-testid="projects-role-lens-badge"]'
+    ) as HTMLElement | null;
+    expect(badge?.textContent?.trim()).toBe('MATCHES AI & MCP Systems');
+
+    roleLens.setRoleFocus('staff-engineering');
+    localeService.locale.set('es');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.featuredProjects().map((p) => p.slug)).toEqual([
+      'angular-nx-platform',
+      'angular-helpers',
+      'ai-systems-mcps',
+    ]);
+    expect(fixture.componentInstance.activeFeaturedProject()?.slug).toBe('angular-nx-platform');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const esBadge = fixture.nativeElement.querySelector(
+        '[data-testid="projects-role-lens-badge"]'
+      ) as HTMLElement | null;
+      expect(esBadge?.textContent?.trim()).toBe('AFÍN A Ingeniería Staff');
+    });
+  });
+
+  it('keeps explicit #projects/<slug> deep link precedence over role-lens preselection', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}?focus=ai-mcp-systems#projects/angular-helpers`
+    );
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+    }).compileComponents();
+
+    const profileService = TestBed.inject(ProfileService);
+    const keyboardNav = TestBed.inject(KeyboardNavigationService);
+    const roleLens = TestBed.inject(RoleLensService);
+    keyboardNav.setSectionHashState('projects', 'angular-helpers', null, 'replace');
+    profileService.profile.set(roleProjectsProfile);
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    // AI project is first in tab order, but explicit deep link keeps angular-helpers selected
+    expect(fixture.componentInstance.featuredProjects()[0].slug).toBe('ai-systems-mcps');
+    expect(fixture.componentInstance.activeFeaturedProject()?.slug).toBe('angular-helpers');
+
+    // Switching role focus while explicit deep link is active still preserves deep link
+    roleLens.setRoleFocus('staff-engineering');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeFeaturedProject()?.slug).toBe('angular-helpers');
   });
 });
