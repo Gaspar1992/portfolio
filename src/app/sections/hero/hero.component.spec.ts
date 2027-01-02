@@ -805,7 +805,9 @@ describe('HeroComponent', () => {
 
       const staffBtn = await vi.waitFor(() => {
         fixture.detectChanges();
-        const el = fixture.nativeElement.querySelector('[data-testid="hero-role-staff-engineering"]');
+        const el = fixture.nativeElement.querySelector(
+          '[data-testid="hero-role-staff-engineering"]'
+        );
         expect(el).toBeTruthy();
         return el as HTMLButtonElement;
       });
