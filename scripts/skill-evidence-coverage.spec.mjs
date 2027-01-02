@@ -145,7 +145,19 @@ describe('skill evidence coverage guard', () => {
 
     const archEvidence = evidenceIndex.get(normalizeSkillName('Architectural Design'));
     expect(archEvidence?.experiences.length).toBeGreaterThanOrEqual(2);
-    expect(archEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-nx-platform']);
+    expect(archEvidence?.projects.map((p) => p.id)).toEqual([
+      'proj-tradams-retrogame',
+      'proj-vesper',
+      'proj-dangerous-dave',
+      'proj-angular-nx-platform',
+    ]);
+
+    const patternsEvidence = evidenceIndex.get(normalizeSkillName('Design Patterns'));
+    expect(patternsEvidence?.projects.map((p) => p.id)).toEqual([
+      'proj-vesper',
+      'proj-dangerous-dave',
+      'proj-angular-nx-platform',
+    ]);
 
     const browserApisEvidence = evidenceIndex.get(normalizeSkillName('Browser APIs'));
     expect(browserApisEvidence?.projects.map((p) => p.id)).toEqual(['proj-angular-helpers']);

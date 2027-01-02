@@ -32,6 +32,13 @@ export const SKILL_TAXONOMY_ALIASES = Object.freeze({
   mcps: Object.freeze(['ai']),
   subagents: Object.freeze(['ai']),
   'custom skills': Object.freeze(['ai']),
+  'assembly language': Object.freeze(['architectural design']),
+  ensamblador: Object.freeze(['architectural design']),
+  'machine language': Object.freeze(['architectural design']),
+  'lenguaje máquina': Object.freeze(['architectural design']),
+  'c++': Object.freeze(['design patterns', 'architectural design']),
+  opengl: Object.freeze(['architectural design']),
+  sfml: Object.freeze(['design patterns']),
 });
 
 /** Etiquetas genéricas de LinkedIn excluidas del podio LEADING ROLES */

@@ -410,7 +410,15 @@
         "architecture": "Rutinas en ensamblador Z80 y código máquina sobre el motor CPCTelera para lograr ritmo de fotogramas determinista, dibujado de sprites y gestión de mapas de tiles.",
         "impact": "Gestionar presupuestos de memoria al byte se traduce directamente en un renderizado Angular sin saltos."
       },
+      "preview": {
+        "src": "images/projects/tradams-z80-architecture.svg",
+        "srcNoir": "images/projects/tradams-z80-architecture-noir.svg",
+        "alt": "Esquema de Tradams - RetroGame mostrando CPU Z80 a 4,0 MHz, mapa de tiles y búfer de sprites en 64 KB de RAM y pipeline CPCTelera CRT a 50 Hz",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["Ensamblador", "Lenguaje máquina", "CPCTelera"],
+      "relatedSkills": ["Architectural Design"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
     {
@@ -427,7 +435,15 @@
         "architecture": "Bucle de juego en C++ y pipeline gráfico en OpenGL gestionando transformaciones de grafo de escena, iluminación y ciclo de vida de entidades sin motores de alto nivel.",
         "impact": "El control manual del grafo de escena forjó una disciplina duradera para componer interfaces amigables con la GPU."
       },
+      "preview": {
+        "src": "images/projects/vesper-opengl-architecture.svg",
+        "srcNoir": "images/projects/vesper-opengl-architecture-noir.svg",
+        "alt": "Esquema de Vesper mostrando el bucle de juego en C++14, el grafo de escena 3D jerárquico y el pipeline de shaders 3D en OpenGL",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["C++", "OpenGL"],
+      "relatedSkills": ["Architectural Design", "Design Patterns"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
     },
@@ -445,7 +461,15 @@
         "architecture": "Arquitectura orientada a objetos en C++ y SFML con máquinas de estados deterministas en el bucle de juego para movimiento, colisiones por tiles y progresión multinivel.",
         "impact": "Las máquinas de estados deterministas en bucles de juego reflejan una arquitectura de estado frontend predecible."
       },
+      "preview": {
+        "src": "images/projects/dangerous-dave-sfml-architecture.svg",
+        "srcNoir": "images/projects/dangerous-dave-sfml-architecture-noir.svg",
+        "alt": "Esquema de máquina de estados de Dangerous Dave mostrando inicio en menú, bucle de juego con paso fijo y colisiones AABB y renderizado 2D con SFML",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["C++", "SFML"],
+      "relatedSkills": ["Design Patterns", "Architectural Design"],
       "images": []
     }
   ],

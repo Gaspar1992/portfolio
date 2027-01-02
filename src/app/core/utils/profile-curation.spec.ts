@@ -74,6 +74,33 @@ describe('profile-curation', () => {
       expect(resolveSkillEvidenceKeys('Custom Skills')).toEqual(['custom skills', 'ai']);
     });
 
+    it('maps low-level archived project technologies to canonical Architectural Design and Design Patterns keys', () => {
+      expect(SKILL_TAXONOMY_ALIASES['assembly language']).toContain('architectural design');
+      expect(resolveSkillEvidenceKeys('Assembly language')).toEqual([
+        'assembly language',
+        'architectural design',
+      ]);
+      expect(resolveSkillEvidenceKeys('Ensamblador')).toEqual([
+        'ensamblador',
+        'architectural design',
+      ]);
+      expect(resolveSkillEvidenceKeys('Machine language')).toEqual([
+        'machine language',
+        'architectural design',
+      ]);
+      expect(resolveSkillEvidenceKeys('Lenguaje máquina')).toEqual([
+        'lenguaje máquina',
+        'architectural design',
+      ]);
+      expect(resolveSkillEvidenceKeys('C++')).toEqual([
+        'c++',
+        'design patterns',
+        'architectural design',
+      ]);
+      expect(resolveSkillEvidenceKeys('OpenGL')).toEqual(['opengl', 'architectural design']);
+      expect(resolveSkillEvidenceKeys('SFML')).toEqual(['sfml', 'design patterns']);
+    });
+
     it('resolves Front-End Development and Front-end Engineering to the same canonical key without duplicates', () => {
       expect(resolveSkillEvidenceKeys('Front-End Development')).toEqual(['front-end development']);
       expect(resolveSkillEvidenceKeys('Front-end Engineering')).toEqual(['front-end development']);

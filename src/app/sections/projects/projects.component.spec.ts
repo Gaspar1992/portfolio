@@ -406,7 +406,7 @@ describe('ProjectsComponent', () => {
     }
   });
 
-  it('should keep archive collapsed by default and display date, description, and up to 3 technologies when expanded', async () => {
+  it('should keep archive collapsed by default and display date, description, and all technologies when expanded', async () => {
     profileService.profile.set(mockProfile);
     fixture.detectChanges();
 
@@ -434,7 +434,7 @@ describe('ProjectsComponent', () => {
     ).toContain('University retro game');
 
     const archiveTags = archiveCard.querySelectorAll('[data-testid="archive-project-tags"] li');
-    expect(archiveTags.length).toBe(3);
+    expect(archiveTags.length).toBe(4);
     expect(fixture.nativeElement.querySelectorAll('[role="listitem"]').length).toBe(0);
   });
 
@@ -1565,6 +1565,7 @@ describe('ProjectsComponent', () => {
           name: 'Tradams - RetroGame',
           featured: false,
           badge: 'Z80 · Amstrad CPC 464',
+          preview: null,
         },
         {
           ...mockProfile.projects[0],
@@ -1572,6 +1573,7 @@ describe('ProjectsComponent', () => {
           name: 'Vesper',
           featured: false,
           badge: 'C++ · OpenGL',
+          preview: null,
         },
         {
           ...mockProfile.projects[0],
@@ -1579,6 +1581,7 @@ describe('ProjectsComponent', () => {
           name: 'Dangerous Dave',
           featured: false,
           badge: 'C++ · SFML',
+          preview: null,
         },
         {
           ...mockProfile.projects[0],
@@ -1586,6 +1589,7 @@ describe('ProjectsComponent', () => {
           name: 'Unrelated Arcade Prototype',
           featured: false,
           badge: 'Retro Engine',
+          preview: null,
         },
         {
           ...mockProfile.projects[0],
@@ -1593,6 +1597,7 @@ describe('ProjectsComponent', () => {
           name: 'Another Prototype',
           featured: false,
           badge: 'Desktop App',
+          preview: null,
         },
       ],
     };
@@ -1623,6 +1628,216 @@ describe('ProjectsComponent', () => {
     expect(emblemShapeFor('proj-dangerous-dave')).toBe('arcade');
     expect(emblemShapeFor('proj-001')).toBe('arcade');
     expect(emblemShapeFor('proj-002')).toBe('arcade');
+  });
+
+  it('should render retro-system SVG previews in Sepia and Film Noir, toggle Vault Film Notes in EN/ES, and navigate via interactive archive skill tags', async () => {
+    const highlightService = TestBed.inject(SectionHighlightService);
+    const selectSkillSpy = vi
+      .spyOn(highlightService, 'selectSkillAndNavigate')
+      .mockImplementation(() => {});
+
+    const vaultProfile: LinkedInProfile = {
+      ...mockProfile,
+      skills: [
+        { name: 'Architectural Design', expert: true },
+        { name: 'Design Patterns', expert: true },
+      ],
+      projects: [
+        {
+          id: 'proj-tradams-retrogame',
+          name: 'Tradams - RetroGame',
+          featured: false,
+          badge: 'Z80 · Amstrad CPC 464',
+          description: 'Roguelike for Amstrad CPC 464.',
+          narrative: {
+            challenge: '64 KB RAM and 4 MHz Z80 constraints.',
+            architecture: 'Hand-tuned Z80 assembly on CPCTelera.',
+            impact: 'Byte-level budgets translate into zero-jank UI.',
+          },
+          preview: {
+            src: 'images/projects/tradams-z80-architecture.svg',
+            srcNoir: 'images/projects/tradams-z80-architecture-noir.svg',
+            alt: 'Tradams Z80 schematic',
+            width: 320,
+            height: 110,
+          },
+          technologies: ['Assembly language', 'Machine language', 'CPCTelera'],
+          relatedSkills: ['Architectural Design'],
+          startDate: '2017-01-01',
+          endDate: '2018-01-01',
+          url: 'https://www.youtube.com/watch?v=Xv-AejgvziU',
+          images: [],
+        },
+        {
+          id: 'proj-vesper',
+          name: 'Vesper',
+          featured: false,
+          badge: 'C++ · OpenGL',
+          description: '3D rescue game.',
+          narrative: {
+            challenge: 'Custom 3D rendering pipeline from scratch.',
+            architecture: 'C++ game loop and OpenGL scene graph.',
+            impact: 'Scene-graph discipline for GPU-friendly UI.',
+          },
+          preview: {
+            src: 'images/projects/vesper-opengl-architecture.svg',
+            srcNoir: 'images/projects/vesper-opengl-architecture-noir.svg',
+            alt: 'Vesper OpenGL schematic',
+            width: 320,
+            height: 110,
+          },
+          technologies: ['C++', 'OpenGL'],
+          relatedSkills: ['Architectural Design', 'Design Patterns'],
+          startDate: '2016-09-01',
+          endDate: '2017-06-01',
+          url: null,
+          images: [],
+        },
+      ],
+    };
+
+    profileService.profile.set(vaultProfile);
+    fixture.detectChanges();
+
+    const archiveToggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '[data-testid="projects-archive-toggle"]'
+    );
+    archiveToggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cards = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="archive-project-card"]')
+    ) as HTMLElement[];
+    expect(cards.length).toBe(2);
+
+    // SVG preview renders in Sepia and switches to Noir variant
+    const tradamsImg = cards[0].querySelector(
+      '[data-testid="archive-project-preview"]'
+    ) as HTMLImageElement;
+    expect(tradamsImg).toBeTruthy();
+    expect(tradamsImg.getAttribute('src')).toBe('images/projects/tradams-z80-architecture.svg');
+    expect(tradamsImg.getAttribute('alt')).toBe('Tradams Z80 schematic');
+    expect(cards[0].querySelector('[data-testid="archive-project-emblem"]')).toBeNull();
+
+    viewModeService.theme.set('noir');
+    fixture.detectChanges();
+    expect(tradamsImg.getAttribute('src')).toBe(
+      'images/projects/tradams-z80-architecture-noir.svg'
+    );
+    viewModeService.theme.set('sepia');
+    fixture.detectChanges();
+
+    // Vault Film Notes dossier starts collapsed and reveals Challenge & Architecture on click
+    const dossierToggle = cards[0].querySelector(
+      '[data-testid="archive-dossier-toggle"]'
+    ) as HTMLButtonElement;
+    expect(dossierToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(dossierToggle.getAttribute('aria-controls')).toBe(
+      'archive-dossier-proj-tradams-retrogame'
+    );
+    expect(dossierToggle.textContent).toContain('Vault Film Notes');
+    expect(cards[0].querySelector('[data-testid="archive-dossier-panel"]')).toBeNull();
+
+    dossierToggle.click();
+    fixture.detectChanges();
+    expect(dossierToggle.getAttribute('aria-expanded')).toBe('true');
+    const panel = cards[0].querySelector('[data-testid="archive-dossier-panel"]') as HTMLElement;
+    expect(panel).toBeTruthy();
+    expect(panel.id).toBe('archive-dossier-proj-tradams-retrogame');
+    expect(panel.textContent).toContain('Challenge:');
+    expect(panel.textContent).toContain('64 KB RAM and 4 MHz Z80 constraints.');
+    expect(panel.textContent).toContain('Architecture:');
+    expect(panel.textContent).toContain('Hand-tuned Z80 assembly on CPCTelera.');
+
+    // Spanish localization parity for Vault Film Notes
+    localeService.setLocale('es');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dossierToggle.textContent).toContain('Notas de Archivo');
+      expect(panel.textContent).toContain('Reto:');
+      expect(panel.textContent).toContain('Arquitectura:');
+    });
+    localeService.setLocale('en');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(dossierToggle.textContent).toContain('Vault Film Notes');
+    });
+
+    // Interactive archive skill buttons vs static fallback tag
+    const tradamsSkillButtons = Array.from(
+      cards[0].querySelectorAll('[data-testid="archive-skill-tag"]')
+    ) as HTMLButtonElement[];
+    const tradamsStaticTags = Array.from(
+      cards[0].querySelectorAll('[data-testid="archive-static-tag"]')
+    ) as HTMLElement[];
+    expect(tradamsSkillButtons.length).toBe(2);
+    expect(tradamsStaticTags.length).toBe(1);
+    expect(tradamsStaticTags[0].textContent?.trim()).toBe('CPCTelera');
+    expect(tradamsSkillButtons[0].getAttribute('aria-label')).toContain('View evidence for ');
+    expect(tradamsSkillButtons[0].getAttribute('aria-label')).toContain(' in Technical Repertoire');
+
+    tradamsSkillButtons[0].click();
+    expect(selectSkillSpy).toHaveBeenCalledWith('Architectural Design');
+
+    const vesperSkillButtons = Array.from(
+      cards[1].querySelectorAll('[data-testid="archive-skill-tag"]')
+    ) as HTMLButtonElement[];
+    expect(vesperSkillButtons.length).toBe(2);
+    vesperSkillButtons[0].click();
+    expect(selectSkillSpy).toHaveBeenCalledWith('Design Patterns');
+  });
+
+  it('should auto-expand all archive dossiers and render static tags in print mode', async () => {
+    const vaultProfile: LinkedInProfile = {
+      ...mockProfile,
+      skills: [{ name: 'Architectural Design', expert: true }],
+      projects: [
+        {
+          id: 'proj-tradams-retrogame',
+          name: 'Tradams - RetroGame',
+          featured: false,
+          badge: 'Z80 · Amstrad CPC 464',
+          description: 'Roguelike for Amstrad CPC 464.',
+          narrative: {
+            challenge: '64 KB RAM limits.',
+            architecture: 'Z80 assembly routines.',
+            impact: 'Zero-jank mindset.',
+          },
+          preview: {
+            src: 'images/projects/tradams-z80-architecture.svg',
+            srcNoir: 'images/projects/tradams-z80-architecture-noir.svg',
+            alt: 'Tradams Z80 schematic',
+            width: 320,
+            height: 110,
+          },
+          technologies: ['Assembly language', 'CPCTelera'],
+          relatedSkills: ['Architectural Design'],
+          startDate: '2017-01-01',
+          endDate: '2018-01-01',
+          url: null,
+          images: [],
+        },
+      ],
+    };
+
+    profileService.profile.set(vaultProfile);
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('[data-testid="archive-dossier-panel"]');
+    expect(panel).toBeTruthy();
+    expect(panel.textContent).toContain('64 KB RAM limits.');
+    expect(panel.textContent).toContain('Z80 assembly routines.');
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="archive-skill-tag"]').length).toBe(
+      0
+    );
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="archive-static-tag"]').length
+    ).toBe(2);
   });
 
   it('should synchronize ADR segmented bar, blueprint SVG layers, URL hash, inline copy link, and lightbox state', async () => {

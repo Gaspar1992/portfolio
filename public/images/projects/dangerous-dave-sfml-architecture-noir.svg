@@ -1,0 +1,104 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 320 110"
+  width="320"
+  height="110"
+  fill="none"
+  role="img"
+  aria-labelledby="dave-noir-title dave-noir-desc"
+>
+  <title id="dave-noir-title">
+    Dangerous Dave C++ and SFML State Machine Schematic (Film Noir)
+  </title>
+  <desc id="dave-noir-desc">
+    Film Noir Art Deco retro-system state machine showing MENU initialization transitioning to
+    fixed-timestep AABB GAMEPLAY loop and SFML 2D RENDER output.
+  </desc>
+  <rect width="320" height="110" fill="#16161c" />
+  <path
+    d="M6 14V6H14M306 6H314V14M6 96V104H14M306 104H314V96"
+    stroke="#c9a962"
+    stroke-width="1.1"
+  />
+  <rect x="20" y="34" width="66" height="42" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <text
+    x="53"
+    y="53"
+    fill="#f0e8d8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="8.5"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    MENU
+  </text>
+  <text
+    x="53"
+    y="66"
+    fill="#e0c684"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    text-anchor="middle"
+  >
+    INIT
+  </text>
+  <line x1="86" y1="55" x2="120" y2="55" stroke="#c9a962" stroke-width="1.2" />
+  <polygon points="120,52 126,55 120,58" fill="#c9a962" />
+  <rect x="126" y="24" width="76" height="62" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <rect x="130" y="28" width="68" height="54" stroke="#c9a962" stroke-width="0.75" />
+  <text
+    x="164"
+    y="49"
+    fill="#f0e8d8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="8.5"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    GAMEPLAY
+  </text>
+  <text
+    x="164"
+    y="62"
+    fill="#e0c684"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    text-anchor="middle"
+  >
+    FIXED DT
+  </text>
+  <text
+    x="164"
+    y="73"
+    fill="#d6cbb8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    text-anchor="middle"
+  >
+    AABB
+  </text>
+  <line x1="202" y1="55" x2="230" y2="55" stroke="#c9a962" stroke-width="1.2" />
+  <polygon points="230,52 236,55 230,58" fill="#c9a962" />
+  <rect x="236" y="34" width="64" height="42" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <text
+    x="268"
+    y="53"
+    fill="#f0e8d8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="8.5"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    RENDER
+  </text>
+  <text
+    x="268"
+    y="66"
+    fill="#e0c684"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    text-anchor="middle"
+  >
+    SFML 2D
+  </text>
+</svg>

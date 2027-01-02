@@ -352,7 +352,15 @@
         "architecture": "Hand-tuned Z80 assembly and machine code routines structured on the CPCTelera engine for deterministic frame pacing, sprite blitting, and tilemap rendering.",
         "impact": "Byte-level memory budgets translate directly into zero-jank Angular rendering."
       },
+      "preview": {
+        "src": "images/projects/tradams-z80-architecture.svg",
+        "srcNoir": "images/projects/tradams-z80-architecture-noir.svg",
+        "alt": "Tradams - RetroGame schematic showing Z80 CPU 4.0 MHz, 64 KB RAM tilemap and sprite buffer, and CPCTelera 50 Hz CRT pipeline",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["Assembly language", "Machine language", "CPCTelera"],
+      "relatedSkills": ["Architectural Design"],
       "images": ["https://www.youtube.com/watch?v=a5fIzhD71VM"]
     },
     {
@@ -368,7 +376,15 @@
         "architecture": "Custom C++ game loop and OpenGL rendering pipeline managing scene-graph transforms, lighting, and entity lifecycles without high-level engine abstractions.",
         "impact": "Manual scene-graph control built lasting discipline for GPU-friendly UI composition."
       },
+      "preview": {
+        "src": "images/projects/vesper-opengl-architecture.svg",
+        "srcNoir": "images/projects/vesper-opengl-architecture-noir.svg",
+        "alt": "Vesper schematic showing C++14 core game loop, hierarchical 3D scene graph, and OpenGL 3D shaders pipeline",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["C++", "OpenGL"],
+      "relatedSkills": ["Architectural Design", "Design Patterns"],
       "associatedWith": "Universitat d'Alacant",
       "images": []
     },
@@ -385,7 +401,15 @@
         "architecture": "Object-oriented C++ and SFML architecture using deterministic game-loop state machines for player movement, tile collisions, and multi-level progression.",
         "impact": "Deterministic game-loop state machines mirror predictable frontend state architecture."
       },
+      "preview": {
+        "src": "images/projects/dangerous-dave-sfml-architecture.svg",
+        "srcNoir": "images/projects/dangerous-dave-sfml-architecture-noir.svg",
+        "alt": "Dangerous Dave state machine schematic showing MENU init, fixed-timestep AABB gameplay loop, and SFML 2D render stage",
+        "width": 320,
+        "height": 110
+      },
       "technologies": ["C++", "SFML"],
+      "relatedSkills": ["Design Patterns", "Architectural Design"],
       "images": []
     }
   ],

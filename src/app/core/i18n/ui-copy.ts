@@ -154,6 +154,11 @@ export interface UiCopy {
     productionPlural: string;
     archiveGridAriaLabel: string;
     archivedTechAriaLabel: string;
+    vaultFilmNotesLabel: string;
+    vaultFilmNotesOpen: string;
+    vaultFilmNotesCollapsed: string;
+    vaultFilmNotesOpenAriaSuffix: string;
+    vaultFilmNotesCloseAriaSuffix: string;
     lightboxKicker: string;
     lightboxFallbackTitle: string;
     lightboxCloseLabel: string;

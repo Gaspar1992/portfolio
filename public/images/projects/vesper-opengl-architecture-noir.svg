@@ -1,0 +1,88 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 320 110"
+  width="320"
+  height="110"
+  fill="none"
+  role="img"
+  aria-labelledby="vesper-noir-title vesper-noir-desc"
+>
+  <title id="vesper-noir-title">Vesper C++ and OpenGL Architecture Schematic (Film Noir)</title>
+  <desc id="vesper-noir-desc">
+    Film Noir Art Deco retro-system pipeline showing C++14 core game loop connected to a
+    hierarchical 3D scene graph and the OpenGL 3D shaders rendering stage.
+  </desc>
+  <rect width="320" height="110" fill="#16161c" />
+  <path
+    d="M6 14V6H14M306 6H314V14M6 96V104H14M306 104H314V96"
+    stroke="#c9a962"
+    stroke-width="1.1"
+  />
+  <rect x="18" y="24" width="84" height="62" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <circle cx="60" cy="46" r="12" stroke="#c9a962" stroke-dasharray="3 2" stroke-width="1" />
+  <text
+    x="60"
+    y="49"
+    fill="#f0e8d8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="8"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    LOOP
+  </text>
+  <text
+    x="60"
+    y="74"
+    fill="#e0c684"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7.5"
+    text-anchor="middle"
+  >
+    C++14 CORE
+  </text>
+  <line x1="102" y1="55" x2="128" y2="55" stroke="#c9a962" stroke-width="1.2" />
+  <polygon points="128,52 134,55 128,58" fill="#c9a962" />
+  <rect x="134" y="24" width="76" height="62" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <circle cx="172" cy="38" r="4" fill="#c9a962" stroke="#f0e8d8" stroke-width="1" />
+  <line x1="172" y1="42" x2="154" y2="58" stroke="#f0e8d8" stroke-width="1" />
+  <line x1="172" y1="42" x2="190" y2="58" stroke="#f0e8d8" stroke-width="1" />
+  <rect x="146" y="58" width="16" height="10" stroke="#c9a962" stroke-width="1" />
+  <rect x="182" y="58" width="16" height="10" stroke="#c9a962" stroke-width="1" />
+  <text
+    x="172"
+    y="80"
+    fill="#d6cbb8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    SCENE GRAPH
+  </text>
+  <line x1="210" y1="55" x2="232" y2="55" stroke="#c9a962" stroke-width="1.2" />
+  <polygon points="232,52 238,55 232,58" fill="#c9a962" />
+  <rect x="238" y="24" width="66" height="62" fill="#1c1c22" stroke="#f0e8d8" stroke-width="1.2" />
+  <rect x="242" y="28" width="58" height="54" stroke="#c9a962" stroke-width="0.75" />
+  <text
+    x="271"
+    y="50"
+    fill="#f0e8d8"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="8.5"
+    font-weight="600"
+    text-anchor="middle"
+  >
+    OpenGL
+  </text>
+  <text
+    x="271"
+    y="64"
+    fill="#e0c684"
+    font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+    font-size="7"
+    text-anchor="middle"
+  >
+    3D SHADERS
+  </text>
+</svg>

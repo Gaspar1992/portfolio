@@ -178,7 +178,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await expect(archiveCards).toHaveCount(archivedProjects.length);
 
     const tradamsCard = archiveCards.filter({ hasText: 'Tradams - RetroGame' });
-    await expect(tradamsCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(tradamsCard.locator('[data-testid="archive-project-preview"]')).toBeVisible();
     await expect(tradamsCard.locator('[data-testid="archive-project-badge"]')).toContainText(
       'Z80 · Amstrad CPC 464'
     );
@@ -190,13 +190,26 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'Byte-level memory budgets'
     );
     await expect(tradamsCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(3);
+    await expect(tradamsCard.locator('[data-testid="archive-skill-tag"]')).toHaveCount(2);
+    await expect(tradamsCard.locator('[data-testid="archive-static-tag"]')).toHaveCount(1);
+
+    // Toggle Vault Film Notes dossier on Tradams card
+    const tradamsDossierBtn = tradamsCard.locator('[data-testid="archive-dossier-toggle"]');
+    await expect(tradamsDossierBtn).toHaveAttribute('aria-expanded', 'false');
+    await tradamsDossierBtn.click();
+    await expect(tradamsDossierBtn).toHaveAttribute('aria-expanded', 'true');
+    const tradamsDossierPanel = tradamsCard.locator('[data-testid="archive-dossier-panel"]');
+    await expect(tradamsDossierPanel).toBeVisible();
+    await expect(tradamsDossierPanel).toContainText('Challenge:');
+    await expect(tradamsDossierPanel).toContainText('Architecture:');
+
     const tradamsLinks = tradamsCard.locator('[data-testid="project-link"]');
     await expect(tradamsLinks).toHaveCount(2);
     await expect(tradamsLinks.nth(0)).toContainText('Watch Demo 1');
     await expect(tradamsLinks.nth(1)).toContainText('Watch Demo 2');
 
     const vesperCard = archiveCards.filter({ hasText: 'Vesper' });
-    await expect(vesperCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(vesperCard.locator('[data-testid="archive-project-preview"]')).toBeVisible();
     await expect(vesperCard.locator('[data-testid="archive-project-badge"]')).toContainText(
       'C++ · OpenGL'
     );
@@ -208,13 +221,14 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'Manual scene-graph control'
     );
     await expect(vesperCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(2);
+    await expect(vesperCard.locator('[data-testid="archive-skill-tag"]')).toHaveCount(2);
     await expect(vesperCard.locator('[data-testid="project-link"]')).toHaveCount(0);
     await expect(vesperCard.locator('[data-testid="project-archive-badge"]')).toContainText(
       "Academic Archive · Universitat d'Alacant"
     );
 
     const daveCard = archiveCards.filter({ hasText: 'Dangerous Dave' });
-    await expect(daveCard.locator('[data-testid="archive-project-emblem"]')).toBeVisible();
+    await expect(daveCard.locator('[data-testid="archive-project-preview"]')).toBeVisible();
     await expect(daveCard.locator('[data-testid="archive-project-badge"]')).toContainText(
       'C++ · SFML'
     );
@@ -226,6 +240,7 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
       'Deterministic game-loop state machines'
     );
     await expect(daveCard.locator('[data-testid="archive-project-tags"] li')).toHaveCount(2);
+    await expect(daveCard.locator('[data-testid="archive-skill-tag"]')).toHaveCount(2);
     await expect(daveCard.locator('[data-testid="project-link"]')).toContainText(
       'Watch on YouTube'
     );
@@ -235,6 +250,17 @@ test.describe('Projects Spotlight & Archive E2E Tests', () => {
     await page.keyboard.press('Enter');
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'false');
     await expect(projectsSection.locator('[data-testid="projects-archive-panel"]')).toHaveCount(0);
+
+    // Re-expand and verify clicking an interactive archive skill tag navigates to Skills Evidence
+    await archiveToggle.click();
+    await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true');
+    const reopenedTradamsCard = projectsSection
+      .locator('[data-testid="archive-project-card"]')
+      .filter({ hasText: 'Tradams' });
+    await reopenedTradamsCard.locator('[data-testid="archive-skill-tag"]').first().click();
+    const evidencePanel = page.locator('[data-testid="skill-evidence-panel"]');
+    await expect(evidencePanel).toBeVisible();
+    await expect(evidencePanel).toContainText('Architectural Design');
   });
 
   test('should render cleanly in Sepia, Noir, Cinema, and Classic modes', async ({ page }) => {

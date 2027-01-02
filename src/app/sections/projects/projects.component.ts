@@ -341,7 +341,10 @@ type Project = PortfolioProject;
                 @defer (when archiveExpanded() || isPrinting()) {
                   <app-project-archive-grid
                     [projects]="archivedProjects()"
-                    [highlightedProjectId]="deepLinkedArchiveProjectId()" />
+                    [highlightedProjectId]="deepLinkedArchiveProjectId()"
+                    [isPrinting]="isPrinting()"
+                    [skillTargetResolver]="resolveArchiveSkillTarget"
+                    (skillSelected)="selectTechnologySkill($event)" />
                 } @loading (after 150ms; minimum 150ms) {
                   @if (archiveExpanded() && !isPrinting()) {
                     <app-deferred-view-fallback
@@ -364,7 +367,10 @@ type Project = PortfolioProject;
                   }
                 }
               } @else if (archiveRetry.component(); as comp) {
-                <app-deferred-retry-outlet [component]="comp" [inputs]="archiveRetryInputs()" />
+                <app-deferred-retry-outlet
+                  [component]="comp"
+                  [inputs]="archiveRetryInputs()"
+                  [outputs]="archiveRetryOutputs" />
               } @else if (archiveExpanded() && !isPrinting()) {
                 <app-deferred-view-fallback
                   [mode]="archiveRetry.isLoading() ? 'loading' : 'error'"
@@ -542,10 +548,17 @@ export class ProjectsComponent {
   readonly lightboxRetry = new DeferredViewRetry(() =>
     import('./project-lightbox-modal.component').then((m) => m.ProjectLightboxModalComponent)
   );
+  readonly resolveArchiveSkillTarget = (project: Project, tech: string): string | null =>
+    this.resolveProjectSkillTarget(project, tech);
   readonly archiveRetryInputs = computed(() => ({
     projects: this.archivedProjects(),
     highlightedProjectId: this.deepLinkedArchiveProjectId(),
+    isPrinting: this.isPrinting(),
+    skillTargetResolver: this.resolveArchiveSkillTarget,
   }));
+  readonly archiveRetryOutputs: Readonly<Record<string, (value: unknown) => void>> = {
+    skillSelected: (skill) => this.selectTechnologySkill(skill as string),
+  };
   readonly lightboxRetryInputs = computed(() => ({
     project: this.lightboxProject(),
     open: this.isLightboxOpen(),
