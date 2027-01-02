@@ -37,18 +37,32 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
       0
     );
 
-    // Consolidated project copy link preserves ?lang=es and layer/adr/node params with exact tooltip
+    // Header project copy link preserves ?lang=es and copies a clean project URL
     const projectCopyBtn = projectsSection.locator('[data-testid="project-copy-link"]');
     await expect(projectCopyBtn).toBeVisible();
+    await expect(projectCopyBtn).toHaveAttribute('title', 'Copiar enlace a Sistemas de IA y MCPs');
     await expect(projectCopyBtn).toHaveAttribute(
+      'aria-label',
+      'Copiar enlace a Sistemas de IA y MCPs'
+    );
+    await projectCopyBtn.click();
+    const copiedProjectUrl = await page.evaluate(() => navigator.clipboard.readText());
+    const parsedProjectUrl = new URL(copiedProjectUrl);
+    expect(parsedProjectUrl.searchParams.get('lang')).toBe('es');
+    expect(parsedProjectUrl.hash).toBe('#projects/ai-systems-mcps');
+
+    // ADR panel copy link preserves ?lang=es and layer/adr/node params with exact tooltip
+    const adrCopyBtn = projectsSection.locator('[data-testid="project-adr-copy-link"]');
+    await expect(adrCopyBtn).toBeVisible();
+    await expect(adrCopyBtn).toHaveAttribute(
       'title',
       'Copiar enlace a Sistemas de IA y MCPs · ADR-01 · SKILLS ANGULAR'
     );
-    await expect(projectCopyBtn).toHaveAttribute(
+    await expect(adrCopyBtn).toHaveAttribute(
       'aria-label',
       'Copiar enlace a Sistemas de IA y MCPs · ADR-01 · SKILLS ANGULAR'
     );
-    await projectCopyBtn.click();
+    await adrCopyBtn.click();
     const copiedNodeUrl = await page.evaluate(() => navigator.clipboard.readText());
     const parsedNodeUrl = new URL(copiedNodeUrl);
     expect(parsedNodeUrl.searchParams.get('lang')).toBe('es');
@@ -62,14 +76,15 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     await expect(page.locator('app-projects [data-testid="blueprint-node-card"]')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('lang')).toBe('es');
 
-    // Closing the subnode drops &node=0 from project-copy-link URL and tooltip
+    // Closing the subnode drops &node=0 from project-adr-copy-link URL and tooltip while header stays clean
     await projectsSection.locator('[data-testid="blueprint-node-close"]').click();
     await expect(projectsSection.locator('[data-testid="blueprint-node-card"]')).toHaveCount(0);
-    await expect(projectCopyBtn).toHaveAttribute(
+    await expect(projectCopyBtn).toHaveAttribute('title', 'Copiar enlace a Sistemas de IA y MCPs');
+    await expect(adrCopyBtn).toHaveAttribute(
       'title',
       'Copiar enlace a Sistemas de IA y MCPs · ADR-01'
     );
-    await projectCopyBtn.click();
+    await adrCopyBtn.click();
     const copiedAdrUrl = await page.evaluate(() => navigator.clipboard.readText());
     const parsedAdrUrl = new URL(copiedAdrUrl);
     expect(parsedAdrUrl.searchParams.get('lang')).toBe('es');
