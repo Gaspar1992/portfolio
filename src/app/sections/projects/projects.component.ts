@@ -508,6 +508,14 @@ type Project = PortfolioProject;
       .spotlight-media { max-width: 420px; margin: 0 auto 1.5rem; }
       .spotlight-media--blueprint { position: static; max-width: 100%; }
     }
+
+    @media screen and (min-width: 1024px) {
+      :host-context([data-view-mode="cinema"]) {
+        .grid { gap: 1.25rem; }
+        .project-card { padding: 1.25rem; }
+        .project-links { margin-block: 1rem; }
+      }
+    }
   `,
   ],
 })

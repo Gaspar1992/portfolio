@@ -355,6 +355,13 @@ import {
         padding: 2rem 1.25rem;
       }
     }
+
+    @media screen and (min-width: 1024px) {
+      :host-context([data-view-mode="cinema"]) section {
+        display: flex;
+        align-items: center;
+      }
+    }
   `,
   ],
 })

@@ -427,6 +427,14 @@ function scoreSkill(
     @container section-container (max-width: 480px) {
       .skills-subtitle { letter-spacing: 0.22em; .subtitle-text { padding-left: 0.22em; } }
     }
+
+    @media screen and (min-width: 1024px) {
+      :host-context([data-view-mode="cinema"]) {
+        .skills-group { margin-block-end: 1.75rem; }
+        .skills-group-headliners { margin-block-end: 2rem; .skill-marquee.headliner { padding: 1rem 1rem 1.75rem; } }
+        .skills-subtitle { margin-block-end: 1.1rem; }
+      }
+    }
     `,
   ],
 })

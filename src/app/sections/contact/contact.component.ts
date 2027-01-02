@@ -335,6 +335,14 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
         .contact-topic-chips, .contact-methods { grid-template-columns: 1fr; }
       }
 
+      @media screen and (min-width: 1024px) {
+        :host-context([data-view-mode="cinema"]) {
+          section { display: flex; align-items: center; padding-block: 0.75rem 1rem; }
+          .contact-card { padding: 1rem 1.5rem; }
+          .contact-divider { margin-block: 0.3rem 0.65rem; }
+        }
+      }
+
       @media print {
         .contact-print-links {
           display: grid;

@@ -339,6 +339,17 @@ import {
         text-align: center;
       }
     }
+
+    @media screen and (min-width: 1024px) {
+      :host-context([data-view-mode="cinema"]) {
+        .certs-list {
+          gap: 0.9rem;
+        }
+        .cert-item {
+          padding: 0.9rem 1rem;
+        }
+      }
+    }
   `,
   ],
 })

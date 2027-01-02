@@ -270,6 +270,13 @@ const INITIAL_VISIBLE_SKILLS = 5;
     }
 
     @media (prefers-reduced-motion: reduce) { .reel-frame { transform: none !important; animation: none; opacity: 1; } }
+
+    @media screen and (min-width: 1024px) {
+      :host-context([data-view-mode="cinema"]) {
+        .film-strip { padding: 1.25rem 2.75rem; }
+        .frame-card { padding: 1.15rem 1.35rem; }
+      }
+    }
     `,
   ],
 })
