@@ -38,7 +38,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       (click)="onBackdropClick($event)"
       (keydown)="onDialogKeydown($event)"
     >
-      <div class="modal-frame">
+      <div #modalFrame class="modal-frame">
         <div class="modal-header">
           <div class="modal-heading">
             @if (kicker()) {
@@ -60,7 +60,8 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
             [attr.data-testid]="closeButtonTestId()"
             (click)="requestClose()"
           >
-            <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
+            <span class="modal-close-text" aria-hidden="true">{{ copy().modalDialog.closeText }} </span>
+            <span class="modal-close-icon" aria-hidden="true">×</span>
           </button>
         </div>
 
@@ -97,6 +98,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
     .art-deco-modal--centered {
       margin: auto;
       width: min(92vw, var(--modal-max-width, 760px));
+      max-width: min(92vw, var(--modal-max-width, 760px));
       max-height: 92vh;
     }
 
@@ -109,6 +111,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       margin: 0;
       transform: translateY(-50%);
       width: min(340px, calc(100vw - 4rem));
+      max-width: min(340px, calc(100vw - 4rem));
       max-height: calc(100vh - 4rem);
     }
 
@@ -116,6 +119,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       display: flex;
       flex-direction: column;
       flex: 1 1 auto;
+      min-width: 0;
       min-height: 0;
       gap: 1rem;
       padding: 1.25rem 1.4rem 1.4rem;
@@ -123,10 +127,11 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 
     .modal-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
-      gap: 1rem;
+      gap: 0.75rem 1rem;
       padding-bottom: 0.85rem;
       border-bottom: 1px solid var(--modal-gold-line);
     }
@@ -134,8 +139,10 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
     .modal-heading {
       display: flex;
       flex-direction: column;
+      flex: 1 1 min(100%, 10rem);
       gap: 0.2rem;
       min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .modal-kicker {
@@ -181,7 +188,9 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 0.35em;
       flex-shrink: 0;
+      margin-inline-start: auto;
       border: 1px solid var(--color-gold);
       border-radius: 0;
       background: var(--surface-elevated);
@@ -215,6 +224,7 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
       display: flex;
       flex-direction: column;
       flex: 1 1 auto;
+      min-width: 0;
       min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -223,22 +233,53 @@ export type ModalDialogVariant = 'centered' | 'docked-right';
 
     @media (max-width: 768px) {
       .art-deco-modal--docked-right {
-        right: 1rem;
-        left: 1rem;
+        right: min(1rem, 16px);
+        left: min(1rem, 16px);
         margin: 0 auto;
-        width: min(340px, calc(100vw - 2rem));
-        max-height: calc(100vh - 2rem);
+        width: min(340px, calc(100vw - 2 * min(1rem, 16px)));
+        max-width: min(340px, calc(100vw - 2 * min(1rem, 16px)));
+        max-height: calc(100vh - 2 * min(1rem, 16px));
       }
     }
 
     @media (max-width: 640px) {
       .modal-frame {
-        gap: 0.75rem;
-        padding: 0.95rem 1rem 1rem;
+        gap: min(0.75rem, 12px);
+        padding: min(0.95rem, 16px) min(1rem, 16px) min(1rem, 16px);
       }
 
       .modal-header {
-        padding-bottom: 0.65rem;
+        align-items: flex-start;
+        gap: min(0.5rem, 8px) min(0.75rem, 12px);
+        padding-bottom: min(0.65rem, 12px);
+      }
+
+      .modal-heading {
+        flex: 1 1 min(100%, 185px);
+      }
+
+      .modal-close {
+        padding: 0.25rem;
+        font-size: min(1.25rem, 24px);
+        line-height: 1;
+        letter-spacing: 0;
+      }
+
+      .modal-close-text {
+        display: none;
+      }
+    }
+
+    @media (max-height: 620px) {
+      .modal-frame {
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .modal-body {
+        flex: 1 0 auto;
+        overflow-y: visible;
       }
     }
 
@@ -267,6 +308,7 @@ export class ModalDialogComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly localeService = inject(LocaleService);
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
+  private readonly modalFrameRef = viewChild<ElementRef<HTMLElement>>('modalFrame');
   private readonly modalBodyRef = viewChild<ElementRef<HTMLElement>>('modalBody');
   private readonly lockOwner = {};
   private hasShownModalForCurrentOpen = false;
@@ -309,6 +351,10 @@ export class ModalDialogComponent {
         this.scrollLock.acquire(this.lockOwner);
         if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
           dialog.showModal();
+        }
+        const modalFrame = this.modalFrameRef()?.nativeElement;
+        if (modalFrame) {
+          modalFrame.scrollTop = 0;
         }
         const modalBody = this.modalBodyRef()?.nativeElement;
         if (modalBody) {

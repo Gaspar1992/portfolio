@@ -11,8 +11,10 @@ import {
   LOCALE_STORAGE_KEY,
   LocaleService,
   PrintLifecycleService,
+  type ProfileProjectBlueprintsMap,
   ProfileService,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -1150,36 +1152,52 @@ describe('ProjectsComponent', () => {
       '[data-testid="project-copy-link"]'
     ) as HTMLButtonElement | null;
     expect(projectCopyBtn).toBeTruthy();
-    expect(projectCopyBtn?.getAttribute('title')).toBe(
+    expect(projectCopyBtn?.getAttribute('title')).toBe('Copy link to AI Systems & MCPs');
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe('Copy link to AI Systems & MCPs');
+
+    const adrCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-adr-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(adrCopyBtn).toBeTruthy();
+    expect(adrCopyBtn?.getAttribute('title')).toBe(
       'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
-    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+    expect(adrCopyBtn?.getAttribute('aria-label')).toBe(
       'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
 
     localeService.locale.set('es');
     fixture.detectChanges();
-    expect(projectCopyBtn?.getAttribute('title')).toBe(
+    expect(projectCopyBtn?.getAttribute('title')).toBe('Copiar enlace a AI Systems & MCPs');
+    expect(adrCopyBtn?.getAttribute('title')).toBe(
       'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
 
     projectCopyBtn?.click();
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledTimes(1);
-    const copiedNodeUrl = new URL(writeText.mock.calls[0][0] as string);
+    const copiedProjectUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedProjectUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedProjectUrl.hash).toBe('#projects/ai-systems-mcps');
+
+    adrCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    const copiedNodeUrl = new URL(writeText.mock.calls[1][0] as string);
     expect(copiedNodeUrl.searchParams.get('lang')).toBe('es');
     expect(copiedNodeUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1');
 
-    // Clearing the selected subnode drops node from copied URL and label
+    // Clearing the selected subnode drops node from ADR copy URL and label while header stays clean
     component.selectNode('proj-ai', null);
     fixture.detectChanges();
-    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe('Copiar enlace a AI Systems & MCPs');
+    expect(adrCopyBtn?.getAttribute('aria-label')).toBe(
       'Copiar enlace a AI Systems & MCPs · ADR-01'
     );
-    projectCopyBtn?.click();
+    adrCopyBtn?.click();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalledTimes(2);
-    const copiedAdrUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(writeText).toHaveBeenCalledTimes(3);
+    const copiedAdrUrl = new URL(writeText.mock.calls[2][0] as string);
     expect(copiedAdrUrl.searchParams.get('lang')).toBe('es');
     expect(copiedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
 
@@ -1202,8 +1220,8 @@ describe('ProjectsComponent', () => {
     );
     lightboxCopyBtn?.click();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalledTimes(3);
-    const copiedLightboxUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(writeText).toHaveBeenCalledTimes(4);
+    const copiedLightboxUrl = new URL(writeText.mock.calls[3][0] as string);
     expect(copiedLightboxUrl.searchParams.get('lang')).toBe('es');
     expect(copiedLightboxUrl.hash).toBe(
       '#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1'
@@ -1262,6 +1280,52 @@ describe('ProjectsComponent', () => {
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#projects/static-showcase');
+  });
+
+  it('should copy clean #projects/<slug> when an interactive project has blueprint layers but no decisions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const layersOnlyProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-layers-only',
+      slug: 'layers-only-showcase',
+      name: 'Layers Only Showcase',
+      layers: [
+        {
+          id: 'layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Runtime Layer',
+          subtitle: 'Core runtime',
+          decisionId: 'adr-missing',
+          nodes: [{ title: 'SHELL', subtitle: 'App shell' }],
+        },
+      ],
+      decisions: [],
+    };
+
+    profileService.profile.set({ ...mockProfile, projects: [layersOnlyProject] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="project-adr-panel"]')).toBeNull();
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).toBeTruthy();
+    expect(copyBtn?.getAttribute('aria-label')).toBe('Copy link to Layers Only Showcase');
+
+    copyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe(
+      '#projects/layers-only-showcase'
+    );
   });
 
   it('should expand and highlight archived project when deep-linked via #projects/<archived-slug>', async () => {
@@ -1818,6 +1882,46 @@ describe('ProjectsComponent', () => {
       HTMLDialogElement.prototype.close = origClose;
     }
   });
+
+  it('should gate WebMCP trigger aria-controls until the deferred dialog is mounted', () => {
+    const inspector = TestBed.inject(WebMcpInspectorService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-ai-systems-mcps',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          description: 'WebMCP showcase project',
+          url: null,
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: true,
+          technologies: ['Angular', 'MCP'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="project-inspect-webmcp-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(trigger).toBeTruthy();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.open();
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.setDialogMounted(true);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBe('webmcp-inspector-dialog');
+
+    inspector.setDialogMounted(false);
+    inspector.close(false);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+  });
 });
 
 describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
@@ -1951,5 +2055,181 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.lightboxProject()).toBeNull();
+  });
+
+  it('requests lazy blueprints on hydration and merges them for interactive blueprints, ADRs, archive takeaways, print mode, and retry', async () => {
+    const slimProfile: LinkedInProfile = {
+      ...archiveProfile,
+      projects: [
+        {
+          id: 'proj-bp',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          featured: true,
+          description: 'Core project description',
+          url: 'https://github.com/Gaspar1992/angular-helpers',
+          technologies: ['Angular', 'TypeScript'],
+          startDate: '2026-03-22',
+          endDate: null,
+          blueprintVariant: 'worker-sandbox',
+          defaultLayerId: 'layer-1',
+        },
+        {
+          id: 'arch-bp',
+          slug: 'retro-archive',
+          name: 'Retro Archive',
+          featured: false,
+          description: 'Archived project description',
+          url: null,
+          technologies: ['C++'],
+          startDate: '2016-06-01',
+          endDate: '2016-07-01',
+        },
+      ],
+    };
+
+    const blueprintsMap: ProfileProjectBlueprintsMap = {
+      'proj-bp': {
+        narrative: {
+          challenge: 'Challenge text from blueprint',
+          architecture: 'Architecture text from blueprint',
+          impact: 'Impact text from blueprint',
+        },
+        layers: [
+          {
+            id: 'layer-1',
+            order: 1,
+            code: '01',
+            title: 'Worker Sandbox',
+            subtitle: 'Isolated execution',
+            decisionId: 'adr-1',
+          },
+          {
+            id: 'layer-2',
+            order: 2,
+            code: '02',
+            title: 'Signal Bridge',
+            subtitle: 'Reactive bindings',
+            decisionId: 'adr-2',
+          },
+        ],
+        decisions: [
+          {
+            id: 'adr-1',
+            layerId: 'layer-1',
+            code: 'ADR-01',
+            title: 'Dedicated Worker Isolation',
+            context: 'Keep main thread smooth',
+            decision: 'Run heavy work in Web Workers.',
+            tradeoff: 'Requires structured clone.',
+            alternatives: ['Main thread'],
+            evidence: 'Benchmarks',
+          },
+          {
+            id: 'adr-2',
+            layerId: 'layer-2',
+            code: 'ADR-02',
+            title: 'Signal Facade',
+            context: 'Reduce subscriptions',
+            decision: 'Expose read-only signals.',
+            tradeoff: 'Angular 16+ required.',
+            alternatives: ['RxJS only'],
+            evidence: 'Unit tests',
+          },
+        ],
+        artifacts: [
+          {
+            label: 'Worker Spec',
+            summary: 'Verified worker isolation spec',
+            url: 'https://github.com/Gaspar1992/angular-helpers',
+          },
+        ],
+      },
+      'arch-bp': {
+        narrative: {
+          challenge: 'Archive challenge',
+          architecture: 'Archive architecture',
+          impact: 'Archive takeaway impact text',
+        },
+      },
+    };
+
+    const profileSig = signal<LinkedInProfile | null>(slimProfile);
+    const blueprintsSig = signal<ProfileProjectBlueprintsMap | null>(null);
+    const blueprintsErrSig = signal<Error | null>(null);
+    const requestFullProfile = vi.fn();
+    const requestProjectBlueprints = vi.fn();
+    const retryBlueprintsLoad = vi.fn(async () => {
+      blueprintsErrSig.set(null);
+      blueprintsSig.set(blueprintsMap);
+      return blueprintsMap;
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: profileSig,
+            projectBlueprints: blueprintsSig,
+            loadedLocale: signal<'en' | 'es' | null>('en'),
+            loadedBlueprintsLocale: signal<'en' | 'es' | null>('en'),
+            isLoading: signal(false),
+            isLoadingBlueprints: signal(false),
+            error: signal<Error | null>(null),
+            localeSwitchError: signal<Error | null>(null),
+            blueprintsError: blueprintsErrSig,
+            blueprintsLocaleSwitchError: signal<Error | null>(null),
+            requestFullProfile,
+            requestProjectBlueprints,
+            retryBlueprintsLoad,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    expect(requestFullProfile).toHaveBeenCalledTimes(1);
+    expect(requestProjectBlueprints).toHaveBeenCalledTimes(1);
+
+    // Simulate blueprint failure and retry recovery
+    blueprintsErrSig.set(new Error('Blueprint chunk offline'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.asyncStateMode()).toBe('locale-error');
+
+    fixture.componentInstance.retryLoad();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(retryBlueprintsLoad).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.asyncStateMode()).toBe('idle');
+
+    // Interactive blueprint, narrative, and ADR render after blueprints arrive
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="project-preview"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="project-narrative"]')?.textContent).toContain(
+      'Challenge text from blueprint'
+    );
+    expect(host.querySelector('[data-testid="project-adr-panel"]')?.textContent).toContain(
+      'ADR-01'
+    );
+
+    // Selecting ADR-02 updates active decision
+    const mergedFeatured = fixture.componentInstance.featuredProjects()[0];
+    fixture.componentInstance.selectDecision(mergedFeatured.id, mergedFeatured.decisions![1]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.getActiveDecision(mergedFeatured)?.code).toBe('ADR-02');
+
+    // Print mode expands archive grid and renders archived project takeaway from blueprint
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="archive-project-takeaway"]')?.textContent).toContain(
+      'Archive takeaway impact text'
+    );
   });
 });

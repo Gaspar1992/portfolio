@@ -9,7 +9,6 @@ export * from './services/print-lifecycle.service';
 export * from './services/profile.service';
 export * from './services/view-mode.service';
 export * from './services/web-mcp-inspector.service';
-export * from './utils/cv-paths';
 export * from './utils/hash-navigation';
 export * from './utils/hero-proof-metrics';
 export * from './utils/portfolio-url';

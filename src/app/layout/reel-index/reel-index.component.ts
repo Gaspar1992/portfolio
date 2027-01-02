@@ -12,6 +12,7 @@ import {
 import {
   KeyboardNavigationService,
   LocaleService,
+  mergeProjectWithBlueprint,
   PlaybillDossierService,
   type ProfileProject,
   type ProfileProjectDecision,
@@ -221,10 +222,25 @@ export class ReelIndexComponent {
       : items.filter((item) => matchesTokens(item.searchText, tokens));
   });
 
+  private readonly activeProjectBlueprints = computed(() => {
+    const blueprints = this.profileService.projectBlueprints?.() ?? null;
+    if (!blueprints) {
+      return null;
+    }
+    const blueprintsLocale = this.profileService.loadedBlueprintsLocale?.() ?? null;
+    const profileLocale = this.profileService.loadedLocale?.() ?? null;
+    if (blueprintsLocale !== null && profileLocale !== null && blueprintsLocale !== profileLocale) {
+      return null;
+    }
+    return blueprints;
+  });
+
   readonly allDecisions = computed<readonly ReelIndexDecisionItem[]>(() => {
     const projects = this.profile()?.projects ?? [];
+    const blueprints = this.activeProjectBlueprints();
     const items: ReelIndexDecisionItem[] = [];
-    for (const project of projects) {
+    for (const rawProject of projects) {
+      const project = mergeProjectWithBlueprint(rawProject, blueprints);
       for (const decision of project.decisions ?? []) {
         const safeId = `${project.id}-${decision.id}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
         items.push({
@@ -469,6 +485,9 @@ export class ReelIndexComponent {
         this.restoreFocusOnClose.set(true);
         void this.profileService.ensureFullProfileLoaded?.().catch(() => {
           // Failure is recorded in ProfileService.error() for inline recovery UI
+        });
+        void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => {
+          // Blueprints can retry when projects section mounts
         });
       });
     });

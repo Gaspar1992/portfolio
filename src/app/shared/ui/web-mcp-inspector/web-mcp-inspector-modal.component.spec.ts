@@ -259,7 +259,7 @@ describe('WebMcpInspectorModalComponent', () => {
     });
   });
 
-  it('localizes inspector labels in Spanish', async () => {
+  it('localizes inspector labels, descriptions, parameter labels, and topic options in Spanish while tagging English MCP tokens', async () => {
     localeService.setLocale('es');
     inspectorService.open({ initialTool: 'get_projects' });
     TestBed.flushEffects();
@@ -276,5 +276,358 @@ describe('WebMcpInspectorModalComponent', () => {
         'Ejecutar'
       );
     });
+
+    // Tool identifiers and JSON output are tagged with lang="en"
+    const toolNames = Array.from(host.querySelectorAll('.wm-name'));
+    expect(toolNames.length).toBeGreaterThan(1);
+    for (const el of toolNames) {
+      expect(el.getAttribute('lang')).toBe('en');
+    }
+
+    const jsonRegion = host.querySelector('[data-testid="webmcp-json-output"]');
+    expect(jsonRegion?.getAttribute('lang')).toBeNull();
+    expect(jsonRegion?.getAttribute('aria-label')).toBe(
+      'Respuesta JSON estructurada de la herramienta'
+    );
+    expect(jsonRegion?.querySelector('pre.wm-pre')?.getAttribute('lang')).toBe('en');
+
+    // get_projects description and parameter labels are localized in Spanish without lang="en"
+    const desc = host.querySelector('.wm-desc');
+    expect(desc?.textContent).toContain('Devuelve los proyectos del portafolio');
+    expect(desc?.getAttribute('lang')).toBeNull();
+
+    const featuredLabel = host.querySelector(
+      'label[for="webmcp-param-get_projects-featured"] span'
+    );
+    expect(featuredLabel?.textContent?.trim()).toBe('Solo destacados');
+    expect(featuredLabel?.getAttribute('lang')).toBeNull();
+
+    const skillLabel = host.querySelector('label[for="webmcp-param-get_projects-skill"]');
+    expect(skillLabel?.textContent?.trim()).toBe('Habilidad');
+    expect(skillLabel?.getAttribute('lang')).toBeNull();
+
+    const slugLabel = host.querySelector('label[for="webmcp-param-get_projects-slugOrId"]');
+    expect(slugLabel?.textContent?.trim()).toBe('Slug o ID');
+    expect(slugLabel?.getAttribute('lang')).toBeNull();
+
+    // Switch to prepare_contact_inquiry and verify Spanish labels & canonical enum values
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-prepare_contact_inquiry"]')
+      ?.click();
+    fixture.detectChanges();
+
+    const inquiryDesc = host.querySelector('.wm-desc');
+    expect(inquiryDesc?.textContent).toContain('Prepara un borrador estructurado de consulta');
+    expect(inquiryDesc?.getAttribute('lang')).toBeNull();
+
+    const topicLabel = host.querySelector(
+      'label[for="webmcp-param-prepare_contact_inquiry-topic"]'
+    );
+    expect(topicLabel?.textContent?.trim()).toBe('Tema');
+    expect(topicLabel?.getAttribute('lang')).toBeNull();
+
+    const projectSlugLabel = host.querySelector(
+      'label[for="webmcp-param-prepare_contact_inquiry-projectSlugOrId"]'
+    );
+    expect(projectSlugLabel?.textContent?.trim()).toBe('Slug o ID del proyecto');
+    expect(projectSlugLabel?.getAttribute('lang')).toBeNull();
+
+    const navLabel = host.querySelector(
+      'label[for="webmcp-param-prepare_contact_inquiry-navigateToContact"] span'
+    );
+    expect(navLabel?.textContent?.trim()).toBe('Navegar a #contact');
+    expect(navLabel?.getAttribute('lang')).toBeNull();
+
+    const topicOptions = Array.from(
+      host.querySelectorAll<HTMLOptionElement>('[data-testid="webmcp-param-topic"] option')
+    );
+    expect(
+      topicOptions.map((opt) => ({
+        value: opt.value,
+        label: opt.textContent?.trim(),
+        lang: opt.getAttribute('lang'),
+      }))
+    ).toEqual([
+      { value: 'advisory', label: 'Consultoría de Arquitectura', lang: null },
+      { value: 'role', label: 'Rol Staff / Principal', lang: null },
+      { value: 'ai', label: 'Sistemas de IA y MCP', lang: null },
+    ]);
+
+    // Switch to get_experience and get_skills to verify remaining parameter labels
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_experience"]')?.click();
+    fixture.detectChanges();
+    expect(
+      host.querySelector('label[for="webmcp-param-get_experience-limit"]')?.textContent?.trim()
+    ).toBe('Límite');
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+    fixture.detectChanges();
+    expect(
+      host.querySelector('label[for="webmcp-param-get_skills-category"]')?.textContent?.trim()
+    ).toBe('Categoría');
+    expect(
+      host
+        .querySelector('label[for="webmcp-param-get_skills-expertOnly"] span')
+        ?.textContent?.trim()
+    ).toBe('Solo nivel experto');
+  });
+
+  it('marks unmapped fallback tool descriptions, parameter keys, and enum options with lang="en"', async () => {
+    const { WebMcpService } = await import('@core/services/web-mcp.service');
+    const webMcpService = TestBed.inject(WebMcpService);
+    const originalCatalog = webMcpService.getToolCatalog();
+    vi.spyOn(webMcpService, 'getToolCatalog').mockReturnValue([
+      ...originalCatalog,
+      {
+        name: 'custom_experimental_tool',
+        description: 'Untranslated English fallback description.',
+        readOnly: true,
+        annotations: { readOnlyHint: true },
+        inputSchema: {
+          type: 'object',
+          properties: {
+            unmappedFlag: { type: 'boolean' },
+            unmappedMode: { type: 'string', enum: ['fast', 'deep'] },
+            unmappedCount: { type: 'integer', minimum: 1 },
+            unmappedQuery: { type: 'string' },
+          },
+        },
+      },
+    ]);
+
+    localeService.setLocale('es');
+    inspectorService.open({ initialTool: 'custom_experimental_tool' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector('[data-testid="webmcp-tool-custom_experimental_tool"]')
+      ).toBeTruthy();
+    });
+
+    const toolSummary = host.querySelector(
+      '[data-testid="webmcp-tool-custom_experimental_tool"] .wm-sum'
+    );
+    expect(toolSummary?.textContent?.trim()).toBe('Untranslated English fallback description.');
+    expect(toolSummary?.getAttribute('lang')).toBe('en');
+
+    const desc = host.querySelector('.wm-desc');
+    expect(desc?.textContent?.trim()).toBe('Untranslated English fallback description.');
+    expect(desc?.getAttribute('lang')).toBe('en');
+
+    const flagLabel = host.querySelector(
+      'label[for="webmcp-param-custom_experimental_tool-unmappedFlag"] span'
+    );
+    expect(flagLabel?.textContent?.trim()).toBe('unmappedFlag');
+    expect(flagLabel?.getAttribute('lang')).toBe('en');
+
+    const modeLabel = host.querySelector(
+      'label[for="webmcp-param-custom_experimental_tool-unmappedMode"]'
+    );
+    expect(modeLabel?.textContent?.trim()).toBe('unmappedMode');
+    expect(modeLabel?.getAttribute('lang')).toBe('en');
+
+    const modeOptions = Array.from(
+      host.querySelectorAll<HTMLOptionElement>('[data-testid="webmcp-param-unmappedMode"] option')
+    );
+    expect(
+      modeOptions.map((opt) => ({
+        value: opt.value,
+        label: opt.textContent?.trim(),
+        lang: opt.getAttribute('lang'),
+      }))
+    ).toEqual([
+      { value: 'fast', label: 'fast', lang: 'en' },
+      { value: 'deep', label: 'deep', lang: 'en' },
+    ]);
+
+    const countLabel = host.querySelector(
+      'label[for="webmcp-param-custom_experimental_tool-unmappedCount"]'
+    );
+    expect(countLabel?.textContent?.trim()).toBe('unmappedCount');
+    expect(countLabel?.getAttribute('lang')).toBe('en');
+
+    const queryLabel = host.querySelector(
+      'label[for="webmcp-param-custom_experimental_tool-unmappedQuery"]'
+    );
+    expect(queryLabel?.textContent?.trim()).toBe('unmappedQuery');
+    expect(queryLabel?.getAttribute('lang')).toBe('en');
+  });
+
+  it('tracks isDialogMounted across component mount and destroy', () => {
+    expect(inspectorService.isDialogMounted()).toBe(true);
+    fixture.destroy();
+    expect(inspectorService.isDialogMounted()).toBe(false);
+  });
+
+  it('closes the native dialog synchronously before navigating via Go to #contact', async () => {
+    inspectorService.open({ initialTool: 'prepare_contact_inquiry' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-param-navigateToContact"]')).toBeTruthy();
+    });
+
+    const callOrder: string[] = [];
+    const modalDialogDebug = fixture.debugElement.query((el) => el.name === 'app-modal-dialog')
+      ?.componentInstance as { closeImmediately: (blurTrigger?: boolean) => void };
+    const closeImmediatelySpy = vi
+      .spyOn(modalDialogDebug, 'closeImmediately')
+      .mockImplementation(() => {
+        callOrder.push('closeImmediately');
+      });
+    navigateToSectionByIdMock.mockImplementation(() => {
+      callOrder.push('navigateToSectionById');
+      return true;
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-go-contact-btn"]')).toBeTruthy();
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-go-contact-btn"]')?.click();
+    fixture.detectChanges();
+
+    expect(closeImmediatelySpy).toHaveBeenCalledWith(true);
+    expect(navigateToSectionByIdMock).toHaveBeenCalledWith('contact');
+    expect(callOrder).toEqual(['closeImmediately', 'navigateToSectionById']);
+    expect(inspectorService.isOpen()).toBe(false);
+    expect(inspectorService.restoreFocusOnClose()).toBe(false);
+  });
+
+  it('invokes prepare_contact_inquiry without premature navigation and closes synchronously before navigating with resolved params', async () => {
+    inspectorService.open({ initialTool: 'prepare_contact_inquiry' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-param-navigateToContact"]')).toBeTruthy();
+    });
+
+    const webMcpService = (
+      fixture.componentInstance as unknown as {
+        webMcpService: {
+          invokeTool: (name: string, input: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).webMcpService;
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    const callOrder: string[] = [];
+    const modalDialogDebug = fixture.debugElement.query((el) => el.name === 'app-modal-dialog')
+      ?.componentInstance as { closeImmediately: (blurTrigger?: boolean) => void };
+    const closeImmediatelySpy = vi
+      .spyOn(modalDialogDebug, 'closeImmediately')
+      .mockImplementation(() => {
+        callOrder.push('closeImmediately');
+      });
+    navigateToSectionByIdMock.mockImplementation(() => {
+      callOrder.push('navigateToSectionById');
+      return true;
+    });
+
+    const topicSelect = host.querySelector<HTMLSelectElement>('[data-testid="webmcp-param-topic"]');
+    if (topicSelect) {
+      topicSelect.value = 'ai';
+      topicSelect.dispatchEvent(new Event('change'));
+    }
+    const navCheckbox = host.querySelector<HTMLInputElement>(
+      '[data-testid="webmcp-param-navigateToContact"]'
+    );
+    if (navCheckbox) {
+      navCheckbox.checked = true;
+      navCheckbox.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(navigateToSectionByIdMock).toHaveBeenCalledTimes(1);
+    });
+
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'prepare_contact_inquiry',
+      expect.objectContaining({ topic: 'ai', navigateToContact: false })
+    );
+    expect(closeImmediatelySpy).toHaveBeenCalledWith(true);
+    expect(navigateToSectionByIdMock).toHaveBeenCalledWith(
+      'contact',
+      'smooth',
+      undefined,
+      'replace',
+      undefined,
+      { params: { topic: 'ai' } }
+    );
+    expect(callOrder).toEqual(['closeImmediately', 'navigateToSectionById']);
+    expect(inspectorService.isOpen()).toBe(false);
+  });
+
+  it('omits dynamic role="status" on catalog loading box and announces via persistent live region', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const loadingBox = host.querySelector('[data-testid="webmcp-loading"]');
+    expect(loadingBox).toBeTruthy();
+    expect(loadingBox?.getAttribute('role')).toBeNull();
+
+    const liveStatus = host.querySelector('[data-testid="webmcp-live-status"]');
+    expect(liveStatus?.getAttribute('role')).toBe('status');
+    expect(liveStatus?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('clears stale results, renders a visible role="alert" error, keeps modal open on rejection, and clears on tool switch', async () => {
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    const webMcpService = (
+      fixture.componentInstance as unknown as {
+        webMcpService: {
+          invokeTool: (name: string, input: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).webMcpService;
+    vi.spyOn(webMcpService, 'invokeTool').mockRejectedValueOnce(new Error('Execution failed'));
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const errorAlert = host.querySelector('[data-testid="webmcp-run-error"]');
+      expect(errorAlert?.getAttribute('role')).toBe('alert');
+      expect(errorAlert?.textContent).toContain('Unable to execute get_projects.');
+    });
+
+    expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent?.trim()).toBe('');
+    expect(
+      host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.disabled
+    ).toBe(true);
+    expect(host.querySelector('[data-testid="webmcp-live-status"]')?.textContent).toContain(
+      'Unable to execute get_projects.'
+    );
+    expect(inspectorService.isOpen()).toBe(true);
+
+    // Switching tools clears the visible error alert
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="webmcp-run-error"]')).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import { formatLocationDisplay } from '../utils/profile-formatting.mjs';
 import { isSafeHttpUrl } from '../utils/url-validation.mjs';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LocaleService } from './locale.service';
-import { ProfileService } from './profile.service';
+import { mergeProjectWithBlueprint, ProfileService } from './profile.service';
 
 const DEFAULT_CV_EN_PATH = 'cv-gaspar-rodriguez.pdf';
 const DEFAULT_CV_ES_PATH = 'cv-gaspar-rodriguez-es.pdf';
@@ -580,7 +580,10 @@ export class WebMcpService {
             return this.inactiveResult();
           }
           const safeInput = asPlainInput(input);
-          const profile = await this.profileService.loadProfile();
+          const [profile, blueprints] = await Promise.all([
+            this.profileService.loadProfile(),
+            this.profileService.ensureProjectBlueprintsLoaded?.() ?? Promise.resolve(null),
+          ]);
           if (this.isDestroyed) {
             return this.inactiveResult();
           }
@@ -624,7 +627,12 @@ export class WebMcpService {
           return toToolResult({
             count: filtered.length,
             total: allProjects.length,
-            items: filtered.map((project) => serializeProjectForWebMcp(project, portfolioUrl)),
+            items: filtered.map((project) =>
+              serializeProjectForWebMcp(
+                mergeProjectWithBlueprint(project, blueprints),
+                portfolioUrl
+              )
+            ),
           });
         },
       },
@@ -689,7 +697,10 @@ export class WebMcpService {
           const contactContext = this.injector.get(ContactContextService);
 
           if (rawProject) {
-            const profile = await this.profileService.loadProfile();
+            const [profile] = await Promise.all([
+              this.profileService.loadProfile(),
+              this.profileService.ensureProjectBlueprintsLoaded?.() ?? Promise.resolve(null),
+            ]);
             if (this.isDestroyed) {
               return this.inactiveResult();
             }

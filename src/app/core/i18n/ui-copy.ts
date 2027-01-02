@@ -12,6 +12,7 @@ export interface UiCopy {
     shortcutsOff: string;
     sectionUnavailableSuffix: string;
     sectionLoadError: string;
+    sectionPrintPlaceholderNote: string;
     reloadPage: string;
     endSlideAriaLabel: string;
     endBadge: string;
@@ -446,5 +447,12 @@ export interface UiCopy {
     retryButton: string;
     reloadPage: string;
     closeButton: string;
+  };
+  webMcpInspector: {
+    kicker: string;
+    closeAriaLabel: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
+    dialogErrorDescription: string;
   };
 }

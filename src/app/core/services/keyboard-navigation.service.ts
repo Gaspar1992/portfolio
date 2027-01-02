@@ -70,6 +70,7 @@ const DEFERRED_SECTION_IDS: ReadonlySet<string> = new Set([
   'education',
   'certifications',
   'contact',
+  'the-end',
 ]);
 
 function createCachedLoader<T>(importer: () => Promise<T>): {
@@ -728,6 +729,15 @@ export class KeyboardNavigationService {
     const activeSectionId = activeSectionIds[targetIndex];
     if (!activeSectionId) return;
 
+    this.requestSectionPrefetch(activeSectionId);
+
+    if (typeof window !== 'undefined' && window.location) {
+      const currentParsed = this.parseSectionHash(window.location.hash);
+      if (currentParsed && !this.sectionIndexById().has(currentParsed.sectionId)) {
+        this.syncLocationHash(activeSectionId, 'replace', null, {});
+      }
+    }
+
     this.setPendingNavigation(activeSectionId);
     this.scrollToSectionElement(activeSectionId, 'instant');
     this.syncCinemaSlideInertState();
@@ -1168,8 +1178,14 @@ export class KeyboardNavigationService {
             : fallbackMidpoint;
         const straddlesMidpoint = rect.top <= rootMidpoint && rect.bottom >= rootMidpoint;
 
+        const isAtDocumentBottom =
+          !this.isDesktopCinema() &&
+          typeof window !== 'undefined' &&
+          this.document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) <= 2;
+
         if (
           straddlesMidpoint ||
+          isAtDocumentBottom ||
           (this.cinemaController?.isWithinFocusedSectionResizeGuard(currentSection.id) ?? false)
         ) {
           return;
@@ -1260,6 +1276,29 @@ export class KeyboardNavigationService {
     return parseUnifiedSectionHash(rawHash);
   }
 
+  private resolveHashSectionFallback(parsed: ParsedSectionHash): {
+    sectionId: string;
+    subPath: string | null;
+    params: Record<string, string>;
+    wasFallback: boolean;
+  } {
+    if (parsed.sectionId === 'the-end' && !this.isDesktopCinema()) {
+      return {
+        sectionId: 'contact',
+        subPath: null,
+        params: {},
+        wasFallback: true,
+      };
+    }
+
+    return {
+      sectionId: parsed.sectionId,
+      subPath: parsed.subPath,
+      params: parsed.params,
+      wasFallback: false,
+    };
+  }
+
   private setupHashNavigation(): void {
     if (typeof window === 'undefined') return;
 
@@ -1271,6 +1310,7 @@ export class KeyboardNavigationService {
       let targetSectionId: string | null = null;
       let targetSubPath: string | null = null;
       let targetParams: Record<string, string> = {};
+      let shouldReplaceHash = false;
 
       if (isEmptyHash) {
         targetIndex = 0;
@@ -1281,17 +1321,23 @@ export class KeyboardNavigationService {
         const parsed = this.parseSectionHash(rawHash);
         if (!parsed) return;
 
-        targetIndex = this.sectionIndexById().get(parsed.sectionId) ?? -1;
+        const resolved = this.resolveHashSectionFallback(parsed);
+        targetIndex = this.sectionIndexById().get(resolved.sectionId) ?? -1;
         if (targetIndex === -1) return;
-        targetSectionId = parsed.sectionId;
-        targetSubPath = parsed.subPath;
-        targetParams = parsed.params;
-        this.requestSectionPrefetch(parsed.sectionId);
+        targetSectionId = resolved.sectionId;
+        targetSubPath = resolved.subPath;
+        targetParams = resolved.params;
+        shouldReplaceHash = resolved.wasFallback;
+        this.requestSectionPrefetch(resolved.sectionId);
       }
 
-      this.setHashSignals(targetSectionId, targetSubPath, targetParams);
+      if (shouldReplaceHash && targetSectionId) {
+        this.syncLocationHash(targetSectionId, 'replace', null, {});
+      } else {
+        this.setHashSignals(targetSectionId, targetSubPath, targetParams);
+      }
 
-      if (skipIfCurrent && this.currentSectionIndex() === targetIndex) {
+      if (skipIfCurrent && !shouldReplaceHash && this.currentSectionIndex() === targetIndex) {
         return;
       }
 
@@ -1306,14 +1352,25 @@ export class KeyboardNavigationService {
     };
 
     const initialParsed = this.parseSectionHash(window.location?.hash);
-    if (initialParsed && this.sectionIndexById().has(initialParsed.sectionId)) {
-      this.requestSectionPrefetch(initialParsed.sectionId);
-      this.setHashSignals(initialParsed.sectionId, initialParsed.subPath, initialParsed.params);
-      this.setPendingNavigation(initialParsed.sectionId);
-      this.initialHashRafId = requestAnimationFrame(() => {
-        this.initialHashRafId = null;
-        navigateToCurrentHash(false, false);
-      });
+    if (initialParsed) {
+      const resolvedInitial = this.resolveHashSectionFallback(initialParsed);
+      if (this.sectionIndexById().has(resolvedInitial.sectionId)) {
+        this.requestSectionPrefetch(resolvedInitial.sectionId);
+        if (resolvedInitial.wasFallback) {
+          this.syncLocationHash(resolvedInitial.sectionId, 'replace', null, {});
+        } else {
+          this.setHashSignals(
+            resolvedInitial.sectionId,
+            resolvedInitial.subPath,
+            resolvedInitial.params
+          );
+        }
+        this.setPendingNavigation(resolvedInitial.sectionId);
+        this.initialHashRafId = requestAnimationFrame(() => {
+          this.initialHashRafId = null;
+          navigateToCurrentHash(false, false);
+        });
+      }
     }
 
     window.addEventListener('hashchange', handleHistoryNavigation);

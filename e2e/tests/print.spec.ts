@@ -271,10 +271,6 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       await page.goto('/');
       await expect(page.locator('app-hero')).toBeVisible();
 
-      // Confirm initial load keeps deferred sections lazy before printing/scrolling
-      const initialPlaceholders = await page.locator('.section-placeholder').count();
-      expect(initialPlaceholders).toBeGreaterThan(0);
-
       // Emulate print media and dispatch beforeprint without scrolling
       await page.emulateMedia({ media: 'print' });
       await page.evaluate(() => {
@@ -419,6 +415,118 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       await expect(page.locator('app-project-archive-grid')).toHaveCount(0);
       await expect(footerCredits).not.toHaveAttribute('open', '');
       await expect(printContactLinks).not.toBeVisible();
+    });
+
+    test(`should produce a complete multi-page cold page.pdf() after idle hydration without scrolling (${mode})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.addInitScript((selectedMode) => {
+        window.localStorage.setItem('portfolio_view_mode', selectedMode);
+        window.localStorage.setItem('portfolio_theme', 'sepia');
+      }, mode);
+
+      await page.goto('/');
+      await expect(page.locator('app-hero')).toBeVisible();
+
+      // Wait only for idle hydration readiness — do NOT scroll or dispatch beforeprint
+      const deferredSelectors = [
+        'app-about',
+        'app-experience',
+        'app-projects',
+        'app-skills',
+        'app-education',
+        'app-certifications',
+        'app-contact',
+        'app-footer',
+      ] as const;
+
+      for (const selector of deferredSelectors) {
+        await expect(page.locator(selector)).toBeAttached({ timeout: 10_000 });
+      }
+      await expect(page.locator('.section-placeholder')).toHaveCount(0);
+      await expect(page.locator('[data-testid="project-card"]')).toHaveCount(1);
+
+      // Allow browser idle callbacks (including nested archive grid @defer on idle) to settle
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const idleWindow = window as Window & {
+              requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
+            };
+            if (typeof idleWindow.requestIdleCallback === 'function') {
+              idleWindow.requestIdleCallback(() => resolve(), { timeout: 2000 });
+            } else {
+              window.setTimeout(resolve, 250);
+            }
+          })
+      );
+
+      // Screen defaults remain intact before printing
+      const footerCredits = page.locator(
+        '[data-testid="footer"] [data-testid="production-credits"]'
+      );
+      await expect(page.locator('[role="tabpanel"][data-testid="project-card"]')).toHaveCount(1);
+      await expect(page.locator('[data-testid="projects-archive-toggle"]')).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      );
+      await expect(page.locator('app-project-archive-grid')).toHaveCount(0);
+      await expect(footerCredits).not.toHaveAttribute('open', '');
+
+      // Real cold-load PDF generation without scrolling
+      const pdfBuffer = await page.pdf({ format: 'A4', printBackground: true });
+      const pdfText = pdfBuffer.toString('latin1');
+      const pageCount = (pdfText.match(/\/Type\s*\/Page\b/g) ?? []).length;
+
+      expect(pageCount).toBeGreaterThanOrEqual(6);
+      expect(pdfBuffer.byteLength).toBeGreaterThan(200_000);
+
+      // Synchronous 0ms verification inside beforeprint and afterprint (zero async waits)
+      const syncAudit = await page.evaluate(() => {
+        window.dispatchEvent(new Event('beforeprint'));
+        const before = {
+          placeholders: document.querySelectorAll('.section-placeholder').length,
+          featuredCards: document.querySelectorAll('[data-testid="project-card"]').length,
+          archiveGrids: document.querySelectorAll('app-project-archive-grid').length,
+          archiveCards: document.querySelectorAll('[data-testid="archive-project-card"]').length,
+          footerAttached: Boolean(document.querySelector('app-footer')),
+          creditsOpen: Boolean(
+            document
+              .querySelector('[data-testid="footer"] [data-testid="production-credits"]')
+              ?.hasAttribute('open')
+          ),
+        };
+
+        window.dispatchEvent(new Event('afterprint'));
+        const after = {
+          tabpanelCards: document.querySelectorAll('[role="tabpanel"][data-testid="project-card"]')
+            .length,
+          archiveGrids: document.querySelectorAll('app-project-archive-grid').length,
+          creditsOpen: Boolean(
+            document
+              .querySelector('[data-testid="footer"] [data-testid="production-credits"]')
+              ?.hasAttribute('open')
+          ),
+        };
+
+        return { before, after };
+      });
+
+      expect(syncAudit.before).toEqual({
+        placeholders: 0,
+        featuredCards: expectedFeaturedProjectCount,
+        archiveGrids: 1,
+        archiveCards: expectedArchivedProjectCount,
+        footerAttached: true,
+        creditsOpen: true,
+      });
+
+      expect(syncAudit.after).toEqual({
+        tabpanelCards: 1,
+        archiveGrids: 0,
+        creditsOpen: false,
+      });
     });
   }
 });

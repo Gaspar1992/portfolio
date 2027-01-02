@@ -229,6 +229,9 @@ export class NavigationComponent implements AfterViewInit {
     void this.profileService.ensureFullProfileLoaded?.().catch(() => {
       // Deferred sections or dialog open can retry later
     });
+    void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => {
+      // Blueprints can retry on dialog open or projects section mount
+    });
   }
 
   toggleMobileMenu(trigger?: HTMLElement | null): void {
