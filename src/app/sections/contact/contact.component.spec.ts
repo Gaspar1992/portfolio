@@ -928,9 +928,13 @@ describe('ContactComponent', () => {
       '[data-testid="contact-topic-ai"]'
     ) as HTMLButtonElement;
     const subjectEl = () =>
-      fixture.nativeElement.querySelector('[data-testid="contact-draft-subject"]') as HTMLElement;
+      fixture.nativeElement.querySelector(
+        '[data-testid="contact-draft-subject"]'
+      ) as HTMLInputElement;
     const bodyEl = () =>
-      fixture.nativeElement.querySelector('[data-testid="contact-draft-body"]') as HTMLElement;
+      fixture.nativeElement.querySelector(
+        '[data-testid="contact-draft-body"]'
+      ) as HTMLTextAreaElement;
     const resetBtn = () =>
       fixture.nativeElement.querySelector(
         '[data-testid="contact-reset-draft"]'
@@ -944,7 +948,7 @@ describe('ContactComponent', () => {
     expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
     expect(roleChip.getAttribute('aria-pressed')).toBe('false');
     expect(aiChip.getAttribute('aria-pressed')).toBe('false');
-    expect(subjectEl().textContent).toContain('Architecture Advisory Inquiry');
+    expect(subjectEl().value).toContain('Architecture Advisory Inquiry');
     expect(component.canResetDraft()).toBe(false);
     expect(resetBtn()).toBeNull();
 
@@ -957,28 +961,28 @@ describe('ContactComponent', () => {
     fixture.detectChanges();
     expect(advisoryChip.getAttribute('aria-pressed')).toBe('false');
     expect(roleChip.getAttribute('aria-pressed')).toBe('true');
-    expect(subjectEl().textContent).toContain('Staff / Principal Role Inquiry');
-    expect(bodyEl().textContent).toContain('Staff or Principal Frontend Engineering');
+    expect(subjectEl().value).toContain('Staff / Principal Role Inquiry');
+    expect(bodyEl().value).toContain('Staff or Principal Frontend Engineering');
     expect(component.canResetDraft()).toBe(true);
     expect(resetBtn()).toBeTruthy();
 
     aiChip.click();
     fixture.detectChanges();
     expect(aiChip.getAttribute('aria-pressed')).toBe('true');
-    expect(subjectEl().textContent).toContain('AI & MCP Systems Inquiry');
+    expect(subjectEl().value).toContain('AI & MCP Systems Inquiry');
     expect(resetBtn()).toBeTruthy();
 
     localeService.setLocale('es');
     await localeService.loadCopy();
     fixture.detectChanges();
     expect(aiChip.textContent?.trim()).toBe('Sistemas de IA y MCP');
-    expect(subjectEl().textContent).toContain('Consulta sobre sistemas de IA y MCP');
+    expect(subjectEl().value).toContain('Consulta sobre sistemas de IA y MCP');
     expect(resetBtn()).toBeTruthy();
 
     resetBtn()?.click();
     fixture.detectChanges();
     expect(advisoryChip.getAttribute('aria-pressed')).toBe('true');
-    expect(subjectEl().textContent).toContain('Consulta sobre consultoría de arquitectura');
+    expect(subjectEl().value).toContain('Consulta sobre consultoría de arquitectura');
     expect(statusRegion().textContent?.trim()).toBe(
       'Borrador reiniciado a Consultoría de Arquitectura'
     );
@@ -1297,5 +1301,164 @@ describe('ContactComponent', () => {
 
     component.clearInquiryContext();
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('should support inline subject/body editing, quick-context chips, live clipboard/mailto sync, and Reset', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    profileService.profile.set(mockProfile);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const companyChip = host.querySelector<HTMLButtonElement>(
+      '[data-testid="contact-chip-company"]'
+    );
+    const timelineChip = host.querySelector<HTMLButtonElement>(
+      '[data-testid="contact-chip-timeline"]'
+    );
+    const subjectInput = host.querySelector<HTMLInputElement>(
+      '[data-testid="contact-draft-subject"]'
+    )!;
+    const bodyTextarea = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="contact-draft-body"]'
+    )!;
+
+    expect(companyChip?.getAttribute('aria-expanded')).toBe('false');
+    companyChip?.click();
+    fixture.detectChanges();
+
+    expect(companyChip?.getAttribute('aria-expanded')).toBe('true');
+    const companyInput = host.querySelector<HTMLInputElement>(
+      '[data-testid="contact-context-company"]'
+    )!;
+    expect(companyInput).toBeTruthy();
+
+    companyInput.value = 'Acme FinTech';
+    companyInput.dispatchEvent(new Event('input'));
+    timelineChip?.click();
+    fixture.detectChanges();
+
+    expect(subjectInput.value).toBe('Architecture Advisory Inquiry — Acme FinTech');
+    expect(bodyTextarea.value).toContain('Company: Acme FinTech.');
+    expect(bodyTextarea.value).toContain('Timeline: Q2/Q3');
+    expect(component.canResetDraft()).toBe(true);
+
+    // Manual edits override template and sync live with mailtoHref and clipboard copy
+    subjectInput.value = 'Edited Subject for Acme';
+    subjectInput.dispatchEvent(new Event('input'));
+    bodyTextarea.value = 'Edited message ready for LinkedIn.';
+    bodyTextarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(decodeURIComponent(component.mailtoHref() ?? '')).toContain('Edited Subject for Acme');
+    expect(decodeURIComponent(component.mailtoHref() ?? '')).toContain(
+      'Edited message ready for LinkedIn.'
+    );
+
+    await component.copyActiveDraft();
+    expect(writeText).toHaveBeenLastCalledWith(
+      'Subject: Edited Subject for Acme\n\nEdited message ready for LinkedIn.'
+    );
+
+    await component.copyDraftForLinkedIn();
+    expect(writeText).toHaveBeenLastCalledWith(
+      'Subject: Edited Subject for Acme\n\nEdited message ready for LinkedIn.'
+    );
+
+    // Switching locale preserves manual edits
+    const localeService = TestBed.inject(LocaleService);
+    localeService.setLocale('es');
+    await localeService.loadCopy();
+    fixture.detectChanges();
+    expect(subjectInput.value).toBe('Edited Subject for Acme');
+    expect(bodyTextarea.value).toBe('Edited message ready for LinkedIn.');
+
+    // Reset restores localized default template and announces status
+    const resetBtn = host.querySelector<HTMLButtonElement>('[data-testid="contact-reset-draft"]');
+    expect(resetBtn).toBeTruthy();
+    resetBtn?.click();
+    fixture.detectChanges();
+
+    expect(subjectInput.value).toBe('Consulta sobre consultoría de arquitectura');
+    expect(component.canResetDraft()).toBe(false);
+    expect(
+      host.querySelector('[data-testid="contact-brief-copy-status"]')?.textContent?.trim()
+    ).toBe('Borrador reiniciado a Consultoría de Arquitectura');
+
+    localeService.setLocale('en');
+  });
+
+  it('should toggle full architecture brief with aria-expanded and reset edited project inquiry draft', () => {
+    const contactContextService = TestBed.inject(ContactContextService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-004',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          description: 'Typed utilities',
+          url: null,
+          technologies: ['Angular'],
+          startDate: '2026-03-22',
+          endDate: null,
+          decisions: [
+            {
+              id: 'ah-adr-02',
+              layerId: 'ah-layer-2',
+              code: 'ADR-02',
+              title: 'Web Worker ReDoS Sandbox',
+              context: 'Context',
+              decision: 'Dispatch untrusted regex evaluations to a dedicated Web Worker.',
+              tradeoff: 'Requires structured-cloneable payloads.',
+              alternatives: ['Main thread'],
+              evidence: 'Benchmarks',
+            },
+          ],
+        },
+      ],
+    });
+    contactContextService.setContext({ projectId: 'proj-004', adrId: 'ah-adr-02' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const toggleBtn = host.querySelector<HTMLButtonElement>('[data-testid="contact-toggle-brief"]');
+    const briefEl = host.querySelector<HTMLElement>('[data-testid="contact-inquiry-brief"]');
+    const subjectInput = host.querySelector<HTMLInputElement>(
+      '[data-testid="contact-draft-subject"]'
+    )!;
+
+    expect(toggleBtn).toBeTruthy();
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggleBtn?.getAttribute('aria-controls')).toBe('contact-inquiry-brief-panel');
+    expect(briefEl?.classList.contains('is-expanded')).toBe(false);
+
+    toggleBtn?.click();
+    fixture.detectChanges();
+
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(briefEl?.classList.contains('is-expanded')).toBe(true);
+    expect(briefEl?.textContent).toContain('Requires structured-cloneable payloads.');
+
+    // Editing project subject reveals Reset and restores project draft without clearing project context
+    expect(host.querySelector('[data-testid="contact-reset-draft"]')).toBeNull();
+    subjectInput.value = 'Custom Architecture Question';
+    subjectInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const resetBtn = host.querySelector<HTMLButtonElement>('[data-testid="contact-reset-draft"]');
+    expect(resetBtn).toBeTruthy();
+    resetBtn?.click();
+    fixture.detectChanges();
+
+    expect(contactContextService.context()?.projectId).toBe('proj-004');
+    expect(subjectInput.value).toContain('Architecture Inquiry: Angular-helpers');
+    expect(
+      host.querySelector('[data-testid="contact-brief-copy-status"]')?.textContent?.trim()
+    ).toBe('Project inquiry draft restored to template');
   });
 });

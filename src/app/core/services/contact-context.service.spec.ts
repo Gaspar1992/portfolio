@@ -432,4 +432,39 @@ describe('ContactContextService', () => {
     expect(keyboardNav.activeHashSection()).toBe('projects');
     expect(window.location.hash).toBe('#projects/angular-helpers');
   });
+
+  it('tracks draft context and manual overrides, preserving manual edits across locale switches and clearing on reset', () => {
+    expect(service.isDraftModified()).toBe(false);
+
+    service.setDraftContext({ senderCompany: 'Acme FinTech', roleOrFocus: 'Principal UI' });
+    expect(service.isDraftModified()).toBe(true);
+    expect(service.draft().subject).toBe('Architecture Advisory Inquiry — Acme FinTech');
+    expect(service.draft().body).toContain('Context: Principal UI at Acme FinTech.');
+
+    // Without manual overrides, switching locale re-renders the localized template with context
+    localeService.locale.set('es');
+    expect(service.draft().subject).toBe(
+      'Consulta sobre consultoría de arquitectura — Acme FinTech'
+    );
+    expect(service.draft().body).toContain('Contexto: Principal UI en Acme FinTech.');
+
+    // Manual overrides are preserved across locale switches
+    service.setDraftSubject('My Custom Subject');
+    service.setDraftBody('My custom message body.');
+    expect(service.hasManualEdits()).toBe(true);
+
+    localeService.locale.set('en');
+    expect(service.draft().subject).toBe('My Custom Subject');
+    expect(service.draft().body).toBe('My custom message body.');
+    expect(service.draft().clipboardText).toBe(
+      'Subject: My Custom Subject\n\nMy custom message body.'
+    );
+
+    // Reset clears both overrides and context metadata
+    service.resetTopic();
+    expect(service.isDraftModified()).toBe(false);
+    expect(service.senderCompany()).toBe('');
+    expect(service.roleOrFocus()).toBe('');
+    expect(service.draft().subject).toBe('Architecture Advisory Inquiry');
+  });
 });

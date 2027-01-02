@@ -107,4 +107,52 @@ describe('contact-correspondence', () => {
     expect(truncateForEncodedLimit('   ', 100)).toBe('');
     expect(truncateForEncodedLimit('Short', 100)).toBe('Short');
   });
+
+  it('interpolates senderCompany, roleOrFocus, and customNote in EN and ES for topic and project drafts', () => {
+    const enTopic = composeCorrespondenceDraft({
+      locale: 'en',
+      topic: 'advisory',
+      draftContext: {
+        senderCompany: 'Acme FinTech',
+        roleOrFocus: 'Staff Frontend Architect',
+        customNote: 'Targeting Q3 launch.',
+      },
+    });
+    expect(enTopic.subject).toBe('Architecture Advisory Inquiry — Acme FinTech');
+    expect(enTopic.body).toContain('Context: Staff Frontend Architect at Acme FinTech.');
+    expect(enTopic.body).toContain('Targeting Q3 launch.');
+    expect(enTopic.clipboardText).toContain(
+      'Subject: Architecture Advisory Inquiry — Acme FinTech'
+    );
+
+    const esProject = composeCorrespondenceDraft({
+      locale: 'es',
+      inquiryContext: sampleInquiryContext,
+      draftContext: {
+        senderCompany: 'Banco Solar',
+        roleOrFocus: 'Plataforma Angular',
+        customNote: 'Nos gustaría revisar el sandbox de workers.',
+      },
+    });
+    expect(esProject.subject).toContain('— Banco Solar');
+    expect(esProject.body).toContain('Contexto: Plataforma Angular en Banco Solar.');
+    expect(esProject.body).toContain('Nos gustaría revisar el sandbox de workers.');
+    expect(esProject.body).toContain(sampleInquiryContext.briefText);
+  });
+
+  it('applies manual subject and body overrides while keeping clipboardText synchronized', () => {
+    const overridden = composeCorrespondenceDraft({
+      locale: 'en',
+      topic: 'role',
+      draftContext: { senderCompany: 'IgnoredCo' },
+      subjectOverride: 'Custom Telegraph Subject',
+      bodyOverride: 'Custom telegraph message body.',
+    });
+
+    expect(overridden.subject).toBe('Custom Telegraph Subject');
+    expect(overridden.body).toBe('Custom telegraph message body.');
+    expect(overridden.clipboardText).toBe(
+      'Subject: Custom Telegraph Subject\n\nCustom telegraph message body.'
+    );
+  });
 });

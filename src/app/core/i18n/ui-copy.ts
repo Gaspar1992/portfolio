@@ -261,6 +261,19 @@ export interface UiCopy {
     topicAi: string;
     draftKicker: string;
     draftSubjectLabel: string;
+    draftBodyLabel: string;
+    quickContextAriaLabel: string;
+    addCompanyChip: string;
+    addRoleChip: string;
+    addTimelineChip: string;
+    companyLabel: string;
+    companyPlaceholder: string;
+    roleFocusLabel: string;
+    roleFocusPlaceholder: string;
+    timelineSnippet: string;
+    showFullBrief: string;
+    hideFullBrief: string;
+    liveSyncNote: string;
     resetDraft: string;
     copyDraft: string;
     draftCopied: string;
@@ -270,6 +283,7 @@ export interface UiCopy {
     draftLinkedInCopiedStatus: string;
     draftLinkedInCopyErrorStatus: string;
     draftResetStatus: string;
+    projectDraftResetStatus: string;
     openPlaybill: string;
     printLinksAriaLabel: string;
     printLinkedInLabel: string;

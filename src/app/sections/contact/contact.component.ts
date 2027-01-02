@@ -89,6 +89,8 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               [inquiryCopyHashParams]="inquiryCopyHashParams()"
               [inquiryCopyLabel]="inquiryCopyLabel()"
               [correspondenceDraft]="correspondenceDraft()"
+              [senderCompany]="senderCompany()"
+              [roleOrFocus]="roleOrFocus()"
               [mailtoHref]="mailtoHref()"
               [contactEmail]="contactEmail()"
               [linkedInUrl]="linkedInUrl()"
@@ -100,6 +102,11 @@ import { ContactInquiryBannerComponent } from './contact-inquiry-banner.componen
               (copyDraftForLinkedIn)="copyDraftForLinkedIn()"
               (copyInquiryBrief)="copyInquiryBrief()"
               (copyActiveDraft)="copyActiveDraft()"
+              (subjectChange)="updateDraftSubject($event)"
+              (bodyChange)="updateDraftBody($event)"
+              (senderCompanyChange)="updateSenderCompany($event)"
+              (roleOrFocusChange)="updateRoleOrFocus($event)"
+              (appendTimeline)="appendTimelineContext()"
             />
             <span
               class="sr-only"
@@ -429,9 +436,16 @@ export class ContactComponent {
     return `${this.copy().contact.inquiryKicker}: ${ctx.projectName}${adrPart}`;
   });
   readonly selectedTopic = this.contactContextService.topic;
-  readonly canResetDraft = computed(
-    () => !this.inquiryContext() && this.selectedTopic() !== DEFAULT_CONTACT_TOPIC
-  );
+  readonly senderCompany = this.contactContextService.senderCompany;
+  readonly roleOrFocus = this.contactContextService.roleOrFocus;
+  readonly canResetDraft = computed(() => {
+    if (this.inquiryContext()) {
+      return this.contactContextService.isDraftModified();
+    }
+    return (
+      this.selectedTopic() !== DEFAULT_CONTACT_TOPIC || this.contactContextService.isDraftModified()
+    );
+  });
   readonly contactCopyHashParams = computed<HashParamInput | null>(() => {
     if (this.inquiryContext()) {
       return null;
@@ -496,8 +510,49 @@ export class ContactComponent {
     this.contactContextService.selectTopic(topic);
   }
 
+  updateDraftSubject(subject: string): void {
+    this.contactContextService.setDraftSubject(subject);
+  }
+
+  updateDraftBody(body: string): void {
+    this.contactContextService.setDraftBody(body);
+  }
+
+  updateSenderCompany(company: string): void {
+    this.contactContextService.setDraftContext({ senderCompany: company });
+  }
+
+  updateRoleOrFocus(roleOrFocus: string): void {
+    this.contactContextService.setDraftContext({ roleOrFocus });
+  }
+
+  appendTimelineContext(): void {
+    const snippet = this.copy().contact.timelineSnippet;
+    if (this.contactContextService.bodyOverride() !== null) {
+      const currentBody = this.correspondenceDraft().body;
+      if (!currentBody.includes(snippet)) {
+        const nextBody = currentBody.trim() ? `${currentBody.trim()}\n\n${snippet}` : snippet;
+        this.contactContextService.setDraftBody(nextBody);
+      }
+      return;
+    }
+
+    const currentNote = this.contactContextService.customNote().trim();
+    if (!currentNote.includes(snippet)) {
+      const nextNote = currentNote ? `${currentNote}\n\n${snippet}` : snippet;
+      this.contactContextService.setDraftContext({ customNote: nextNote });
+    }
+  }
+
   resetDraft(): void {
     if (!this.canResetDraft()) return;
+    if (this.inquiryContext()) {
+      this.resetInquiryBriefCopyState();
+      this.contactContextService.clearDraftEdits();
+      this.focusAfterClearingInquiryContext();
+      this.announceInquiryBriefStatus(this.copy().contact.projectDraftResetStatus);
+      return;
+    }
     this.previousInquiryKey = null;
     this.resetInquiryBriefCopyState();
     this.contactContextService.resetTopic();

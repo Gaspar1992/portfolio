@@ -462,6 +462,36 @@ describe('WebMcpService', () => {
       { project: 'ai-systems-mcps' },
       'replace'
     );
+
+    // Optional bounded context fields interpolate into the prepared draft while preserving casing
+    const enrichedInquiry = await fake.tools.get('prepare_contact_inquiry')?.execute({
+      topic: 'role',
+      senderCompany: 'Acme FinTech',
+      roleOrFocus: 'Principal Frontend Architect',
+      customNote: 'Excited to discuss our design system roadmap.',
+      navigateToContact: false,
+    });
+    expect(contactContext.senderCompany()).toBe('Acme FinTech');
+    expect(contactContext.roleOrFocus()).toBe('Principal Frontend Architect');
+    expect(enrichedInquiry?.structuredContent['subject']).toBe(
+      'Staff / Principal Role Inquiry — Acme FinTech'
+    );
+    expect(enrichedInquiry?.structuredContent['body']).toContain(
+      'Context: Principal Frontend Architect at Acme FinTech.'
+    );
+    expect(enrichedInquiry?.structuredContent['body']).toContain(
+      'Excited to discuss our design system roadmap.'
+    );
+
+    // Undeclared properties are rejected without mutating existing draft state
+    const rejectedInquiry = await fake.tools.get('prepare_contact_inquiry')?.execute({
+      topic: 'ai',
+      unknownField: 'should-be-rejected',
+      navigateToContact: false,
+    });
+    expect(rejectedInquiry?.structuredContent['error']).toContain('unknownField');
+    expect(contactContext.topic()).toBe('role');
+    expect(contactContext.senderCompany()).toBe('Acme FinTech');
   });
 
   it('exposes all generated projects, layers, ADRs, and artifacts via get_projects with filters and deep links', async () => {
