@@ -18,6 +18,7 @@ import {
   type ThemeMode,
   type ViewMode,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { afterEach, vi } from 'vitest';
 import { App } from './app';
@@ -624,9 +625,56 @@ describe('App', () => {
       const reloadBtn = section?.querySelector<HTMLButtonElement>('button.section-error-reload');
       expect(reloadBtn).toBeTruthy();
       reloadBtn?.click();
+
+      const retryBtn = section?.querySelector<HTMLButtonElement>(
+        `[data-testid="${expected.id}-section-retry"]`
+      );
+      expect(retryBtn).toBeTruthy();
     }
 
     expect(reloadSpy).toHaveBeenCalledTimes(expectedSections.length);
+  });
+
+  it('should render accessible WebMCP Inspector @loading and @error fallbacks with webmcp-inspector-dialog containerId', async () => {
+    const webMcpService = TestBed.inject(WebMcpInspectorService);
+    webMcpService.open();
+    fixture.detectChanges();
+
+    const deferBlocks = await fixture.getDeferBlocks();
+    const webMcpDefer = deferBlocks[deferBlocks.length - 1];
+
+    await webMcpDefer.render(DeferBlockState.Loading);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-defer-loading"] #webmcp-inspector-dialog'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('dialog');
+    expect(loadingCard?.getAttribute('aria-modal')).toBe('true');
+    expect(loadingCard?.querySelector('[role="status"]')?.textContent).toContain(
+      'Preparing the WebMCP Live Inspector'
+    );
+    expect(host.querySelector('[data-testid="webmcp-defer-close"]')).toBeTruthy();
+
+    await webMcpDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorCard = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-defer-error"] #webmcp-inspector-dialog'
+    );
+    expect(errorCard?.getAttribute('role')).toBe('dialog');
+    expect(errorCard?.getAttribute('aria-modal')).toBe('true');
+    expect(errorCard?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Unable to open WebMCP Live Inspector'
+    );
+    expect(host.querySelector('[data-testid="webmcp-defer-retry"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="webmcp-defer-reload"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="webmcp-defer-close"]')).toBeTruthy();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-defer-close"]')?.click();
+    fixture.detectChanges();
+    expect(webMcpService.isOpen()).toBe(false);
   });
 
   it('should render accessible @loading states and keep deferred placeholder/loading/error min-height rules aligned', async () => {
@@ -846,8 +894,9 @@ describe('App', () => {
     const loadingCard = host.querySelector<HTMLElement>(
       '[data-testid="keyboard-shortcuts-defer-loading"] #keyboard-panel'
     );
-    expect(loadingCard?.getAttribute('role')).toBe('status');
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.getAttribute('role')).toBe('dialog');
+    expect(loadingCard?.getAttribute('aria-modal')).toBe('true');
+    expect(loadingCard?.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite');
 
     await kbDefer.render(DeferBlockState.Error);
     fixture.detectChanges();
@@ -856,7 +905,9 @@ describe('App', () => {
       '[data-testid="keyboard-shortcuts-defer-error"]'
     );
     const errorCard = errorWrap?.querySelector<HTMLElement>('#keyboard-panel');
-    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.getAttribute('role')).toBe('dialog');
+    expect(errorCard?.getAttribute('aria-modal')).toBe('true');
+    expect(errorCard?.querySelector('[role="alert"]')).toBeTruthy();
     expect(errorCard?.textContent).toContain('Unable to open Keyboard Shortcuts');
     expect(errorWrap?.querySelector('[data-testid="keyboard-shortcuts-defer-retry"]')).toBeTruthy();
     expect(
@@ -899,8 +950,9 @@ describe('App', () => {
     const loadingCard = host.querySelector<HTMLElement>(
       '[data-testid="playbill-defer-loading"] #playbill-dossier-dialog'
     );
-    expect(loadingCard?.getAttribute('role')).toBe('status');
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.getAttribute('role')).toBe('dialog');
+    expect(loadingCard?.getAttribute('aria-modal')).toBe('true');
+    expect(loadingCard?.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite');
 
     await playbillDefer.render(DeferBlockState.Error);
     fixture.detectChanges();
@@ -914,7 +966,9 @@ describe('App', () => {
       '[data-testid="playbill-defer-cv-es"]'
     );
 
-    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.getAttribute('role')).toBe('dialog');
+    expect(errorCard?.getAttribute('aria-modal')).toBe('true');
+    expect(errorCard?.querySelector('[role="alert"]')).toBeTruthy();
     expect(errorCard?.textContent).toContain('Unable to open Recruiter Playbill');
     expect(enLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez.pdf');
     expect(esLink?.getAttribute('href')).toBe('cv-gaspar-rodriguez-es.pdf');

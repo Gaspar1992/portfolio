@@ -463,7 +463,7 @@ describe('OverlayFocusDirective memoization and boundary short-circuiting', () =
     expect(backwardTab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(onlyVisible);
 
-    // Zero visible controls: neither Tab nor Shift+Tab should call preventDefault (inside or outside host)
+    // Zero visible controls: both Tab and Shift+Tab prevent default and keep focus on host container
     fixture.componentInstance.showSingleVisible.set(false);
     fixture.detectChanges();
 
@@ -474,7 +474,8 @@ describe('OverlayFocusDirective memoization and boundary short-circuiting', () =
       cancelable: true,
     });
     overlay.dispatchEvent(zeroForward);
-    expect(zeroForward.defaultPrevented).toBe(false);
+    expect(zeroForward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(overlay);
 
     const zeroBackward = new KeyboardEvent('keydown', {
       key: 'Tab',
@@ -483,7 +484,61 @@ describe('OverlayFocusDirective memoization and boundary short-circuiting', () =
       cancelable: true,
     });
     overlay.dispatchEvent(zeroBackward);
-    expect(zeroBackward.defaultPrevented).toBe(false);
+    expect(zeroBackward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(overlay);
+  });
+
+  it('should focus the overlay host container on open and trap Tab when zero focusable descendants exist', async () => {
+    @Component({
+      imports: [OverlayFocusDirective],
+      template: `
+        <button type="button" class="outside-btn">Outside</button>
+        <div
+          class="empty-overlay"
+          [appOverlayFocus]="isOpen()"
+          overlayInitialFocus="button:not([disabled])"
+          [overlayTrapFocus]="true"
+        >
+          <p>Loading…</p>
+        </div>
+      `,
+    })
+    class EmptyOverlayHostComponent {
+      readonly isOpen = signal(false);
+    }
+
+    await TestBed.configureTestingModule({
+      imports: [EmptyOverlayHostComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(EmptyOverlayHostComponent);
+    fixture.detectChanges();
+
+    const overlay = fixture.nativeElement.querySelector('.empty-overlay') as HTMLElement;
+    fixture.componentInstance.isOpen.set(true);
+    fixture.detectChanges();
+
+    expect(overlay.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(overlay);
+
+    const forwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    overlay.dispatchEvent(forwardTab);
+    expect(forwardTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(overlay);
+
+    const backwardTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    overlay.dispatchEvent(backwardTab);
+    expect(backwardTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(overlay);
   });
 
   it('should scan only the target edge when focus is outside host and allow normal Tab when focus is on host itself', async () => {

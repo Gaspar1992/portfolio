@@ -134,6 +134,14 @@
   }
 }
 
+.section-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
 .playbill-fallback-cv-links {
   display: flex;
   flex-wrap: wrap;
@@ -141,6 +149,13 @@
   justify-content: center;
   gap: 0.65rem;
   margin-bottom: 1rem;
+}
+
+@media (max-height: 500px) {
+  .playbill-fallback-cv-links {
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
 }
 
 .toggle-icon {

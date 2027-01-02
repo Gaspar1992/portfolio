@@ -53,6 +53,7 @@ class FallbackTestHostComponent {
       [component]="retry.component()"
       [inputs]="{ label: label() }"
       [outputs]="outputs"
+      hostClass="cinema-slide"
     />
   `,
 })
@@ -76,7 +77,7 @@ describe('DeferredViewFallbackComponent', () => {
     window.history.replaceState({}, '', window.location.pathname);
   });
 
-  it('renders role="status" and aria-live="polite" in loading mode with containerId', () => {
+  it('renders dialog semantics, inner role="status", and a visible Close button in modal loading mode', () => {
     TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
     const fixture = TestBed.createComponent(FallbackTestHostComponent);
     fixture.componentInstance.mode.set('loading');
@@ -85,20 +86,34 @@ describe('DeferredViewFallbackComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const wrap = host.querySelector('[data-testid="test-defer-loading"]');
     const card = wrap?.querySelector<HTMLElement>('#test-dialog-id');
+    const status = card?.querySelector<HTMLElement>('[role="status"]');
+    const closeBtn = card?.querySelector<HTMLButtonElement>('[data-testid="test-defer-close"]');
+    const labelledBy = card?.getAttribute('aria-labelledby');
     expect(wrap).toBeTruthy();
-    expect(card?.getAttribute('role')).toBe('status');
-    expect(card?.getAttribute('aria-live')).toBe('polite');
-    expect(card?.textContent).toContain('Custom description');
+    expect(card?.getAttribute('role')).toBe('dialog');
+    expect(card?.getAttribute('aria-modal')).toBe('true');
+    expect(labelledBy).toBeTruthy();
+    expect(card?.querySelector(`#${labelledBy}`)?.textContent?.trim()).toBe('Test Kicker');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(status?.textContent).toContain('Custom description');
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
   });
 
-  it('renders role="alert", projected content, and Retry/Reload/Close actions in modal error mode', () => {
+  it('renders dialog semantics, inner role="alert", projected content, and Retry/Reload/Close actions in modal error mode', () => {
     TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
     const fixture = TestBed.createComponent(FallbackTestHostComponent);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const card = host.querySelector<HTMLElement>('#test-dialog-id');
-    expect(card?.getAttribute('role')).toBe('alert');
+    const alert = card?.querySelector<HTMLElement>('[role="alert"]');
+    const labelledBy = card?.getAttribute('aria-labelledby');
+    expect(card?.getAttribute('role')).toBe('dialog');
+    expect(card?.getAttribute('aria-modal')).toBe('true');
+    expect(labelledBy).toBeTruthy();
+    expect(card?.querySelector(`#${labelledBy}`)?.textContent?.trim()).toBe('Test Error Title');
+    expect(alert).toBeTruthy();
     expect(host.querySelector('[data-testid="projected-cv-link"]')).toBeTruthy();
 
     host.querySelector<HTMLButtonElement>('[data-testid="test-defer-retry"]')?.click();
@@ -107,14 +122,27 @@ describe('DeferredViewFallbackComponent', () => {
     expect(fixture.componentInstance.reloadCount()).toBe(1);
   });
 
-  it('omits Close button in inline error mode and uses default localized error description when description is empty', () => {
+  it('preserves inline fallback semantics without dialog attributes or Close button in loading and error modes', () => {
     TestBed.configureTestingModule({ imports: [FallbackTestHostComponent] });
     const fixture = TestBed.createComponent(FallbackTestHostComponent);
     fixture.componentInstance.layout.set('inline');
-    fixture.componentInstance.description.set('');
+    fixture.componentInstance.mode.set('loading');
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const loadingCard = host.querySelector<HTMLElement>('#test-dialog-id');
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.getAttribute('aria-modal')).toBeNull();
+    expect(host.querySelector('[data-testid="test-defer-close"]')).toBeNull();
+
+    fixture.componentInstance.mode.set('error');
+    fixture.componentInstance.description.set('');
+    fixture.detectChanges();
+
+    const errorCard = host.querySelector<HTMLElement>('#test-dialog-id');
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.getAttribute('aria-modal')).toBeNull();
     expect(host.querySelector('[data-testid="test-defer-close"]')).toBeNull();
     expect(host.querySelector('[data-testid="test-defer-retry"]')).toBeTruthy();
     expect(host.querySelector('[data-testid="test-defer-reload"]')).toBeTruthy();
@@ -183,6 +211,11 @@ describe('DeferredViewFallbackComponent', () => {
 
     expect(comp.retry.attempt()).toBe(2);
     expect(comp.retry.status()).toBe('loaded');
+
+    const childHost = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-test-retried-child'
+    );
+    expect(childHost?.classList.contains('cinema-slide')).toBe(true);
 
     const childBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       '[data-testid="retried-child-btn"]'

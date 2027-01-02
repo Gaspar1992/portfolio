@@ -93,7 +93,10 @@ test.describe('Deferred View Fallback E2E Tests', () => {
 
     const errorFallback = page.locator('[data-testid="playbill-defer-error"]');
     await expect(errorFallback).toBeVisible();
-    await expect(errorFallback.locator('#playbill-dossier-dialog[role="alert"]')).toBeVisible();
+    await expect(
+      errorFallback.locator('#playbill-dossier-dialog[role="dialog"][aria-modal="true"]')
+    ).toBeVisible();
+    await expect(errorFallback.locator('#playbill-dossier-dialog [role="alert"]')).toBeVisible();
 
     const cvEnLink = errorFallback.locator('[data-testid="playbill-defer-cv-en"]');
     const cvEsLink = errorFallback.locator('[data-testid="playbill-defer-cv-es"]');
@@ -135,7 +138,10 @@ test.describe('Deferred View Fallback E2E Tests', () => {
 
     const errorFallback = page.locator('[data-testid="keyboard-shortcuts-defer-error"]');
     await expect(errorFallback).toBeVisible();
-    await expect(errorFallback.locator('#keyboard-panel[role="alert"]')).toBeVisible();
+    await expect(
+      errorFallback.locator('#keyboard-panel[role="dialog"][aria-modal="true"]')
+    ).toBeVisible();
+    await expect(errorFallback.locator('#keyboard-panel [role="alert"]')).toBeVisible();
 
     await errorFallback.locator('[data-testid="keyboard-shortcuts-defer-close"]').click();
     await expect(errorFallback).toBeHidden();
@@ -148,6 +154,211 @@ test.describe('Deferred View Fallback E2E Tests', () => {
     blockChunks = false;
     await errorFallback.locator('[data-testid="keyboard-shortcuts-defer-retry"]').click();
     await expect(page.locator('app-keyboard-shortcuts #keyboard-panel')).toBeVisible();
+  });
+
+  test('WebMCP Inspector shows loading and error fallbacks and recovers in-place on Retry', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${baseUrl}#projects`, { waitUntil: 'networkidle' });
+    await expect(page.locator('app-projects')).toBeVisible();
+
+    const aiProjectTab = page.locator('#project-tab-proj-ai-systems-mcps');
+    await expect(aiProjectTab).toBeVisible();
+    await aiProjectTab.click();
+
+    let navigations = 0;
+    page.on('framenavigated', () => {
+      navigations += 1;
+    });
+
+    let mode: 'stall' | 'fail' | 'allow' = 'stall';
+    let releaseStall: (() => void) | null = null;
+    await page.route(CHUNK_URL_RE, async (route) => {
+      if (mode === 'stall') {
+        await new Promise<void>((resolve) => {
+          releaseStall = resolve;
+        });
+        await route.abort('failed');
+        return;
+      }
+      if (mode === 'fail') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+
+    const trigger = page.locator('[data-testid="project-inspect-webmcp-btn"]').first();
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+
+    const loadingFallback = page.locator('[data-testid="webmcp-defer-loading"]');
+    await expect(loadingFallback).toBeVisible();
+    await expect(
+      loadingFallback.locator('#webmcp-inspector-dialog[role="dialog"][aria-modal="true"]')
+    ).toBeVisible();
+    await expect(loadingFallback.locator('#webmcp-inspector-dialog [role="status"]')).toBeVisible();
+    const loadingClose = loadingFallback.locator('[data-testid="webmcp-defer-close"]');
+    await expect(loadingClose).toBeVisible();
+    await expect(loadingClose).toBeFocused();
+
+    mode = 'fail';
+    releaseStall?.();
+
+    const errorFallback = page.locator('[data-testid="webmcp-defer-error"]');
+    await expect(errorFallback).toBeVisible();
+    await expect(
+      errorFallback.locator('#webmcp-inspector-dialog[role="dialog"][aria-modal="true"]')
+    ).toBeVisible();
+    await expect(errorFallback.locator('#webmcp-inspector-dialog [role="alert"]')).toBeVisible();
+    await expect(errorFallback.locator('[data-testid="webmcp-defer-retry"]')).toBeVisible();
+    await expect(errorFallback.locator('[data-testid="webmcp-defer-reload"]')).toBeVisible();
+    await expect(errorFallback.locator('[data-testid="webmcp-defer-close"]')).toBeVisible();
+
+    mode = 'allow';
+    await errorFallback.locator('[data-testid="webmcp-defer-retry"]').click();
+
+    await expect(
+      page.locator('app-web-mcp-inspector-modal [data-testid="webmcp-inspector-dialog"]')
+    ).toBeVisible();
+    expect(navigations).toBe(0);
+  });
+
+  test('Modal loading fallbacks trap Tab on the Close button and restore focus to trigger on Close or Escape', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+    const pendingReleases: Array<() => void> = [];
+    await page.route(CHUNK_URL_RE, async (route) => {
+      await new Promise<void>((resolve) => {
+        pendingReleases.push(resolve);
+      });
+      await route.abort('failed');
+    });
+
+    // Playbill loading focus containment + Escape restore
+    const playbillTrigger = page
+      .locator('app-playbill-trigger-button button >> visible=true')
+      .first();
+    await playbillTrigger.click();
+
+    const pbLoading = page.locator('[data-testid="playbill-defer-loading"]');
+    await expect(pbLoading).toBeVisible();
+    const pbClose = pbLoading.locator('[data-testid="playbill-defer-close"]');
+    await expect(pbClose).toBeVisible();
+    await expect(pbClose).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(pbClose).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(pbClose).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(pbLoading).toBeHidden();
+    await expect(playbillTrigger).toBeFocused();
+
+    // Keyboard Shortcuts loading focus containment + Close button restore
+    const kbToggle = page.locator('.keyboard-toggle');
+    await kbToggle.click();
+
+    const kbLoading = page.locator('[data-testid="keyboard-shortcuts-defer-loading"]');
+    await expect(kbLoading).toBeVisible();
+    const kbClose = kbLoading.locator('[data-testid="keyboard-shortcuts-defer-close"]');
+    await expect(kbClose).toBeVisible();
+    await expect(kbClose).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(kbClose).toBeFocused();
+
+    await kbClose.click();
+    await expect(kbLoading).toBeHidden();
+    await expect(kbToggle).toBeVisible();
+    await expect(kbToggle).toBeFocused();
+
+    for (const release of pendingReleases) release();
+  });
+
+  test('Playbill error card stays within 667x375 landscape viewport with scrollable access to all actions', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+    await page.route(CHUNK_URL_RE, (route) => route.abort('failed'));
+
+    const trigger = page.locator('app-playbill-trigger-button button >> visible=true').first();
+    await trigger.click();
+
+    const errorFallback = page.locator('[data-testid="playbill-defer-error"]');
+    await expect(errorFallback).toBeVisible();
+
+    const card = errorFallback.locator('#playbill-dossier-dialog');
+    const cardMetrics = await card.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        overflowY: style.overflowY,
+      };
+    });
+    expect(cardMetrics.top).toBeGreaterThanOrEqual(0);
+    expect(cardMetrics.bottom).toBeLessThanOrEqual(375);
+    expect(cardMetrics.overflowY).toBe('auto');
+
+    for (const testId of [
+      'playbill-defer-cv-en',
+      'playbill-defer-cv-es',
+      'playbill-defer-retry',
+      'playbill-defer-reload',
+      'playbill-defer-close',
+    ]) {
+      const action = errorFallback.locator(`[data-testid="${testId}"]`);
+      await action.scrollIntoViewIfNeeded();
+      await expect(action).toBeVisible();
+      const box = await action.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(375);
+    }
+  });
+
+  test('Deferred portfolio sections expose Retry and Reload page and recover in-place without reloading', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    let blockChunks = false;
+    await page.route(CHUNK_URL_RE, (route) =>
+      blockChunks ? route.abort('failed') : route.continue()
+    );
+
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+    let navigations = 0;
+    page.on('framenavigated', () => {
+      navigations += 1;
+    });
+
+    blockChunks = true;
+    await page.locator('a[href="#about"], button[title*="About"]').first().click();
+
+    const aboutSection = page.locator('section#about[data-testid="about-section"]');
+    const aboutRetry = aboutSection.locator('[data-testid="about-section-retry"]');
+    const aboutReload = aboutSection.locator('[data-testid="about-section-reload"]');
+    await expect(aboutRetry).toBeVisible();
+    await expect(aboutReload).toBeVisible();
+
+    navigations = 0;
+    blockChunks = false;
+    await aboutRetry.click();
+
+    await expect(page.locator('app-about.cinema-slide')).toBeVisible();
+    await expect(page.locator('app-about #about[data-testid="about-section"]')).toBeVisible();
+    expect(navigations).toBe(0);
   });
 
   test('Reel Index fallback dismisses on Escape and restores focus to trigger', async ({

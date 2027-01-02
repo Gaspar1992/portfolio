@@ -157,8 +157,8 @@
         <!-- Sections -->
         @if (shell()) {
         <!-- About -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('about')) {
+        @if (sectionRetries.about.attempt() === 0) { @defer (on viewport( { threshold: 0.1 }); when
+        isPrinting(); prefetch when shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -177,13 +177,28 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
         ></ng-container>
+        } } @else if (sectionRetries.about.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.about.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('experience')) {
+        @if (sectionRetries.experience.attempt() === 0) { @defer (on viewport( { threshold: 0.1 });
+        when isPrinting(); prefetch when shouldPrefetchSection('experience')) {
         <app-experience class="cinema-slide"></app-experience>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -202,13 +217,28 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
         ></ng-container>
+        } } @else if (sectionRetries.experience.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.experience.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('projects')) {
+        @if (sectionRetries.projects.attempt() === 0) { @defer (on viewport( { threshold: 0.1 });
+        when isPrinting(); prefetch when shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide" [isPrinting]="isPrinting()"></app-projects>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -227,13 +257,29 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
         ></ng-container>
+        } } @else if (sectionRetries.projects.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          [inputs]="projectsRetryInputs()"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.projects.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('skills')) {
+        @if (sectionRetries.skills.attempt() === 0) { @defer (on viewport( { threshold: 0.1 }); when
+        isPrinting(); prefetch when shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -252,13 +298,28 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
         ></ng-container>
+        } } @else if (sectionRetries.skills.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.skills.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('education')) {
+        @if (sectionRetries.education.attempt() === 0) { @defer (on viewport( { threshold: 0.1 });
+        when isPrinting(); prefetch when shouldPrefetchSection('education')) {
         <app-education class="cinema-slide"></app-education>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -277,13 +338,28 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
         ></ng-container>
+        } } @else if (sectionRetries.education.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.education.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('certifications')) {
+        @if (sectionRetries.certifications.attempt() === 0) { @defer (on viewport( { threshold: 0.1
+        }); when isPrinting(); prefetch when shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -308,13 +384,34 @@
             label: copy().sections.certifications
           }"
         ></ng-container>
+        } } @else if (sectionRetries.certifications.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.certifications.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{
+            id: 'certifications',
+            label: copy().sections.certifications
+          }"
+        ></ng-container>
+        } @else {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{
+            id: 'certifications',
+            label: copy().sections.certifications
+          }"
+        ></ng-container>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
-        shouldPrefetchSection('contact')) {
+        @if (sectionRetries.contact.attempt() === 0) { @defer (on viewport( { threshold: 0.1 });
+        when isPrinting(); prefetch when shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
         } @loading (after 150ms; minimum 150ms) {
         <ng-container
@@ -331,6 +428,21 @@
           ></section>
         </div>
         } @error {
+        <ng-container
+          [ngTemplateOutlet]="sectionError"
+          [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
+        ></ng-container>
+        } } @else if (sectionRetries.contact.component(); as comp) {
+        <app-deferred-retry-outlet
+          [component]="comp"
+          hostClass="cinema-slide"
+        ></app-deferred-retry-outlet>
+        } @else if (sectionRetries.contact.isLoading()) {
+        <ng-container
+          [ngTemplateOutlet]="sectionLoading"
+          [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
+        ></ng-container>
+        } @else {
         <ng-container
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
@@ -541,8 +653,23 @@
   }
 
   <!-- WebMCP Live Inspector (deferred until opened) -->
-  @defer (when webMcpInspector.hasOpened()) {
+  @if (webMcpInspectorRetry.attempt() === 0) { @defer (when webMcpInspector.hasOpened()) {
   <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
+  } @loading (after 150ms; minimum 150ms) { @if (webMcpInspector.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'loading' }"
+  ></ng-container>
+  } } @error { @if (webMcpInspector.isOpen()) {
+  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'error' }"></ng-container>
+  } } } @else if (webMcpInspectorRetry.component(); as comp) {
+  <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
+  } @else if (webMcpInspector.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="
+      deferredModal;
+      context: { v: 'wm', m: webMcpInspectorRetry.isLoading() ? 'loading' : 'error' }
+    "
+  ></ng-container>
   }
 
   <ng-template #deferredModal let-v="v" let-m="m">
@@ -681,9 +808,24 @@
       <div class="section-error-card" role="alert">
         <h2>{{ label }}{{ copy().app.sectionUnavailableSuffix }}</h2>
         <p>{{ copy().app.sectionLoadError }}</p>
-        <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-          {{ copy().app.reloadPage }}
-        </button>
+        <div class="section-error-actions">
+          <button
+            type="button"
+            class="btn-deco btn-gold section-error-retry"
+            [attr.data-testid]="id + '-section-retry'"
+            (click)="retrySection(id)"
+          >
+            {{ copy().deferredFallback.retryButton }}
+          </button>
+          <button
+            type="button"
+            class="btn-deco section-error-reload"
+            [attr.data-testid]="id + '-section-reload'"
+            (click)="reloadPage()"
+          >
+            {{ copy().app.reloadPage }}
+          </button>
+        </div>
       </div>
     </section>
   </ng-template>

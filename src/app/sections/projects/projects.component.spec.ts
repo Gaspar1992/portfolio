@@ -1946,7 +1946,10 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
       '[data-testid="project-lightbox-defer-error"]'
     ) as HTMLElement | null;
     expect(errorEl).toBeTruthy();
-    expect(errorEl?.querySelector('#diagram-lightbox[role="alert"]')).toBeTruthy();
+    expect(
+      errorEl?.querySelector('#diagram-lightbox[role="dialog"][aria-modal="true"]')
+    ).toBeTruthy();
+    expect(errorEl?.querySelector('#diagram-lightbox [role="alert"]')).toBeTruthy();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();

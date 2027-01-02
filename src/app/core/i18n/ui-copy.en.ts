@@ -436,4 +436,12 @@ export const EN_UI_COPY: UiCopy = {
     reloadPage: 'Reload page',
     closeButton: 'Close',
   },
+  webMcpInspector: {
+    kicker: 'WebMCP Live Inspector',
+    closeAriaLabel: 'Close WebMCP Live Inspector',
+    loadingDialog: 'Preparing the WebMCP Live Inspector…',
+    dialogErrorTitle: 'Unable to open WebMCP Live Inspector',
+    dialogErrorDescription:
+      'The WebMCP Live Inspector could not be loaded right now. Check your connection and retry or reload the page.',
+  },
 };

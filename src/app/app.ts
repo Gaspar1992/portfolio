@@ -53,6 +53,16 @@ import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
+type DeferredModalView = 'kb' | 'pb' | 'wm';
+type DeferredSectionId =
+  | 'about'
+  | 'experience'
+  | 'projects'
+  | 'skills'
+  | 'education'
+  | 'certifications'
+  | 'contact';
+
 type DocumentWithModelContext = Document & { modelContext?: unknown };
 type NavigatorWithModelContext = Navigator & { modelContext?: unknown };
 
@@ -201,6 +211,39 @@ export class App {
       (m) => m.PlaybillDossierComponent
     )
   );
+  protected readonly webMcpInspectorRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component').then(
+      (m) => m.WebMcpInspectorModalComponent
+    )
+  );
+  protected readonly projectsRetryInputs = computed(() => ({
+    isPrinting: this.isPrinting(),
+  }));
+  protected readonly sectionRetries: Readonly<Record<DeferredSectionId, DeferredViewRetry>> = {
+    about: new DeferredViewRetry(() =>
+      import('@sections/about/about.component').then((m) => m.AboutComponent)
+    ),
+    experience: new DeferredViewRetry(() =>
+      import('@sections/experience/experience.component').then((m) => m.ExperienceComponent)
+    ),
+    projects: new DeferredViewRetry(() =>
+      import('@sections/projects/projects.component').then((m) => m.ProjectsComponent)
+    ),
+    skills: new DeferredViewRetry(() =>
+      import('@sections/skills/skills.component').then((m) => m.SkillsComponent)
+    ),
+    education: new DeferredViewRetry(() =>
+      import('@sections/education/education.component').then((m) => m.EducationComponent)
+    ),
+    certifications: new DeferredViewRetry(() =>
+      import('@sections/certifications/certifications.component').then(
+        (m) => m.CertificationsComponent
+      )
+    ),
+    contact: new DeferredViewRetry(() =>
+      import('@sections/contact/contact.component').then((m) => m.ContactComponent)
+    ),
+  };
 
   constructor() {
     effect(() => {
@@ -326,6 +369,10 @@ export class App {
     this.playbillService.close();
   }
 
+  protected closeWebMcpInspector(): void {
+    this.webMcpInspector.close();
+  }
+
   protected retryReelIndex(): void {
     void this.reelIndexRetry.retry();
   }
@@ -338,7 +385,15 @@ export class App {
     void this.playbillRetry.retry();
   }
 
-  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+  protected retryWebMcpInspector(): void {
+    void this.webMcpInspectorRetry.retry();
+  }
+
+  protected retrySection(id: DeferredSectionId): void {
+    void this.sectionRetries[id].retry();
+  }
+
+  protected modalFallback(v: DeferredModalView, m: 'loading' | 'error') {
     const c = this.copy();
     if (v === 'kb') {
       return {
@@ -349,6 +404,20 @@ export class App {
         desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
         close: c.keyboardShortcuts.closeLabel,
         trigger: this.keyboardToggleEl(),
+      };
+    }
+    if (v === 'wm') {
+      return {
+        id: 'webmcp-inspector-dialog',
+        prefix: 'webmcp-defer',
+        kicker: c.webMcpInspector.kicker,
+        title: c.webMcpInspector.dialogErrorTitle,
+        desc:
+          m === 'loading'
+            ? c.webMcpInspector.loadingDialog
+            : c.webMcpInspector.dialogErrorDescription,
+        close: c.webMcpInspector.closeAriaLabel,
+        trigger: this.webMcpInspector.triggerElement(),
       };
     }
     return {
@@ -362,13 +431,15 @@ export class App {
     };
   }
 
-  protected onModalRetry(view: 'kb' | 'pb'): void {
+  protected onModalRetry(view: DeferredModalView): void {
     if (view === 'kb') this.retryKeyboardShortcuts();
+    else if (view === 'wm') this.retryWebMcpInspector();
     else this.retryPlaybill();
   }
 
-  protected onModalClose(view: 'kb' | 'pb'): void {
+  protected onModalClose(view: DeferredModalView): void {
     if (view === 'kb') this.closeKeyboardPanel();
+    else if (view === 'wm') this.closeWebMcpInspector();
     else this.closePlaybill();
   }
 

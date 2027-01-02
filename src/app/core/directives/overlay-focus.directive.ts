@@ -79,6 +79,8 @@ export class OverlayFocusDirective {
 
     const candidates = host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
     if (candidates.length === 0) {
+      event.preventDefault();
+      this.focusHostContainer();
       return;
     }
 
@@ -89,30 +91,44 @@ export class OverlayFocusDirective {
     if (event.shiftKey) {
       if (isActiveInsideHost) {
         const first = this.findFirstFocusable(candidates, host, visibilityCache);
-        if (!first || active !== first) {
+        if (!first) {
+          event.preventDefault();
+          this.focusHostContainer();
+          return;
+        }
+        if (active !== first) {
           return;
         }
       }
 
       const last = this.findLastFocusable(candidates, host, visibilityCache);
+      event.preventDefault();
       if (last) {
-        event.preventDefault();
         last.focus();
+      } else {
+        this.focusHostContainer();
       }
       return;
     }
 
     if (isActiveInsideHost) {
       const last = this.findLastFocusable(candidates, host, visibilityCache);
-      if (!last || active !== last) {
+      if (!last) {
+        event.preventDefault();
+        this.focusHostContainer();
+        return;
+      }
+      if (active !== last) {
         return;
       }
     }
 
     const first = this.findFirstFocusable(candidates, host, visibilityCache);
+    event.preventDefault();
     if (first) {
-      event.preventDefault();
       first.focus();
+    } else {
+      this.focusHostContainer();
     }
   }
 
@@ -203,7 +219,20 @@ export class OverlayFocusDirective {
     const target = this.resolveInitialFocusTarget();
     if (target) {
       target.focus();
+      return;
     }
+    this.focusHostContainer();
+  }
+
+  private focusHostContainer(): void {
+    const host = this.hostRef.nativeElement;
+    if (host.tagName !== 'DIALOG' && !this.overlayTrapFocus()) {
+      return;
+    }
+    if (!host.hasAttribute('tabindex')) {
+      host.setAttribute('tabindex', '-1');
+    }
+    host.focus();
   }
 
   private resolveInitialFocusTarget(): HTMLElement | null {

@@ -51,6 +51,7 @@ export class DeferredRetryOutletComponent {
   readonly component = input<Type<unknown> | null>(null);
   readonly inputs = input<Readonly<Record<string, unknown>>>({});
   readonly outputs = input<Readonly<Record<string, (value: unknown) => void>>>({});
+  readonly hostClass = input<string>('');
 
   private ref: ComponentRef<unknown> | null = null;
 
@@ -60,6 +61,13 @@ export class DeferredRetryOutletComponent {
       if (!comp) return;
       const ref = this.vcr.createComponent(comp);
       this.ref = ref;
+      const hostClasses = untracked(() => this.hostClass())
+        .split(/\s+/)
+        .filter(Boolean);
+      const hostEl = ref.location.nativeElement as HTMLElement | null;
+      if (hostClasses.length > 0 && hostEl?.classList) {
+        hostEl.classList.add(...hostClasses);
+      }
       for (const [k, v] of Object.entries(untracked(() => this.inputs()))) {
         ref.setInput(k, v);
       }
