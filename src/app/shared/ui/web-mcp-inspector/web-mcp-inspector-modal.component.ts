@@ -128,7 +128,7 @@ function buildDefaultFormValues(
                     (click)="selectTool(tool.name)"
                   >
                     <span class="wm-row wm-between">
-                      <span class="wm-name">{{ tool.name }}</span>
+                      <span class="wm-name" lang="en">{{ tool.name }}</span>
                       <span
                         class="wm-badge"
                         [class.is-int]="!tool.readOnly"
@@ -141,7 +141,12 @@ function buildDefaultFormValues(
                         }}
                       </span>
                     </span>
-                    <span class="wm-sum">{{ getToolSummary(tool) }}</span>
+                    <span
+                      class="wm-sum"
+                      [attr.lang]="hasLocalizedToolSummary(tool) ? null : 'en'"
+                    >
+                      {{ getToolSummary(tool) }}
+                    </span>
                   </button>
                 </li>
               }
@@ -156,7 +161,7 @@ function buildDefaultFormValues(
             >
               <div class="wm-head">
                 <div class="wm-row wm-between">
-                  <h4 class="wm-name wm-name--lg" data-testid="webmcp-selected-tool">
+                  <h4 class="wm-name wm-name--lg" lang="en" data-testid="webmcp-selected-tool">
                     {{ tool.name }}
                   </h4>
                   <span class="wm-badge" [class.is-int]="!tool.readOnly">
@@ -167,7 +172,12 @@ function buildDefaultFormValues(
                     }}
                   </span>
                 </div>
-                <p class="wm-desc">{{ tool.description }}</p>
+                <p
+                  class="wm-desc"
+                  [attr.lang]="hasLocalizedToolDescription(tool) ? null : 'en'"
+                >
+                  {{ getToolDescription(tool) }}
+                </p>
               </div>
 
               @if (!tool.readOnly) {
@@ -194,15 +204,18 @@ function buildDefaultFormValues(
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (change)="onCheckboxChange(param.key, $event)"
                         />
-                        <span>{{ param.key }}</span>
+                        <span [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'">
+                          {{ getParamLabel(param.key) }}
+                        </span>
                       </label>
                     } @else if (param.enumValues && param.enumValues.length > 0) {
                       <div class="wm-field">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <select
                           class="wm-in"
@@ -213,7 +226,14 @@ function buildDefaultFormValues(
                           (change)="onTextChange(param.key, $event)"
                         >
                           @for (option of param.enumValues; track option) {
-                            <option [value]="option">{{ option }}</option>
+                            <option
+                              [value]="option"
+                              [attr.lang]="
+                                hasLocalizedEnumOptionLabel(param.key, option) ? null : 'en'
+                              "
+                            >
+                              {{ getEnumOptionLabel(param.key, option) }}
+                            </option>
                           }
                         </select>
                       </div>
@@ -222,8 +242,9 @@ function buildDefaultFormValues(
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -242,8 +263,9 @@ function buildDefaultFormValues(
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -305,7 +327,7 @@ function buildDefaultFormValues(
                   [attr.aria-label]="inspectorCopy().jsonOutputAriaLabel"
                   data-testid="webmcp-json-output"
                 >
-                  <pre class="wm-pre"><code>{{ formattedJson() }}</code></pre>
+                  <pre class="wm-pre" lang="en"><code>{{ formattedJson() }}</code></pre>
                 </div>
               </div>
             </section>
@@ -457,12 +479,51 @@ export class WebMcpInspectorModalComponent {
     return `webmcp-param-${toolName}-${key}`;
   }
 
+  hasLocalizedToolSummary(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolSummaries, tool.name);
+  }
+
   getToolSummary(tool: WebMcpToolCatalogEntry): string {
-    return this.inspectorCopy().toolSummaries[tool.name] ?? tool.description;
+    return this.hasLocalizedToolSummary(tool)
+      ? this.inspectorCopy().toolSummaries[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedToolDescription(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolDescriptions, tool.name);
+  }
+
+  getToolDescription(tool: WebMcpToolCatalogEntry): string {
+    return this.hasLocalizedToolDescription(tool)
+      ? this.inspectorCopy().toolDescriptions[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedParamLabel(key: string): boolean {
+    return Object.hasOwn(this.inspectorCopy().paramLabels, key);
+  }
+
+  getParamLabel(key: string): string {
+    return this.hasLocalizedParamLabel(key) ? this.inspectorCopy().paramLabels[key] : key;
+  }
+
+  hasLocalizedEnumOptionLabel(paramKey: string, option: string): boolean {
+    const paramEnumLabels = this.inspectorCopy().enumLabels;
+    return (
+      Object.hasOwn(paramEnumLabels, paramKey) && Object.hasOwn(paramEnumLabels[paramKey], option)
+    );
+  }
+
+  getEnumOptionLabel(paramKey: string, option: string): string {
+    return this.hasLocalizedEnumOptionLabel(paramKey, option)
+      ? this.inspectorCopy().enumLabels[paramKey][option]
+      : option;
   }
 
   getParamPlaceholder(key: string): string {
-    return this.inspectorCopy().paramPlaceholders[key] ?? '';
+    return Object.hasOwn(this.inspectorCopy().paramPlaceholders, key)
+      ? this.inspectorCopy().paramPlaceholders[key]
+      : '';
   }
 
   isChecked(key: string): boolean {
