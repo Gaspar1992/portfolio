@@ -60,6 +60,8 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     sectionUnavailableSuffix: ': sección no disponible',
     sectionLoadError:
       'No se pudo cargar esta sección. Comprueba tu conexión y recarga la página para intentarlo de nuevo.',
+    sectionPrintPlaceholderNote:
+      'Cargando para impresión — espera un momento y vuelve a imprimir para obtener el portafolio completo.',
     reloadPage: 'Recargar página',
     endSlideAriaLabel: 'Fin de la presentación',
     endBadge: 'MCMXXVI • FIN DE CARRETE',

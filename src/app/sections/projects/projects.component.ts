@@ -338,7 +338,7 @@ type Project = PortfolioProject;
               (expandedChange)="archiveExpanded.set($event)">
               <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
               @if (archiveRetry.attempt() === 0) {
-                @defer (when archiveExpanded() || isPrinting()) {
+                @defer (on idle; when archiveExpanded() || isPrinting()) {
                   <app-project-archive-grid
                     [projects]="archivedProjects()"
                     [highlightedProjectId]="deepLinkedArchiveProjectId()" />
