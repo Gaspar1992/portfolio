@@ -108,15 +108,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Resolve urgent-fix bypass for pull_request and merge_group
-        id: urgent_fix_bypass
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-        run: node scripts/resolve-urgent-fix-bypass.mjs
-
       - name: Resolve base reference and urgent-fix bypass
         id: audit_context
         env:
@@ -125,12 +116,11 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           GITHUB_SHA: ${{ github.sha }}
-          URGENT_FIX_BYPASS: ${{ steps.urgent_fix_bypass.outputs.urgent_fix_bypass }}
         run: node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context
 
       - name: Checkout base reference for delta bundle comparison
         if: steps.audit_context.outputs.base_sha != ''
-        continue-on-error: true
+        continue-on-error: ${{ steps.audit_context.outputs.urgent_fix_bypass == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.audit_context.outputs.base_sha }}
@@ -139,7 +129,7 @@ jobs:
 
       - name: Build base reference bundle stats
         if: steps.audit_context.outputs.base_sha != ''
-        continue-on-error: true
+        continue-on-error: ${{ steps.audit_context.outputs.urgent_fix_bypass == 'true' }}
         run: |
           trap 'rm -rf .bundle-base' EXIT
           if [ -d .bundle-base ]; then
@@ -157,6 +147,7 @@ jobs:
         env:
           URGENT_FIX_BYPASS: ${{ steps.audit_context.outputs.urgent_fix_bypass }}
           URGENT_FIX_BYPASS_REASON: ${{ steps.audit_context.outputs.urgent_fix_bypass_reason }}
+          BUNDLE_BASE_SHA: ${{ steps.audit_context.outputs.base_sha }}
           BUNDLE_BASE_STATS_PATH: ${{ runner.temp }}/base-browser-stats.json
         run: pnpm run check:bundle
 
