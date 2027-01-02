@@ -177,9 +177,12 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'II', label: copy().sections.experience }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -202,9 +205,12 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'III', label: copy().sections.projects }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -227,9 +233,12 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'IV', label: copy().sections.skills }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -252,9 +261,12 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'V', label: copy().sections.education }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -277,9 +289,12 @@
           [ngTemplateOutlet]="sectionError"
           [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'VI', label: copy().sections.certifications }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -308,9 +323,12 @@
             label: copy().sections.certifications
           }"
         ></ng-container>
+        } @if (!isDesktopCinema()) {
+        <ng-container
+          [ngTemplateOutlet]="actIntertitle"
+          [ngTemplateOutletContext]="{ act: 'VII', label: copy().sections.contact }"
+        ></ng-container>
         }
-
-        <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
         @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
@@ -643,6 +661,22 @@
         } }
       </div>
     </dialog>
+  </ng-template>
+
+  <ng-template #actIntertitle let-act="act" let-label="label">
+    <div
+      class="film-strip-separator"
+      aria-hidden="true"
+      [attr.data-testid]="'act-intertitle-' + act"
+    >
+      <span class="intertitle-sprocket"></span>
+      <span class="intertitle-rule"></span>
+      <span class="intertitle-label"
+        >{{ copy().app.actLabel }} {{ act }} • {{ label | uppercase }}</span
+      >
+      <span class="intertitle-rule"></span>
+      <span class="intertitle-sprocket"></span>
+    </div>
   </ng-template>
 
   <ng-template #sectionLoading let-id="id" let-label="label">

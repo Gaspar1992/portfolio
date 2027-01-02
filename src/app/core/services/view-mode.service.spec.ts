@@ -157,6 +157,42 @@ describe('ViewModeService', () => {
     expect(service.mode()).toBe('standard');
   });
 
+  it('should skip startViewTransition when effectsPaused is true or prefers-reduced-motion is active', () => {
+    const startViewTransition = vi.fn((cb: () => void) => cb());
+    Object.defineProperty(document, 'startViewTransition', {
+      value: startViewTransition,
+      writable: true,
+      configurable: true,
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false }) as MediaQueryList)
+    );
+
+    // Pause effects -> theme switch updates immediately without startViewTransition
+    service.toggleEffects();
+    expect(service.effectsPaused()).toBe(true);
+    service.setTheme('noir');
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(service.theme()).toBe('noir');
+
+    // Resume effects -> theme switch uses startViewTransition
+    service.toggleEffects();
+    expect(service.effectsPaused()).toBe(false);
+    service.setTheme('sepia');
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(service.theme()).toBe('sepia');
+
+    // Reduced motion active -> theme switch skips startViewTransition
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true }) as MediaQueryList)
+    );
+    service.setTheme('noir');
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(service.theme()).toBe('noir');
+  });
+
   it('should default theme to sepia and toggle to noir with persistence', () => {
     expect(service.theme()).toBe('sepia');
     expect(service.isNoir()).toBe(false);

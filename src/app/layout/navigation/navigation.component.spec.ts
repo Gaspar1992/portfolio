@@ -183,6 +183,29 @@ describe('NavigationComponent', () => {
     expect(fixture.nativeElement.querySelector('.effects-toggle')).toBeNull();
   });
 
+  it('should render the reel progress hairline outside Desktop Cinema Mode and hide it in Desktop Cinema Mode', () => {
+    // Desktop Cinema Mode: hidden
+    viewModeService.mode.set('cinema');
+    viewModeService.isDesktop.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="reel-progress-bar"]')).toBeNull();
+
+    // Desktop Classic Mode: shown
+    viewModeService.mode.set('standard');
+    fixture.detectChanges();
+    const classicBar = fixture.nativeElement.querySelector(
+      '[data-testid="reel-progress-bar"]'
+    ) as HTMLElement | null;
+    expect(classicBar).toBeTruthy();
+    expect(classicBar?.getAttribute('aria-hidden')).toBe('true');
+
+    // Mobile viewport (even if mode preference is cinema): shown
+    viewModeService.mode.set('cinema');
+    viewModeService.isDesktop.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="reel-progress-bar"]')).toBeTruthy();
+  });
+
   it('should render backdrop scrim when mobile menu is open and close on scrim click', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="mobile-nav-scrim"]')).toBeNull();
 

@@ -337,4 +337,34 @@ describe('FooterComponent', () => {
     expect(playbillBtn?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(playbillBtn?.getAttribute('aria-controls')).toBeNull();
   });
+
+  it('should render the framed editorial colophon with era seal, ACT VIII finale intertitle, and localized THE END/FIN title', () => {
+    const localeService = TestBed.inject(LocaleService);
+    shellSignal.set(mockShell);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="footer-colophon"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="act-intertitle-VIII"]')?.textContent?.trim()).toBe(
+      'ACT VIII • FINALE'
+    );
+    expect(host.querySelector('[data-testid="footer-era-seal"]')?.textContent?.trim()).toBe(
+      'MCMXXVI • REEL FINALE'
+    );
+    expect(host.querySelector('[data-testid="footer-end"]')?.textContent?.trim()).toBe('THE END');
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="act-intertitle-VIII"]')?.textContent?.trim()).toBe(
+      'ACTO VIII • FINAL'
+    );
+    expect(host.querySelector('[data-testid="footer-era-seal"]')?.textContent?.trim()).toBe(
+      'MCMXXVI • FIN DE CARRETE'
+    );
+    expect(host.querySelector('[data-testid="footer-end"]')?.textContent?.trim()).toBe('FIN');
+
+    localeService.setLocale('en');
+    fixture.detectChanges();
+  });
 });
