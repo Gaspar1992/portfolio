@@ -1,5 +1,6 @@
-import { Injectable, signal } from '@angular/core';
-import type { RecruiterRoleFocus } from '../utils/recruiter-brief';
+import { Injectable, inject, signal } from '@angular/core';
+import type { RecruiterRoleFocus } from '../utils/role-lens';
+import { RoleLensService } from './role-lens.service';
 
 export type PlaybillTab = 'brief' | 'cv';
 
@@ -13,11 +14,13 @@ export interface OpenPlaybillOptions {
   providedIn: 'root',
 })
 export class PlaybillDossierService {
+  private readonly roleLensService = inject(RoleLensService);
+
   readonly isOpen = signal(false);
   readonly hasOpened = signal(false);
   readonly isDialogMounted = signal(false);
   readonly activeTab = signal<PlaybillTab>('brief');
-  readonly roleFocus = signal<RecruiterRoleFocus>('frontend-architecture');
+  readonly roleFocus = this.roleLensService.roleFocus;
   readonly triggerElement = signal<HTMLElement | null>(null);
 
   setDialogMounted(mounted: boolean): void {
@@ -32,7 +35,7 @@ export class PlaybillDossierService {
     }
 
     if (options.roleFocus) {
-      this.roleFocus.set(options.roleFocus);
+      this.roleLensService.setRoleFocus(options.roleFocus);
     }
 
     if (options.trigger !== undefined) {
@@ -54,6 +57,6 @@ export class PlaybillDossierService {
   }
 
   setRoleFocus(roleFocus: RecruiterRoleFocus): void {
-    this.roleFocus.set(roleFocus);
+    this.roleLensService.setRoleFocus(roleFocus);
   }
 }

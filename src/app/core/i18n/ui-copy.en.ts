@@ -60,6 +60,23 @@ export const EN_UI_COPY: UiCopy = {
   hero: {
     sectionAriaLabel: 'Main presentation',
     presents: 'PRESENTS',
+    roleLensHeading: 'SCREENING PROGRAM',
+    roleLensGroupAriaLabel: 'Select evaluation role lens',
+    roleLensCopyLink: 'Copy Link',
+    roleLensCopied: 'Copied',
+    roleLensCopyFailed: 'Copy failed',
+    roleLensCopyAriaPrefix: 'Copy shareable link for ',
+    roleLensStatusPrefix: 'Evaluation lens set to ',
+    roleLensCopiedStatus: 'Shareable role link copied to clipboard',
+    roleLensCopyErrorStatus: 'Unable to copy shareable role link',
+    roleLensDescriptions: {
+      'frontend-architecture':
+        'Architecting scalable Angular platforms, Nx monorepos, and resilient component systems at enterprise scale.',
+      'staff-engineering':
+        'Leading cross-team frontend standards, architectural governance, mentoring, and high-leverage technical delivery.',
+      'ai-mcp-systems':
+        'Focusing on AI-assisted engineering workflows, MCP integrations, and scalable Angular architecture.',
+    },
     proofStripAriaLabel: 'Career highlights',
     proofExperienceActionSr: 'View career timeline in Experience',
     proofArchitectActionSr: 'View Front End Architect role in Experience',
@@ -111,6 +128,7 @@ export const EN_UI_COPY: UiCopy = {
   },
   projects: {
     title: 'Featured Productions',
+    roleLensMatchPrefix: 'MATCHES ',
     emptyMessage: 'No projects available at this time.',
     tablistAriaLabel: 'Featured productions',
     prodPrefix: 'PROD.',
@@ -176,6 +194,7 @@ export const EN_UI_COPY: UiCopy = {
   },
   skills: {
     title: 'Technical Repertoire',
+    roleLensPriorityPrefix: 'PRIORITIZED FOR ',
     leadingRoles: 'LEADING ROLES',
     leadingAriaLabel: 'Leading skills — most consistent and current',
     yrsLabel: 'yrs',

@@ -12,12 +12,17 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  DEFAULT_ROLE_FOCUS,
+  getRoleFocusLabel,
+  getRoleSkillPriorityIndex,
+  isPrioritySkillForRoleFocus,
   KeyboardNavigationService,
   LocaleService,
   type ProfileExperience,
   type ProfileProject,
   ProfileService,
   type ProfileSkill,
+  RoleLensService,
 } from '@core';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
 import {
@@ -198,6 +203,14 @@ function scoreSkill(
           aria-live="polite"
           aria-atomic="true"
           data-testid="skills-evidence-status">{{ evidenceStatusMessage() }}</p>
+        @if (hasActiveRoleLens()) {
+          <p
+            class="skills-role-lens deco-kicker deco-kicker--accent text-center"
+            data-testid="skills-role-lens-badge"
+          >
+            {{ copy().skills.roleLensPriorityPrefix }}{{ activeRoleLabel() }}
+          </p>
+        }
         <div class="section-heading-row">
           <h2 class="text-center" id="skills-title">{{ copy().skills.title }}</h2>
           <app-section-copy-link
@@ -242,6 +255,7 @@ function scoreSkill(
                     class="skill-marquee headliner skill-btn"
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
+                    [class.is-role-priority]="isRolePrioritySkill(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'headliners')"
@@ -284,6 +298,7 @@ function scoreSkill(
                     class="skill-marquee skill-btn"
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
+                    [class.is-role-priority]="isRolePrioritySkill(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'expert')"
@@ -328,6 +343,7 @@ function scoreSkill(
                     class="skill-marquee skill-btn"
                     [id]="getSkillButtonId(skill.name)"
                     [class.is-selected]="isSkillSelected(skill.name)"
+                    [class.is-role-priority]="isRolePrioritySkill(skill.name)"
                     [attr.aria-expanded]="isSkillSelected(skill.name)"
                     [attr.aria-controls]="isSkillSelected(skill.name) ? 'skill-evidence-panel' : null"
                     (click)="toggleSkill(skill.name, 'additional')"
@@ -365,8 +381,10 @@ function scoreSkill(
 
     .skill-btn {
       width: 100%; cursor: pointer; font: inherit;
+      &.is-role-priority:not(.is-selected) { border-color: var(--border-control-gold-strong); box-shadow: inset 0 2px 0 var(--accent-gold); }
       &.is-selected { border-color: var(--accent-gold-strong); border-top: 4px solid var(--ink-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--g), transparent 72%); }
     }
+    .skills-role-lens { margin-bottom: 0.45rem; }
 
     .skills-group { margin-bottom: 3.5rem; &:last-child { margin-bottom: 0; } }
 
@@ -438,7 +456,13 @@ export class SkillsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
+  private readonly roleLensService = inject(RoleLensService);
   private readonly evidencePanel = viewChild(SkillEvidencePanelComponent);
+  readonly roleFocus = this.roleLensService.roleFocus;
+  readonly hasActiveRoleLens = this.roleLensService.hasActiveLens;
+  readonly activeRoleLabel = computed(() =>
+    getRoleFocusLabel(this.roleFocus(), this.localeService.locale())
+  );
 
   private statusAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private lastHashSection: string | null = null;
@@ -606,20 +630,44 @@ export class SkillsComponent {
   });
 
   readonly headlinerSkills = computed<SkillWithStats[]>(() =>
-    this.scoredSkills()
-      .filter((s) => s.isHeadliner)
-      .sort(compareHeadlinerSkills)
+    this.prioritizeSkillsForRole(
+      this.scoredSkills()
+        .filter((s) => s.isHeadliner)
+        .sort(compareHeadlinerSkills)
+    )
   );
 
   readonly expertSkills = computed<SkillWithStats[]>(() =>
-    this.scoredSkills()
-      .filter((s) => s.isExpert && !s.isHeadliner)
-      .sort(compareExpertSkills)
+    this.prioritizeSkillsForRole(
+      this.scoredSkills()
+        .filter((s) => s.isExpert && !s.isHeadliner)
+        .sort(compareExpertSkills)
+    )
   );
 
   readonly additionalSkills = computed<SkillWithStats[]>(() =>
-    this.scoredSkills().filter((s) => !s.isExpert)
+    this.prioritizeSkillsForRole(this.scoredSkills().filter((s) => !s.isExpert))
   );
+
+  isRolePrioritySkill(skillName: string): boolean {
+    return this.hasActiveRoleLens() && isPrioritySkillForRoleFocus(skillName, this.roleFocus());
+  }
+
+  private prioritizeSkillsForRole(skills: SkillWithStats[]): SkillWithStats[] {
+    const focus = this.roleFocus();
+    if (focus === DEFAULT_ROLE_FOCUS || skills.length <= 1) {
+      return skills;
+    }
+
+    return [...skills].sort((a, b) => {
+      const idxA = getRoleSkillPriorityIndex(a.name, focus);
+      const idxB = getRoleSkillPriorityIndex(b.name, focus);
+      if (idxA === -1 && idxB === -1) return 0;
+      if (idxA === -1) return 1;
+      if (idxB === -1) return -1;
+      return idxA - idxB;
+    });
+  }
 
   isSkillSelected(skillName: string): boolean {
     return this.selectedSkillName() === skillName;

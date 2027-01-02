@@ -4,9 +4,11 @@ import {
   HERO_PROOF_METRIC_LABELS,
   KeyboardNavigationService,
   type LinkedInProfile,
+  LocaleService,
   PlaybillDossierService,
   ProfileService,
   type ProfileShell,
+  RoleLensService,
 } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroComponent, splitProofMetricLabel } from './hero.component';
@@ -744,6 +746,67 @@ describe('HeroComponent', () => {
       section: 'projects',
       itemIds: ['proj-true'],
       focusItemId: 'proj-true',
+    });
+  });
+
+  describe('Screening Program role lens', () => {
+    afterEach(() => {
+      window.history.replaceState({}, '', window.location.pathname);
+    });
+
+    it('renders accessible role lens group, updates URL and PlaybillDossierService, and adapts value proposition', () => {
+      const roleLens = TestBed.inject(RoleLensService);
+      const playbill = TestBed.inject(PlaybillDossierService);
+      fixture.detectChanges();
+
+      const group = fixture.nativeElement.querySelector('[data-testid="hero-role-group"]');
+      expect(group?.getAttribute('role')).toBe('group');
+
+      const aiBtn = fixture.nativeElement.querySelector(
+        '[data-testid="hero-role-ai-mcp-systems"]'
+      ) as HTMLButtonElement;
+      expect(aiBtn.getAttribute('aria-pressed')).toBe('false');
+
+      aiBtn.click();
+      fixture.detectChanges();
+
+      expect(aiBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(roleLens.roleFocus()).toBe('ai-mcp-systems');
+      expect(playbill.roleFocus()).toBe('ai-mcp-systems');
+      expect(new URLSearchParams(window.location.search).get('focus')).toBe('ai-mcp-systems');
+
+      const valueProp = fixture.nativeElement.querySelector(
+        '[data-testid="hero-value-proposition"]'
+      ) as HTMLElement;
+      expect(valueProp.textContent).toContain('AI-assisted engineering workflows');
+
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="hero-role-status"]'
+      ) as HTMLElement;
+      expect(status.getAttribute('aria-live')).toBe('polite');
+      expect(status.textContent).toContain('AI & MCP Systems');
+    });
+
+    it('copies shareable URL preserving ?focus= and ?lang=es from Hero Copy Link button', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+
+      const localeService = TestBed.inject(LocaleService);
+      localeService.locale.set('es');
+      component.selectRoleFocus('staff-engineering');
+      fixture.detectChanges();
+
+      await component.copyRoleLensLink();
+      fixture.detectChanges();
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = new URL(writeText.mock.calls[0][0] as string);
+      expect(copied.searchParams.get('focus')).toBe('staff-engineering');
+      expect(copied.searchParams.get('lang')).toBe('es');
+      expect(component.copyLinkState()).toBe('copied');
     });
   });
 });

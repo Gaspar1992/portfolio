@@ -5,6 +5,7 @@ import {
   LocaleService,
   normalizeHashParams,
   parseSectionHash,
+  RoleLensService,
 } from '@core';
 
 export type CopyLinkState = 'idle' | 'copied' | 'failed';
@@ -211,6 +212,7 @@ export class SectionCopyLinkComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly localeService = inject(LocaleService);
+  private readonly roleLensService = inject(RoleLensService);
   readonly copy = this.localeService.copy;
   private resetTimerId: ReturnType<typeof setTimeout> | null = null;
   private announceTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -286,6 +288,7 @@ export class SectionCopyLinkComponent {
       } else if (url.searchParams.has('lang')) {
         url.searchParams.set('lang', 'en');
       }
+      this.roleLensService.applyFocusParam(url);
       url.hash = formattedHash.slice(1);
       return url.toString();
     } catch {

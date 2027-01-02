@@ -107,6 +107,23 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
   hero: {
     sectionAriaLabel: 'Presentación principal',
     presents: 'PRESENTA',
+    roleLensHeading: 'PROGRAMA DE EVALUACIÓN',
+    roleLensGroupAriaLabel: 'Seleccionar lente de evaluación por rol',
+    roleLensCopyLink: 'Copiar enlace',
+    roleLensCopied: 'Copiado',
+    roleLensCopyFailed: 'Error al copiar',
+    roleLensCopyAriaPrefix: 'Copiar enlace compartible para ',
+    roleLensStatusPrefix: 'Enfoque de evaluación cambiado a ',
+    roleLensCopiedStatus: 'Enlace compartible del enfoque copiado al portapapeles',
+    roleLensCopyErrorStatus: 'No se pudo copiar el enlace compartible del enfoque',
+    roleLensDescriptions: {
+      'frontend-architecture':
+        'Diseñando plataformas Angular escalables, monorepos Nx y sistemas de componentes resilientes a escala empresarial.',
+      'staff-engineering':
+        'Liderando estándares frontend entre equipos, gobierno arquitectónico, mentoría y entrega técnica de alto impacto.',
+      'ai-mcp-systems':
+        'Enfocado en flujos de ingeniería asistidos por IA, integraciones MCP y arquitectura Angular escalable.',
+    },
     proofStripAriaLabel: 'Hitos profesionales',
     proofExperienceActionSr: 'Ver trayectoria profesional en Experiencia',
     proofArchitectActionSr: 'Ver rol de Arquitecto Front End en Experiencia',
