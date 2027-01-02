@@ -277,4 +277,163 @@ describe('WebMcpInspectorModalComponent', () => {
       );
     });
   });
+
+  it('renders localized tool descriptions for all 6 tools in English and Spanish without leaks', async () => {
+    const toolNames = [
+      'get_profile_summary',
+      'get_experience',
+      'get_skills',
+      'get_projects',
+      'get_contact_channels',
+      'prepare_contact_inquiry',
+    ];
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelectorAll('button[data-testid^="webmcp-tool-"]').length).toBe(6);
+    });
+
+    const enDescriptions = new Map<string, string>();
+    for (const toolName of toolNames) {
+      host.querySelector<HTMLButtonElement>(`[data-testid="webmcp-tool-${toolName}"]`)?.click();
+      fixture.detectChanges();
+      const desc =
+        host.querySelector('[data-testid="webmcp-selected-description"]')?.textContent?.trim() ??
+        '';
+      expect(desc.length).toBeGreaterThan(20);
+      expect(desc).not.toContain('#contact');
+      expect(desc).not.toContain('#projects/');
+      expect(desc).not.toContain('slugOrId');
+      enDescriptions.set(toolName, desc);
+    }
+
+    localeService.setLocale('es');
+    fixture.detectChanges();
+
+    for (const toolName of toolNames) {
+      host.querySelector<HTMLButtonElement>(`[data-testid="webmcp-tool-${toolName}"]`)?.click();
+      fixture.detectChanges();
+      const esDesc =
+        host.querySelector('[data-testid="webmcp-selected-description"]')?.textContent?.trim() ??
+        '';
+      expect(esDesc.length).toBeGreaterThan(20);
+      expect(esDesc).not.toBe(enDescriptions.get(toolName));
+      expect(esDesc).not.toContain('#contact');
+      expect(esDesc).not.toContain('#projects/');
+      expect(esDesc).not.toContain('slugOrId');
+    }
+  });
+
+  it('renders localized parameter labels, visible hints with aria-describedby, and localized enum labels in EN and ES', async () => {
+    const toolsWithParams: ReadonlyArray<{
+      name: string;
+      params: readonly string[];
+    }> = [
+      { name: 'get_experience', params: ['limit'] },
+      { name: 'get_skills', params: ['category', 'expertOnly'] },
+      { name: 'get_projects', params: ['featured', 'skill', 'slugOrId'] },
+      {
+        name: 'prepare_contact_inquiry',
+        params: ['topic', 'projectSlugOrId', 'navigateToContact'],
+      },
+    ];
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelectorAll('button[data-testid^="webmcp-tool-"]').length).toBe(6);
+    });
+
+    for (const locale of ['en', 'es'] as const) {
+      localeService.setLocale(locale);
+      fixture.detectChanges();
+
+      for (const tool of toolsWithParams) {
+        host.querySelector<HTMLButtonElement>(`[data-testid="webmcp-tool-${tool.name}"]`)?.click();
+        fixture.detectChanges();
+
+        for (const paramKey of tool.params) {
+          const control = host.querySelector<HTMLElement>(
+            `[data-testid="webmcp-param-${paramKey}"]`
+          );
+          expect(control, `${locale} ${tool.name}.${paramKey} control`).toBeTruthy();
+
+          const inputId = control?.getAttribute('id');
+          expect(inputId).toBeTruthy();
+          const label = host.querySelector<HTMLLabelElement>(`label[for="${inputId}"]`);
+          const labelText = label?.textContent?.trim() ?? '';
+          expect(labelText.length).toBeGreaterThan(0);
+          expect(labelText).not.toBe(paramKey);
+
+          const describedBy = control?.getAttribute('aria-describedby');
+          expect(describedBy, `${locale} ${tool.name}.${paramKey} aria-describedby`).toBeTruthy();
+          const hintEl = describedBy ? host.querySelector(`#${describedBy}`) : null;
+          expect(hintEl?.textContent?.trim().length).toBeGreaterThan(0);
+        }
+      }
+
+      // Verify prepare_contact_inquiry topic select enum labels & plain-language interactive copy
+      const topicSelect = host.querySelector<HTMLSelectElement>(
+        '[data-testid="webmcp-param-topic"]'
+      );
+      const options = Array.from(topicSelect?.options ?? []);
+      expect(options.map((opt) => opt.value)).toEqual(['advisory', 'role', 'ai']);
+      for (const opt of options) {
+        expect(opt.textContent?.trim()).not.toBe(opt.value);
+      }
+
+      const noteText =
+        host.querySelector('[data-testid="webmcp-interactive-note"]')?.textContent ?? '';
+      expect(noteText).not.toContain('navigateToContact');
+      expect(noteText).not.toContain('false');
+      expect(noteText).not.toContain('#contact');
+
+      host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        const goBtnText =
+          host.querySelector('[data-testid="webmcp-go-contact-btn"]')?.textContent?.trim() ?? '';
+        expect(goBtnText.length).toBeGreaterThan(0);
+        expect(goBtnText).not.toContain('#contact');
+      });
+    }
+  });
+
+  it('falls back safely to raw schema metadata for unknown tools and parameters', () => {
+    const component = fixture.componentInstance;
+    const unknownTool = {
+      name: 'future_tool',
+      description: 'Future raw tool description.',
+      readOnly: true,
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object', properties: {} },
+    };
+
+    expect(component.getToolDescription(unknownTool)).toBe('Future raw tool description.');
+    expect(component.getToolSummary(unknownTool)).toBe('Future raw tool description.');
+    expect(
+      component.getParamLabel({
+        key: 'customParam',
+        type: 'string',
+        description: 'Custom fallback description.',
+      })
+    ).toBe('customParam');
+    expect(
+      component.getParamHint({
+        key: 'customParam',
+        type: 'string',
+        description: 'Custom fallback description.',
+      })
+    ).toBe('Custom fallback description.');
+    expect(component.getEnumOptionLabel('customParam', 'raw_token')).toBe('raw_token');
+  });
 });

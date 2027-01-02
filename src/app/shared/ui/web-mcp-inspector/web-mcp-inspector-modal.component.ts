@@ -167,7 +167,9 @@ function buildDefaultFormValues(
                     }}
                   </span>
                 </div>
-                <p class="wm-desc">{{ tool.description }}</p>
+                <p class="wm-desc" data-testid="webmcp-selected-description">
+                  {{ getToolDescription(tool) }}
+                </p>
               </div>
 
               @if (!tool.readOnly) {
@@ -176,46 +178,57 @@ function buildDefaultFormValues(
                 </p>
               }
 
-              <form class="wm-row wm-form" (submit)="onRunSubmit($event)" data-testid="webmcp-params-form">
+              <form class="wm-form" (submit)="onRunSubmit($event)" data-testid="webmcp-params-form">
                 @if (selectedParams().length === 0) {
                   <span class="wm-empty">{{ inspectorCopy().noParamsNote }}</span>
                 } @else {
                   @for (param of selectedParams(); track param.key) {
+                    @let hint = getParamHint(param);
                     @if (param.type === 'boolean') {
-                      <label
-                        class="wm-check"
-                        [attr.for]="paramInputId(tool.name, param.key)"
-                      >
-                        <input
-                          type="checkbox"
-                          [id]="paramInputId(tool.name, param.key)"
-                          [name]="param.key"
-                          [checked]="isChecked(param.key)"
-                          [attr.data-testid]="'webmcp-param-' + param.key"
-                          (change)="onCheckboxChange(param.key, $event)"
-                        />
-                        <span>{{ param.key }}</span>
-                      </label>
+                      <div class="wm-field">
+                        <label
+                          class="wm-check"
+                          [attr.for]="paramInputId(tool.name, param.key)"
+                        >
+                          <input
+                            type="checkbox"
+                            [id]="paramInputId(tool.name, param.key)"
+                            [name]="param.key"
+                            [checked]="isChecked(param.key)"
+                            [attr.aria-describedby]="hint ? paramHintId(tool.name, param.key) : null"
+                            [attr.data-testid]="'webmcp-param-' + param.key"
+                            (change)="onCheckboxChange(param.key, $event)"
+                          />
+                          <span>{{ getParamLabel(param) }}</span>
+                        </label>
+                        @if (hint) {
+                          <span class="wm-hint" [id]="paramHintId(tool.name, param.key)">{{ hint }}</span>
+                        }
+                      </div>
                     } @else if (param.enumValues && param.enumValues.length > 0) {
                       <div class="wm-field">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param) }}
                         </label>
                         <select
                           class="wm-in"
                           [id]="paramInputId(tool.name, param.key)"
                           [name]="param.key"
                           [value]="getStringValue(param.key)"
+                          [attr.aria-describedby]="hint ? paramHintId(tool.name, param.key) : null"
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (change)="onTextChange(param.key, $event)"
                         >
                           @for (option of param.enumValues; track option) {
-                            <option [value]="option">{{ option }}</option>
+                            <option [value]="option">{{ getEnumOptionLabel(param.key, option) }}</option>
                           }
                         </select>
+                        @if (hint) {
+                          <span class="wm-hint" [id]="paramHintId(tool.name, param.key)">{{ hint }}</span>
+                        }
                       </div>
                     } @else if (param.type === 'integer' || param.type === 'number') {
                       <div class="wm-field">
@@ -223,7 +236,7 @@ function buildDefaultFormValues(
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param) }}
                         </label>
                         <input
                           class="wm-in"
@@ -233,9 +246,13 @@ function buildDefaultFormValues(
                           [min]="param.minimum ?? 1"
                           [value]="getStringValue(param.key)"
                           [placeholder]="getParamPlaceholder(param.key)"
+                          [attr.aria-describedby]="hint ? paramHintId(tool.name, param.key) : null"
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (input)="onTextChange(param.key, $event)"
                         />
+                        @if (hint) {
+                          <span class="wm-hint" [id]="paramHintId(tool.name, param.key)">{{ hint }}</span>
+                        }
                       </div>
                     } @else {
                       <div class="wm-field">
@@ -243,7 +260,7 @@ function buildDefaultFormValues(
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param) }}
                         </label>
                         <input
                           class="wm-in"
@@ -253,9 +270,13 @@ function buildDefaultFormValues(
                           [maxLength]="param.maxLength ?? 120"
                           [value]="getStringValue(param.key)"
                           [placeholder]="getParamPlaceholder(param.key)"
+                          [attr.aria-describedby]="hint ? paramHintId(tool.name, param.key) : null"
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (input)="onTextChange(param.key, $event)"
                         />
+                        @if (hint) {
+                          <span class="wm-hint" [id]="paramHintId(tool.name, param.key)">{{ hint }}</span>
+                        }
                       </div>
                     }
                   }
@@ -344,22 +365,24 @@ function buildDefaultFormValues(
       .wm-item.is-sel .wm-sum { color: #f5e6d3; }
       .wm-name { margin: 0; font: 600 0.78rem/1.3 var(--m); word-break: break-word; }
       .wm-name--lg { font-size: 1rem; }
-      .wm-badge, .wm-lbl { font: 600 0.65rem/1 var(--m); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-accent); }
+      .wm-badge { font: 600 0.65rem/1 var(--m); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-accent); }
+      .wm-lbl { font: 600 0.78rem/1.3 var(--font-body); color: var(--ink-primary); }
       .wm-badge.is-int { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 3px; }
-      .wm-sum, .wm-desc, .wm-note { font: 400 0.84rem/1.4 var(--font-body); color: var(--ink-secondary); }
+      .wm-sum, .wm-desc, .wm-note, .wm-hint { font: 400 0.84rem/1.4 var(--font-body); color: var(--ink-secondary); }
+      .wm-hint { font-size: 0.75rem; line-height: 1.35; }
       .wm-panel { gap: 0.8rem; min-width: 0; }
       .wm-head { padding-bottom: 0.65rem; border-bottom: 1px solid var(--b); }
       .wm-desc { margin: 0.35rem 0 0; }
       .wm-note { margin: 0; padding: 0.55rem 0.75rem; border-left: 3px solid var(--g); background: var(--e); font-size: 0.8rem; }
-      .wm-form { align-items: flex-end; gap: 0.65rem; }
-      .wm-field { gap: 0.25rem; flex: 1 1 135px; min-width: 120px; }
+      .wm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); align-items: start; gap: 0.75rem; }
+      .wm-field { gap: 0.25rem; min-width: 0; }
       .wm-in, .wm-check, .wm-run, .wm-out-btn { min-height: 44px; font: 400 0.8rem/1.2 var(--m); }
       .wm-in { width: 100%; padding: 0.5rem 0.65rem; }
-      .wm-check { padding: 0 0.75rem; cursor: pointer; }
+      .wm-check { padding: 0.5rem 0.75rem; cursor: pointer; font-family: var(--font-body); }
       .wm-check input { width: 16px; height: 16px; accent-color: var(--accent-gold-fill); }
-      .wm-empty { flex: 1 1 auto; font: 400 0.8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
+      .wm-empty { font: 400 0.8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
       .wm-run, .wm-out-btn { padding: 0.5rem 0.95rem; border-radius: 0; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); }
-      .wm-run { border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
+      .wm-run { align-self: center; justify-self: start; border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
       .wm-run:hover:not(:disabled) { background: light-dark(#2a2620, #d8bc78); }
       .wm-out-btn { font: 500 0.74rem/1 var(--m); }
       .wm-out-btn:hover:not(:disabled) { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
@@ -457,12 +480,32 @@ export class WebMcpInspectorModalComponent {
     return `webmcp-param-${toolName}-${key}`;
   }
 
+  paramHintId(toolName: string, key: string): string {
+    return `webmcp-param-hint-${toolName}-${key}`;
+  }
+
   getToolSummary(tool: WebMcpToolCatalogEntry): string {
     return this.inspectorCopy().toolSummaries[tool.name] ?? tool.description;
   }
 
+  getToolDescription(tool: WebMcpToolCatalogEntry): string {
+    return this.inspectorCopy().toolDescriptions[tool.name] ?? tool.description;
+  }
+
+  getParamLabel(param: SchemaPropertySpec): string {
+    return this.inspectorCopy().params[param.key]?.label ?? param.key;
+  }
+
+  getParamHint(param: SchemaPropertySpec): string {
+    return this.inspectorCopy().params[param.key]?.hint ?? param.description ?? '';
+  }
+
   getParamPlaceholder(key: string): string {
-    return this.inspectorCopy().paramPlaceholders[key] ?? '';
+    return this.inspectorCopy().params[key]?.placeholder ?? '';
+  }
+
+  getEnumOptionLabel(paramKey: string, option: string): string {
+    return this.inspectorCopy().params[paramKey]?.enumLabels?.[option] ?? option;
   }
 
   isChecked(key: string): boolean {
