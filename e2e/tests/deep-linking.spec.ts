@@ -245,4 +245,114 @@ test.describe('Unified Hash Deep-Linking E2E', () => {
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'false');
     expect(errors).toEqual([]);
   });
+
+  test('should normalize #the-end to #contact on mode toggle and desktop-to-narrow resize while preserving Desktop Cinema #the-end', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#the-end');
+
+    // Desktop Cinema Mode preserves #the-end as the ninth slide
+    const theEndSlide = page.locator('section#the-end');
+    await expect(theEndSlide).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => new URL(page.url()).hash).toBe('#the-end');
+
+    // Toggling to Classic Mode normalizes #the-end -> #contact and reveals Contact
+    const toggle = page.locator('.view-mode-toggle');
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await expect.poll(() => new URL(page.url()).hash).toBe('#contact');
+    await expect(page.locator('app-contact [data-testid="contact-section"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.locator('section#contact')).toBeInViewport();
+
+    // Switching back to Cinema Mode and navigating to #the-end, then resizing below 1024px -> #contact
+    await toggle.click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'cinema');
+    await page.locator('.screen-chapter-btn').nth(8).click();
+    await expect(page.locator('.screen-indicator')).toContainText('REEL 09 / 09');
+    await expect.poll(() => new URL(page.url()).hash).toBe('#the-end');
+
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect.poll(() => new URL(page.url()).hash).toBe('#contact');
+    await expect(page.locator('app-contact [data-testid="contact-section"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.locator('section#contact')).toBeInViewport();
+    expect(errors).toEqual([]);
+  });
+
+  test('should normalize /#the-end cold loads to #contact in Classic Desktop and mobile viewports', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    // Classic Desktop cold load of /#the-end
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('portfolio_view_mode', 'standard');
+    });
+    await page.goto('/#the-end');
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+    await expect.poll(() => new URL(page.url()).hash).toBe('#contact');
+    await expect(page.locator('app-contact [data-testid="contact-section"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.locator('section#contact')).toBeInViewport();
+
+    // Mobile (375x812) cold load of /#the-end (even with Cinema stored)
+    const mobilePage = await context.newPage();
+    mobilePage.on('pageerror', (err) => errors.push(err.message));
+    await mobilePage.setViewportSize({ width: 375, height: 812 });
+    await mobilePage.addInitScript(() => {
+      window.localStorage.setItem('portfolio_view_mode', 'cinema');
+    });
+    await mobilePage.goto('/#the-end');
+    await expect.poll(() => new URL(mobilePage.url()).hash).toBe('#contact');
+    await expect(mobilePage.locator('app-contact [data-testid="contact-section"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(mobilePage.locator('section#contact')).toBeInViewport();
+    await mobilePage.close();
+    expect(errors).toEqual([]);
+  });
+
+  test('should normalize browser Back navigation to #the-end in Classic Mode without history loop', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.waitForSelector('.cinema-screen-header');
+
+    // Push #the-end into history while in Desktop Cinema Mode, then navigate to #projects
+    await page.locator('.screen-chapter-btn').nth(8).click();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#the-end');
+    await page.locator('.screen-chapter-btn').nth(3).click();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#projects');
+
+    // Switch to Classic Mode while on #projects, then press Browser Back to the #the-end history entry
+    await page.locator('.view-mode-toggle').click();
+    await expect(page.locator('.film-container')).toHaveAttribute('data-view-mode', 'standard');
+
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#contact');
+    await expect(page.locator('app-contact [data-testid="contact-section"]')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.locator('section#contact')).toBeInViewport();
+
+    // Forward returns cleanly to #projects (replaceState prevented duplicate/looping history entries)
+    await page.goForward();
+    await expect.poll(() => new URL(page.url()).hash).toBe('#projects');
+    expect(errors).toEqual([]);
+  });
 });
