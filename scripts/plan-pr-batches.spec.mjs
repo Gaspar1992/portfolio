@@ -704,6 +704,111 @@ describe('fast-track lane exemption and rebase notices', () => {
     expect(result.writeRestricted).toBe(true);
     expect(result.verdict.checkStatus).toBe('pass');
   });
+
+  it('bounds concurrent GitHub API calls across target and peer updates in executeBatchPlanInGitHub', async () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cap = 4;
+
+    const peerNumbers = [702, 703, 704, 705, 706];
+    const openPrs = [
+      {
+        number: 701,
+        title: 'fix(security): urgent fast-track dialog patch',
+        html_url: 'https://github.com/Gaspar1992/portfolio/pull/701',
+        head: { ref: 'hotfix/dialog-fast-track' },
+        base: { ref: 'main' },
+        created_at: '2026-12-31T10:00:00Z',
+        labels: [{ name: 'priority:p0' }, { name: 'batch:block-2' }],
+      },
+      ...peerNumbers.map((num, idx) => ({
+        number: num,
+        title: `feat(ui): dialog refinement #${num}`,
+        html_url: `https://github.com/Gaspar1992/portfolio/pull/${num}`,
+        head: { ref: `feat/dialog-${num}` },
+        base: { ref: 'main' },
+        created_at: `2026-12-31T1${idx + 1}:00:00Z`,
+        labels: [{ name: 'batch:block-3' }, { name: 'contradiction:blocked' }],
+      })),
+    ];
+
+    const sharedFile = [
+      {
+        filename: 'src/app/shared/ui/modal-dialog/modal-dialog.component.ts',
+        status: 'modified',
+        patch: '+// shared modal dialog change',
+      },
+    ];
+
+    const prComments = new Map(openPrs.map((pr) => [pr.number, []]));
+    const prLabels = new Map(
+      openPrs.map((pr) => [pr.number, pr.labels.map((label) => label.name)])
+    );
+
+    let activeInFlight = 0;
+    let maxInFlight = 0;
+    const trackCall = async (ms, fn) => {
+      activeInFlight += 1;
+      maxInFlight = Math.max(maxInFlight, activeInFlight);
+      try {
+        await delay(ms);
+        return fn();
+      } finally {
+        activeInFlight -= 1;
+      }
+    };
+
+    const client = {
+      listOpenPullRequests: vi.fn(() => trackCall(10, () => openPrs)),
+      listRecentMergedPullRequests: vi.fn(() => trackCall(10, () => [])),
+      getPullRequest: vi.fn((num) => trackCall(10, () => openPrs.find((pr) => pr.number === num))),
+      listPullRequestFileDetails: vi.fn(() => trackCall(15, () => sharedFile)),
+      listIssueComments: vi.fn((num) => trackCall(15, () => [...(prComments.get(num) ?? [])])),
+      createIssueComment: vi.fn((num, body) =>
+        trackCall(15, () => {
+          const list = prComments.get(num);
+          const created = { id: num * 100 + list.length + 1, body };
+          list.push(created);
+          return created;
+        })
+      ),
+      updateIssueComment: vi.fn((id, body) =>
+        trackCall(15, () => {
+          for (const list of prComments.values()) {
+            const item = list.find((comment) => comment.id === id);
+            if (item) item.body = body;
+          }
+        })
+      ),
+      addLabels: vi.fn((num, labels) =>
+        trackCall(15, () => {
+          prLabels.set(num, [...new Set([...(prLabels.get(num) ?? []), ...labels])]);
+        })
+      ),
+      removeLabel: vi.fn((num, label) =>
+        trackCall(15, () => {
+          prLabels.set(
+            num,
+            (prLabels.get(num) ?? []).filter((item) => item !== label)
+          );
+        })
+      ),
+    };
+
+    const result = await executeBatchPlanInGitHub({
+      client,
+      prNumber: 701,
+      baseBranch: 'main',
+      registry,
+      syncPeers: true,
+      concurrency: cap,
+    });
+
+    expect(result.writeRestricted).toBe(false);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(cap);
+    expect(result.peerUpdates.map((item) => item.number)).toEqual(peerNumbers);
+  });
 });
 
 describe('idempotent comment upsert, managed labels, and workflow integration', () => {

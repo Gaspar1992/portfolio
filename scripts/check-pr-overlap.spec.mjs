@@ -710,6 +710,92 @@ describe('idempotent comment upsert and managed label diffing', () => {
     expect(prComments.get(11)[0].body).toContain('Aviso de carril rápido');
     expect(prComments.get(11)[0].body).toContain('#10');
   });
+
+  it('bounds concurrent GitHub API calls across target and overlapping peers while preserving peerUpdates order', async () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cap = 4;
+
+    const prNumbers = [100, 101, 102, 103, 104, 105, 106];
+    const openPrs = prNumbers.map((number, index) => ({
+      number,
+      title: `feat(i18n): overlapping change #${number}`,
+      html_url: `https://github.com/Gaspar1992/portfolio/pull/${number}`,
+      head: { ref: `feat/i18n-${number}` },
+      base: { ref: 'main' },
+      created_at: `2026-12-30T1${index}:00:00Z`,
+      labels: [{ name: 'surface:hero' }, { name: 'surface:contact' }],
+    }));
+
+    const prComments = new Map(prNumbers.map((num) => [num, []]));
+    const prLabels = new Map(prNumbers.map((num) => [num, ['surface:hero', 'surface:contact']]));
+    const sharedFiles = ['src/app/core/i18n/ui-copy.es.ts'];
+
+    let activeInFlight = 0;
+    let maxInFlight = 0;
+    const trackCall = async (ms, fn) => {
+      activeInFlight += 1;
+      maxInFlight = Math.max(maxInFlight, activeInFlight);
+      try {
+        await delay(ms);
+        return fn();
+      } finally {
+        activeInFlight -= 1;
+      }
+    };
+
+    const client = {
+      listOpenPullRequests: vi.fn(() => trackCall(10, () => openPrs)),
+      getPullRequest: vi.fn((num) => trackCall(10, () => openPrs.find((pr) => pr.number === num))),
+      listPullRequestFiles: vi.fn(() => trackCall(15, () => sharedFiles)),
+      listIssueComments: vi.fn((num) => trackCall(15, () => [...(prComments.get(num) ?? [])])),
+      createIssueComment: vi.fn((num, body) =>
+        trackCall(15, () => {
+          const list = prComments.get(num);
+          const created = { id: num * 100 + list.length + 1, body };
+          list.push(created);
+          return created;
+        })
+      ),
+      updateIssueComment: vi.fn((id, body) =>
+        trackCall(15, () => {
+          for (const list of prComments.values()) {
+            const item = list.find((comment) => comment.id === id);
+            if (item) item.body = body;
+          }
+        })
+      ),
+      addLabels: vi.fn((num, labels) =>
+        trackCall(15, () => {
+          prLabels.set(num, [...new Set([...(prLabels.get(num) ?? []), ...labels])]);
+        })
+      ),
+      removeLabel: vi.fn((num, label) =>
+        trackCall(15, () => {
+          prLabels.set(
+            num,
+            (prLabels.get(num) ?? []).filter((item) => item !== label)
+          );
+        })
+      ),
+    };
+
+    const result = await coordinatePullRequests({
+      client,
+      prNumber: 100,
+      baseBranch: 'main',
+      config,
+      syncPeers: true,
+      concurrency: cap,
+    });
+
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(cap);
+    expect(result.peerUpdates.map((item) => item.number)).toEqual(
+      result.analysis.overlaps.map((item) => item.number)
+    );
+    expect(result.peerUpdates).toHaveLength(6);
+  });
 });
 
 describe('GitHub workflow guardrails', () => {

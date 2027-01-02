@@ -20,6 +20,12 @@ import {
   matchesSurfacePatterns,
   normalizeFilePath,
 } from './check-pr-overlap.mjs';
+import {
+  DEFAULT_GITHUB_API_CONCURRENCY,
+  limitClientMethods,
+  mapWithConcurrency,
+  syncLabelsConcurrently,
+} from './github-api-concurrency.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1278,17 +1284,15 @@ export async function upsertBatchPlanComment(client, prNumber, body) {
   return { action: 'created', commentId: created?.id ?? null };
 }
 
-export async function syncBatchPlannerLabels(client, prNumber, existingLabels, desiredLabels) {
+export async function syncBatchPlannerLabels(
+  client,
+  prNumber,
+  existingLabels,
+  desiredLabels,
+  options = {}
+) {
   const diff = computeBatchLabelDiff(existingLabels, desiredLabels);
-
-  if (diff.toAdd.length > 0) {
-    await client.addLabels(prNumber, diff.toAdd);
-  }
-  for (const label of diff.toRemove) {
-    await client.removeLabel(prNumber, label);
-  }
-
-  return diff;
+  return syncLabelsConcurrently(client, prNumber, diff, options);
 }
 
 function parseNextLink(linkHeader) {
@@ -1446,24 +1450,29 @@ export async function executeBatchPlanInGitHub({
   registry,
   syncPeers = true,
   recentMergedLimit = DEFAULT_RECENT_MERGED_LIMIT,
+  concurrency = DEFAULT_GITHUB_API_CONCURRENCY,
 }) {
   const effectiveRegistry = baseBranch ? { ...registry, baseBranch } : registry;
-  const rawOpenPrs = await client.listOpenPullRequests(effectiveRegistry.baseBranch);
+  const limitedClient = limitClientMethods(client, concurrency);
+  const rawOpenPrs = await limitedClient.listOpenPullRequests(effectiveRegistry.baseBranch);
   const openPrList = [...rawOpenPrs];
 
   if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
-    const currentPr = await client.getPullRequest(prNumber);
+    const currentPr = await limitedClient.getPullRequest(prNumber);
     if (currentPr) {
       openPrList.push(currentPr);
     }
   }
 
-  const rawMergedPrs = client.listRecentMergedPullRequests
-    ? await client.listRecentMergedPullRequests(effectiveRegistry.baseBranch, recentMergedLimit)
+  const rawMergedPrs = limitedClient.listRecentMergedPullRequests
+    ? await limitedClient.listRecentMergedPullRequests(
+        effectiveRegistry.baseBranch,
+        recentMergedLimit
+      )
     : [];
 
   const hydrate = async (pr) => {
-    const fileDetails = await client.listPullRequestFileDetails(pr.number);
+    const fileDetails = await limitedClient.listPullRequestFileDetails(pr.number);
     return {
       number: pr.number,
       title: pr.title,
@@ -1477,8 +1486,8 @@ export async function executeBatchPlanInGitHub({
     };
   };
 
-  const hydratedOpenPrs = await Promise.all(openPrList.map(hydrate));
-  const hydratedMergedPrs = await Promise.all(rawMergedPrs.map(hydrate));
+  const hydratedOpenPrs = await mapWithConcurrency(openPrList, hydrate, { concurrency });
+  const hydratedMergedPrs = await mapWithConcurrency(rawMergedPrs, hydrate, { concurrency });
 
   const plan = planPrBatches({
     openPrs: hydratedOpenPrs,
@@ -1500,13 +1509,16 @@ export async function executeBatchPlanInGitHub({
   const peerUpdates = [];
 
   try {
-    labelDiff = await syncBatchPlannerLabels(
-      client,
-      targetPr.number,
-      targetPr.labels,
-      targetVerdict.managedLabels
-    );
-    commentResult = await upsertBatchPlanComment(client, targetPr.number, commentBody);
+    [labelDiff, commentResult] = await Promise.all([
+      syncBatchPlannerLabels(
+        limitedClient,
+        targetPr.number,
+        targetPr.labels,
+        targetVerdict.managedLabels,
+        { concurrency }
+      ),
+      upsertBatchPlanComment(limitedClient, targetPr.number, commentBody),
+    ]);
 
     if (syncPeers) {
       const peerNumbersToNotify = new Set();
@@ -1525,25 +1537,37 @@ export async function executeBatchPlanInGitHub({
         }
       }
 
-      for (const peerNumber of peerNumbersToNotify) {
-        const peerPr = hydratedOpenPrs.find((pr) => pr.number === peerNumber);
-        const peerVerdict = plan.prVerdicts[peerNumber];
-        if (!peerPr || !peerVerdict) continue;
-
-        const peerCommentBody = formatBatchPlanComment(plan, peerNumber);
-        const peerLabelDiff = await syncBatchPlannerLabels(
-          client,
+      const peerEntries = [...peerNumbersToNotify]
+        .map((peerNumber) => ({
           peerNumber,
-          peerPr.labels,
-          peerVerdict.managedLabels
-        );
-        const peerCommentResult = await upsertBatchPlanComment(client, peerNumber, peerCommentBody);
-        peerUpdates.push({
-          number: peerNumber,
-          labelDiff: peerLabelDiff,
-          commentResult: peerCommentResult,
-        });
-      }
+          peerPr: hydratedOpenPrs.find((pr) => pr.number === peerNumber),
+          peerVerdict: plan.prVerdicts[peerNumber],
+        }))
+        .filter((entry) => entry.peerPr && entry.peerVerdict);
+
+      const updates = await mapWithConcurrency(
+        peerEntries,
+        async ({ peerNumber, peerPr, peerVerdict }) => {
+          const peerCommentBody = formatBatchPlanComment(plan, peerNumber);
+          const [peerLabelDiff, peerCommentResult] = await Promise.all([
+            syncBatchPlannerLabels(
+              limitedClient,
+              peerNumber,
+              peerPr.labels,
+              peerVerdict.managedLabels,
+              { concurrency }
+            ),
+            upsertBatchPlanComment(limitedClient, peerNumber, peerCommentBody),
+          ]);
+          return {
+            number: peerNumber,
+            labelDiff: peerLabelDiff,
+            commentResult: peerCommentResult,
+          };
+        },
+        { concurrency }
+      );
+      peerUpdates.push(...updates);
     }
   } catch (err) {
     if (err?.status === 403) {

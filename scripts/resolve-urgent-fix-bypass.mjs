@@ -14,6 +14,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DEFAULT_GITHUB_API_CONCURRENCY, mapWithConcurrency } from './github-api-concurrency.mjs';
 
 export const URGENT_FIX_LABEL = 'urgent-fix';
 
@@ -137,7 +138,12 @@ export function createGitHubMergeGroupClient({
   };
 }
 
-export async function resolveUrgentFixBypass({ eventName, eventPayload, client = null }) {
+export async function resolveUrgentFixBypass({
+  eventName,
+  eventPayload,
+  client = null,
+  concurrency = DEFAULT_GITHUB_API_CONCURRENCY,
+}) {
   if (eventName === 'pull_request') {
     const pr = eventPayload?.pull_request;
     const bypass = hasUrgentFixLabel(pr?.labels);
@@ -167,39 +173,55 @@ export async function resolveUrgentFixBypass({ eventName, eventPayload, client =
     const candidateNumbers = new Set(extractPrNumbersFromMergeGroup(mergeGroup, compareCommits));
 
     if (client && typeof client.listCommitPullRequests === 'function') {
-      for (const entry of compareCommits) {
+      const commitsNeedingLookup = compareCommits.filter((entry) => {
         const message = entry?.commit?.message ?? entry?.message ?? '';
-        const commitSha = entry?.sha;
-        if (commitSha && extractPrNumbersFromText(message).length === 0) {
+        return Boolean(entry?.sha) && extractPrNumbersFromText(message).length === 0;
+      });
+
+      const commitPrResults = await mapWithConcurrency(
+        commitsNeedingLookup,
+        async (entry) => {
+          const commitSha = entry.sha;
           try {
             const prs = await client.listCommitPullRequests(commitSha);
-            for (const pr of prs) {
-              const parsed = Number(pr?.number);
-              if (Number.isInteger(parsed) && parsed > 0) {
-                candidateNumbers.add(parsed);
-              }
-            }
+            return Array.isArray(prs) ? prs : [];
           } catch (error) {
             console.warn(`⚠️ Could not list PRs for commit ${commitSha}: ${error.message}`);
+            return [];
+          }
+        },
+        { concurrency }
+      );
+
+      for (const prs of commitPrResults) {
+        for (const pr of prs) {
+          const parsed = Number(pr?.number);
+          if (Number.isInteger(parsed) && parsed > 0) {
+            candidateNumbers.add(parsed);
           }
         }
       }
     }
 
     const inspectedPrNumbers = [...candidateNumbers].sort((a, b) => a - b);
-    const matchedPrNumbers = [];
+    let matchedPrNumbers = [];
 
-    if (client) {
-      for (const prNumber of inspectedPrNumbers) {
-        try {
-          const pr = await client.getPullRequest(prNumber);
-          if (hasUrgentFixLabel(pr?.labels)) {
-            matchedPrNumbers.push(prNumber);
+    if (client && inspectedPrNumbers.length > 0) {
+      const prChecks = await mapWithConcurrency(
+        inspectedPrNumbers,
+        async (prNumber) => {
+          try {
+            const pr = await client.getPullRequest(prNumber);
+            return hasUrgentFixLabel(pr?.labels) ? prNumber : null;
+          } catch (error) {
+            console.warn(`⚠️ Could not fetch PR #${prNumber}: ${error.message}`);
+            return null;
           }
-        } catch (error) {
-          console.warn(`⚠️ Could not fetch PR #${prNumber}: ${error.message}`);
-        }
-      }
+        },
+        { concurrency }
+      );
+
+      matchedPrNumbers = prChecks.filter((prNumber) => prNumber !== null);
     }
 
     const bypass = matchedPrNumbers.length > 0;

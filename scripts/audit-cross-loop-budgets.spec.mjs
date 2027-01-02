@@ -617,6 +617,82 @@ describe('audit-cross-loop-budgets', () => {
     expect(normalPush.enabled).toBe(false);
   });
 
+  it('bounds concurrent referenced PR lookups and returns the first match in input order', async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cap = 3;
+    const mgSha = 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+    const commitsUrl = `https://api.github.com/repos/Gaspar1992/portfolio/commits/${mgSha}/pulls`;
+    const warnings = [];
+
+    let activeInFlight = 0;
+    let maxInFlight = 0;
+
+    // Input order: #501 (fails), #502 (urgent-fix, slow 40ms), #503 (no label),
+    // #504 (urgent-fix, fast 5ms), #505 (no label). Must return #502 deterministically.
+    const prConfig = new Map([
+      [501, { delayMs: 15, fail: true }],
+      [502, { delayMs: 40, labels: [{ name: 'urgent-fix' }] }],
+      [503, { delayMs: 20, labels: [{ name: 'chore' }] }],
+      [504, { delayMs: 5, labels: [{ name: 'urgent-fix' }] }],
+      [505, { delayMs: 15, labels: [{ name: 'chore' }] }],
+    ]);
+
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === commitsUrl) {
+        return { ok: true, json: async () => [] };
+      }
+
+      const match = url.match(/\/pulls\/(\d+)$/);
+      const prNumber = match ? Number(match[1]) : null;
+      const entry = prConfig.get(prNumber);
+
+      activeInFlight += 1;
+      maxInFlight = Math.max(maxInFlight, activeInFlight);
+      try {
+        await delay(entry?.delayMs ?? 15);
+        if (entry?.fail) {
+          return { ok: false, status: 500, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          json: async () => ({ number: prNumber, labels: entry?.labels ?? [] }),
+        };
+      } finally {
+        activeInFlight -= 1;
+      }
+    });
+
+    const result = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: mgSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: '2222222222222222222222222222222222222222',
+          head_sha: mgSha,
+          head_commit: {
+            message: 'Merge pull request #501 (#502) (#503) (#504) (#505)',
+          },
+        },
+      },
+      fetchImpl,
+      concurrency: cap,
+      onWarning: (msg) => warnings.push(msg),
+      checkGitTrailer: false,
+    });
+
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(cap);
+    expect(result).toEqual({
+      enabled: true,
+      source: 'github-pr-label',
+      reason: 'Referenced PR #502 has label "urgent-fix" (merge_group)',
+    });
+    expect(warnings).toEqual([expect.stringContaining('Failed to query PR #501')]);
+  });
+
   it('resolves base_sha and writes GITHUB_OUTPUT for pull_request, merge_group, and push', async () => {
     expect(
       resolveBaseShaFromEvent('pull_request', {

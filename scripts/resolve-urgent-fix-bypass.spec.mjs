@@ -177,4 +177,91 @@ describe('resolve-urgent-fix-bypass', () => {
     expect(result.bypass).toBe(false);
     expect(result.reason).toBe('unsupported-event');
   });
+
+  it('bounds concurrent commit and PR lookups during merge_group while preserving deterministic order and per-item resilience', async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const cap = 3;
+
+    let activeInFlight = 0;
+    let maxInFlight = 0;
+    const trackCall = async (ms, fn) => {
+      activeInFlight += 1;
+      maxInFlight = Math.max(maxInFlight, activeInFlight);
+      try {
+        await delay(ms);
+        return fn();
+      } finally {
+        activeInFlight -= 1;
+      }
+    };
+
+    const commitToPr = new Map([
+      ['sha-1', [{ number: 305 }]],
+      ['sha-2', [{ number: 302 }]],
+      ['sha-3', [{ number: 304 }]],
+      ['sha-4', [{ number: 301 }]],
+      ['sha-5', [{ number: 303 }]],
+    ]);
+
+    const prDelays = new Map([
+      [301, 35],
+      [302, 10],
+      [303, 25],
+      [304, 15],
+      [305, 5],
+    ]);
+
+    const client = {
+      compareCommits: vi.fn(() =>
+        trackCall(10, () =>
+          [...commitToPr.keys()].map((sha) => ({
+            sha,
+            commit: { message: `chore: commit ${sha} without PR suffix` },
+          }))
+        )
+      ),
+      listCommitPullRequests: vi.fn((sha) =>
+        trackCall(20, () => {
+          if (sha === 'sha-3') {
+            throw new Error('transient 502');
+          }
+          return commitToPr.get(sha) ?? [];
+        })
+      ),
+      getPullRequest: vi.fn((prNumber) =>
+        trackCall(prDelays.get(prNumber) ?? 15, () => {
+          if (prNumber === 303) {
+            throw new Error('transient 500');
+          }
+          const labels =
+            prNumber === 301 || prNumber === 305 ? [{ name: 'urgent-fix' }] : [{ name: 'chore' }];
+          return { number: prNumber, labels };
+        })
+      ),
+    };
+
+    const result = await resolveUrgentFixBypass({
+      eventName: 'merge_group',
+      eventPayload: {
+        merge_group: {
+          base_sha: 'base123',
+          head_sha: 'head456',
+          head_ref: 'refs/heads/gh-readonly-queue/main/batch-head456',
+        },
+      },
+      client,
+      concurrency: cap,
+    });
+
+    warnSpy.mockRestore();
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(cap);
+    expect(result).toEqual({
+      bypass: true,
+      reason: 'merge_group:pr-label',
+      inspectedPrNumbers: [301, 302, 303, 305],
+      matchedPrNumbers: [301, 305],
+    });
+  });
 });

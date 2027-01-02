@@ -31,6 +31,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DEFAULT_GITHUB_API_CONCURRENCY, mapWithConcurrency } from './github-api-concurrency.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -773,6 +774,7 @@ export async function resolveUrgentFixBypass(options = {}) {
   const sha = options.sha ?? env.GITHUB_SHA ?? '';
   const token = options.token ?? env.GITHUB_TOKEN ?? '';
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const concurrency = options.concurrency ?? DEFAULT_GITHUB_API_CONCURRENCY;
   const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
   const readCommitMessages =
     options.readCommitMessages ?? ((range, count) => readGitCommitMessages(repoRoot, range, count));
@@ -882,21 +884,31 @@ export async function resolveUrgentFixBypass(options = {}) {
     // For merge_group or squash/merge commits where commits/{sha}/pulls may be empty,
     // inspect PR numbers referenced in commit messages and check their labels directly.
     const referencedPrNumbers = parsePrNumbersFromCommitMessages(commitMessages);
-    for (const prNumber of referencedPrNumbers) {
-      try {
-        const prUrl = `https://api.github.com/repos/${repository}/pulls/${prNumber}`;
-        const pr = await fetchGitHubJson(prUrl, token, fetchImpl);
-        if (hasUrgentFixLabel(pr?.labels)) {
-          return {
-            enabled: true,
-            source: 'github-pr-label',
-            reason: `Referenced PR #${prNumber} has label "${URGENT_FIX_LABEL}" (${eventName})`,
-          };
-        }
-      } catch (error) {
-        if (options.onWarning) {
-          options.onWarning(`Failed to query PR #${prNumber}: ${error.message}`);
-        }
+    if (referencedPrNumbers.length > 0) {
+      const prResults = await mapWithConcurrency(
+        referencedPrNumbers,
+        async (prNumber) => {
+          try {
+            const prUrl = `https://api.github.com/repos/${repository}/pulls/${prNumber}`;
+            const pr = await fetchGitHubJson(prUrl, token, fetchImpl);
+            return hasUrgentFixLabel(pr?.labels) ? prNumber : null;
+          } catch (error) {
+            if (options.onWarning) {
+              options.onWarning(`Failed to query PR #${prNumber}: ${error.message}`);
+            }
+            return null;
+          }
+        },
+        { concurrency }
+      );
+
+      const matchedPrNumber = prResults.find((prNumber) => prNumber !== null);
+      if (matchedPrNumber !== undefined) {
+        return {
+          enabled: true,
+          source: 'github-pr-label',
+          reason: `Referenced PR #${matchedPrNumber} has label "${URGENT_FIX_LABEL}" (${eventName})`,
+        };
       }
     }
   }

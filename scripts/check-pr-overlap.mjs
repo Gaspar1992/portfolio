@@ -17,6 +17,12 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  DEFAULT_GITHUB_API_CONCURRENCY,
+  limitClientMethods,
+  mapWithConcurrency,
+  syncLabelsConcurrently,
+} from './github-api-concurrency.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1208,19 +1214,11 @@ export async function syncPullRequestLabels(
   prNumber,
   existingLabels,
   desiredManagedLabels,
-  config
+  config,
+  options = {}
 ) {
   const diff = computeLabelDiff(existingLabels, desiredManagedLabels, config);
-
-  if (diff.toAdd.length > 0) {
-    await client.addLabels(prNumber, diff.toAdd);
-  }
-
-  for (const label of diff.toRemove) {
-    await client.removeLabel(prNumber, label);
-  }
-
-  return diff;
+  return syncLabelsConcurrently(client, prNumber, diff, options);
 }
 
 function parseNextLink(linkHeader) {
@@ -1360,21 +1358,24 @@ export async function coordinatePullRequests({
   baseBranch,
   config,
   syncPeers = true,
+  concurrency = DEFAULT_GITHUB_API_CONCURRENCY,
 }) {
   const effectiveConfig = baseBranch ? { ...config, baseBranch } : config;
-  const rawOpenPrs = await client.listOpenPullRequests(effectiveConfig.baseBranch);
+  const limitedClient = limitClientMethods(client, concurrency);
+  const rawOpenPrs = await limitedClient.listOpenPullRequests(effectiveConfig.baseBranch);
 
   const openPrList = [...rawOpenPrs];
   if (!openPrList.some((pr) => Number(pr.number) === Number(prNumber))) {
-    const currentPr = await client.getPullRequest(prNumber);
+    const currentPr = await limitedClient.getPullRequest(prNumber);
     if (currentPr) {
       openPrList.push(currentPr);
     }
   }
 
-  const hydratedPrs = await Promise.all(
-    openPrList.map(async (pr) => {
-      const files = await client.listPullRequestFiles(pr.number);
+  const hydratedPrs = await mapWithConcurrency(
+    openPrList,
+    async (pr) => {
+      const files = await limitedClient.listPullRequestFiles(pr.number);
       return {
         number: pr.number,
         title: pr.title,
@@ -1385,7 +1386,8 @@ export async function coordinatePullRequests({
         labels: extractLabelNames(pr.labels),
         files,
       };
-    })
+    },
+    { concurrency }
   );
 
   const targetPr = hydratedPrs.find((pr) => Number(pr.number) === Number(prNumber));
@@ -1396,43 +1398,52 @@ export async function coordinatePullRequests({
   const analysis = analyzePullRequest(targetPr, hydratedPrs, effectiveConfig);
   const commentBody = formatCoordinationComment(analysis);
 
-  const labelDiff = await syncPullRequestLabels(
-    client,
-    targetPr.number,
-    targetPr.labels,
-    analysis.managedLabels,
-    effectiveConfig
-  );
-  const commentResult = await upsertCoordinationComment(client, targetPr.number, commentBody);
+  const [labelDiff, commentResult] = await Promise.all([
+    syncPullRequestLabels(
+      limitedClient,
+      targetPr.number,
+      targetPr.labels,
+      analysis.managedLabels,
+      effectiveConfig,
+      { concurrency }
+    ),
+    upsertCoordinationComment(limitedClient, targetPr.number, commentBody),
+  ]);
 
-  const peerUpdates = [];
-  if (syncPeers && analysis.overlaps.length > 0) {
-    for (const overlap of analysis.overlaps) {
-      const peerPr = hydratedPrs.find((pr) => pr.number === overlap.number);
-      if (!peerPr) continue;
+  const peerPrs = syncPeers
+    ? analysis.overlaps
+        .map((overlap) => hydratedPrs.find((pr) => pr.number === overlap.number))
+        .filter(Boolean)
+    : [];
 
-      const peerAnalysis = analyzePullRequest(peerPr, hydratedPrs, effectiveConfig);
-      const peerCommentBody = formatCoordinationComment(peerAnalysis);
-      const peerLabelDiff = await syncPullRequestLabels(
-        client,
-        peerPr.number,
-        peerPr.labels,
-        peerAnalysis.managedLabels,
-        effectiveConfig
-      );
-      const peerCommentResult = await upsertCoordinationComment(
-        client,
-        peerPr.number,
-        peerCommentBody
-      );
+  const peerUpdates =
+    peerPrs.length > 0
+      ? await mapWithConcurrency(
+          peerPrs,
+          async (peerPr) => {
+            const peerAnalysis = analyzePullRequest(peerPr, hydratedPrs, effectiveConfig);
+            const peerCommentBody = formatCoordinationComment(peerAnalysis);
+            const [peerLabelDiff, peerCommentResult] = await Promise.all([
+              syncPullRequestLabels(
+                limitedClient,
+                peerPr.number,
+                peerPr.labels,
+                peerAnalysis.managedLabels,
+                effectiveConfig,
+                { concurrency }
+              ),
+              upsertCoordinationComment(limitedClient, peerPr.number, peerCommentBody),
+            ]);
 
-      peerUpdates.push({
-        number: peerPr.number,
-        labelDiff: peerLabelDiff,
-        commentResult: peerCommentResult,
-      });
-    }
-  }
+            return {
+              number: peerPr.number,
+              labelDiff: peerLabelDiff,
+              commentResult: peerCommentResult,
+            };
+          },
+          { concurrency }
+        )
+      : [];
 
   return {
     analysis,
