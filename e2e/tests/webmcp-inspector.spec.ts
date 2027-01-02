@@ -289,4 +289,61 @@ test.describe('WebMCP Live Tool Inspector Modal', () => {
     // .project-links container is hidden in print media
     await expect(page.locator('[data-testid="project-inspect-webmcp-btn"]')).toBeHidden();
   });
+
+  test('moves focus into #contact instead of BODY after prepare_contact_inquiry navigation in Classic and Cinema modes', async ({
+    page,
+  }) => {
+    const assertFocusInsideContact = async () => {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const active = document.activeElement;
+            const contact = document.getElementById('contact');
+            return {
+              tag: active?.tagName ?? null,
+              insideContact: Boolean(active && contact && contact.contains(active)),
+            };
+          })
+        )
+        .toEqual(expect.objectContaining({ insideContact: true }));
+    };
+
+    // 1. Classic mode: prepare_contact_inquiry with navigateToContact checked
+    await switchToClassicMode(page);
+    await page.locator('#projects').scrollIntoViewIfNeeded();
+    await page.locator('#project-tab-proj-ai-systems-mcps').click();
+    await page.locator('[data-testid="project-inspect-webmcp-btn"]').click();
+
+    const dialog = page.locator('[data-testid="webmcp-inspector-dialog"]');
+    await expect(dialog).toBeVisible();
+    await page.locator('[data-testid="webmcp-tool-prepare_contact_inquiry"]').click();
+    await page.locator('[data-testid="webmcp-param-topic"]').selectOption('ai');
+    await page.locator('[data-testid="webmcp-param-navigateToContact"]').check();
+    await page.locator('[data-testid="webmcp-run-btn"]').click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/#contact\?topic=ai$/);
+    await assertFocusInsideContact();
+
+    // 2. Cinema mode: Go to #contact and prepare_contact_inquiry with navigateToContact checked
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#projects');
+    await page.waitForSelector('[data-testid="projects-section"]');
+    const viewToggle = page.locator('.view-mode-toggle');
+    if ((await viewToggle.getAttribute('aria-pressed')) !== 'true') {
+      await viewToggle.click();
+      await expect(viewToggle).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    await page.locator('#project-tab-proj-ai-systems-mcps').click();
+    await page.locator('[data-testid="project-inspect-webmcp-btn"]').click();
+    await expect(dialog).toBeVisible();
+    await page.locator('[data-testid="webmcp-tool-prepare_contact_inquiry"]').click();
+    await page.locator('[data-testid="webmcp-param-navigateToContact"]').check();
+    await page.locator('[data-testid="webmcp-run-btn"]').click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/#contact$/);
+    await assertFocusInsideContact();
+  });
 });

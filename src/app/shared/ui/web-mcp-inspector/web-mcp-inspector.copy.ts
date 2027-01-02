@@ -31,12 +31,16 @@ export interface WebMcpInspectorCopy {
   runningOutputHint: string;
   interactiveEmptyOutputHint: string;
   topicAnyOption: string;
+  statusCatalogLoaded: string;
   statusRanPrefix: string;
   statusRanSuffix: string;
   statusRunErrorPrefix: string;
   statusCopied: string;
   statusCopyError: string;
   toolSummaries: Record<string, string>;
+  toolDescriptions: Record<string, string>;
+  paramLabels: Record<string, string>;
+  enumLabels: Record<string, Record<string, string>>;
   paramPlaceholders: Record<string, string>;
 }
 
@@ -73,6 +77,7 @@ const EN_INSPECTOR_COPY: WebMcpInspectorCopy = {
   interactiveEmptyOutputHint:
     'Configure the parameters above and select Run Tool to preview the structured draft without leaving this modal.',
   topicAnyOption: 'Default (advisory)',
+  statusCatalogLoaded: 'WebMCP tool catalog loaded.',
   statusRanPrefix: 'Executed ',
   statusRanSuffix: ' and updated JSON output.',
   statusRunErrorPrefix: 'Unable to execute ',
@@ -85,6 +90,38 @@ const EN_INSPECTOR_COPY: WebMcpInspectorCopy = {
     get_projects: 'Filters featured productions by skill or slug.',
     get_contact_channels: 'Retrieves verified email, GitHub, and LinkedIn links.',
     prepare_contact_inquiry: 'Drafts a structured collaboration or hiring brief.',
+  },
+  toolDescriptions: {
+    get_profile_summary:
+      'Returns the portfolio owner summary including name, headline, value proposition, location, active locale, CV URLs, and public contact channels.',
+    get_experience:
+      'Returns professional experience entries from the full portfolio profile, optionally limited to the most recent entries.',
+    get_skills:
+      'Returns featured skills and the full skill list, optionally filtered by keyword/category or expert status.',
+    get_projects:
+      'Returns portfolio projects including canonical #projects/<slug> deep links, narratives, architecture layers, architecture decisions (ADRs), and technical artifacts, with optional featured, skill, and slugOrId filters.',
+    get_contact_channels:
+      'Returns public contact channels, direct email availability, CV URLs, and supported correspondence inquiry topics.',
+    prepare_contact_inquiry:
+      'Prepares a structured contact inquiry draft in the interactive correspondence desk for a topic (advisory, role, ai) or specific project, and optionally navigates to the #contact section.',
+  },
+  paramLabels: {
+    limit: 'Limit',
+    category: 'Category',
+    expertOnly: 'Expert only',
+    featured: 'Featured only',
+    skill: 'Skill',
+    slugOrId: 'Slug or ID',
+    topic: 'Topic',
+    projectSlugOrId: 'Project slug or ID',
+    navigateToContact: 'Navigate to #contact',
+  },
+  enumLabels: {
+    topic: {
+      advisory: 'Architecture Advisory',
+      role: 'Staff / Principal Role',
+      ai: 'AI & MCP Systems',
+    },
   },
   paramPlaceholders: {
     limit: 'e.g. 3',
@@ -128,6 +165,7 @@ const ES_INSPECTOR_COPY: WebMcpInspectorCopy = {
   interactiveEmptyOutputHint:
     'Configura los parámetros anteriores y pulsa Ejecutar para previsualizar el borrador estructurado sin salir de este modal.',
   topicAnyOption: 'Por defecto (advisory)',
+  statusCatalogLoaded: 'Catálogo de herramientas WebMCP cargado.',
   statusRanPrefix: 'Ejecutada ',
   statusRanSuffix: ' y salida JSON actualizada.',
   statusRunErrorPrefix: 'No se pudo ejecutar ',
@@ -140,6 +178,38 @@ const ES_INSPECTOR_COPY: WebMcpInspectorCopy = {
     get_projects: 'Filtra producciones destacadas por habilidad o slug.',
     get_contact_channels: 'Obtiene enlaces verificados de correo, GitHub y LinkedIn.',
     prepare_contact_inquiry: 'Prepara un borrador estructurado de colaboración o contratación.',
+  },
+  toolDescriptions: {
+    get_profile_summary:
+      'Devuelve el resumen del titular del portafolio, incluyendo nombre, titular, propuesta de valor, ubicación, idioma activo, URLs del CV y canales públicos de contacto.',
+    get_experience:
+      'Devuelve las entradas de experiencia profesional del perfil completo del portafolio, opcionalmente limitadas a las más recientes.',
+    get_skills:
+      'Devuelve las habilidades destacadas y el listado completo de habilidades, opcionalmente filtrado por palabra clave/categoría o nivel experto.',
+    get_projects:
+      'Devuelve los proyectos del portafolio, incluyendo enlaces directos canónicos #projects/<slug>, narrativas, capas de arquitectura, decisiones de arquitectura (ADR) y artefactos técnicos, con filtros opcionales por destacado, habilidad o identificador.',
+    get_contact_channels:
+      'Devuelve los canales públicos de contacto, disponibilidad de correo directo, URLs del CV y temas de consulta compatibles para correspondencia.',
+    prepare_contact_inquiry:
+      'Prepara un borrador estructurado de consulta de contacto en el escritorio interactivo de correspondencia para un tema (consultoría, rol o IA) o un proyecto específico, y opcionalmente navega a la sección #contact.',
+  },
+  paramLabels: {
+    limit: 'Límite',
+    category: 'Categoría',
+    expertOnly: 'Solo nivel experto',
+    featured: 'Solo destacados',
+    skill: 'Habilidad',
+    slugOrId: 'Slug o ID',
+    topic: 'Tema',
+    projectSlugOrId: 'Slug o ID del proyecto',
+    navigateToContact: 'Navegar a #contact',
+  },
+  enumLabels: {
+    topic: {
+      advisory: 'Consultoría de Arquitectura',
+      role: 'Rol Staff / Principal',
+      ai: 'Sistemas de IA y MCP',
+    },
   },
   paramPlaceholders: {
     limit: 'ej. 3',

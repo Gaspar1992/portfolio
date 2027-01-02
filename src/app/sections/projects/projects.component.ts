@@ -171,8 +171,7 @@ type Project = PortfolioProject;
                         @if (project.slug) {
                           <app-section-copy-link
                             [sectionId]="'projects/' + project.slug"
-                            [hashParams]="buildProjectHashParams(project)"
-                            [sectionLabel]="getProjectCopyLabel(project)"
+                            [sectionLabel]="project.name"
                             buttonTestId="project-copy-link" />
                         }
                       </div>
@@ -303,7 +302,11 @@ type Project = PortfolioProject;
                             type="button"
                             class="btn-deco"
                             aria-haspopup="dialog"
-                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            [attr.aria-controls]="
+                              webMcpInspector.isOpen() && webMcpInspector.isDialogMounted()
+                                ? 'webmcp-inspector-dialog'
+                                : null
+                            "
                             (click)="openWebMcpInspector($event, project)"
                             data-testid="project-inspect-webmcp-btn">
                             <span>{{ copy().projects.inspectWebMcp }}</span>
@@ -338,7 +341,7 @@ type Project = PortfolioProject;
               (expandedChange)="archiveExpanded.set($event)">
               <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
               @if (archiveRetry.attempt() === 0) {
-                @defer (when archiveExpanded() || isPrinting()) {
+                @defer (on idle; when archiveExpanded() || isPrinting()) {
                   <app-project-archive-grid
                     [projects]="archivedProjects()"
                     [highlightedProjectId]="deepLinkedArchiveProjectId()" />

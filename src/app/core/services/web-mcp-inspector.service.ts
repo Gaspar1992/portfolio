@@ -14,10 +14,15 @@ export interface OpenWebMcpInspectorOptions {
 export class WebMcpInspectorService {
   readonly isOpen = signal(false);
   readonly hasOpened = signal(false);
+  readonly isDialogMounted = signal(false);
   readonly initialTool = signal<string>('get_projects');
   readonly initialArgs = signal<WebMcpInspectorInitialArgs | null>(null);
   readonly triggerElement = signal<HTMLElement | null>(null);
   readonly restoreFocusOnClose = signal(true);
+
+  setDialogMounted(mounted: boolean): void {
+    this.isDialogMounted.set(mounted);
+  }
 
   open(options: OpenWebMcpInspectorOptions = {}): void {
     this.initialTool.set(options.initialTool?.trim() || 'get_projects');
