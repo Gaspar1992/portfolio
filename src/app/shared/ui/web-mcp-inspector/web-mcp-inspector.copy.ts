@@ -22,6 +22,14 @@ export interface WebMcpInspectorCopy {
   interactiveSafeNote: string;
   loadingCatalog: string;
   catalogLoadError: string;
+  retryAction: string;
+  dismissAction: string;
+  featuredAllOption: string;
+  featuredOnlyOption: string;
+  featuredArchiveOption: string;
+  emptyOutputHint: string;
+  runningOutputHint: string;
+  interactiveEmptyOutputHint: string;
   topicAnyOption: string;
   statusCatalogLoaded: string;
   statusRanPrefix: string;
@@ -59,6 +67,15 @@ const EN_INSPECTOR_COPY: WebMcpInspectorCopy = {
     'Interactive tool: navigateToContact defaults to false here so you can inspect the generated draft before navigating.',
   loadingCatalog: 'Loading WebMCP tool catalog…',
   catalogLoadError: 'Unable to load the WebMCP tool catalog right now.',
+  retryAction: 'Retry',
+  dismissAction: 'Dismiss',
+  featuredAllOption: 'All',
+  featuredOnlyOption: 'Featured',
+  featuredArchiveOption: 'Archive',
+  emptyOutputHint: 'Run this tool to inspect its structured JSON response.',
+  runningOutputHint: 'Executing tool and formatting structured JSON response…',
+  interactiveEmptyOutputHint:
+    'Configure the parameters above and select Run Tool to preview the structured draft without leaving this modal.',
   topicAnyOption: 'Default (advisory)',
   statusCatalogLoaded: 'WebMCP tool catalog loaded.',
   statusRanPrefix: 'Executed ',
@@ -138,6 +155,15 @@ const ES_INSPECTOR_COPY: WebMcpInspectorCopy = {
     'Herramienta interactiva: navigateToContact se fija en false por defecto para inspeccionar el borrador sin cerrar el modal.',
   loadingCatalog: 'Cargando catálogo de herramientas WebMCP…',
   catalogLoadError: 'No se pudo cargar el catálogo de herramientas WebMCP en este momento.',
+  retryAction: 'Reintentar',
+  dismissAction: 'Cerrar',
+  featuredAllOption: 'Todos',
+  featuredOnlyOption: 'Destacados',
+  featuredArchiveOption: 'Archivo',
+  emptyOutputHint: 'Ejecuta esta herramienta para inspeccionar su respuesta JSON estructurada.',
+  runningOutputHint: 'Ejecutando herramienta y formateando respuesta JSON estructurada…',
+  interactiveEmptyOutputHint:
+    'Configura los parámetros anteriores y pulsa Ejecutar para previsualizar el borrador estructurado sin salir de este modal.',
   topicAnyOption: 'Por defecto (advisory)',
   statusCatalogLoaded: 'Catálogo de herramientas WebMCP cargado.',
   statusRanPrefix: 'Ejecutada ',

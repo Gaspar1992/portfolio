@@ -8,6 +8,7 @@ import {
   type ProfileShell,
   WebMcpInspectorService,
 } from '@core';
+import { WebMcpService } from '@core/services/web-mcp.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebMcpInspectorModalComponent } from './web-mcp-inspector-modal.component';
 
@@ -296,9 +297,7 @@ describe('WebMcpInspectorModalComponent', () => {
     expect(desc?.textContent).toContain('Devuelve los proyectos del portafolio');
     expect(desc?.getAttribute('lang')).toBeNull();
 
-    const featuredLabel = host.querySelector(
-      'label[for="webmcp-param-get_projects-featured"] span'
-    );
+    const featuredLabel = host.querySelector('label[for="webmcp-param-get_projects-featured"]');
     expect(featuredLabel?.textContent?.trim()).toBe('Solo destacados');
     expect(featuredLabel?.getAttribute('lang')).toBeNull();
 
@@ -616,7 +615,8 @@ describe('WebMcpInspectorModalComponent', () => {
       expect(errorAlert?.textContent).toContain('Unable to execute get_projects.');
     });
 
-    expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent?.trim()).toBe('');
+    expect(host.querySelector('[data-testid="webmcp-json-output"] pre')).toBeNull();
+    expect(host.querySelector('[data-testid="webmcp-json-empty"]')).toBeTruthy();
     expect(
       host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.disabled
     ).toBe(true);
@@ -629,5 +629,371 @@ describe('WebMcpInspectorModalComponent', () => {
     host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
     fixture.detectChanges();
     expect(host.querySelector('[data-testid="webmcp-run-error"]')).toBeNull();
+  });
+
+  it('encodes get_projects.featured as tri-state select while keeping binary checkboxes for other booleans', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    const featuredSelect = host.querySelector<HTMLSelectElement>(
+      '[data-testid="webmcp-param-featured"]'
+    );
+    expect(featuredSelect?.tagName).toBe('SELECT');
+    expect(featuredSelect?.value).toBe('true');
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_projects', { featured: true });
+
+    // Switch to Archive -> sends featured: false and returns archived project
+    if (featuredSelect) {
+      featuredSelect.value = 'false';
+      featuredSelect.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const output = host.querySelector('[data-testid="webmcp-json-output"]')?.textContent ?? '';
+      expect(output).toContain('legacy-archive');
+      expect(output).not.toContain('ai-systems-mcps');
+    });
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_projects', { featured: false });
+
+    // Switch to All -> omits featured and returns both featured and archived projects
+    if (featuredSelect) {
+      featuredSelect.value = 'all';
+      featuredSelect.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const output = host.querySelector('[data-testid="webmcp-json-output"]')?.textContent ?? '';
+      expect(output).toContain('ai-systems-mcps');
+      expect(output).toContain('legacy-archive');
+    });
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_projects', {});
+
+    // Verify get_skills.expertOnly remains a binary checkbox
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const expertCheckbox = host.querySelector<HTMLInputElement>(
+        '[data-testid="webmcp-param-expertOnly"]'
+      );
+      expect(expertCheckbox?.type).toBe('checkbox');
+    });
+  });
+
+  it('auto-runs read-only tools on first switch, caches form inputs and output, and shows empty-state prompt for interactive tool', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+    expect(invokeSpy).toHaveBeenCalledTimes(1);
+
+    // Edit skill filter input on get_projects before switching away
+    const skillInput = host.querySelector<HTMLInputElement>('[data-testid="webmcp-param-skill"]');
+    if (skillInput) {
+      skillInput.value = 'MCP';
+      skillInput.dispatchEvent(new Event('input'));
+    }
+    fixture.detectChanges();
+
+    // Switch to get_skills -> auto-runs immediately and enables Copy JSON
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        '"skills"'
+      );
+      const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]');
+      expect(copyBtn?.disabled).toBe(false);
+    });
+    expect(invokeSpy).toHaveBeenCalledTimes(2);
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_skills', {});
+
+    // Switch back to get_projects -> restores cached inputs and output without invoking again
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_projects"]')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLInputElement>('[data-testid="webmcp-param-skill"]')?.value).toBe(
+      'MCP'
+    );
+    expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+      'ai-systems-mcps'
+    );
+    expect(invokeSpy).toHaveBeenCalledTimes(2);
+
+    // Switch to interactive prepare_contact_inquiry -> does NOT auto-run and shows empty-state prompt
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-prepare_contact_inquiry"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(invokeSpy).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-testid="webmcp-json-empty"]')?.textContent).toContain(
+      'Run Tool'
+    );
+    expect(
+      host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.disabled
+    ).toBe(true);
+  });
+
+  it('guards against stale async tool responses overwriting a newly selected tool', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+    let resolveSlowProjects!: (value: Awaited<ReturnType<WebMcpService['invokeTool']>>) => void;
+    const slowProjectsPromise = new Promise<Awaited<ReturnType<WebMcpService['invokeTool']>>>(
+      (resolve) => {
+        resolveSlowProjects = resolve;
+      }
+    );
+
+    const originalInvoke = webMcpService.invokeTool.bind(webMcpService);
+    vi.spyOn(webMcpService, 'invokeTool').mockImplementation((name, input) => {
+      if (name === 'get_projects') {
+        return slowProjectsPromise;
+      }
+      return originalInvoke(name, input);
+    });
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-tool-get_skills"]')).toBeTruthy();
+    });
+
+    // Switch to get_skills while get_projects is still pending
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        '"skills"'
+      );
+    });
+
+    // Resolve the stale get_projects promise now
+    resolveSlowProjects({
+      content: [{ type: 'text', text: '{"stale":"projects"}' }],
+      structuredContent: { stale: 'projects' },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    // Active tool output must remain get_skills and not be overwritten by stale response
+    expect(host.querySelector('[data-testid="webmcp-selected-tool"]')?.textContent?.trim()).toBe(
+      'get_skills'
+    );
+    const output = host.querySelector('[data-testid="webmcp-json-output"]')?.textContent ?? '';
+    expect(output).toContain('"skills"');
+    expect(output).not.toContain('"stale"');
+  });
+
+  it('invalidates cached results and re-runs active read-only tool when locale changes', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+    expect(invokeSpy).toHaveBeenCalledTimes(1);
+
+    localeService.setLocale('es');
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(invokeSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('surfaces visible role="alert" banners with recovery actions for catalog, execution, and clipboard errors', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+
+    // 1. Catalog load error -> visible role="alert" with working Retry
+    const catalogSpy = vi.spyOn(webMcpService, 'getToolCatalog').mockImplementationOnce(() => {
+      throw new Error('catalog failed');
+    });
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const catalogAlert = host.querySelector('[data-testid="webmcp-error"]');
+      expect(catalogAlert?.getAttribute('role')).toBe('alert');
+      expect(host.querySelector('[data-testid="webmcp-catalog-retry-btn"]')).toBeTruthy();
+    });
+
+    catalogSpy.mockRestore();
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-catalog-retry-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    // 2. Execution error -> visible role="alert" with working Retry
+    const invokeSpy = vi
+      .spyOn(webMcpService, 'invokeTool')
+      .mockRejectedValueOnce(new Error('run failed'));
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const runAlert = host.querySelector('[data-testid="webmcp-run-error"]');
+      expect(runAlert?.getAttribute('role')).toBe('alert');
+      expect(runAlert?.textContent).toContain('get_projects');
+      expect(host.querySelector('[data-testid="webmcp-run-retry-btn"]')).toBeTruthy();
+    });
+
+    invokeSpy.mockRestore();
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-retry-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-run-error"]')).toBeNull();
+      expect(
+        host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.disabled
+      ).toBe(false);
+    });
+
+    // 3. Clipboard failure -> visible role="alert" until dismissed or superseded by successful copy
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('clipboard denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const copyAlert = host.querySelector('[data-testid="webmcp-copy-error"]');
+      expect(copyAlert?.getAttribute('role')).toBe('alert');
+      expect(copyAlert?.textContent).toContain('Unable to copy');
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-error-dismiss-btn"]')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="webmcp-copy-error"]')).toBeNull();
+
+    // Trigger copy failure again, then supersede with a successful copy
+    writeText.mockRejectedValueOnce(new Error('clipboard denied again'));
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-copy-error"]')).toBeTruthy();
+    });
+
+    writeText.mockResolvedValueOnce(undefined);
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-copy-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="webmcp-live-status"]')?.textContent).toContain(
+        'JSON response copied to clipboard.'
+      );
+    });
+  });
+
+  it('prefills initialArgs on open and resets to defaults when opened without initialArgs', async () => {
+    const webMcpService = TestBed.inject(WebMcpService);
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    inspectorService.open({
+      initialTool: 'get_projects',
+      initialArgs: { slugOrId: 'ai-systems-mcps', featured: 'all' },
+    });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    expect(
+      host.querySelector<HTMLInputElement>('[data-testid="webmcp-param-slugOrId"]')?.value
+    ).toBe('ai-systems-mcps');
+    expect(
+      host.querySelector<HTMLSelectElement>('[data-testid="webmcp-param-featured"]')?.value
+    ).toBe('all');
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_projects', { slugOrId: 'ai-systems-mcps' });
+
+    // Close and reopen like the footer trigger (no initialArgs) -> defaults restored
+    inspectorService.close(false);
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector<HTMLInputElement>('[data-testid="webmcp-param-slugOrId"]')?.value
+      ).toBe('');
+      expect(
+        host.querySelector<HTMLSelectElement>('[data-testid="webmcp-param-featured"]')?.value
+      ).toBe('true');
+    });
+    expect(invokeSpy).toHaveBeenLastCalledWith('get_projects', { featured: true });
   });
 });
