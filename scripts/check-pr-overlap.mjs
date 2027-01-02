@@ -17,6 +17,12 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  deriveStructuredEditsFromFileEntries,
+  evaluatePullRequestInvariants,
+  extractFileEntries,
+  mergeStructuredEdits,
+} from './pr-coordination-invariants.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -545,123 +551,29 @@ export function computeEffectiveWave(surfaceIds, config) {
   return null;
 }
 
-export function evaluateInvariants(files, surfaceIds, config, edits = []) {
-  const normalizedFiles = [...new Set((files ?? []).map(normalizeFilePath).filter(Boolean))];
-  const fileSet = new Set(normalizedFiles);
-  const surfaceById = getSurfaceLookup(config);
-  const alerts = [];
-  const seenKeys = new Set();
-
-  function addAlert(alert) {
-    const key = `${alert.invariantId}::${alert.surfaceId}::${alert.reason}`;
-    if (seenKeys.has(key)) return;
-    seenKeys.add(key);
-    alerts.push(alert);
-  }
-
-  for (const surfaceId of surfaceIds ?? []) {
-    const surface = surfaceById.get(surfaceId);
-    if (!surface || !Array.isArray(surface.invariants) || surface.invariants.length === 0) {
-      continue;
-    }
-
-    const patterns = surface.filePatterns ?? surface.patterns ?? [];
-
-    for (const invariant of surface.invariants) {
-      const targetFiles = (invariant.targetFiles ?? []).map(normalizeFilePath);
-      const touchedTargetFiles = targetFiles.filter((filePath) => fileSet.has(filePath));
-      const touchedSurfaceTargetFiles = touchedTargetFiles.filter((filePath) =>
-        matchesSurfacePatterns(filePath, patterns)
-      );
-
-      const requiredOps = invariant.requiredOperations ?? [];
-      const forbiddenOps = invariant.forbiddenOperations ?? [];
-
-      // 1. Check requiredOperations when PR touches target files belonging to this surface
-      if (requiredOps.length > 0 && touchedSurfaceTargetFiles.length > 0) {
-        const missingRequiredFiles = [
-          ...new Set(
-            requiredOps
-              .map((op) => normalizeFilePath(op.file))
-              .filter((reqFile) => !fileSet.has(reqFile))
-          ),
-        ];
-
-        if (missingRequiredFiles.length > 0) {
-          const matchingForbidden = forbiddenOps.find(
-            (op) =>
-              op.action === 'edit-in-place-without-extraction' &&
-              fileSet.has(normalizeFilePath(op.file))
-          );
-          addAlert({
-            invariantId: invariant.id,
-            surfaceId: surface.id,
-            files: touchedSurfaceTargetFiles,
-            missingRequiredFiles,
-            enforcedDirection: invariant.enforcedDirection,
-            reason:
-              matchingForbidden?.reason ??
-              `El PR modifica ${touchedSurfaceTargetFiles.join(', ')} sin incluir los archivos requeridos por la invariante (${missingRequiredFiles.join(', ')}).`,
-          });
+export function evaluateInvariants(files, surfaceIds, config, edits = [], fileEntries = null) {
+  const normalizedInput =
+    Array.isArray(fileEntries) && fileEntries.length > 0
+      ? {
+          files,
+          fileEntries,
+          surfaces: surfaceIds ?? [],
+          edits: edits ?? [],
         }
-      }
+      : {
+          files: files ?? [],
+          surfaces: surfaceIds ?? [],
+          edits: edits ?? [],
+        };
 
-      // 2. Check forbiddenOperations against explicit edits and file-level contradictions
-      for (const forbidden of forbiddenOps) {
-        const forbiddenFile = normalizeFilePath(forbidden.file);
-
-        for (const edit of edits ?? []) {
-          const editFile = normalizeFilePath(edit.file);
-          if (editFile !== forbiddenFile) continue;
-          if (forbidden.action !== edit.action) continue;
-          if (forbidden.symbol && forbidden.symbol !== edit.symbol) continue;
-          if (forbidden.condition === 'increasesInitialBundle' && !edit.increasesInitialBundle) {
-            continue;
-          }
-          addAlert({
-            invariantId: invariant.id,
-            surfaceId: surface.id,
-            files: [editFile],
-            missingRequiredFiles: [],
-            enforcedDirection: invariant.enforcedDirection,
-            reason: forbidden.reason ?? invariant.description,
-          });
-        }
-
-        if (!fileSet.has(forbiddenFile)) continue;
-
-        if (forbidden.action === 'inline-into-initial-styles') {
-          addAlert({
-            invariantId: invariant.id,
-            surfaceId: surface.id,
-            files: [forbiddenFile],
-            missingRequiredFiles: [],
-            enforcedDirection: invariant.enforcedDirection,
-            reason: forbidden.reason ?? invariant.description,
-          });
-        } else if (
-          forbidden.action === 'add' &&
-          forbiddenFile === 'src/app/app.html' &&
-          surface.id === 'print-stylesheet'
-        ) {
-          addAlert({
-            invariantId: invariant.id,
-            surfaceId: surface.id,
-            files: [forbiddenFile],
-            missingRequiredFiles: [],
-            enforcedDirection: invariant.enforcedDirection,
-            reason: forbidden.reason ?? invariant.description,
-          });
-        }
-      }
-    }
-  }
-
-  return alerts;
+  return evaluatePullRequestInvariants(normalizedInput, config, {
+    surfaceIds: surfaceIds ?? [],
+    matchesSurfacePatterns,
+  });
 }
 
 function normalizePullRequest(pr, config) {
-  const files = [...new Set((pr?.files ?? []).map(normalizeFilePath).filter(Boolean))].sort();
+  const { fileEntries, files, effectiveFileCount } = extractFileEntries(pr);
   const labels = extractLabelNames(pr?.labels);
   const headRef = String(pr?.headRef ?? pr?.head?.ref ?? '').trim();
   const baseRef = String(pr?.baseRef ?? pr?.base?.ref ?? config.baseBranch).trim();
@@ -683,7 +595,9 @@ function normalizePullRequest(pr, config) {
     effectiveWave !== null
       ? ((config.waves ?? []).find((w) => w.wave === effectiveWave) ?? null)
       : null;
-  const invariantAlerts = evaluateInvariants(files, surfaces, config, pr?.edits);
+  const derivedEdits = deriveStructuredEditsFromFileEntries(fileEntries, config);
+  const edits = mergeStructuredEdits(pr?.edits ?? [], derivedEdits);
+  const invariantAlerts = evaluateInvariants(files, surfaces, config, edits, fileEntries);
 
   return {
     number: Number(pr.number),
@@ -694,7 +608,9 @@ function normalizePullRequest(pr, config) {
     createdAt: String(pr.createdAt ?? pr.created_at ?? '').trim(),
     labels,
     files,
-    fileCount: files.length,
+    fileEntries,
+    edits,
+    fileCount: effectiveFileCount,
     surfaces,
     collisionSurfaces,
     dependsOnSurfaces,
@@ -1315,7 +1231,14 @@ export function createGitHubClient({
     },
     async listPullRequestFiles(prNumber) {
       const files = await paginate(`/pulls/${prNumber}/files?per_page=100`);
-      return files.map((file) => file.filename).filter(Boolean);
+      return files
+        .filter((file) => Boolean(file?.filename))
+        .map((file) => ({
+          filename: file.filename,
+          previous_filename: file.previous_filename ?? null,
+          status: file.status ?? 'modified',
+          patch: typeof file.patch === 'string' ? file.patch : '',
+        }));
     },
     listIssueComments(prNumber) {
       return paginate(`/issues/${prNumber}/comments?per_page=100`);

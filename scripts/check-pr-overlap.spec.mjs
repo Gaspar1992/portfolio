@@ -11,6 +11,7 @@ import {
   computeEffectiveWave,
   computeLabelDiff,
   coordinatePullRequests,
+  createGitHubClient,
   DEFAULT_SURFACE_CONFIG_PATH,
   detectPriorityLane,
   evaluateInvariants,
@@ -299,14 +300,22 @@ describe('wave ordering, surface dependencies, and invariant alerts (PRs #181, #
 
     const pr187 = {
       number: 187,
-      title: 'feat(print): add print dossier chrome and edit _print.scss in place',
+      title: 'feat(print): add print dossier chrome and @media not print rule',
       headRef: 'feat/print-187',
       baseRef: 'main',
       createdAt: '2026-12-30T05:20:00Z',
       labels: [],
       files: [
-        'src/styles/_print.scss',
-        'src/app/app.html',
+        {
+          filename: 'src/styles/print.scss',
+          status: 'modified',
+          patch: '@@ -1,2 +1,5 @@\n+@media not print {\n+  .print-only { display: none; }\n+}',
+        },
+        {
+          filename: 'src/app/app.html',
+          status: 'modified',
+          patch: '@@ -10,1 +10,2 @@\n+<app-print-dossier-chrome />',
+        },
         'src/app/sections/hero/hero.component.ts',
         'e2e/tests/navigation.spec.ts',
       ],
@@ -442,17 +451,200 @@ describe('wave ordering, surface dependencies, and invariant alerts (PRs #181, #
     expect(printAnalysis.suggestedMergeOrder.map((item) => item.number)).toEqual([402, 401]);
   });
 
-  it('detects cinema-stage-external-bundle contradiction when cinema-mode PR edits src/styles.scss', () => {
+  it('avoids false positives on src/styles.scss + cinema-stage.scss and flags real @use "styles/cinema-stage" patches', () => {
     const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
-    const alerts = evaluateInvariants(
+
+    const noPatchAlerts = evaluateInvariants(
       ['src/styles/cinema-stage.scss', 'src/styles.scss'],
       ['cinema-mode', 'app-shell-navigation-theme'],
       config
     );
-    expect(alerts.some((a) => a.invariantId === 'cinema-stage-external-bundle')).toBe(true);
+    expect(noPatchAlerts).toEqual([]);
+
+    const safePatchAlerts = evaluateInvariants(
+      [
+        {
+          filename: 'src/styles/cinema-stage.scss',
+          status: 'modified',
+          patch: '@@ -1,2 +1,3 @@\n+.cinema-caption { opacity: 0.9; }',
+        },
+        {
+          filename: 'src/styles.scss',
+          status: 'modified',
+          patch: '@@ -10,2 +10,3 @@\n+body { line-height: 1.65; }',
+        },
+      ],
+      ['cinema-mode', 'app-shell-navigation-theme'],
+      config
+    );
+    expect(safePatchAlerts).toEqual([]);
+
+    const regressionAlerts = evaluateInvariants(
+      [
+        {
+          filename: 'src/styles.scss',
+          status: 'modified',
+          patch: '@@ -1,3 +1,4 @@\n+@use "styles/cinema-stage";',
+        },
+      ],
+      ['app-shell-navigation-theme'],
+      config
+    );
+    expect(regressionAlerts.some((a) => a.invariantId === 'cinema-stage-external-bundle')).toBe(
+      true
+    );
     expect(computeEffectiveWave(['profile-data-schema', 'e2e', 'scripts'], config)).toBe(0);
     expect(computeEffectiveWave(['e2e', 'scripts'], config)).toBe(2);
     expect(computeEffectiveWave([], config)).toBe(null);
+  });
+
+  it('produces zero false positives for print.scss-only edits, compatible app.html + print.scss edits, and omitted patches', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const printOnlyPr = {
+      number: 601,
+      title: 'style(print): tune print margins',
+      headRef: 'style/print-margins',
+      baseRef: 'main',
+      createdAt: '2026-12-31T10:00:00Z',
+      labels: [],
+      files: [
+        {
+          filename: 'src/styles/print.scss',
+          status: 'modified',
+          patch: '@@ -1,2 +1,3 @@\n+@media print { .hero { margin: 0; } }',
+        },
+      ],
+    };
+    expect(analyzePullRequest(printOnlyPr, [printOnlyPr], config).invariantAlerts).toEqual([]);
+
+    const compatibleAppAndPrintPr = {
+      number: 602,
+      title: 'feat(a11y): refine skip link and print spacing',
+      headRef: 'feat/skip-link-print',
+      baseRef: 'main',
+      createdAt: '2026-12-31T10:05:00Z',
+      labels: [],
+      files: [
+        {
+          filename: 'src/styles/print.scss',
+          status: 'modified',
+          patch: '@@ -1,2 +1,3 @@\n+.dossier { break-inside: avoid; }',
+        },
+        {
+          filename: 'src/app/app.html',
+          status: 'modified',
+          patch: '@@ -1,2 +1,3 @@\n+<a class="skip-link" href="#main">Skip</a>',
+        },
+      ],
+    };
+    expect(
+      analyzePullRequest(compatibleAppAndPrintPr, [compatibleAppAndPrintPr], config).invariantAlerts
+    ).toEqual([]);
+
+    const largeOmittedPatchPr = {
+      number: 603,
+      title: 'chore: large diff where GitHub omits patch',
+      headRef: 'chore/large-diff',
+      baseRef: 'main',
+      createdAt: '2026-12-31T10:10:00Z',
+      labels: [],
+      files: [
+        { filename: 'src/styles.scss', status: 'modified', patch: undefined },
+        { filename: 'src/styles/print.scss', status: 'modified' },
+        { filename: 'src/app/app.html', status: 'modified', patch: null },
+      ],
+    };
+    expect(
+      analyzePullRequest(largeOmittedPatchPr, [largeOmittedPatchPr], config).invariantAlerts
+    ).toEqual([]);
+  });
+
+  it('detects real print-stylesheet and hoist-to-initial-bundle regressions from patches', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const inlinePrintPr = {
+      number: 610,
+      title: 'style: re-inline print stylesheet',
+      headRef: 'style/reinline-print',
+      baseRef: 'main',
+      createdAt: '2026-12-31T11:00:00Z',
+      labels: [],
+      files: [
+        {
+          filename: 'src/styles.scss',
+          status: 'modified',
+          patch: '@@ -1,3 +1,4 @@\n+@use "styles/print";',
+        },
+      ],
+    };
+    const inlineAnalysis = analyzePullRequest(inlinePrintPr, [inlinePrintPr], config);
+    expect(inlineAnalysis.invariantAlerts.map((a) => a.invariantId)).toContain(
+      'print-stylesheet-external-bundle'
+    );
+
+    const hoistDeferredPr = {
+      number: 611,
+      title: 'feat: re-export recruiter brief from @core barrel',
+      headRef: 'feat/hoist-recruiter-brief',
+      baseRef: 'main',
+      createdAt: '2026-12-31T11:05:00Z',
+      labels: [],
+      files: [
+        {
+          filename: 'src/app/core/index.ts',
+          status: 'modified',
+          patch: "@@ -10,1 +10,2 @@\n+export * from './services/recruiter-brief.service';",
+        },
+      ],
+    };
+    const hoistAnalysis = analyzePullRequest(hoistDeferredPr, [hoistDeferredPr], config);
+    expect(hoistAnalysis.invariantAlerts.map((a) => a.invariantId)).toContain(
+      'projects-wait-for-stable-ids'
+    );
+  });
+
+  it('preserves patch, status, and previous_filename in createGitHubClient().listPullRequestFiles', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () =>
+        JSON.stringify([
+          {
+            filename: 'src/styles/print.scss',
+            previous_filename: 'src/styles/_print.scss',
+            status: 'renamed',
+            patch: '@@ -1,1 +1,2 @@\n+.print-header { display: block; }',
+          },
+          {
+            filename: 'src/styles.scss',
+            status: 'modified',
+          },
+        ]),
+    }));
+
+    const client = createGitHubClient({
+      token: 'test-token',
+      repository: 'Gaspar1992/portfolio',
+      fetchImpl,
+    });
+
+    const files = await client.listPullRequestFiles(42);
+    expect(files).toEqual([
+      {
+        filename: 'src/styles/print.scss',
+        previous_filename: 'src/styles/_print.scss',
+        status: 'renamed',
+        patch: '@@ -1,1 +1,2 @@\n+.print-header { display: block; }',
+      },
+      {
+        filename: 'src/styles.scss',
+        previous_filename: null,
+        status: 'modified',
+        patch: '',
+      },
+    ]);
   });
 });
 

@@ -98,20 +98,20 @@
       "invariants": [
         {
           "id": "stable-project-ids-wave-0",
-          "description": "Migrating positional proj-00N identifiers to stable slugs across profile.synced.json, profile.editorial*.json, and relatedProjectIds must land in Wave 0 before downstream Projects, Blueprints, Recruiter Brief, or Playbill changes.",
+          "description": "Maintain stable project slug identifiers across profile.synced.json, profile.editorial*.json, profile.schema.ts, and relatedProjectIds (migrated in PR #197); any Wave 0 schema or ID contract updates must land before downstream Projects, Blueprints, Recruiter Brief, or Playbill changes.",
           "targetFiles": [
             "src/assets/data/profile.synced.json",
             "src/assets/data/profile.editorial.json",
             "src/assets/data/profile.editorial.es.json",
             "src/app/core/schemas/profile.schema.ts"
           ],
-          "enforcedDirection": "Run schema and stable slug ID migrations (such as bfc905ba) in Wave 0 before dependent UI blocks in Wave 1.",
+          "enforcedDirection": "Keep stable project slug IDs across profile data and schemas in Wave 0 and reject any reintroduction of positional proj-00N identifiers.",
           "forbiddenOperations": [
             {
               "file": "src/assets/data/profile.synced.json",
               "symbol": "relatedProjectIds",
               "action": "introduce-positional-proj-id",
-              "reason": "Positional proj-00N identifiers are deprecated in favor of stable slugs migrated in Wave 0 (bfc905ba)."
+              "reason": "Positional proj-00N identifiers were replaced by stable slugs in PR #197 and must not be reintroduced."
             }
           ]
         }
@@ -142,12 +142,12 @@
       "invariants": [
         {
           "id": "playbill-cv-edition-shell-deduplication",
-          "description": "Edits to cvEditionFeaturedProjects in playbill-dossier.component.ts (line 517) replacing this.profileService.shell() with getShellForLocale(this.cvEdition()) must be deduplicated into a single unified block across LinkedIn Sync and Product Excellence.",
+          "description": "Preserve locale-matched shell fallback via getShellForLocale(this.cvEdition()) in playbill-dossier.component.ts (consolidated in PR #181 and PR #189) and keep ModalDialogComponent deferred out of the initial bundle.",
           "targetFiles": [
             "src/app/shared/ui/playbill-dossier/playbill-dossier.component.ts",
             "src/app/shared/ui/modal-dialog/modal-dialog.component.ts"
           ],
-          "enforcedDirection": "Read getShellForLocale(this.cvEdition()) in cvEditionFeaturedProjects and keep modal-dialog deferred out of the initial bundle.",
+          "enforcedDirection": "Keep cvEditionFeaturedProjects backed by getShellForLocale(this.cvEdition()) and keep ModalDialogComponent deferred out of the initial bundle.",
           "forbiddenOperations": [
             {
               "file": "src/app/shared/ui/modal-dialog/modal-dialog.component.ts",
@@ -297,7 +297,7 @@
       "invariants": [
         {
           "id": "print-stylesheet-external-bundle",
-          "description": "Extract src/styles/print.scss out of src/styles.scss into an independent media=\"print\" bundle configured in angular.json, and prohibit adding PrintDossierChromeComponent to src/app/app.html if it increases the initial bundle.",
+          "description": "Keep src/styles/print.scss isolated as an external media=\"print\" bundle configured in angular.json (extracted in PR #205); reject re-inlining @use \"styles/print\" into src/styles.scss, adding screen-only @media not print .print-only rules in src/styles/print.scss, or eagerly adding PrintDossierChromeComponent to src/app/app.html.",
           "targetFiles": [
             "src/styles/print.scss",
             "src/styles.scss",
@@ -305,19 +305,7 @@
             "src/index.html",
             "src/app/app.html"
           ],
-          "enforcedDirection": "Remove @use \"styles/print\" from src/styles.scss, register a dedicated print stylesheet bundle in angular.json loaded with media=\"print\", and keep PrintDossierChromeComponent out of src/app/app.html when it increases the initial bundle.",
-          "requiredOperations": [
-            {
-              "file": "src/styles.scss",
-              "symbol": "@use \"styles/print\"",
-              "action": "remove"
-            },
-            {
-              "file": "angular.json",
-              "symbol": "src/styles/print.scss",
-              "action": "extract-bundle"
-            }
-          ],
+          "enforcedDirection": "Keep src/styles/print.scss as an external media=\"print\" bundle outside src/styles.scss (do not add @use \"styles/print\"), keep screen-only .print-only rules in src/styles.scss instead of @media not print in src/styles/print.scss, and keep PrintDossierChromeComponent out of src/app/app.html when it increases the initial bundle.",
           "forbiddenOperations": [
             {
               "file": "src/app/app.html",
@@ -327,9 +315,16 @@
               "reason": "Adding PrintDossierChromeComponent in src/app/app.html contradicts the initial-bundle reduction invariant for Print Stylesheet."
             },
             {
+              "file": "src/styles.scss",
+              "symbol": "styles/print",
+              "action": "inline-into-initial-styles",
+              "reason": "src/styles/print.scss must remain an external media=\"print\" bundle outside src/styles.scss."
+            },
+            {
               "file": "src/styles/print.scss",
-              "action": "edit-in-place-without-extraction",
-              "reason": "Editing src/styles/print.scss in place while leaving @use \"styles/print\" in src/styles.scss contradicts the external print bundle extraction invariant (10b2b3b9)."
+              "symbol": "@media not print",
+              "action": "add-not-print-rule",
+              "reason": "Screen-only .print-only rules belong in src/styles.scss; src/styles/print.scss is loaded only with media=\"print\"."
             }
           ]
         }

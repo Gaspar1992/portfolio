@@ -14,12 +14,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   calculateFileOverlap,
   comparePrMergePriority,
+  computeEffectiveWave,
   detectPriorityLane,
   extractLabelNames,
   loadSurfaceConfig,
   matchesSurfacePatterns,
-  normalizeFilePath,
 } from './check-pr-overlap.mjs';
+import {
+  deriveStructuredEditsFromFileEntries,
+  evaluatePullRequestInvariants,
+  extractFileEntries,
+  mergeStructuredEdits,
+  normalizeFilePath,
+} from './pr-coordination-invariants.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -139,87 +146,6 @@ export function loadUnifiedSurfaceRegistry(loopSurfacesPath = DEFAULT_LOOP_SURFA
 }
 
 /**
- * Normalizes file metadata from either string lists, GitHub API file objects, or fixture objects.
- */
-function extractFileEntries(pr) {
-  const byFilename = new Map();
-
-  const registerEntry = (entry) => {
-    if (typeof entry === 'string') {
-      const filename = normalizeFilePath(entry);
-      if (!filename) return;
-      if (!byFilename.has(filename)) {
-        byFilename.set(filename, {
-          filename,
-          previousFilename: null,
-          status: 'modified',
-          patch: '',
-        });
-      }
-      return;
-    }
-
-    if (!entry || typeof entry !== 'object') return;
-    const filename = normalizeFilePath(entry.filename ?? entry.path ?? '');
-    if (!filename) return;
-    const previousFilename = entry.previous_filename
-      ? normalizeFilePath(entry.previous_filename)
-      : entry.previousFilename
-        ? normalizeFilePath(entry.previousFilename)
-        : null;
-    const status = String(entry.status ?? (previousFilename ? 'renamed' : 'modified')).trim();
-    const patch = typeof entry.patch === 'string' ? entry.patch : '';
-
-    const existing = byFilename.get(filename);
-    byFilename.set(filename, {
-      filename,
-      previousFilename: previousFilename ?? existing?.previousFilename ?? null,
-      status: status || existing?.status || 'modified',
-      patch: patch || existing?.patch || '',
-    });
-  };
-
-  for (const item of pr?.files ?? []) {
-    registerEntry(item);
-  }
-  for (const item of pr?.fileDetails ?? []) {
-    registerEntry(item);
-  }
-
-  if (pr?.patches && typeof pr.patches === 'object' && !Array.isArray(pr.patches)) {
-    for (const [rawPath, patch] of Object.entries(pr.patches)) {
-      const filename = normalizeFilePath(rawPath);
-      if (!filename) continue;
-      const existing = byFilename.get(filename) ?? {
-        filename,
-        previousFilename: null,
-        status: 'modified',
-        patch: '',
-      };
-      byFilename.set(filename, {
-        ...existing,
-        patch: typeof patch === 'string' ? patch : existing.patch,
-      });
-    }
-  }
-
-  const fileEntries = [...byFilename.values()].sort((a, b) => a.filename.localeCompare(b.filename));
-  const allFilePaths = new Set();
-  for (const entry of fileEntries) {
-    allFilePaths.add(entry.filename);
-    if (entry.previousFilename) {
-      allFilePaths.add(entry.previousFilename);
-    }
-  }
-
-  return {
-    fileEntries,
-    files: [...allFilePaths].sort(),
-    effectiveFileCount: fileEntries.length,
-  };
-}
-
-/**
  * Classifies a list of file paths against the unified surface registry,
  * returning matched surfaces along with the count of matched files per surface.
  */
@@ -276,8 +202,26 @@ export function normalizePullRequestForPlanning(pr, registry) {
   const baseRef = String(pr?.baseRef ?? pr?.base?.ref ?? registry.baseBranch).trim();
   const surfaceMatches = classifyUnifiedSurfaces(files, registry);
   const surfaces = surfaceMatches.map((item) => item.id);
+  const surfaceSet = new Set(surfaces);
+  const dependsOnSurfaces = [
+    ...new Set(
+      surfaces.flatMap((id) =>
+        (registry.surfaceById?.get(id)?.dependsOnSurfaces ?? []).filter(
+          (depId) => !surfaceSet.has(depId)
+        )
+      )
+    ),
+  ].sort();
+  const effectiveWave = computeEffectiveWave(surfaces, registry);
   const primarySurface = selectPrimarySurface(surfaceMatches);
   const priority = detectPriorityLane({ labels, headRef }, registry);
+  const derivedEdits = deriveStructuredEditsFromFileEntries(fileEntries, registry);
+  const edits = mergeStructuredEdits(Array.isArray(pr?.edits) ? pr.edits : [], derivedEdits);
+  const invariantAlerts = evaluatePullRequestInvariants(
+    { files, fileEntries, surfaces, edits },
+    registry,
+    { matchesSurfacePatterns }
+  );
 
   return {
     number: Number(pr.number),
@@ -291,9 +235,12 @@ export function normalizePullRequestForPlanning(pr, registry) {
     files,
     fileEntries,
     fileCount: effectiveFileCount,
-    edits: Array.isArray(pr?.edits) ? pr.edits : [],
+    edits,
     surfaceMatches,
     surfaces,
+    dependsOnSurfaces,
+    effectiveWave,
+    invariantAlerts,
     primarySurface,
     priority,
   };
@@ -429,286 +376,28 @@ export function detectRecentMergeDuplicates(
   return candidates.sort((a, b) => b.sharedCount - a.sharedCount || a.prNumber - b.prNumber);
 }
 
-function getPatchAddedLines(patch) {
-  if (!patch) return [];
-  return String(patch)
-    .split('\n')
-    .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
-    .map((line) => line.slice(1));
-}
-
-function getPatchRemovedLines(patch) {
-  if (!patch) return [];
-  return String(patch)
-    .split('\n')
-    .filter((line) => line.startsWith('-') && !line.startsWith('---'))
-    .map((line) => line.slice(1));
-}
-
-function findFileEntry(pr, targetPath) {
-  const normalized = normalizeFilePath(targetPath);
-  return (
-    pr.fileEntries.find(
-      (entry) => entry.filename === normalized || entry.previousFilename === normalized
-    ) ?? null
-  );
-}
-
-function prExtractsPrintStylesheet(pr) {
-  const hasStructuredExtraction = pr.edits.some(
-    (edit) =>
-      (normalizeFilePath(edit.file) === 'angular.json' && edit.action === 'extract-bundle') ||
-      (normalizeFilePath(edit.file) === 'src/styles.scss' &&
-        edit.action === 'remove' &&
-        String(edit.symbol ?? '').includes('styles/print'))
-  );
-  if (hasStructuredExtraction) return true;
-
-  const printScssEntry = findFileEntry(pr, 'src/styles/print.scss');
-  const underscorePrintEntry = findFileEntry(pr, 'src/styles/_print.scss');
-  const stylesScssEntry = findFileEntry(pr, 'src/styles.scss');
-  const angularJsonEntry = findFileEntry(pr, 'angular.json');
-  const indexHtmlEntry = findFileEntry(pr, 'src/index.html');
-
-  const renamedPrintFile =
-    (printScssEntry?.previousFilename === 'src/styles/_print.scss' &&
-      printScssEntry?.status === 'renamed') ||
-    (underscorePrintEntry?.status === 'removed' && Boolean(printScssEntry));
-
-  const removedPrintUse =
-    stylesScssEntry &&
-    getPatchRemovedLines(stylesScssEntry.patch).some((line) =>
-      /@use\s+['"]styles\/print['"]/.test(line)
-    );
-
-  const addedMediaPrint =
-    indexHtmlEntry &&
-    getPatchAddedLines(indexHtmlEntry.patch).some((line) => /media\s*=\s*['"]print['"]/.test(line));
-
-  const addedInjectFalsePrint =
-    angularJsonEntry &&
-    getPatchAddedLines(angularJsonEntry.patch).some(
-      (line) => /print\.scss/.test(line) || /"inject"\s*:\s*false/.test(line)
-    );
-
-  if (renamedPrintFile && (removedPrintUse || addedMediaPrint || addedInjectFalsePrint)) {
-    return true;
-  }
-
-  if (removedPrintUse && (addedMediaPrint || addedInjectFalsePrint)) {
-    return true;
-  }
-
-  return false;
-}
-
-function prAddsNotPrintRuleInPrintStylesheet(pr) {
-  const hasStructuredInPlaceEdit = pr.edits.some(
-    (edit) =>
-      normalizeFilePath(edit.file) === 'src/styles/_print.scss' &&
-      edit.action === 'edit-in-place-without-extraction'
-  );
-
-  const underscorePrintEntry = findFileEntry(pr, 'src/styles/_print.scss');
-  const printScssEntry = findFileEntry(pr, 'src/styles/print.scss');
-
-  const printPatchLines = [
-    ...getPatchAddedLines(underscorePrintEntry?.patch),
-    ...getPatchAddedLines(printScssEntry?.patch),
-  ];
-
-  const addsNotPrintMedia = printPatchLines.some((line) => /@media\s+not\s+print\b/i.test(line));
-  const addsPrintOnlyInPrintFile = printPatchLines.some((line) => /\.print-only\b/.test(line));
-
-  const editsUnderscorePrintInPlace =
-    Boolean(underscorePrintEntry) &&
-    underscorePrintEntry.status !== 'removed' &&
-    underscorePrintEntry.status !== 'renamed' &&
-    !prExtractsPrintStylesheet(pr);
-
-  return (
-    hasStructuredInPlaceEdit ||
-    (editsUnderscorePrintInPlace && (addsNotPrintMedia || addsPrintOnlyInPrintFile)) ||
-    (addsNotPrintMedia && addsPrintOnlyInPrintFile)
-  );
-}
-
-function prReconcilesPrintOnlyInGlobalStyles(pr) {
-  const hasStructuredReconcile = pr.edits.some(
-    (edit) =>
-      normalizeFilePath(edit.file) === 'src/styles.scss' &&
-      String(edit.symbol ?? '').includes('.print-only') &&
-      edit.action === 'add'
-  );
-  if (hasStructuredReconcile) return true;
-
-  const stylesScssEntry = findFileEntry(pr, 'src/styles.scss');
-  if (!stylesScssEntry) return false;
-
-  const addedLines = getPatchAddedLines(stylesScssEntry.patch);
-  return addedLines.some((line) => /\.print-only\b/.test(line));
-}
-
 /**
  * Evaluates architectural invariants and forbidden operations from `.github/loop-surfaces.json`
- * across all open PRs, returning blocking contradictions with actionable remediation steps.
+ * across all open PRs using the shared patch-aware evaluator, returning blocking contradictions
+ * with actionable remediation steps identical to `scripts/check-pr-overlap.mjs`.
  */
 export function evaluateContradictionGate(openPrNodes, registry) {
   const contradictions = [];
 
-  // 1. Cross-PR Print Stylesheet contradiction: media="print" extraction vs @media not print .print-only in _print.scss
-  const printExtractors = openPrNodes.filter(prExtractsPrintStylesheet);
-  const printInPlaceNotPrintEditors = openPrNodes.filter(prAddsNotPrintRuleInPrintStylesheet);
-
-  if (printExtractors.length > 0 && printInPlaceNotPrintEditors.length > 0) {
-    const hasGlobalPrintOnlyReconciliation =
-      printExtractors.some(prReconcilesPrintOnlyInGlobalStyles) ||
-      printInPlaceNotPrintEditors.some(prReconcilesPrintOnlyInGlobalStyles);
-
-    for (const extractor of printExtractors) {
-      for (const inPlaceEditor of printInPlaceNotPrintEditors) {
-        if (extractor.number === inPlaceEditor.number) continue;
-        if (
-          hasGlobalPrintOnlyReconciliation &&
-          !prAddsNotPrintRuleInPrintStylesheet({
-            ...inPlaceEditor,
-            edits: [],
-            fileEntries: inPlaceEditor.fileEntries.map((entry) =>
-              entry.filename === 'src/styles/_print.scss'
-                ? { ...entry, patch: entry.patch.replace(/@media\s+not\s+print/gi, '') }
-                : entry
-            ),
-          })
-        ) {
-          continue;
-        }
-
-        // Only pass if .print-only is reconciled in src/styles.scss AND no @media not print remains in _print.scss
-        const inPlaceAddsNotPrint = getPatchAddedLines(
-          findFileEntry(inPlaceEditor, 'src/styles/_print.scss')?.patch
-        ).some((line) => /@media\s+not\s+print/i.test(line));
-        const isReconciled = hasGlobalPrintOnlyReconciliation && !inPlaceAddsNotPrint;
-        if (isReconciled) continue;
-
-        contradictions.push({
-          id: `print-stylesheet-contradiction-${extractor.number}-${inPlaceEditor.number}`,
-          invariantId: 'print-stylesheet-external-bundle',
-          surfaceId: 'print-stylesheet',
-          severity: 'blocking',
-          involvedPrs: [extractor.number, inPlaceEditor.number].sort((a, b) => a - b),
-          extractorPr: extractor.number,
-          conflictingPr: inPlaceEditor.number,
-          summary: `Contradicción de invariante en Print Stylesheet entre #${extractor.number} y #${inPlaceEditor.number}: #${extractor.number} extrae \`src/styles/_print.scss\` a una hoja externa \`media="print"\`, mientras #${inPlaceEditor.number} añade reglas \`@media not print\` para \`.print-only\` dentro de \`src/styles/_print.scss\`.`,
-          remediation:
-            'Reconciliar ambos PRs antes de fusionar: mantener `.print-only` (oculta en pantalla) en `src/styles.scss` y dejar únicamente las reglas `@media print` en la hoja externa `media="print"` (`src/styles/print.scss`).',
-        });
-      }
-    }
-  }
-
-  // 2. Per-PR forbiddenOperations from .github/loop-surfaces.json
-  for (const pr of openPrNodes) {
-    // 2a. PrintDossierChromeComponent added eagerly in src/app/app.html
-    const appHtmlEntry = findFileEntry(pr, 'src/app/app.html');
-    const appHtmlAdded = getPatchAddedLines(appHtmlEntry?.patch).join('\n');
-    const addsPrintChromeViaPatch =
-      /PrintDossierChromeComponent|<app-print-dossier-chrome\b/.test(appHtmlAdded) &&
-      !/@defer\b/.test(appHtmlAdded);
-    const addsPrintChromeViaEdit = pr.edits.some(
-      (edit) =>
-        normalizeFilePath(edit.file) === 'src/app/app.html' &&
-        edit.symbol === 'PrintDossierChromeComponent' &&
-        edit.action === 'add' &&
-        edit.increasesInitialBundle !== false
-    );
-
-    if (addsPrintChromeViaPatch || addsPrintChromeViaEdit) {
+  for (const pr of openPrNodes ?? []) {
+    const alerts = evaluatePullRequestInvariants(pr, registry, { matchesSurfacePatterns });
+    for (const alert of alerts) {
+      const actionKey = alert.action ?? 'invariant';
       contradictions.push({
-        id: `print-dossier-chrome-app-html-${pr.number}`,
-        invariantId: 'print-stylesheet-external-bundle',
-        surfaceId: 'print-stylesheet',
+        id: `${alert.invariantId}-${actionKey}-${pr.number}`,
+        invariantId: alert.invariantId,
+        surfaceId: alert.surfaceId,
         severity: 'blocking',
         involvedPrs: [pr.number],
-        summary: `PR #${pr.number} viola el invariante \`print-stylesheet-external-bundle\` al añadir \`PrintDossierChromeComponent\` en \`src/app/app.html\` aumentando el bundle inicial.`,
-        remediation:
-          'Mantener `PrintDossierChromeComponent` fuera del bundle inicial en `src/app/app.html` (o cargarlo únicamente en un bloque `@defer`).',
+        files: alert.files,
+        summary: `PR #${pr.number} viola el invariante \`${alert.invariantId}\`: ${alert.reason}`,
+        remediation: alert.enforcedDirection,
       });
-    }
-
-    // 2b. cinema-stage inlined into src/styles.scss
-    const stylesScssEntry = findFileEntry(pr, 'src/styles.scss');
-    const stylesScssAdded = getPatchAddedLines(stylesScssEntry?.patch).join('\n');
-    const inlinesCinemaStage =
-      /@use\s+['"]styles\/cinema-stage['"]/.test(stylesScssAdded) ||
-      pr.edits.some(
-        (edit) =>
-          normalizeFilePath(edit.file) === 'src/styles.scss' &&
-          edit.symbol === 'styles/cinema-stage' &&
-          edit.action === 'inline-into-initial-styles'
-      );
-
-    if (inlinesCinemaStage) {
-      contradictions.push({
-        id: `cinema-stage-inline-${pr.number}`,
-        invariantId: 'cinema-stage-external-bundle',
-        surfaceId: 'cinema-mode',
-        severity: 'blocking',
-        involvedPrs: [pr.number],
-        summary: `PR #${pr.number} viola el invariante \`cinema-stage-external-bundle\` al importar \`styles/cinema-stage\` dentro de \`src/styles.scss\`.`,
-        remediation:
-          'Mantener `src/styles/cinema-stage.scss` como hoja externa bajo demanda (`inject: false` en `angular.json`) fuera de `src/styles.scss`.',
-      });
-    }
-
-    // 2c. Positional proj-00N introduced in src/assets/data/profile.synced.json
-    const syncedProfileEntry = findFileEntry(pr, 'src/assets/data/profile.synced.json');
-    const syncedProfileAdded = getPatchAddedLines(syncedProfileEntry?.patch).join('\n');
-    const addsPositionalProjId =
-      /"proj-\d{3}"/.test(syncedProfileAdded) ||
-      pr.edits.some(
-        (edit) =>
-          normalizeFilePath(edit.file) === 'src/assets/data/profile.synced.json' &&
-          edit.symbol === 'relatedProjectIds' &&
-          edit.action === 'introduce-positional-proj-id'
-      );
-
-    if (addsPositionalProjId) {
-      contradictions.push({
-        id: `positional-proj-id-${pr.number}`,
-        invariantId: 'stable-project-ids-wave-0',
-        surfaceId: 'profile-data-schema',
-        severity: 'blocking',
-        involvedPrs: [pr.number],
-        summary: `PR #${pr.number} viola el invariante \`stable-project-ids-wave-0\` al introducir identificadores posicionales \`proj-00N\` en \`src/assets/data/profile.synced.json\`.`,
-        remediation:
-          'Usar slugs estables de proyecto en `relatedProjectIds` conforme a la migración de Ola 0.',
-      });
-    }
-
-    // 2d. Generic hoist-to-initial-bundle forbidden operations declared in structured edits
-    for (const invariant of registry.invariants) {
-      for (const forbidden of invariant.forbiddenOperations ?? []) {
-        if (forbidden.action !== 'hoist-to-initial-bundle') continue;
-        const matchedEdit = pr.edits.find(
-          (edit) =>
-            normalizeFilePath(edit.file) === normalizeFilePath(forbidden.file) &&
-            edit.action === 'hoist-to-initial-bundle' &&
-            (!forbidden.symbol || edit.symbol === forbidden.symbol) &&
-            (forbidden.condition !== 'increasesInitialBundle' ||
-              Boolean(edit.increasesInitialBundle))
-        );
-        if (matchedEdit) {
-          contradictions.push({
-            id: `hoist-${invariant.id}-${pr.number}`,
-            invariantId: invariant.id,
-            surfaceId: invariant.surfaceId,
-            severity: 'blocking',
-            involvedPrs: [pr.number],
-            summary: `PR #${pr.number} viola el invariante \`${invariant.id}\`: ${forbidden.reason ?? invariant.description}`,
-            remediation: invariant.enforcedDirection,
-          });
-        }
-      }
     }
   }
 
@@ -876,15 +565,7 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
   const independentPrs = [];
 
   for (const [surfaceId, prs] of dedicatedGroups.entries()) {
-    const sortedPrs = [...prs].sort((a, b) => {
-      // Put print stylesheet extractor first in print-stylesheet block for clear reconciliation order
-      if (surfaceId === 'print-stylesheet') {
-        const aExtracts = prExtractsPrintStylesheet(a) ? 0 : 1;
-        const bExtracts = prExtractsPrintStylesheet(b) ? 0 : 1;
-        if (aExtracts !== bExtracts) return aExtracts - bExtracts;
-      }
-      return comparePrMergePriority(a, b);
-    });
+    const sortedPrs = [...prs].sort((a, b) => comparePrMergePriority(a, b));
 
     const surfaceMeta = registry.surfaceById.get(surfaceId);
     const prSet = new Set(sortedPrs.map((pr) => pr.number));
@@ -1464,6 +1145,8 @@ export async function executeBatchPlanInGitHub({
 
   const hydrate = async (pr) => {
     const fileDetails = await client.listPullRequestFileDetails(pr.number);
+    const { fileEntries } = extractFileEntries(fileDetails);
+    const edits = deriveStructuredEditsFromFileEntries(fileEntries, effectiveRegistry);
     return {
       number: pr.number,
       title: pr.title,
@@ -1474,6 +1157,7 @@ export async function executeBatchPlanInGitHub({
       mergedAt: pr.merged_at ?? pr.mergedAt ?? '',
       labels: extractLabelNames(pr.labels),
       files: fileDetails,
+      edits,
     };
   };
 

@@ -491,4 +491,66 @@ describe('validate-loop-surfaces', () => {
     expect(printNotice.surfaceId).toBe('print-stylesheet');
     expect(printNotice.affectedTaskIds).toEqual(['active-wave1-print']);
   });
+
+  it('prunes merged migration rules from print-stylesheet-external-bundle and keeps active invariants on main', () => {
+    const { registry } = validateLoopSurfacesFile();
+
+    const printSurface = registry.surfaces.find((surface) => surface.id === 'print-stylesheet');
+    const printInvariant = printSurface.invariants.find(
+      (inv) => inv.id === 'print-stylesheet-external-bundle'
+    );
+    expect(printInvariant.requiredOperations).toEqual([]);
+    expect(
+      printInvariant.forbiddenOperations.some(
+        (op) => op.action === 'edit-in-place-without-extraction'
+      )
+    ).toBe(false);
+    expect(printInvariant.forbiddenOperations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: 'src/styles.scss',
+          symbol: 'styles/print',
+          action: 'inline-into-initial-styles',
+        }),
+        expect.objectContaining({
+          file: 'src/styles/print.scss',
+          symbol: '@media not print',
+          action: 'add-not-print-rule',
+        }),
+      ])
+    );
+
+    const schemaSurface = registry.surfaces.find((surface) => surface.id === 'profile-data-schema');
+    const stableIdsInvariant = schemaSurface.invariants.find(
+      (inv) => inv.id === 'stable-project-ids-wave-0'
+    );
+    expect(stableIdsInvariant.description).toContain('PR #197');
+
+    const playbillSurface = registry.surfaces.find(
+      (surface) => surface.id === 'playbill-cv-modal-dialog'
+    );
+    const playbillInvariant = playbillSurface.invariants.find(
+      (inv) => inv.id === 'playbill-cv-edition-shell-deduplication'
+    );
+    expect(playbillInvariant.description).not.toContain('line 517');
+    expect(playbillInvariant.description).toContain('PR #181');
+    expect(playbillInvariant.description).toContain('PR #189');
+
+    // A task modifying only src/styles/print.scss is accepted without rejection
+    const plan = reconcileTasks(registry, [
+      {
+        id: 'print-style-polish',
+        loop: 'Product Excellence',
+        priority: 'P2',
+        targetFiles: ['src/styles/print.scss'],
+      },
+    ]);
+    expect(plan.rejectedProposals).toEqual([]);
+    const wave1 = plan.waves.find((wave) => wave.wave === 1);
+    expect(
+      wave1.blocks
+        .find((block) => block.surfaceId === 'print-stylesheet')
+        ?.tasks.map((task) => task.id)
+    ).toEqual(['print-style-polish']);
+  });
 });

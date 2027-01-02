@@ -3,6 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  analyzePullRequest,
+  comparePrMergePriority,
+  loadSurfaceConfig,
+} from './check-pr-overlap.mjs';
+import {
   BATCH_COMMENT_MARKER,
   BATCH_LABELS,
   buildCollisionGraph,
@@ -13,6 +18,7 @@ import {
   executeBatchPlanInGitHub,
   formatBatchPlanComment,
   loadUnifiedSurfaceRegistry,
+  normalizePullRequestForPlanning,
   planPrBatches,
   upsertBatchPlanComment,
 } from './plan-pr-batches.mjs';
@@ -100,7 +106,7 @@ function buildActive14PrWaveFixture() {
       labels: ['loop:product-excellence'],
       files: [
         {
-          filename: 'src/styles/_print.scss',
+          filename: 'src/styles/print.scss',
           status: 'modified',
           patch:
             '@@ -10,2 +10,6 @@\n+@media not print {\n+  .print-only { display: none !important; }\n+}\n+.print-hidden { display: none; }',
@@ -391,7 +397,7 @@ describe('14-PR wave batch planner (#181 to #210)', () => {
 });
 
 describe('contradiction gate for architectural invariants', () => {
-  it('fails the coordination check when #205 and #187 coexist without reconciling .print-only in src/styles.scss', () => {
+  it('fails the coordination check for #187 when it adds @media not print with .print-only in src/styles/print.scss while clean #205 passes', () => {
     const registry = loadUnifiedSurfaceRegistry();
     const { openPrs, recentMergedPrs } = buildActive14PrWaveFixture();
     const plan = planPrBatches({ openPrs, recentMergedPrs, registry });
@@ -399,14 +405,14 @@ describe('contradiction gate for architectural invariants', () => {
     expect(plan.contradictions).toHaveLength(1);
     const finding = plan.contradictions[0];
     expect(finding.invariantId).toBe('print-stylesheet-external-bundle');
-    expect(finding.involvedPrs).toEqual([187, 205]);
+    expect(finding.involvedPrs).toEqual([187]);
     expect(finding.remediation).toContain('.print-only');
     expect(finding.remediation).toContain('src/styles.scss');
-    expect(finding.remediation).toContain('@media print');
+    expect(finding.remediation).toContain('src/styles/print.scss');
 
-    expect(plan.prVerdicts[205].checkStatus).toBe('fail');
+    expect(plan.prVerdicts[205].checkStatus).toBe('pass');
     expect(plan.prVerdicts[187].checkStatus).toBe('fail');
-    expect(plan.prVerdicts[205].managedLabels).toContain(BATCH_LABELS.contradictionBlocked);
+    expect(plan.prVerdicts[205].managedLabels).not.toContain(BATCH_LABELS.contradictionBlocked);
     expect(plan.prVerdicts[187].managedLabels).toContain(BATCH_LABELS.contradictionBlocked);
 
     // Non-contradictory blocks pass
@@ -417,6 +423,217 @@ describe('contradiction gate for architectural invariants', () => {
     expect(comment187).toContain('BLOQUEADO');
     expect(comment187).toContain('.print-only');
     expect(comment187).toContain('src/styles.scss');
+  });
+
+  it('approves valid standalone print.scss and compatible multi-surface PRs with zero false positives', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const config = loadSurfaceConfig(DEFAULT_LOOP_SURFACES_PATH);
+
+    const validPrs = [
+      {
+        number: 701,
+        title: 'style(print): adjust page break spacing',
+        baseRef: 'main',
+        createdAt: '2026-12-31T10:00:00Z',
+        files: [
+          {
+            filename: 'src/styles/print.scss',
+            status: 'modified',
+            patch: '@@ -1,2 +1,4 @@\n+@media print {\n+  .section { break-inside: avoid; }\n+}',
+          },
+        ],
+      },
+      {
+        number: 702,
+        title: 'feat: touch app.html and print.scss without forbidden symbols',
+        baseRef: 'main',
+        createdAt: '2026-12-31T10:05:00Z',
+        files: [
+          {
+            filename: 'src/styles/print.scss',
+            status: 'modified',
+            patch: '@@ -1,2 +1,3 @@\n+.print-meta { font-size: 11pt; }',
+          },
+          {
+            filename: 'src/app/app.html',
+            status: 'modified',
+            patch: '@@ -5,1 +5,2 @@\n+<main id="content"></main>',
+          },
+        ],
+      },
+      {
+        number: 703,
+        title: 'style: touch cinema-stage.scss and styles.scss without inlining',
+        baseRef: 'main',
+        createdAt: '2026-12-31T10:10:00Z',
+        files: [
+          {
+            filename: 'src/styles/cinema-stage.scss',
+            status: 'modified',
+            patch: '@@ -1,2 +1,3 @@\n+.cinema-frame { border-width: 2px; }',
+          },
+          {
+            filename: 'src/styles.scss',
+            status: 'modified',
+            patch: '@@ -10,2 +10,3 @@\n+html { scroll-behavior: smooth; }',
+          },
+        ],
+      },
+    ];
+
+    const plan = planPrBatches({ openPrs: validPrs, registry });
+    expect(plan.contradictions).toEqual([]);
+    for (const pr of validPrs) {
+      expect(plan.prVerdicts[pr.number].checkStatus).toBe('pass');
+      const overlapAnalysis = analyzePullRequest(pr, validPrs, config);
+      expect(overlapAnalysis.invariantAlerts).toEqual([]);
+    }
+  });
+
+  it('blocks standalone PRs reintroducing @use "styles/print" or @media not print with .print-only with identical verdicts across scripts', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const config = loadSurfaceConfig(DEFAULT_LOOP_SURFACES_PATH);
+
+    const regressionPrs = [
+      {
+        number: 710,
+        title: 'style: re-inline print bundle into styles.scss',
+        baseRef: 'main',
+        createdAt: '2026-12-31T11:00:00Z',
+        files: [
+          {
+            filename: 'src/styles.scss',
+            status: 'modified',
+            patch: '@@ -1,3 +1,4 @@\n+@use "styles/print";',
+          },
+        ],
+      },
+      {
+        number: 711,
+        title: 'style: add @media not print with .print-only in print.scss',
+        baseRef: 'main',
+        createdAt: '2026-12-31T11:05:00Z',
+        files: [
+          {
+            filename: 'src/styles/print.scss',
+            status: 'modified',
+            patch: '@@ -1,2 +1,5 @@\n+@media not print {\n+  .print-only { display: none; }\n+}',
+          },
+        ],
+      },
+    ];
+
+    const plan = planPrBatches({ openPrs: regressionPrs, registry });
+    for (const pr of regressionPrs) {
+      expect(plan.prVerdicts[pr.number].checkStatus).toBe('fail');
+      expect(plan.prVerdicts[pr.number].contradictions.map((c) => c.invariantId)).toEqual([
+        'print-stylesheet-external-bundle',
+      ]);
+
+      const overlapAnalysis = analyzePullRequest(pr, regressionPrs, config);
+      expect(overlapAnalysis.invariantAlerts.map((a) => a.invariantId)).toEqual([
+        'print-stylesheet-external-bundle',
+      ]);
+    }
+  });
+
+  it('hydrates structured edits from GitHub patches in executeBatchPlanInGitHub so hoist-to-initial-bundle blocks in CI', async () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const config = loadSurfaceConfig(DEFAULT_LOOP_SURFACES_PATH);
+
+    const openPrs = [
+      {
+        number: 720,
+        title: 'feat(core): accidentally re-export RecruiterBriefService from @core barrel',
+        html_url: 'https://github.com/Gaspar1992/portfolio/pull/720',
+        head: { ref: 'feat/hoist-recruiter-brief' },
+        base: { ref: 'main' },
+        created_at: '2026-12-31T12:00:00Z',
+        labels: [],
+      },
+    ];
+    const fileDetails = [
+      {
+        filename: 'src/app/core/index.ts',
+        previous_filename: null,
+        status: 'modified',
+        patch: "@@ -10,1 +10,2 @@\n+export * from './services/recruiter-brief.service';",
+      },
+    ];
+
+    const client = {
+      listOpenPullRequests: vi.fn(async () => openPrs),
+      listRecentMergedPullRequests: vi.fn(async () => []),
+      getPullRequest: vi.fn(async () => openPrs[0]),
+      listPullRequestFileDetails: vi.fn(async () => fileDetails),
+      listIssueComments: vi.fn(async () => []),
+      createIssueComment: vi.fn(async (_num, body) => ({ id: 8001, body })),
+      updateIssueComment: vi.fn(),
+      addLabels: vi.fn(),
+      removeLabel: vi.fn(),
+    };
+
+    const result = await executeBatchPlanInGitHub({
+      client,
+      prNumber: 720,
+      baseBranch: 'main',
+      registry,
+      syncPeers: false,
+    });
+
+    expect(result.verdict.checkStatus).toBe('fail');
+    expect(result.verdict.contradictions.map((c) => c.invariantId)).toEqual([
+      'projects-wait-for-stable-ids',
+    ]);
+    expect(result.verdict.managedLabels).toContain(BATCH_LABELS.contradictionBlocked);
+
+    const overlapAnalysis = analyzePullRequest(
+      { ...openPrs[0], files: fileDetails },
+      [{ ...openPrs[0], files: fileDetails }],
+      config
+    );
+    expect(overlapAnalysis.invariantAlerts.map((a) => a.invariantId)).toEqual([
+      'projects-wait-for-stable-ids',
+    ]);
+  });
+
+  it('populates effectiveWave, dependsOnSurfaces, and invariantAlerts in normalizePullRequestForPlanning and orders Wave 0 before older Wave 1', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+
+    const olderWave1Pr = normalizePullRequestForPlanning(
+      {
+        number: 801,
+        title: 'feat(projects): update project card copy',
+        baseRef: 'main',
+        createdAt: '2026-12-30T08:00:00Z',
+        labels: [],
+        files: ['src/app/sections/projects/projects.component.ts'],
+      },
+      registry
+    );
+
+    const newerWave0Pr = normalizePullRequestForPlanning(
+      {
+        number: 802,
+        title: 'refactor(schema): update profile schema contract',
+        baseRef: 'main',
+        createdAt: '2026-12-31T12:00:00Z',
+        labels: [],
+        files: ['src/assets/data/profile.synced.json'],
+      },
+      registry
+    );
+
+    expect(newerWave0Pr.effectiveWave).toBe(0);
+    expect(newerWave0Pr.dependsOnSurfaces).toEqual([]);
+    expect(newerWave0Pr.invariantAlerts).toEqual([]);
+
+    expect(olderWave1Pr.effectiveWave).toBe(1);
+    expect(olderWave1Pr.dependsOnSurfaces).toEqual(['profile-data-schema']);
+    expect(olderWave1Pr.invariantAlerts).toEqual([]);
+
+    const sorted = [olderWave1Pr, newerWave0Pr].sort(comparePrMergePriority);
+    expect(sorted.map((pr) => pr.number)).toEqual([802, 801]);
   });
 
   it('passes once .print-only is reconciled in src/styles.scss and @media not print is removed from _print.scss', () => {
