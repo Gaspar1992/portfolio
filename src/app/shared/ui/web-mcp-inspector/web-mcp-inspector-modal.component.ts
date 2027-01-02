@@ -1,12 +1,15 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
+  type ElementRef,
   effect,
   Injector,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { KeyboardNavigationService, LocaleService, WebMcpInspectorService } from '@core';
 import type {
@@ -115,8 +118,8 @@ function buildDefaultFormValues(
         </p>
       } @else {
         <div class="wm-grid">
-          <aside [attr.aria-label]="inspectorCopy().toolListAriaLabel">
-            <ul class="wm-col deco-list" data-testid="webmcp-tool-list">
+          <aside class="wm-tools" [attr.aria-label]="inspectorCopy().toolListAriaLabel">
+            <ul #toolListEl class="wm-col wm-list deco-list" data-testid="webmcp-tool-list">
               @for (tool of catalog(); track tool.name) {
                 <li>
                   <button
@@ -127,7 +130,7 @@ function buildDefaultFormValues(
                     [attr.data-testid]="'webmcp-tool-' + tool.name"
                     (click)="selectTool(tool.name)"
                   >
-                    <span class="wm-row wm-between">
+                    <span class="wm-row wm-between wm-chip">
                       <span class="wm-name">{{ tool.name }}</span>
                       <span
                         class="wm-badge"
@@ -326,49 +329,64 @@ function buildDefaultFormValues(
   `,
   styles: [
     `
-      :host { --modal-max-width: 1040px; --m: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); }
-      .wm-row, .wm-env, .wm-check { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+      :host { --modal-max-width: 1040px; --m: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --g: var(--accent-gold-strong); --b: var(--border-control-gold); --e: var(--surface-elevated); --t: var(--transition-fast); }
+      .wm-row, .wm-env, .wm-check { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
       .wm-between { justify-content: space-between; width: 100%; }
-      .wm-col, .wm-field { display: flex; flex-direction: column; gap: 0.5rem; }
+      .wm-col, .wm-field { display: flex; flex-direction: column; gap: .5rem; }
       .wm-env, .wm-box, .wm-item, .wm-in, .wm-check, .wm-out-btn { border: 1px solid var(--b); border-radius: 0; background: var(--e); color: var(--ink-primary); }
-      .wm-env { padding: 0.45rem 0.75rem; color: var(--ink-secondary); font: 500 0.72rem/1.3 var(--m); }
-      .wm-dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--accent-gold); transform: rotate(45deg); }
+      .wm-env { padding: .45rem .75rem; color: var(--ink-secondary); font: 500 .72rem/1.3 var(--m); }
+      .wm-dot { width: 8px; height: 8px; background: var(--accent-gold); transform: rotate(45deg); }
+      .wm-dot, .wm-list > li { flex: none; }
       .wm-dot.is-on { background: var(--color-success); }
-      .wm-box { margin: 0; padding: 1rem; }
+      .wm-box, .wm-name, .wm-note, .wm-pre { margin: 0; }
+      .wm-box { padding: 1rem; }
       .wm-grid { display: grid; grid-template-columns: minmax(250px, 38%) minmax(0, 1fr); gap: 1.1rem; align-items: start; }
-      .wm-item { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.65rem 0.85rem; text-align: start; cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast); }
-      .wm-item:hover { border-color: var(--g); background: var(--surface-subtle); }
-      .wm-item.is-sel { background: light-dark(#141311, #0a0a0c); border-color: var(--g); box-shadow: inset 3px 0 0 var(--accent-gold-soft); }
-      .wm-item.is-sel .wm-name { color: #e7d29e; }
-      .wm-item.is-sel .wm-badge { color: #e0c684; }
-      .wm-item.is-sel .wm-sum { color: #f5e6d3; }
-      .wm-name { margin: 0; font: 600 0.78rem/1.3 var(--m); word-break: break-word; }
+      button { min-height: 44px; border-radius: 0; cursor: pointer; transition: background-color var(--t), border-color var(--t), color var(--t); }
+      .wm-item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .65rem .85rem; text-align: start; }
+      .wm-item:not(.is-sel):hover { border-color: var(--g); background: var(--surface-subtle); }
+      .is-sel { background: light-dark(#141311, #0a0a0c); border-color: var(--g); color: #e7d29e; box-shadow: inset 3px 0 0 var(--accent-gold-soft); }
+      .is-sel .wm-badge { color: #e0c684; }
+      .is-sel .wm-sum { color: #f5e6d3; }
+      .wm-name { font: 600 .78rem/1.3 var(--m); word-break: break-word; }
       .wm-name--lg { font-size: 1rem; }
-      .wm-badge, .wm-lbl { font: 600 0.65rem/1 var(--m); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-accent); }
+      .wm-badge, .wm-lbl { font: 600 .65rem/1 var(--m); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-accent); }
       .wm-badge.is-int { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 3px; }
-      .wm-sum, .wm-desc, .wm-note { font: 400 0.84rem/1.4 var(--font-body); color: var(--ink-secondary); }
-      .wm-panel { gap: 0.8rem; min-width: 0; }
-      .wm-head { padding-bottom: 0.65rem; border-bottom: 1px solid var(--b); }
-      .wm-desc { margin: 0.35rem 0 0; }
-      .wm-note { margin: 0; padding: 0.55rem 0.75rem; border-left: 3px solid var(--g); background: var(--e); font-size: 0.8rem; }
-      .wm-form { align-items: flex-end; gap: 0.65rem; }
-      .wm-field { gap: 0.25rem; flex: 1 1 135px; min-width: 120px; }
-      .wm-in, .wm-check, .wm-run, .wm-out-btn { min-height: 44px; font: 400 0.8rem/1.2 var(--m); }
-      .wm-in { width: 100%; padding: 0.5rem 0.65rem; }
-      .wm-check { padding: 0 0.75rem; cursor: pointer; }
+      .wm-sum, .wm-desc, .wm-note { font: 400 .84rem/1.4 var(--font-body); color: var(--ink-secondary); }
+      .wm-grid > * { min-width: 0; }
+      .wm-panel { gap: .8rem; }
+      .wm-head { padding-bottom: .65rem; border-bottom: 1px solid var(--b); }
+      .wm-desc { margin: .35rem 0 0; }
+      .wm-note { padding: .55rem .75rem; border-left: 3px solid var(--g); background: var(--e); font-size: .8rem; }
+      .wm-form { align-items: flex-end; gap: .65rem; }
+      .wm-field { gap: .25rem; flex: 1 1 135px; min-width: 110px; }
+      .wm-in, .wm-check { min-height: 44px; font: 400 .8rem/1.2 var(--m); }
+      .wm-in { width: 100%; padding: .5rem .65rem; }
+      .wm-check { padding: 0 .75rem; cursor: pointer; }
       .wm-check input { width: 16px; height: 16px; accent-color: var(--accent-gold-fill); }
-      .wm-empty { flex: 1 1 auto; font: 400 0.8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
-      .wm-run, .wm-out-btn { padding: 0.5rem 0.95rem; border-radius: 0; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); }
-      .wm-run { border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 0.72rem/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
-      .wm-run:hover:not(:disabled) { background: light-dark(#2a2620, #d8bc78); }
-      .wm-out-btn { font: 500 0.74rem/1 var(--m); }
-      .wm-out-btn:hover:not(:disabled) { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
-      :is(.wm-run, .wm-out-btn):disabled { opacity: 0.6; cursor: not-allowed; }
-      :is(.wm-item, .wm-in, .wm-run, .wm-out-btn, .wm-json):focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
-      .wm-json { max-height: 310px; overflow: auto; border: 1px solid var(--b); background: light-dark(#faf5e8, #0f1014); padding: 0.85rem 1rem; }
-      .wm-pre { margin: 0; font: 400 0.76rem/1.55 var(--m); color: var(--ink-primary); white-space: pre-wrap; word-break: break-word; }
-      @media (max-width: 768px) { .wm-grid { grid-template-columns: 1fr; } }
-      @media (prefers-reduced-motion: reduce) { .wm-item, .wm-run, .wm-out-btn { transition: none; } }
+      .wm-empty { flex: 1 1 auto; font: 400 .8rem/1.4 var(--m); color: var(--ink-muted); align-self: center; }
+      .wm-run, .wm-out-btn { padding: .5rem .95rem; }
+      .wm-run { border: 1px solid var(--g); background: light-dark(#141311, #c9a962); color: light-dark(#e7d29e, #0a0a0c); font: 600 .72rem/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; }
+      .wm-run:hover:enabled { background: light-dark(#2a2620, #d8bc78); }
+      .wm-out-btn { font: 500 .74rem/1 var(--m); }
+      .wm-out-btn:hover:enabled { background: var(--accent-gold-fill); border-color: var(--g); color: var(--ink-on-accent); }
+      button:disabled { opacity: .6; cursor: not-allowed; }
+      :focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 2px; }
+      .wm-json { max-height: 310px; overflow: auto; border: 1px solid var(--b); background: light-dark(#faf5e8, #0f1014); padding: .85rem 1rem; }
+      .wm-pre { font: 400 .76rem/1.55 var(--m); color: var(--ink-primary); white-space: pre-wrap; word-break: break-word; }
+      @media (max-width: 768px) {
+        .wm-grid { grid-template-columns: minmax(0, 1fr); }
+        .wm-grid, .wm-panel { gap: .6rem; }
+        .wm-tools { padding-bottom: .5rem; border-bottom: 1px solid var(--b); }
+        .wm-list { flex-flow: row nowrap; overflow: auto hidden; padding: 5px 4px; scrollbar-width: none; }
+        .wm-list::-webkit-scrollbar, .wm-sum { display: none; }
+        .wm-item { width: auto; padding: .45rem .75rem; justify-content: center; white-space: nowrap; }
+        .wm-chip { flex-wrap: nowrap; width: auto; gap: .45rem; }
+        .wm-desc { margin-top: .25rem; font-size: .8rem; line-height: 1.35; }
+        .wm-check, .wm-run { flex: 1 1 100%; }
+        .wm-field { flex: 1 1 45%; }
+        .wm-json { max-height: 220px; padding: .7rem; }
+      }
+      @media (prefers-reduced-motion: reduce) { button { transition: none; } }
     `,
   ],
 })
@@ -379,9 +397,12 @@ export class WebMcpInspectorModalComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly toolListRef = viewChild<ElementRef<HTMLElement>>('toolListEl');
+
   private webMcpService: WebMcpService | null = null;
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
   private statusResetTimerId: ReturnType<typeof setTimeout> | null = null;
+  private runSequence = 0;
   private isDestroyed = false;
 
   protected readonly inspectorCopy = computed(() =>
@@ -436,6 +457,16 @@ export class WebMcpInspectorModalComponent {
         });
       }
     });
+
+    afterRenderEffect(() => {
+      const open = this.inspectorService.isOpen();
+      const loading = this.isLoadingCatalog();
+      const toolName = this.selectedToolName();
+      if (!open || loading || !toolName) {
+        return;
+      }
+      this.scrollActiveChipIntoView(toolName);
+    });
   }
 
   close(restoreFocus = true): void {
@@ -446,11 +477,17 @@ export class WebMcpInspectorModalComponent {
     const match = this.catalog().find((tool) => tool.name === toolName);
     if (!match) return;
 
+    this.runSequence += 1;
+    this.isRunning.set(false);
     this.selectedToolName.set(match.name);
     const params = extractSchemaParams(match.inputSchema);
     this.formValues.set(buildDefaultFormValues(match.name, params));
     this.jsonCopied.set(false);
     this.lastResult.set(null);
+
+    if (match.readOnly) {
+      void this.runSelectedTool(true);
+    }
   }
 
   paramInputId(toolName: string, key: string): string {
@@ -495,14 +532,15 @@ export class WebMcpInspectorModalComponent {
     void this.runSelectedTool();
   }
 
-  async runSelectedTool(): Promise<void> {
+  async runSelectedTool(force = false): Promise<void> {
     const tool = this.selectedTool();
-    if (!tool || this.isRunning()) {
+    if (!tool || (!force && this.isRunning())) {
       return;
     }
 
+    const requestId = ++this.runSequence;
     const service = await this.ensureWebMcpService();
-    if (!service || this.isDestroyed) {
+    if (!service || this.isDestroyed || requestId !== this.runSequence) {
       return;
     }
 
@@ -512,7 +550,7 @@ export class WebMcpInspectorModalComponent {
 
     try {
       const result = await service.invokeTool(tool.name, input);
-      if (this.isDestroyed) return;
+      if (this.isDestroyed || requestId !== this.runSequence) return;
       this.lastResult.set(result);
       this.announceStatus(
         `${this.inspectorCopy().statusRanPrefix}${tool.name}${this.inspectorCopy().statusRanSuffix}`
@@ -522,10 +560,10 @@ export class WebMcpInspectorModalComponent {
         this.close(false);
       }
     } catch {
-      if (this.isDestroyed) return;
+      if (this.isDestroyed || requestId !== this.runSequence) return;
       this.announceStatus(`${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`);
     } finally {
-      if (!this.isDestroyed) {
+      if (!this.isDestroyed && requestId === this.runSequence) {
         this.isRunning.set(false);
       }
     }
@@ -579,8 +617,38 @@ export class WebMcpInspectorModalComponent {
       tools.find((tool) => tool.name === requestedTool)?.name ?? tools[0]?.name ?? 'get_projects';
 
     this.selectTool(targetTool);
-    if (tools.find((tool) => tool.name === targetTool)?.readOnly) {
-      await this.runSelectedTool();
+  }
+
+  private scrollActiveChipIntoView(toolName: string): void {
+    const listEl = this.toolListRef()?.nativeElement;
+    if (!listEl || listEl.scrollWidth <= listEl.clientWidth) {
+      return;
+    }
+
+    const activeBtn = listEl.querySelector<HTMLElement>(`[data-testid="webmcp-tool-${toolName}"]`);
+    if (!activeBtn) {
+      return;
+    }
+
+    const listRect = listEl.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    const targetLeft =
+      listEl.scrollLeft + (btnRect.left - listRect.left) - (listRect.width - btnRect.width) / 2;
+    const maxScroll = Math.max(0, listEl.scrollWidth - listEl.clientWidth);
+    const clampedLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+
+    const prefersReducedMotion =
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-effects-paused') === 'true');
+    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    if (typeof listEl.scrollTo === 'function') {
+      listEl.scrollTo({ left: clampedLeft, behavior });
+    } else {
+      listEl.scrollLeft = clampedLeft;
     }
   }
 

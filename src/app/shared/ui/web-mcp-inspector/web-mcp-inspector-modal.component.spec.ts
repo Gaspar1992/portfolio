@@ -277,4 +277,154 @@ describe('WebMcpInspectorModalComponent', () => {
       );
     });
   });
+
+  it('auto-runs read-only tools when selected without clicking Run Tool, and keeps interactive tools manual', async () => {
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    // Selecting another read-only tool auto-runs it immediately
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-selected-tool"]')?.textContent).toContain(
+        'get_skills'
+      );
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        '"Angular"'
+      );
+    });
+
+    // Selecting interactive tool clears output, shows safe note, and does not auto-run
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-prepare_contact_inquiry"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="webmcp-interactive-note"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent?.trim()).toBe('');
+    expect(
+      host.querySelector<HTMLInputElement>('[data-testid="webmcp-param-navigateToContact"]')
+        ?.checked
+    ).toBe(false);
+  });
+
+  it('scrolls the active tool chip into horizontal view respecting prefers-reduced-motion', async () => {
+    let reducedMotion = false;
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)' ? reducedMotion : false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+    );
+
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-tool-list"]')).toBeTruthy();
+    });
+
+    const listEl = host.querySelector<HTMLElement>('[data-testid="webmcp-tool-list"]');
+    expect(listEl).toBeTruthy();
+    if (!listEl) return;
+
+    Object.defineProperty(listEl, 'clientWidth', { configurable: true, value: 320 });
+    Object.defineProperty(listEl, 'scrollWidth', { configurable: true, value: 960 });
+    Object.defineProperty(listEl, 'scrollLeft', { configurable: true, writable: true, value: 0 });
+    vi.spyOn(listEl, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: 320,
+      width: 320,
+      top: 0,
+      bottom: 48,
+      height: 48,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    const scrollToSpy = vi.fn();
+    listEl.scrollTo = scrollToSpy;
+
+    const skillsBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="webmcp-tool-get_skills"]'
+    );
+    expect(skillsBtn).toBeTruthy();
+    if (!skillsBtn) return;
+    vi.spyOn(skillsBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 400,
+      right: 540,
+      width: 140,
+      top: 0,
+      bottom: 44,
+      height: 44,
+      x: 400,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    skillsBtn.click();
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      expect(scrollToSpy).toHaveBeenCalledWith({
+        left: 310,
+        behavior: 'smooth',
+      });
+    });
+
+    // With prefers-reduced-motion: reduce, scrollTo uses behavior: 'auto'
+    reducedMotion = true;
+    scrollToSpy.mockClear();
+
+    const contactBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="webmcp-tool-get_contact_channels"]'
+    );
+    expect(contactBtn).toBeTruthy();
+    if (!contactBtn) return;
+    vi.spyOn(contactBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 600,
+      right: 780,
+      width: 180,
+      top: 0,
+      bottom: 44,
+      height: 44,
+      x: 600,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    contactBtn.click();
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    await vi.waitFor(() => {
+      expect(scrollToSpy).toHaveBeenCalledWith({
+        left: 530,
+        behavior: 'auto',
+      });
+    });
+
+    vi.unstubAllGlobals();
+  });
 });
