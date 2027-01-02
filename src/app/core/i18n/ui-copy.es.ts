@@ -131,6 +131,8 @@ export const ES_UI_COPY: UiCopy = {
     viewInExperience: 'Ver en Experiencia →',
     projectsHeading: 'PROYECTOS',
     viewInProjects: 'Ver en Proyectos →',
+    certificationsHeading: 'CERTIFICACIONES',
+    viewInCertifications: 'Ver en Certificaciones →',
     emptyPrefix: 'Aún no hay puestos ni proyectos vinculados para ',
     emptySuffix: '.',
     featuredProductionFallback: 'Proyecto Destacado',
@@ -139,6 +141,8 @@ export const ES_UI_COPY: UiCopy = {
     statusClosedSuffix: '.',
     statusProjectSingular: 'proyecto',
     statusProjectPlural: 'proyectos',
+    statusCertificationSingular: 'certificación',
+    statusCertificationPlural: 'certificaciones',
     statusAndSeparator: ' y ',
   },
   education: {

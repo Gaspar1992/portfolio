@@ -834,8 +834,10 @@ describe('profile-merge and profile-sanitizer', () => {
       expect(merged.summary).toContain('Architecture is how teams keep moving fast');
       expect(merged.summary?.split('\n\n').length).toBeGreaterThanOrEqual(2);
       expect(merged.aboutManifesto?.pillars).toHaveLength(3);
-      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBeUndefined();
-      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBeUndefined();
+      expect(merged.aboutManifesto?.pillars[0].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[0].targetSubPath).toBe('angular-nx-platform');
+      expect(merged.aboutManifesto?.pillars[1].targetSection).toBe('projects');
+      expect(merged.aboutManifesto?.pillars[1].targetSubPath).toBe('angular-helpers');
       expect(merged.aboutManifesto?.pillars[2].targetSection).toBe('projects');
       expect(merged.aboutManifesto?.pillars[2].targetSubPath).toBe('ai-systems-mcps');
       expect(merged.aboutManifesto?.collaboration.targetSection).toBe('contact');
@@ -886,6 +888,13 @@ describe('profile-merge and profile-sanitizer', () => {
         'proj-angular-nx-platform',
         'proj-ai-systems-mcps',
       ]);
+      const tasafyRole = merged.experience.find((exp) => exp.company === 'Tasafy');
+      expect(tasafyRole?.relatedProjectIds).toEqual([
+        'proj-angular-nx-platform',
+        'proj-angular-helpers',
+      ]);
+      const accentureRole = merged.experience.find((exp) => exp.company === 'Accenture España');
+      expect(accentureRole?.relatedProjectIds).toEqual(['proj-angular-nx-platform']);
 
       const mergedSkillNames = merged.skills.map((s) => s.name);
       expect(mergedSkillNames).not.toContain('Front-end Engineering');
@@ -1078,6 +1087,24 @@ describe('profile-merge and profile-sanitizer', () => {
             relatedProjectIds: ['proj-missing-edu'],
           },
         ],
+        aboutManifesto: merged.aboutManifesto
+          ? {
+              ...merged.aboutManifesto,
+              pillars: [
+                {
+                  ...merged.aboutManifesto.pillars[0],
+                  targetSection: 'projects',
+                  targetSubPath: 'missing-pillar-slug',
+                },
+              ],
+            }
+          : undefined,
+        certifications: [
+          {
+            ...merged.certifications[0],
+            relatedSkills: ['Angular', 'NonExistentCertSkill'],
+          },
+        ],
       };
 
       const issues = findProjectIntegrityIssues(brokenProfile);
@@ -1086,11 +1113,15 @@ describe('profile-merge and profile-sanitizer', () => {
         { id: 'proj-vesper', names: ['Vesper', 'Colliding Project'] },
       ]);
       expect(issues.unresolvedRelatedProjectIds).toHaveLength(2);
+      expect(issues.unresolvedManifestoSubPaths).toHaveLength(1);
+      expect(issues.unresolvedCertificationSkills).toHaveLength(1);
 
       const formatted = formatProjectIntegrityIssues(issues);
       expect(formatted).toContain('duplicate project.id "proj-vesper"');
       expect(formatted).toContain('proj-missing-exp');
       expect(formatted).toContain('proj-missing-edu');
+      expect(formatted).toContain('missing-pillar-slug');
+      expect(formatted).toContain('NonExistentCertSkill');
     });
   });
 });

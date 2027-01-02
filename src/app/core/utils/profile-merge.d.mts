@@ -64,6 +64,7 @@ export interface CertificationEnrichment {
   name?: string | null;
   featured?: boolean;
   order?: number;
+  relatedSkills?: string[];
 }
 
 export interface LanguageMatchKey {
@@ -127,9 +128,23 @@ export interface UnresolvedRelatedProjectIdIssue {
   projectId: string;
 }
 
+export interface UnresolvedManifestoSubPathIssue {
+  pillarIndex: number;
+  pillarTitle: string;
+  targetSubPath: string;
+}
+
+export interface UnresolvedCertificationSkillIssue {
+  certId: string;
+  certName: string;
+  skill: string;
+}
+
 export interface ProjectIntegrityIssues {
   duplicateProjectIds: DuplicateProjectIdIssue[];
   unresolvedRelatedProjectIds: UnresolvedRelatedProjectIdIssue[];
+  unresolvedManifestoSubPaths: UnresolvedManifestoSubPathIssue[];
+  unresolvedCertificationSkills: UnresolvedCertificationSkillIssue[];
   totalCount: number;
   hasIssues: boolean;
 }

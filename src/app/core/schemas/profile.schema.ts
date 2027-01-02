@@ -87,6 +87,7 @@ export const profileCertificationSchema = strictObject({
   credentialUrl: nullable(safeHttpUrlSchema),
   featured: optional(boolean()),
   order: optional(number().check(int(), nonnegative())),
+  relatedSkills: optional(array(string())),
 });
 
 export const profileProjectNarrativeSchema = strictObject({
@@ -333,6 +334,7 @@ export const certificationEnrichmentSchema = strictObject({
   name: optional(nullable(string())),
   featured: optional(boolean()),
   order: optional(number().check(int(), nonnegative())),
+  relatedSkills: optional(array(string())),
 });
 
 export const languageMatchKeySchema = strictObject({

@@ -1,5 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { LocaleService, ProfileService } from '@core';
+import { SectionHighlightService } from '@core/services/section-highlight.service';
 import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy-link.component';
 import { DisclosurePanelComponent } from '@shared/ui/disclosure-panel/disclosure-panel.component';
 import {
@@ -47,7 +48,13 @@ import {
           <ul class="certs-list" role="list" [attr.aria-label]="copy().certifications.listAriaLabel" data-testid="certifications-list">
             @for (cert of featuredCertifications(); track cert.id) {
               <li class="cert-list-item">
-                <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                <article
+                  class="cert-item card-deco"
+                  [id]="'cert-item-' + cert.id"
+                  [class.is-highlighted]="isHighlighted(cert.id)"
+                  [attr.tabindex]="isHighlighted(cert.id) ? -1 : null"
+                  [attr.aria-labelledby]="'cert-' + cert.id"
+                  data-testid="certification-card">
                   <div class="cert-medallion" aria-hidden="true">
                     <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                   </div>
@@ -91,7 +98,13 @@ import {
               <ul class="certs-list certs-list-archive" role="list" [attr.aria-label]="copy().certifications.archivedListAriaLabel">
                 @for (cert of archivedCertifications(); track cert.id) {
                   <li class="cert-list-item">
-                    <article class="cert-item card-deco" [attr.aria-labelledby]="'cert-' + cert.id" data-testid="certification-card">
+                    <article
+                      class="cert-item card-deco"
+                      [id]="'cert-item-' + cert.id"
+                      [class.is-highlighted]="isHighlighted(cert.id)"
+                      [attr.tabindex]="isHighlighted(cert.id) ? -1 : null"
+                      [attr.aria-labelledby]="'cert-' + cert.id"
+                      data-testid="certification-card">
                       <div class="cert-medallion" aria-hidden="true">
                         <span class="medallion-text">{{ getBadge(cert.issuingOrganization) }}</span>
                       </div>
@@ -179,6 +192,12 @@ import {
       gap: 1rem;
       padding: 1.15rem 1.25rem;
       height: 100%;
+    }
+
+    .cert-item.is-highlighted {
+      outline: 3px solid var(--accent-gold);
+      outline-offset: 4px;
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-gold), transparent 72%);
     }
 
     .cert-medallion {
@@ -343,11 +362,13 @@ import {
   ],
 })
 export class CertificationsComponent {
+  private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
 
   profile = this.profileService.profile;
   readonly copy = this.localeService.copy;
+  readonly highlightedCertificationIds = this.highlightService.highlightedCertificationIds;
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
@@ -364,6 +385,23 @@ export class CertificationsComponent {
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
     }
+
+    effect(() => {
+      const highlighted = this.highlightedCertificationIds();
+      if (highlighted.size === 0) return;
+      const archived = this.archivedCertifications();
+      if (archived.some((cert) => highlighted.has(cert.id))) {
+        untracked(() => {
+          if (!this.isArchiveOpen()) {
+            this.isArchiveOpen.set(true);
+          }
+        });
+      }
+    });
+  }
+
+  isHighlighted(certId: string): boolean {
+    return this.highlightedCertificationIds().has(certId);
   }
 
   retryLoad(): void {

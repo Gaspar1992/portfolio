@@ -10,13 +10,15 @@
         "title": "Modular Boundaries",
         "summary": "Strict Nx library contracts and decoupled domain layers.",
         "targetSection": "projects",
-        "ctaLabel": "Explore Projects"
+        "targetSubPath": "angular-nx-platform",
+        "ctaLabel": "Inspect Nx Platform"
       },
       {
         "title": "Deterministic Quality",
         "summary": "Automated WCAG AA, lint, and browser verification gates.",
-        "targetSection": "experience",
-        "ctaLabel": "View Experience"
+        "targetSection": "projects",
+        "targetSubPath": "angular-helpers",
+        "ctaLabel": "Inspect Angular-helpers"
       },
       {
         "title": "AI-Assisted Craft",
@@ -135,6 +137,7 @@
       ],
       "scope": "Frontend architecture, cross-platform web & mobile delivery, Nx workspace organization, and NgRx state architecture.",
       "impact": "Improved code reuse between web and mobile applications and reduced state-related regressions across feature releases.",
+      "relatedProjectIds": ["proj-angular-nx-platform", "proj-angular-helpers"],
       "skills": [
         "Design Patterns",
         "Front-End Development",
@@ -161,6 +164,7 @@
       ],
       "scope": "Enterprise Angular 2+ applications, Nx monorepo libraries, and remote multi-team integration delivery.",
       "impact": "Strengthened modularity and delivery reliability across shared enterprise frontend codebases.",
+      "relatedProjectIds": ["proj-angular-nx-platform"],
       "skills": [
         "Front-End Development",
         "HTML",
@@ -256,7 +260,8 @@
       },
       "name": "Advanced Angular Architecture (MEAN Stack)",
       "featured": true,
-      "order": 1
+      "order": 1,
+      "relatedSkills": ["Angular", "TypeScript", "Node.js", "Architectural Design"]
     },
     {
       "match": {
@@ -264,7 +269,8 @@
       },
       "name": "Redux State Management in Angular with NgRx",
       "featured": true,
-      "order": 2
+      "order": 2,
+      "relatedSkills": ["Angular", "RxJS", "TypeScript", "Design Patterns"]
     },
     {
       "match": {
@@ -272,7 +278,8 @@
       },
       "name": "Angular: Building Applications from Zero to Expert",
       "featured": true,
-      "order": 3
+      "order": 3,
+      "relatedSkills": ["Angular", "TypeScript", "Front-End Development"]
     },
     {
       "match": {
@@ -280,7 +287,8 @@
       },
       "name": "Scrum, Lean & Kanban: Agile Project Management",
       "featured": true,
-      "order": 4
+      "order": 4,
+      "relatedSkills": ["Team Management", "Mentoring"]
     },
     {
       "match": {
@@ -288,7 +296,8 @@
       },
       "name": "Progressive Web Apps (PWA): Zero to Expert",
       "featured": false,
-      "order": 5
+      "order": 5,
+      "relatedSkills": ["JavaScript", "Browser APIs", "Front-End Development", "Web Workers"]
     },
     {
       "match": {
@@ -296,7 +305,8 @@
       },
       "name": "Ionic 5: iOS, Android & PWA Apps with Angular",
       "featured": false,
-      "order": 6
+      "order": 6,
+      "relatedSkills": ["Ionic Framework", "Angular", "TypeScript"]
     },
     {
       "match": {
@@ -304,7 +314,8 @@
       },
       "name": "Full-Stack Web Development with JavaScript, Angular & Node.js",
       "featured": false,
-      "order": 7
+      "order": 7,
+      "relatedSkills": ["JavaScript", "Angular", "Node.js", "Front-End Development"]
     },
     {
       "match": {
@@ -312,7 +323,8 @@
       },
       "name": "Node.js: Zero to Expert",
       "featured": false,
-      "order": 8
+      "order": 8,
+      "relatedSkills": ["Node.js", "JavaScript"]
     },
     {
       "match": {
@@ -320,7 +332,8 @@
       },
       "name": "Spring Framework 5: Web Applications from Zero to Expert",
       "featured": false,
-      "order": 9
+      "order": 9,
+      "relatedSkills": ["Java", "Design Patterns"]
     },
     {
       "match": {
@@ -328,14 +341,16 @@
       },
       "name": "Flutter: Complete iOS & Android Development Guide",
       "featured": false,
-      "order": 10
+      "order": 10,
+      "relatedSkills": ["Front-End Development", "Design Patterns"]
     },
     {
       "match": {
         "name": "Preliminary English Test"
       },
       "featured": false,
-      "order": 11
+      "order": 11,
+      "relatedSkills": []
     }
   ],
   "projectEnrichments": [

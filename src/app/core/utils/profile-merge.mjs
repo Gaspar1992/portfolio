@@ -221,19 +221,28 @@ export function formatOrphanedEditorialKeys(orphans) {
 }
 
 /**
- * Checks a merged profile for duplicate `project.id` values and any
- * `relatedProjectIds` entries on `experience` or `education` that do not
- * resolve to a merged project.
+ * Checks a merged profile for duplicate `project.id` values, unresolved
+ * `relatedProjectIds` entries on `experience` or `education`, invalid
+ * `aboutManifesto.pillars[].targetSubPath` project targets, and unresolved
+ * `certifications[].relatedSkills` entries.
  */
 export function findProjectIntegrityIssues(profile) {
   const projects = Array.isArray(profile?.projects) ? profile.projects : [];
   const namesById = new Map();
   const validProjectIds = new Set();
+  const validProjectTargets = new Set();
 
   for (const project of projects) {
     const id = typeof project?.id === 'string' ? project.id.trim() : '';
+    if (id) {
+      validProjectIds.add(id);
+      validProjectTargets.add(id.toLowerCase());
+    }
+    const slug = typeof project?.slug === 'string' ? project.slug.trim() : '';
+    if (slug) {
+      validProjectTargets.add(slug.toLowerCase());
+    }
     if (!id) continue;
-    validProjectIds.add(id);
     const label =
       typeof project?.name === 'string' && project.name.trim().length > 0
         ? project.name.trim()
@@ -290,10 +299,61 @@ export function findProjectIntegrityIssues(profile) {
     }
   }
 
-  const totalCount = duplicateProjectIds.length + unresolvedRelatedProjectIds.length;
+  const unresolvedManifestoSubPaths = [];
+  const pillars = Array.isArray(profile?.aboutManifesto?.pillars)
+    ? profile.aboutManifesto.pillars
+    : [];
+  for (let index = 0; index < pillars.length; index++) {
+    const pillar = pillars[index];
+    if (pillar?.targetSection !== 'projects' || pillar?.targetSubPath === undefined) {
+      continue;
+    }
+    const normalizedSubPath =
+      typeof pillar.targetSubPath === 'string'
+        ? pillar.targetSubPath.replace(/^[\s/]+/, '').trim()
+        : '';
+    if (!normalizedSubPath || !validProjectTargets.has(normalizedSubPath.toLowerCase())) {
+      unresolvedManifestoSubPaths.push({
+        pillarIndex: index,
+        pillarTitle:
+          typeof pillar?.title === 'string' && pillar.title.trim().length > 0
+            ? pillar.title.trim()
+            : `pillar[${index}]`,
+        targetSubPath: normalizedSubPath || '<empty>',
+      });
+    }
+  }
+
+  const validSkillKeys = new Set(
+    (profile?.skills ?? []).map((skill) => normalizeSkillName(skill?.name)).filter(Boolean)
+  );
+  const unresolvedCertificationSkills = [];
+  for (const cert of profile?.certifications ?? []) {
+    const certId = typeof cert?.id === 'string' ? cert.id : '<unknown>';
+    const certName =
+      typeof cert?.name === 'string' && cert.name.trim().length > 0 ? cert.name.trim() : certId;
+    for (const rawSkill of cert?.relatedSkills ?? []) {
+      const normalizedSkill = normalizeSkillName(rawSkill);
+      if (!normalizedSkill || !validSkillKeys.has(normalizedSkill)) {
+        unresolvedCertificationSkills.push({
+          certId,
+          certName,
+          skill: typeof rawSkill === 'string' && rawSkill.trim() ? rawSkill.trim() : '<empty>',
+        });
+      }
+    }
+  }
+
+  const totalCount =
+    duplicateProjectIds.length +
+    unresolvedRelatedProjectIds.length +
+    unresolvedManifestoSubPaths.length +
+    unresolvedCertificationSkills.length;
   return {
     duplicateProjectIds,
     unresolvedRelatedProjectIds,
+    unresolvedManifestoSubPaths,
+    unresolvedCertificationSkills,
     totalCount,
     hasIssues: totalCount > 0,
   };
@@ -312,6 +372,16 @@ export function formatProjectIntegrityIssues(issues) {
   for (const ref of issues?.unresolvedRelatedProjectIds ?? []) {
     lines.push(
       `  - ${ref.section}[${ref.ownerId}] (${ref.ownerLabel}): unresolved relatedProjectIds entry "${ref.projectId}"`
+    );
+  }
+  for (const ref of issues?.unresolvedManifestoSubPaths ?? []) {
+    lines.push(
+      `  - aboutManifesto.pillars[${ref.pillarIndex}] (${ref.pillarTitle}): unresolved targetSubPath "${ref.targetSubPath}"`
+    );
+  }
+  for (const ref of issues?.unresolvedCertificationSkills ?? []) {
+    lines.push(
+      `  - certifications[${ref.certId}] (${ref.certName}): unresolved relatedSkills entry "${ref.skill}"`
     );
   }
   return lines.join('\n');
@@ -671,6 +741,14 @@ function mergeCertifications(syncedCertifications, certificationEnrichments) {
       (nameKey ? enrichmentByName.get(nameKey) : undefined);
 
     if (!enrichment) {
+      const baseRelatedSkills = Array.isArray(cloned.relatedSkills) ? cloned.relatedSkills : [];
+      if (baseRelatedSkills.length > 0) {
+        cloned.relatedSkills = mergeUniqueStrings(
+          baseRelatedSkills,
+          [],
+          normalizeSkillDisplayLabel
+        );
+      }
       return { cert: cloned, index };
     }
 
@@ -690,6 +768,16 @@ function mergeCertifications(syncedCertifications, certificationEnrichments) {
       enrichment.order >= 0
     ) {
       merged.order = enrichment.order;
+    }
+
+    const baseRelatedSkills = Array.isArray(cloned.relatedSkills) ? cloned.relatedSkills : [];
+    const mergedRelatedSkills = mergeUniqueStrings(
+      baseRelatedSkills,
+      enrichment.relatedSkills,
+      normalizeSkillDisplayLabel
+    );
+    if (mergedRelatedSkills.length > 0) {
+      merged.relatedSkills = mergedRelatedSkills;
     }
 
     return { cert: merged, index };

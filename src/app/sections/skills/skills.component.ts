@@ -14,6 +14,7 @@ import {
 import {
   KeyboardNavigationService,
   LocaleService,
+  type ProfileCertification,
   type ProfileExperience,
   type ProfileProject,
   ProfileService,
@@ -106,14 +107,15 @@ function buildSkillExperienceIndex(
 
 function buildSkillEvidenceIndex(
   experiences: ProfileExperience[],
-  projects: ProfileProject[]
+  projects: ProfileProject[],
+  certifications: ProfileCertification[]
 ): Map<string, SkillEvidence> {
   const index = new Map<string, SkillEvidence>();
 
   const getOrCreate = (normalized: string): SkillEvidence => {
     let entry = index.get(normalized);
     if (!entry) {
-      entry = { experiences: [], projects: [] };
+      entry = { experiences: [], projects: [], certifications: [] };
       index.set(normalized, entry);
     }
     return entry;
@@ -140,6 +142,19 @@ function buildSkillEvidenceIndex(
         if (seen.has(key)) continue;
         seen.add(key);
         getOrCreate(key).projects.push(project);
+      }
+    }
+  }
+
+  for (const cert of certifications) {
+    const certSkills = cert.relatedSkills ?? [];
+    if (certSkills.length === 0) continue;
+    const seen = new Set<string>();
+    for (const skillName of certSkills) {
+      for (const key of resolveSkillEvidenceKeys(skillName)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        getOrCreate(key).certifications.push(cert);
       }
     }
   }
@@ -262,7 +277,9 @@ function scoreSkill(
                   (experienceSelect)="navigateToExperience($event)"
                   (viewAllExperiences)="navigateToAllExperiences()"
                   (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                  (viewAllProjects)="navigateToAllProjects()"
+                  (certificationSelect)="navigateToCertification($event)"
+                  (viewAllCertifications)="navigateToAllCertifications()" />
               }
             }
           </div>
@@ -306,7 +323,9 @@ function scoreSkill(
                   (experienceSelect)="navigateToExperience($event)"
                   (viewAllExperiences)="navigateToAllExperiences()"
                   (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                  (viewAllProjects)="navigateToAllProjects()"
+                  (certificationSelect)="navigateToCertification($event)"
+                  (viewAllCertifications)="navigateToAllCertifications()" />
               }
             }
           </div>
@@ -347,7 +366,9 @@ function scoreSkill(
                   (experienceSelect)="navigateToExperience($event)"
                   (viewAllExperiences)="navigateToAllExperiences()"
                   (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                  (viewAllProjects)="navigateToAllProjects()"
+                  (certificationSelect)="navigateToCertification($event)"
+                  (viewAllCertifications)="navigateToAllCertifications()" />
               }
             }
           </div>
@@ -591,16 +612,17 @@ export class SkillsComponent {
   private readonly evidenceIndex = computed<Map<string, SkillEvidence>>(() => {
     const data = this.profile();
     if (!data) return new Map();
-    return buildSkillEvidenceIndex(data.experience, data.projects);
+    return buildSkillEvidenceIndex(data.experience, data.projects, data.certifications ?? []);
   });
 
   readonly selectedEvidence = computed<SkillEvidence>(() => {
     const name = this.selectedSkillName();
-    if (!name) return { experiences: [], projects: [] };
+    if (!name) return { experiences: [], projects: [], certifications: [] };
     return (
       this.evidenceIndex().get(normalizeSkillName(name)) ?? {
         experiences: [],
         projects: [],
+        certifications: [],
       }
     );
   });
@@ -692,6 +714,7 @@ export class SkillsComponent {
       this.evidenceIndex().get(normalizeSkillName(skillName)) ?? {
         experiences: [],
         projects: [],
+        certifications: [],
       }
     );
   }
@@ -738,15 +761,37 @@ export class SkillsComponent {
     });
   }
 
+  navigateToCertification(certificationId: string): void {
+    const skillName = this.selectedSkillName() ?? undefined;
+    this.highlightService.highlightAndNavigate({
+      section: 'certifications',
+      itemIds: [certificationId],
+      focusItemId: certificationId,
+      skillName,
+    });
+  }
+
+  navigateToAllCertifications(): void {
+    const certifications = this.selectedEvidence().certifications;
+    if (certifications.length === 0) return;
+    this.highlightService.highlightAndNavigate({
+      section: 'certifications',
+      itemIds: certifications.map((cert) => cert.id),
+      focusItemId: certifications[0].id,
+      skillName: this.selectedSkillName() ?? undefined,
+    });
+  }
+
   private announceEvidenceOpened(skillName: string): void {
     const evidence = this.getEvidenceForSkill(skillName);
     const { skills, skillEvidence } = this.copy();
     const roleCount = evidence.experiences.length;
     const projectCount = evidence.projects.length;
+    const certCount = evidence.certifications.length;
 
     const displayLabel = this.formatSkillLabel(skillName);
 
-    if (roleCount === 0 && projectCount === 0) {
+    if (roleCount === 0 && projectCount === 0 && certCount === 0) {
       this.announceStatus(
         `${skillEvidence.emptyPrefix}${displayLabel}${skillEvidence.emptySuffix}`
       );
@@ -766,12 +811,22 @@ export class SkillsComponent {
         }`
       );
     }
+    if (certCount > 0) {
+      parts.push(
+        `${certCount} ${
+          certCount === 1
+            ? skillEvidence.statusCertificationSingular
+            : skillEvidence.statusCertificationPlural
+        }`
+      );
+    }
 
-    this.announceStatus(
-      `${skillEvidence.statusShowingPrefix}${displayLabel}: ${parts.join(
-        skillEvidence.statusAndSeparator
-      )}.`
-    );
+    const summary =
+      parts.length > 2
+        ? `${parts.slice(0, -1).join(', ')}${skillEvidence.statusAndSeparator}${parts[parts.length - 1]}`
+        : parts.join(skillEvidence.statusAndSeparator);
+
+    this.announceStatus(`${skillEvidence.statusShowingPrefix}${displayLabel}: ${summary}.`);
   }
 
   private announceStatus(message: string): void {

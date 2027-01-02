@@ -3,7 +3,7 @@ import { resolveSkillSlug } from '../utils/skill-slug';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { ViewModeService } from './view-mode.service';
 
-export type HighlightSection = 'experience' | 'projects';
+export type HighlightSection = 'experience' | 'projects' | 'certifications';
 
 export interface HighlightTargetRequest {
   section: HighlightSection;
@@ -37,6 +37,7 @@ export class SectionHighlightService {
 
   readonly highlightedExperienceIds = signal<ReadonlySet<string>>(new Set());
   readonly highlightedProjectIds = signal<ReadonlySet<string>>(new Set());
+  readonly highlightedCertificationIds = signal<ReadonlySet<string>>(new Set());
   readonly activeSkillName = signal<string | null>(null);
   readonly pendingSkillSelection = signal<SkillSelectionRequest | null>(null);
 
@@ -55,9 +56,15 @@ export class SectionHighlightService {
     if (request.section === 'experience') {
       this.highlightedExperienceIds.set(idSet);
       this.highlightedProjectIds.set(new Set());
-    } else {
+      this.highlightedCertificationIds.set(new Set());
+    } else if (request.section === 'projects') {
       this.highlightedProjectIds.set(idSet);
       this.highlightedExperienceIds.set(new Set());
+      this.highlightedCertificationIds.set(new Set());
+    } else {
+      this.highlightedCertificationIds.set(idSet);
+      this.highlightedExperienceIds.set(new Set());
+      this.highlightedProjectIds.set(new Set());
     }
 
     const behavior: ScrollBehavior = this.shouldUseInstantScroll() ? 'instant' : 'smooth';
@@ -65,7 +72,9 @@ export class SectionHighlightService {
     const candidateIds = targetItemId
       ? request.section === 'experience'
         ? [`experience-item-${targetItemId}`]
-        : [`project-panel-${targetItemId}`, `project-item-${targetItemId}`]
+        : request.section === 'projects'
+          ? [`project-panel-${targetItemId}`, `project-item-${targetItemId}`]
+          : [`cert-item-${targetItemId}`]
       : undefined;
 
     this.keyboardNav.navigateToSectionById(
@@ -107,6 +116,7 @@ export class SectionHighlightService {
     this.clearTimersAndObserver();
     this.highlightedExperienceIds.set(new Set());
     this.highlightedProjectIds.set(new Set());
+    this.highlightedCertificationIds.set(new Set());
     this.activeSkillName.set(null);
   }
 

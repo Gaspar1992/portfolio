@@ -274,4 +274,46 @@ describe('SectionHighlightService', () => {
       viewModeService.effectsPaused.set(false);
     }
   });
+
+  it('should highlight target certifications, navigate with cert-item selector, focus target, and clear after timeout', () => {
+    vi.useFakeTimers();
+
+    const targetEl = document.createElement('article');
+    targetEl.id = 'cert-item-cert-001';
+    targetEl.focus = vi.fn();
+    document.body.appendChild(targetEl);
+
+    service.highlightAndNavigate({
+      section: 'projects',
+      itemIds: ['proj-001'],
+      skillName: 'Angular',
+    });
+
+    service.highlightAndNavigate({
+      section: 'certifications',
+      itemIds: ['cert-001', 'cert-002'],
+      focusItemId: 'cert-001',
+      skillName: 'Node.js',
+    });
+
+    expect(service.highlightedProjectIds().size).toBe(0);
+    expect(service.highlightedExperienceIds().size).toBe(0);
+    expect(service.highlightedCertificationIds().has('cert-001')).toBe(true);
+    expect(service.highlightedCertificationIds().has('cert-002')).toBe(true);
+    expect(service.activeSkillName()).toBe('Node.js');
+    expect(mockKeyboardNav.navigateToSectionById).toHaveBeenLastCalledWith(
+      'certifications',
+      expect.any(String),
+      ['cert-item-cert-001'],
+      'push',
+      undefined,
+      { focusTarget: false }
+    );
+    expect(targetEl.getAttribute('tabindex')).toBe('-1');
+    expect(targetEl.focus).toHaveBeenCalledWith({ preventScroll: true });
+
+    vi.advanceTimersByTime(3200);
+    expect(service.highlightedCertificationIds().size).toBe(0);
+    expect(service.activeSkillName()).toBeNull();
+  });
 });
