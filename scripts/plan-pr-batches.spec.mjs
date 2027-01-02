@@ -8,13 +8,16 @@ import {
   buildCollisionGraph,
   computeBatchLabelDiff,
   DEFAULT_LOOP_SURFACES_PATH,
+  DEFAULT_LOOP_WAVE_PLAN_PATH,
   detectRecentMergeDuplicates,
   evaluateContradictionGate,
   executeBatchPlanInGitHub,
   formatBatchPlanComment,
   loadUnifiedSurfaceRegistry,
+  loadWavePlan,
   planPrBatches,
   upsertBatchPlanComment,
+  validateWavePlan,
 } from './plan-pr-batches.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -336,6 +339,72 @@ describe('unified surface registry and CI governance activation', () => {
     expect(
       printSurface.invariants.some((inv) => inv.id === 'print-stylesheet-external-bundle')
     ).toBe(true);
+
+    // 5-wave contract and dynamic surface tables derived from .github/loop-surfaces.json
+    expect(registry.waves.map((wave) => wave.wave)).toEqual([0, 1, 2, 3, 4]);
+    expect(registry.maxWave).toBe(4);
+    expect([...registry.dedicatedCollisionSurfaces].sort()).toEqual([
+      'playbill-cv-modal-dialog',
+      'print-stylesheet',
+      'projects-blueprints-recruiter-brief',
+    ]);
+    expect(registry.surfaceOrderById.get('print-stylesheet')).toBe(0);
+    expect(registry.surfaceOrderById.get('playbill-cv-modal-dialog')).toBe(1);
+    expect(registry.surfaceOrderById.get('projects-blueprints-recruiter-brief')).toBe(2);
+
+    const skillsSurface = registry.surfaceById.get('skills-contact-interactive');
+    expect(skillsSurface.collisionSurface).toBe(true);
+    expect(skillsSurface.defaultWave).toBe(4);
+
+    const reelSurface = registry.surfaceById.get('reel-index');
+    expect(
+      reelSurface.invariants.some((inv) => inv.id === 'reel-index-defer-outside-desktop-cinema')
+    ).toBe(true);
+
+    const playbillSurface = registry.surfaceById.get('playbill-cv-modal-dialog');
+    expect(
+      playbillSurface.invariants.some((inv) => inv.id === 'web-mcp-inspector-consolidated-deferred')
+    ).toBe(true);
+  });
+
+  it('validates .github/loop-wave-plan.json across all 5 waves and 23 active insights', () => {
+    const registry = loadUnifiedSurfaceRegistry(DEFAULT_LOOP_SURFACES_PATH);
+    const loaded = loadWavePlan(DEFAULT_LOOP_WAVE_PLAN_PATH, registry);
+
+    expect(loaded.ok).toBe(true);
+    expect(loaded.errors).toEqual([]);
+    expect(loaded.wavePlan.waves.map((wave) => wave.wave)).toEqual([0, 1, 2, 3, 4]);
+    expect(loaded.insightById.size).toBe(23);
+
+    // Wave 0 fast-track P1 e0534570
+    const e0534570 = loaded.insightById.get('e0534570');
+    expect(e0534570).toMatchObject({
+      wave: 0,
+      priority: 'P1',
+      lane: 'lane:fast-track',
+    });
+    expect(loaded.batchById.get(e0534570.batchId).requireManualApproval).toBe(false);
+
+    // Wave 1 WebMCP deduplication: 86a9ef69 deduplicated onto cdc8381f after bf64da5b
+    const dedupInsight = loaded.insightById.get('86a9ef69');
+    expect(dedupInsight).toMatchObject({
+      wave: 1,
+      deduplicatedInto: 'cdc8381f',
+    });
+    expect(loaded.batchById.get(dedupInsight.batchId).dependsOnBatches).toContain(
+      'wave-1-deferred-fallback-base'
+    );
+
+    // Wave 3 serial editorial chain: de339307 -> 5f95d6b7 -> b1b6fd78 -> 41a9bb98
+    expect(loaded.insightById.get('de339307').dependsOn).toEqual([]);
+    expect(loaded.insightById.get('5f95d6b7').dependsOn).toEqual(['de339307']);
+    expect(loaded.insightById.get('b1b6fd78').dependsOn).toEqual(['5f95d6b7']);
+    expect(loaded.insightById.get('41a9bb98').dependsOn).toEqual(['b1b6fd78']);
+
+    // Wave 4 performance sweeps on clean main
+    expect(loaded.insightById.get('74310db8').wave).toBe(4);
+    expect(loaded.insightById.get('c69cb096').wave).toBe(4);
+    expect(loaded.batchById.get('wave-4-cross-cutting-perf-sweep').requiresCleanMain).toBe(true);
   });
 });
 
@@ -529,6 +598,162 @@ describe('contradiction gate for architectural invariants', () => {
         'stable-project-ids-wave-0',
       ])
     );
+  });
+
+  it('blocks Reel Index wrapped in @defer (when isDesktopCinema()) with contradiction:blocked and approves @defer (when isReelIndexOpen()) outside @if (isDesktopCinema())', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+
+    const violatingPr = {
+      number: 701,
+      title: 'perf(reel): move reel index inside desktop cinema defer (e94799e1)',
+      baseRef: 'main',
+      files: [
+        {
+          filename: 'src/app/app.html',
+          status: 'modified',
+          patch: [
+            '@@ -422,12 +422,12 @@',
+            '-@if (isDesktopCinema()) {',
+            '-@defer (when isReelIndexOpen()) {',
+            '+@defer (when isDesktopCinema()) {',
+            '+<app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>',
+            '+<ng-container [ngTemplateOutlet]="reelIndexDeferModal"></ng-container>',
+            ' }',
+          ].join('\n'),
+        },
+      ],
+    };
+
+    const compliantPr = {
+      number: 702,
+      title: 'feat(reel): allow reel index in classic mode and mobile (e94799e1 + d84ac4cf)',
+      baseRef: 'main',
+      files: [
+        {
+          filename: 'src/app/app.html',
+          status: 'modified',
+          patch: [
+            '@@ -422,12 +422,12 @@',
+            '-@if (isDesktopCinema()) {',
+            '+@defer (when isReelIndexOpen()) {',
+            '+<app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>',
+            '+} @loading (after 150ms; minimum 150ms) {',
+            '+<ng-container [ngTemplateOutlet]="reelIndexDeferModal"></ng-container>',
+            '+}',
+          ].join('\n'),
+        },
+      ],
+    };
+
+    const violatingPlan = planPrBatches({ openPrs: [violatingPr], registry });
+    expect(violatingPlan.contradictions).toHaveLength(1);
+    expect(violatingPlan.contradictions[0].invariantId).toBe(
+      'reel-index-defer-outside-desktop-cinema'
+    );
+    expect(violatingPlan.prVerdicts[701].checkStatus).toBe('fail');
+    expect(violatingPlan.prVerdicts[701].managedLabels).toContain(
+      BATCH_LABELS.contradictionBlocked
+    );
+
+    const compliantPlan = planPrBatches({ openPrs: [compliantPr], registry });
+    expect(compliantPlan.contradictions).toEqual([]);
+    expect(compliantPlan.prVerdicts[702].checkStatus).toBe('pass');
+    expect(compliantPlan.prVerdicts[702].managedLabels).not.toContain(
+      BATCH_LABELS.contradictionBlocked
+    );
+  });
+
+  it('validates declared wave/batch order and blocks standalone deduplicated or out-of-order serial PRs', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const wavePlan = loadWavePlan(DEFAULT_LOOP_WAVE_PLAN_PATH, registry);
+
+    // Standalone PR for deduplicated 86a9ef69 without lead cdc8381f
+    const standaloneDedup = {
+      number: 710,
+      title: 'fix(a11y): spanish localization in webmcp inspector',
+      baseRef: 'main',
+      labels: ['insight:86a9ef69'],
+      files: ['src/app/shared/ui/web-mcp-inspector/web-mcp-inspector.copy.ts'],
+    };
+
+    // Out-of-order Wave 3 serial PRs (5f95d6b7 open while prerequisite de339307 is still open)
+    const step1 = {
+      number: 711,
+      title: 'feat(editorial): step 1 schema update',
+      baseRef: 'main',
+      labels: ['insight:de339307'],
+      files: ['src/app/sections/skills/skills.component.ts'],
+    };
+    const step2 = {
+      number: 712,
+      title: 'feat(editorial): step 2 projects update',
+      baseRef: 'main',
+      labels: ['insight:5f95d6b7'],
+      files: ['src/app/sections/projects/projects.component.ts'],
+    };
+
+    const plan = planPrBatches({
+      openPrs: [standaloneDedup, step1, step2],
+      registry,
+      wavePlan,
+    });
+
+    expect(plan.prVerdicts[710].checkStatus).toBe('fail');
+    expect(plan.prVerdicts[710].managedLabels).toContain(BATCH_LABELS.contradictionBlocked);
+    expect(plan.prVerdicts[712].checkStatus).toBe('fail');
+    expect(plan.prVerdicts[712].managedLabels).toContain(BATCH_LABELS.contradictionBlocked);
+    expect(plan.prVerdicts[711].checkStatus).toBe('pass');
+
+    // Invalid wave plan order is rejected by validateWavePlan
+    const brokenPlan = JSON.parse(JSON.stringify(wavePlan.wavePlan));
+    brokenPlan.waves.reverse();
+    const brokenValidation = validateWavePlan(brokenPlan, registry);
+    expect(brokenValidation.ok).toBe(false);
+    expect(brokenValidation.errors.length).toBeGreaterThan(0);
+  });
+
+  it('groups colliding Skills PRs in Wave 4 and exempts e0534570 P1 fast-track without manual approval', () => {
+    const registry = loadUnifiedSurfaceRegistry();
+    const wavePlan = loadWavePlan(DEFAULT_LOOP_WAVE_PLAN_PATH, registry);
+
+    const openPrs = [
+      {
+        number: 720,
+        title: 'fix(a11y): modal-dialog P1 focus trap (e0534570)',
+        baseRef: 'main',
+        labels: ['priority:p1', 'insight:e0534570'],
+        files: ['src/app/shared/ui/modal-dialog/modal-dialog.component.ts'],
+      },
+      {
+        number: 721,
+        title: 'perf(skills): optimize skills panel (74310db8)',
+        baseRef: 'main',
+        files: [
+          'src/app/sections/skills/skills.component.ts',
+          'src/app/sections/skills/skill-evidence-panel.component.ts',
+        ],
+      },
+      {
+        number: 722,
+        title: 'feat(skills): update skills evidence badges',
+        baseRef: 'main',
+        files: ['src/app/sections/skills/skills.component.ts'],
+      },
+    ];
+
+    const plan = planPrBatches({ openPrs, registry, wavePlan });
+
+    expect(plan.prVerdicts[720].isFastTrack).toBe(true);
+    expect(plan.prVerdicts[720].requiresManualApproval).toBe(false);
+    expect(plan.prVerdicts[720].managedLabels).toContain(BATCH_LABELS.fastTrack);
+    expect(plan.prVerdicts[720].checkStatus).toBe('pass');
+
+    const skillsBlock = plan.blocks.find(
+      (b) => b.primarySurfaceId === 'skills-contact-interactive'
+    );
+    expect(skillsBlock).toBeDefined();
+    expect(skillsBlock.wave).toBe(4);
+    expect(skillsBlock.prNumbers).toEqual([722, 721]);
   });
 });
 

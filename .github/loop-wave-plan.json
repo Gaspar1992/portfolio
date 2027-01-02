@@ -1,0 +1,322 @@
+{
+  "$schema": "loop-wave-plan-v1",
+  "version": 1,
+  "repository": "Gaspar1992/portfolio",
+  "baseBranch": "main",
+  "registryPath": ".github/loop-surfaces.json",
+  "description": "Declarative 5-wave coordination manifest mapping all 23 active insights across four improvement loops to merge batches, deduplication links, reconciled architectural contracts, and serial dependencies.",
+  "totalInsights": 23,
+  "waves": [
+    {
+      "wave": 0,
+      "id": "wave-0-fast-track-ci-isolated",
+      "name": "Fast-Track P1, CI Synergy & Isolated Tasks",
+      "dependsOn": [],
+      "batches": [
+        {
+          "id": "wave-0-fast-track-a11y-p1",
+          "name": "Fast-Track P1 Modal Dialog Accessibility Fix",
+          "executionMode": "fast-track",
+          "lane": "lane:fast-track",
+          "requireManualApproval": false,
+          "surfaces": ["playbill-cv-modal-dialog"],
+          "dependsOnBatches": [],
+          "insights": [
+            {
+              "id": "e0534570",
+              "priority": "P1",
+              "lane": "lane:fast-track",
+              "targetFiles": ["src/app/shared/ui/modal-dialog/modal-dialog.component.ts"]
+            }
+          ]
+        },
+        {
+          "id": "wave-0-ci-synergy",
+          "name": "CI Coordination & Workflow Synergy",
+          "executionMode": "consolidated",
+          "surfaces": ["workflows", "scripts"],
+          "dependsOnBatches": [],
+          "insights": [
+            {
+              "id": "8c98f020",
+              "priority": "P2"
+            },
+            {
+              "id": "bdd711b0",
+              "priority": "P2",
+              "synergyWith": ["8c98f020"]
+            }
+          ]
+        },
+        {
+          "id": "wave-0-isolated-tasks",
+          "name": "Isolated Low-Collision Tasks",
+          "executionMode": "parallel",
+          "surfaces": ["profile-data-schema"],
+          "dependsOnBatches": [],
+          "insights": [
+            {
+              "id": "1e4d82b7",
+              "priority": "P2"
+            },
+            {
+              "id": "b24e1d19",
+              "priority": "P2"
+            },
+            {
+              "id": "39dd6c2e",
+              "priority": "P2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "wave": 1,
+      "id": "wave-1-deferred-fallback-webmcp",
+      "name": "Deferred Fallback Base & Unified WebMCP Cluster",
+      "dependsOn": [0],
+      "batches": [
+        {
+          "id": "wave-1-deferred-fallback-base",
+          "name": "Deferred View Fallback Base",
+          "executionMode": "serial",
+          "surfaces": ["app-shell-navigation-theme"],
+          "dependsOnBatches": ["wave-0-fast-track-a11y-p1"],
+          "insights": [
+            {
+              "id": "bf64da5b",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/shared/ui/deferred-view-fallback/deferred-view-fallback.component.ts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wave-1-webmcp-unified",
+          "name": "Unified 5-Insight WebMCP Cluster",
+          "executionMode": "consolidated",
+          "surfaces": [
+            "playbill-cv-modal-dialog",
+            "app-shell-navigation-theme",
+            "projects-blueprints-recruiter-brief"
+          ],
+          "dependsOnBatches": ["wave-1-deferred-fallback-base"],
+          "reconciledInvariants": ["web-mcp-inspector-consolidated-deferred"],
+          "insights": [
+            {
+              "id": "cdc8381f",
+              "priority": "P2",
+              "role": "lead",
+              "targetFiles": [
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector.copy.ts",
+                "src/app/core/services/web-mcp-inspector.service.ts"
+              ]
+            },
+            {
+              "id": "1a375121",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts"
+              ]
+            },
+            {
+              "id": "f3be4fcf",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            },
+            {
+              "id": "86a9ef69",
+              "priority": "P2",
+              "deduplicatedInto": "cdc8381f",
+              "duplicationRatio": 0.8,
+              "targetFiles": [
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector.copy.ts"
+              ]
+            },
+            {
+              "id": "4dd0e297",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/app.html",
+                "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "id": "wave-2-adr-print-reel-cinema",
+      "name": "ADR / Print / Links & Reconciled Reel Index / Cinema Mode",
+      "dependsOn": [1],
+      "batches": [
+        {
+          "id": "wave-2-adr-print-links",
+          "name": "Consolidated ADR, Print & Deep Links",
+          "executionMode": "consolidated",
+          "surfaces": ["projects-blueprints-recruiter-brief", "print-stylesheet"],
+          "dependsOnBatches": ["wave-1-webmcp-unified"],
+          "insights": [
+            {
+              "id": "b413a0e0",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/sections/projects/project-adr-panel.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            },
+            {
+              "id": "86d910d0",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/sections/projects/project-adr-panel.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            },
+            {
+              "id": "78c6202e",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/sections/projects/project-adr-panel.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wave-2-reel-index-cinema-reconciled",
+          "name": "Reconciled Reel Index & Cinema Mode Contract",
+          "executionMode": "consolidated",
+          "surfaces": ["reel-index", "cinema-mode", "app-shell-navigation-theme"],
+          "dependsOnBatches": ["wave-1-webmcp-unified"],
+          "reconciledInvariants": ["reel-index-defer-outside-desktop-cinema"],
+          "insights": [
+            {
+              "id": "e94799e1",
+              "priority": "P2",
+              "targetFiles": ["src/app/app.html"]
+            },
+            {
+              "id": "d84ac4cf",
+              "priority": "P2",
+              "targetFiles": ["src/app/app.html"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "id": "wave-3-editorial-sections-chain",
+      "name": "Serial Editorial Schema & Portfolio Sections Chain",
+      "dependsOn": [2],
+      "batches": [
+        {
+          "id": "wave-3-editorial-serial-chain",
+          "name": "Serial Editorial Schema & Sections Chain",
+          "executionMode": "serial",
+          "surfaces": [
+            "profile-data-schema",
+            "hero-about-experience",
+            "projects-blueprints-recruiter-brief",
+            "skills-contact-interactive"
+          ],
+          "dependsOnBatches": ["wave-2-adr-print-links", "wave-2-reel-index-cinema-reconciled"],
+          "insights": [
+            {
+              "id": "de339307",
+              "priority": "P2",
+              "order": 1,
+              "dependsOn": [],
+              "targetFiles": ["src/app/sections/skills/skills.component.ts"]
+            },
+            {
+              "id": "5f95d6b7",
+              "priority": "P2",
+              "order": 2,
+              "dependsOn": ["de339307"],
+              "targetFiles": ["src/app/sections/projects/projects.component.ts"]
+            },
+            {
+              "id": "b1b6fd78",
+              "priority": "P2",
+              "order": 3,
+              "dependsOn": ["5f95d6b7"],
+              "targetFiles": ["src/app/sections/projects/projects.component.ts"]
+            },
+            {
+              "id": "41a9bb98",
+              "priority": "P2",
+              "order": 4,
+              "dependsOn": ["b1b6fd78"],
+              "targetFiles": [
+                "src/app/sections/projects/projects.component.ts",
+                "src/app/sections/skills/skills.component.ts"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "id": "wave-4-performance-sweeps",
+      "name": "Skills & Cross-Cutting Performance Sweeps",
+      "dependsOn": [3],
+      "batches": [
+        {
+          "id": "wave-4-skills-perf-sweep",
+          "name": "Skills Performance Sweep",
+          "executionMode": "serial",
+          "surfaces": ["skills-contact-interactive"],
+          "dependsOnBatches": ["wave-3-editorial-serial-chain"],
+          "insights": [
+            {
+              "id": "74310db8",
+              "priority": "P2",
+              "targetFiles": [
+                "src/app/sections/skills/skills.component.ts",
+                "src/app/sections/skills/skill-evidence-panel.component.ts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wave-4-cross-cutting-perf-sweep",
+          "name": "Cross-Cutting Performance Sweep on Clean Main",
+          "executionMode": "serial",
+          "requiresCleanMain": true,
+          "surfaces": [
+            "cinema-mode",
+            "app-shell-navigation-theme",
+            "hero-about-experience",
+            "projects-blueprints-recruiter-brief",
+            "skills-contact-interactive"
+          ],
+          "dependsOnBatches": ["wave-4-skills-perf-sweep"],
+          "insights": [
+            {
+              "id": "c69cb096",
+              "priority": "P2",
+              "targetFiles": [
+                "src/styles/cinema-stage.scss",
+                "src/app/app.html",
+                "src/app/sections/skills/skills.component.ts",
+                "src/app/sections/projects/projects.component.ts"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -35,17 +35,17 @@
   "waves": [
     {
       "wave": 0,
-      "id": "wave-0-foundational-schema",
-      "name": "Foundational Schema & Stable IDs",
-      "description": "Executes foundational profile schema and stable identifier migrations (e.g., bfc905ba migrating proj-00N to stable slugs across profile.synced.json, profile.editorial*.json, and relatedProjectIds) before downstream cards or deep links.",
+      "id": "wave-0-fast-track-ci-isolated",
+      "name": "Foundational Schema, Fast-Track P1 & Isolated Tasks",
+      "description": "Executes foundational schema contracts alongside P1 fast-track fixes (e0534570 via lane:fast-track), CI workflow synergy (8c98f020 + bdd711b0), and isolated Wave 0 tasks (1e4d82b7, b24e1d19, 39dd6c2e).",
       "dependsOn": [],
       "surfaces": ["profile-data-schema"]
     },
     {
       "wave": 1,
-      "id": "wave-1-unified-architecture",
-      "name": "Unified Architecture & High-Collision Blocks",
-      "description": "Applies unified architectural blocks after Wave 0 merges, reconciling Print Stylesheet extraction, deduplicated Playbill CV / Modal Dialog edits, Projects / Blueprints / Recruiter Brief updates, App Shell, and i18n.",
+      "id": "wave-1-deferred-fallback-webmcp",
+      "name": "Deferred Fallback Base & Unified WebMCP Cluster",
+      "description": "Merges deferred-view-fallback base (bf64da5b) followed by the unified 5-insight WebMCP batch (cdc8381f, 1a375121, f3be4fcf, 86a9ef69 deduplicated onto cdc8381f, and 4dd0e297) and core high-collision blocks.",
       "dependsOn": [0],
       "surfaces": [
         "print-stylesheet",
@@ -57,19 +57,27 @@
     },
     {
       "wave": 2,
-      "id": "wave-2-compatible-enhancements",
-      "name": "Compatible Surface Enhancements",
-      "description": "Groups compatible enhancements across Reel Index, Cinema Mode, remaining portfolio sections, and auxiliary tooling/test surfaces after Wave 1 stabilizes.",
+      "id": "wave-2-adr-print-reel-cinema",
+      "name": "ADR / Print / Links & Reconciled Reel Index / Cinema Mode",
+      "description": "Consolidates Projects ADR/Print/Link updates (b413a0e0, 86d910d0, 78c6202e) and the reconciled Reel Index & Cinema Mode contract (e94799e1, d84ac4cf) alongside auxiliary tooling surfaces.",
       "dependsOn": [1],
-      "surfaces": [
-        "reel-index",
-        "cinema-mode",
-        "hero-about-experience",
-        "skills-contact-interactive",
-        "e2e",
-        "scripts",
-        "workflows"
-      ]
+      "surfaces": ["reel-index", "cinema-mode", "e2e", "scripts", "workflows"]
+    },
+    {
+      "wave": 3,
+      "id": "wave-3-editorial-sections-chain",
+      "name": "Serial Editorial Schema & Portfolio Sections Chain",
+      "description": "Executes the serial editorial schema and portfolio sections chain (de339307 -> 5f95d6b7 -> b1b6fd78 -> 41a9bb98) after Wave 2 stabilizes.",
+      "dependsOn": [2],
+      "surfaces": ["hero-about-experience"]
+    },
+    {
+      "wave": 4,
+      "id": "wave-4-performance-sweeps",
+      "name": "Skills & Cross-Cutting Performance Sweeps",
+      "description": "Runs final performance sweeps in Skills (74310db8) and cross-cutting cinema-stage.scss / app.html / seven-section sweep (c69cb096) on a clean main branch.",
+      "dependsOn": [3],
+      "surfaces": ["skills-contact-interactive"]
     }
   ],
   "surfaces": [
@@ -157,6 +165,26 @@
               "reason": "ModalDialogComponent is a deferred-only module audited by scripts/audit-deferred-bundle.mjs."
             }
           ]
+        },
+        {
+          "id": "web-mcp-inspector-consolidated-deferred",
+          "description": "The five active WebMCP Live Inspector insights (cdc8381f, 1a375121, f3be4fcf, 86a9ef69, and 4dd0e297) must land in a single consolidated Wave 1 batch after bf64da5b (deferred-view-fallback), deduplicating 86a9ef69 Spanish localization onto cdc8381f while keeping WebMcpInspectorModalComponent deferred.",
+          "targetFiles": [
+            "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+            "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector.copy.ts",
+            "src/app/core/services/web-mcp-inspector.service.ts",
+            "src/app/app.html"
+          ],
+          "enforcedDirection": "Consolidate cdc8381f, 1a375121, f3be4fcf, 86a9ef69 (deduplicated onto cdc8381f), and 4dd0e297 in Wave 1 after bf64da5b, keeping app-web-mcp-inspector-modal behind @defer (when webMcpInspector.hasOpened()).",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts",
+              "symbol": "@shared/ui",
+              "action": "hoist-to-initial-bundle",
+              "condition": "increasesInitialBundle",
+              "reason": "WebMcpInspectorModalComponent must remain deferred behind @defer (when webMcpInspector.hasOpened()) and excluded from the initial bundle."
+            }
+          ]
         }
       ],
       "reconciliation": {
@@ -194,6 +222,26 @@
               "action": "hoist-to-initial-bundle",
               "condition": "increasesInitialBundle",
               "reason": "SectionCopyLinkComponent is a deferred-only module audited by scripts/audit-deferred-bundle.mjs."
+            }
+          ]
+        },
+        {
+          "id": "reel-index-defer-outside-desktop-cinema",
+          "description": "Reconciled Reel Index contract (e94799e1 + d84ac4cf): prohibits wrapping app-reel-index or #reelIndexDeferModal inside @defer (when isDesktopCinema()) and requires @defer (when isReelIndexOpen()) outside @if (isDesktopCinema()) so Classic Mode and mobile remain accessible.",
+          "targetFiles": ["src/app/app.html", "src/app/layout/reel-index/reel-index.component.ts"],
+          "enforcedDirection": "Render <app-reel-index> and #reelIndexDeferModal under @defer (when isReelIndexOpen()) outside @if (isDesktopCinema()) so Classic Mode and mobile users can open Reel Index without desktop Cinema Mode.",
+          "forbiddenOperations": [
+            {
+              "file": "src/app/app.html",
+              "symbol": "app-reel-index",
+              "action": "wrap-in-desktop-cinema-defer",
+              "reason": "Wrapping app-reel-index inside @defer (when isDesktopCinema()) breaks Classic Mode and mobile access (e94799e1 vs d84ac4cf contradiction)."
+            },
+            {
+              "file": "src/app/app.html",
+              "symbol": "#reelIndexDeferModal",
+              "action": "wrap-in-desktop-cinema-defer",
+              "reason": "Wrapping #reelIndexDeferModal inside @defer (when isDesktopCinema()) prevents Reel Index fallback loading in Classic Mode and mobile."
             }
           ]
         }
@@ -420,7 +468,7 @@
       "id": "hero-about-experience",
       "name": "Hero / About / Experience / Education / Certifications",
       "collisionSurface": false,
-      "defaultWave": 2,
+      "defaultWave": 3,
       "dependsOnSurfaces": ["profile-data-schema"],
       "filePatterns": [
         "src/app/sections/hero/**",
@@ -454,8 +502,8 @@
     {
       "id": "skills-contact-interactive",
       "name": "Skills / Contact / Interactive Disclosures",
-      "collisionSurface": false,
-      "defaultWave": 2,
+      "collisionSurface": true,
+      "defaultWave": 4,
       "dependsOnSurfaces": ["profile-data-schema"],
       "filePatterns": [
         "src/app/sections/skills/**",
@@ -519,7 +567,11 @@
       "collisionSurface": false,
       "defaultWave": 2,
       "dependsOnSurfaces": [],
-      "filePatterns": [".github/workflows/**", ".github/loop-surfaces.json"],
+      "filePatterns": [
+        ".github/workflows/**",
+        ".github/loop-surfaces.json",
+        ".github/loop-wave-plan.json"
+      ],
       "invariants": [],
       "reconciliation": {
         "deduplicateBy": ["targetFile"],

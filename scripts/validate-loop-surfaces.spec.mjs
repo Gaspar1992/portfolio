@@ -16,7 +16,7 @@ function cloneRegistry(registry) {
 }
 
 describe('validate-loop-surfaces', () => {
-  it('validates the unified .github/loop-surfaces.json with 13 surfaces (10 functional + 3 auxiliary), 5 collision surfaces, CI enforcement active, and 0 src/ orphans', () => {
+  it('validates the unified .github/loop-surfaces.json with 13 surfaces (10 functional + 3 auxiliary), 6 collision surfaces, 5 waves, CI enforcement active, and 0 src/ orphans', () => {
     const result = validateLoopSurfacesFile(DEFAULT_REGISTRY_PATH, DEFAULT_REPO_ROOT);
 
     expect(result.ok).toBe(true);
@@ -35,8 +35,8 @@ describe('validate-loop-surfaces', () => {
     expect(result.registry.governance.ciEnforcementDeferred).toBe(false);
     expect(result.registry.orphanScan.roots).toEqual(['src']);
     expect(result.stats.surfaceCount).toBe(13);
-    expect(result.stats.collisionSurfaceCount).toBe(5);
-    expect(result.stats.waveCount).toBe(3);
+    expect(result.stats.collisionSurfaceCount).toBe(6);
+    expect(result.stats.waveCount).toBe(5);
     expect(result.stats.orphanFiles).toEqual([]);
     expect(result.stats.overlappingSurfaceFiles).toEqual([]);
 
@@ -57,10 +57,11 @@ describe('validate-loop-surfaces', () => {
       'Print Stylesheet',
       'Projects / Blueprints / Recruiter Brief',
       'Reel Index',
+      'Skills / Contact / Interactive Disclosures',
     ]);
 
     const staticPlan = buildStaticWavePlan(result.registry);
-    expect(staticPlan.map((wave) => wave.wave)).toEqual([0, 1, 2]);
+    expect(staticPlan.map((wave) => wave.wave)).toEqual([0, 1, 2, 3, 4]);
     expect(staticPlan[0].blocks.map((block) => block.surfaceId)).toEqual(['profile-data-schema']);
     expect(staticPlan.every((wave) => wave.blocks.every((b) => !b.requiresManualApproval))).toBe(
       true

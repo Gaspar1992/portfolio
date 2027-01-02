@@ -44,7 +44,7 @@ describe('unified loop-surfaces.json schema and classification', () => {
     expect(config.fastTrack.branchPrefixes).toContain('hotfix/');
     expect(config.fastTrack.bypassWaveLock).toBe(true);
     expect(config.fastTrack.requireManualApproval).toBe(false);
-    expect(config.waves.map((wave) => wave.wave)).toEqual([0, 1, 2]);
+    expect(config.waves.map((wave) => wave.wave)).toEqual([0, 1, 2, 3, 4]);
 
     const surfaceIds = config.surfaces.map((surface) => surface.id);
     expect(surfaceIds).toEqual(
@@ -453,6 +453,95 @@ describe('wave ordering, surface dependencies, and invariant alerts (PRs #181, #
     expect(computeEffectiveWave(['profile-data-schema', 'e2e', 'scripts'], config)).toBe(0);
     expect(computeEffectiveWave(['e2e', 'scripts'], config)).toBe(2);
     expect(computeEffectiveWave([], config)).toBe(null);
+  });
+
+  it('detects skills-contact-interactive as an active Wave 4 collision surface and flags Reel Index invariant violations', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const skillsSurface = config.surfaces.find((s) => s.id === 'skills-contact-interactive');
+    expect(skillsSurface).toBeDefined();
+    expect(skillsSurface.collisionSurface).toBe(true);
+    expect(skillsSurface.defaultWave).toBe(4);
+
+    const prPerfSkills = {
+      number: 510,
+      title: 'perf(skills): optimize skill evidence panel rendering (74310db8)',
+      headRef: 'perf/skills-74310db8',
+      baseRef: 'main',
+      createdAt: '2027-01-02T09:00:00Z',
+      labels: ['loop:performance'],
+      files: [
+        'src/app/sections/skills/skills.component.ts',
+        'src/app/sections/skills/skill-evidence-panel.component.ts',
+      ],
+    };
+
+    const prDiffSkills = {
+      number: 511,
+      title: 'feat(skills): update editorial skills schema rendering (de339307)',
+      headRef: 'feat/skills-de339307',
+      baseRef: 'main',
+      createdAt: '2027-01-02T09:05:00Z',
+      labels: ['loop:differentiation'],
+      files: ['src/app/sections/skills/skills.component.ts'],
+    };
+
+    const analysis = analyzePullRequest(prPerfSkills, [prPerfSkills, prDiffSkills], config);
+    expect(analysis.effectiveWave).toBe(4);
+    expect(analysis.collisionSurfaces).toContain('skills-contact-interactive');
+    expect(analysis.managedLabels).toEqual(
+      expect.arrayContaining([
+        'surface:skills-contact-interactive',
+        'overlap:detected',
+        'batch:candidate',
+      ])
+    );
+
+    const reelAlerts = evaluateInvariants(
+      ['src/app/app.html', 'src/app/layout/reel-index/reel-index.component.ts'],
+      ['reel-index', 'app-shell-navigation-theme'],
+      config,
+      [
+        {
+          file: 'src/app/app.html',
+          symbol: 'app-reel-index',
+          action: 'wrap-in-desktop-cinema-defer',
+        },
+      ]
+    );
+    expect(
+      reelAlerts.some((a) => a.invariantId === 'reel-index-defer-outside-desktop-cinema')
+    ).toBe(true);
+  });
+
+  it('routes e0534570 P1 modal-dialog fix through lane:fast-track without wave lock', () => {
+    const config = loadSurfaceConfig(DEFAULT_SURFACE_CONFIG_PATH);
+
+    const fastTrackE0534570 = {
+      number: 520,
+      title: 'fix(a11y): modal-dialog focus trap P1 (e0534570)',
+      headRef: 'fix/a11y-e0534570',
+      baseRef: 'main',
+      createdAt: '2027-01-02T10:00:00Z',
+      labels: ['priority:p1'],
+      files: ['src/app/shared/ui/modal-dialog/modal-dialog.component.ts'],
+    };
+
+    const wave1Pr = {
+      number: 521,
+      title: 'feat(webmcp): consolidate webmcp inspector cluster',
+      headRef: 'feat/webmcp-cluster',
+      baseRef: 'main',
+      createdAt: '2027-01-02T09:30:00Z',
+      labels: ['priority:p2'],
+      files: ['src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts'],
+    };
+
+    const analysis = analyzePullRequest(fastTrackE0534570, [fastTrackE0534570, wave1Pr], config);
+    expect(analysis.recommendation).toMatch(/Fast-track \(P1\)/);
+    expect(analysis.managedLabels).toContain('lane:fast-track');
+    expect(analysis.managedLabels).not.toContain('batch:candidate');
+    expect(analysis.suggestedMergeOrder[0].number).toBe(520);
   });
 });
 

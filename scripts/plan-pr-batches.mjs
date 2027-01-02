@@ -8,7 +8,7 @@
  * (Node.js built-ins + exports from `./check-pr-overlap.mjs`).
  */
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -25,6 +25,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 export const DEFAULT_LOOP_SURFACES_PATH = join(__dirname, '..', '.github', 'loop-surfaces.json');
+export const DEFAULT_LOOP_WAVE_PLAN_PATH = join(__dirname, '..', '.github', 'loop-wave-plan.json');
 export const BATCH_COMMENT_MARKER = '<!-- pr-batch-wave-planner -->';
 
 export const DEFAULT_CROSS_CUTTING_MAX_FILES = 15;
@@ -41,35 +42,50 @@ export const BATCH_LABELS = Object.freeze({
   blockPrefix: 'batch:block-',
 });
 
-const DEDICATED_WAVE1_COLLISION_SURFACES = new Set([
-  'print-stylesheet',
-  'playbill-cv-modal-dialog',
-  'projects-blueprints-recruiter-brief',
-]);
+function buildDedicatedCollisionSurfaceSet(surfaces) {
+  return new Set(
+    (surfaces ?? [])
+      .filter((surface) => surface.collisionSurface && surface.defaultWave === 1)
+      .map((surface) => surface.id)
+  );
+}
 
-const WAVE1_SURFACE_ORDER = Object.freeze({
-  'print-stylesheet': 0,
-  'playbill-cv-modal-dialog': 1,
-  'projects-blueprints-recruiter-brief': 2,
-  'app-shell': 3,
-  'app-shell-navigation-theme': 3,
-  i18n: 4,
-  'i18n-localization': 4,
-});
+function buildSurfaceOrderLookup(waves) {
+  const orderById = new Map();
+  for (const wave of waves ?? []) {
+    for (let idx = 0; idx < (wave.surfaces ?? []).length; idx += 1) {
+      const surfaceId = wave.surfaces[idx];
+      if (!orderById.has(surfaceId)) {
+        orderById.set(surfaceId, idx);
+      }
+    }
+  }
+  return orderById;
+}
 
-const SURFACE_DISPLAY_NAMES = Object.freeze({
-  'print-stylesheet': 'Print Stylesheet',
-  'playbill-cv-modal-dialog': 'Playbill CV / Modal Dialog',
-  'projects-blueprints-recruiter-brief': 'Projects / Blueprints / Recruiter Brief',
-  'app-shell': 'App Shell',
-  'app-shell-navigation-theme': 'App Shell / Navigation / Global Styles',
-  'cinema-mode': 'Cinema Mode',
-  'reel-index': 'Reel Index',
-  'profile-data-schema': 'Profile Data & Schema',
-  'i18n-localization': 'Localization & Bilingual Shell',
-  'hero-about-experience': 'Hero / About / Experience',
-  'skills-contact-interactive': 'Skills / Contact / Interactive',
-});
+function resolveDedicatedCollisionSurfaces(registry) {
+  if (registry?.dedicatedCollisionSurfaces instanceof Set) {
+    return registry.dedicatedCollisionSurfaces;
+  }
+  return buildDedicatedCollisionSurfaceSet(registry?.surfaces ?? []);
+}
+
+function resolveSurfaceOrderById(registry) {
+  if (registry?.surfaceOrderById instanceof Map) {
+    return registry.surfaceOrderById;
+  }
+  return buildSurfaceOrderLookup(registry?.waves ?? []);
+}
+
+function resolveFinalCrossCuttingWave(registry) {
+  if (Number.isInteger(registry?.maxWave)) {
+    return registry.maxWave;
+  }
+  const waveNumbers = (registry?.waves ?? [])
+    .map((wave) => wave.wave)
+    .filter((num) => Number.isInteger(num));
+  return waveNumbers.length > 0 ? Math.max(...waveNumbers) : 4;
+}
 
 /**
  * Loads the unified `.github/loop-surfaces.json` registry so PR classification,
@@ -111,6 +127,12 @@ export function loadUnifiedSurfaceRegistry(loopSurfacesPath = DEFAULT_LOOP_SURFA
     }
   }
 
+  const sortedWaves = [...loopConfig.waves].sort((a, b) => a.wave - b.wave);
+  const surfacesList = [...unifiedSurfaces.values()];
+  const dedicatedCollisionSurfaces = buildDedicatedCollisionSurfaceSet(surfacesList);
+  const surfaceOrderById = buildSurfaceOrderLookup(sortedWaves);
+  const maxWave = sortedWaves.length > 0 ? Math.max(...sortedWaves.map((wave) => wave.wave)) : 0;
+
   return {
     baseBranch: loopConfig.baseBranch,
     labels: loopConfig.labels,
@@ -131,11 +153,248 @@ export function loadUnifiedSurfaceRegistry(loopSurfacesPath = DEFAULT_LOOP_SURFA
       ),
       ciEnforcementDeferred: Boolean(loopConfig.governance?.ciEnforcementDeferred ?? false),
     },
-    waves: [...loopConfig.waves].sort((a, b) => a.wave - b.wave),
-    surfaces: [...unifiedSurfaces.values()],
+    waves: sortedWaves,
+    maxWave,
+    surfaces: surfacesList,
     surfaceById: unifiedSurfaces,
+    dedicatedCollisionSurfaces,
+    surfaceOrderById,
     invariants,
   };
+}
+
+/**
+ * Validates `.github/loop-wave-plan.json` against the 5-wave contract and surface registry.
+ */
+export function validateWavePlan(rawWavePlan, registry = null) {
+  const errors = [];
+  const batchById = new Map();
+  const insightById = new Map();
+
+  if (!rawWavePlan || typeof rawWavePlan !== 'object' || Array.isArray(rawWavePlan)) {
+    return {
+      ok: false,
+      errors: ['Invalid wave plan: root value must be a JSON object.'],
+      wavePlan: null,
+      batchById,
+      insightById,
+    };
+  }
+
+  if (rawWavePlan.version !== 1) {
+    errors.push('Invalid wave plan: "version" must be 1.');
+  }
+
+  if (rawWavePlan.$schema !== 'loop-wave-plan-v1') {
+    errors.push('Invalid wave plan: "$schema" must be "loop-wave-plan-v1".');
+  }
+
+  if (!Array.isArray(rawWavePlan.waves) || rawWavePlan.waves.length === 0) {
+    errors.push('Invalid wave plan: "waves" must be a non-empty array.');
+    return { ok: false, errors, wavePlan: rawWavePlan, batchById, insightById };
+  }
+
+  const seenWaves = new Set();
+  const orderedWaveNumbers = [];
+
+  for (let waveIdx = 0; waveIdx < rawWavePlan.waves.length; waveIdx += 1) {
+    const wave = rawWavePlan.waves[waveIdx];
+    if (!wave || typeof wave !== 'object' || Array.isArray(wave)) {
+      errors.push(`Invalid wave plan: "waves[${waveIdx}]" must be an object.`);
+      continue;
+    }
+
+    if (!Number.isInteger(wave.wave) || wave.wave < 0) {
+      errors.push(`Invalid wave plan: "waves[${waveIdx}].wave" must be a non-negative integer.`);
+      continue;
+    }
+
+    if (seenWaves.has(wave.wave)) {
+      errors.push(`Invalid wave plan: duplicate wave number ${wave.wave}.`);
+    }
+    seenWaves.add(wave.wave);
+    orderedWaveNumbers.push(wave.wave);
+
+    for (const depWave of wave.dependsOn ?? []) {
+      if (!Number.isInteger(depWave) || depWave < 0 || depWave >= wave.wave) {
+        errors.push(
+          `Invalid wave plan: wave ${wave.wave} has invalid dependency wave ${String(depWave)}.`
+        );
+      } else if (!seenWaves.has(depWave)) {
+        errors.push(`Invalid wave plan: wave ${wave.wave} depends on undeclared wave ${depWave}.`);
+      }
+    }
+
+    if (!Array.isArray(wave.batches) || wave.batches.length === 0) {
+      errors.push(`Invalid wave plan: wave ${wave.wave} must declare at least one batch.`);
+      continue;
+    }
+
+    for (let batchIdx = 0; batchIdx < wave.batches.length; batchIdx += 1) {
+      const batch = wave.batches[batchIdx];
+      if (!batch || typeof batch !== 'object' || Array.isArray(batch)) {
+        errors.push(`Invalid wave plan: wave ${wave.wave} batch[${batchIdx}] must be an object.`);
+        continue;
+      }
+
+      const batchId = String(batch.id ?? '').trim();
+      if (!batchId) {
+        errors.push(`Invalid wave plan: wave ${wave.wave} batch[${batchIdx}].id is required.`);
+        continue;
+      }
+      if (batchById.has(batchId)) {
+        errors.push(`Invalid wave plan: duplicate batch id "${batchId}".`);
+      }
+
+      if (registry?.surfaceById) {
+        for (const surfaceId of batch.surfaces ?? []) {
+          if (!registry.surfaceById.has(surfaceId)) {
+            errors.push(
+              `Invalid wave plan: batch "${batchId}" references unknown surface "${surfaceId}".`
+            );
+          }
+        }
+      }
+
+      if (!Array.isArray(batch.insights) || batch.insights.length === 0) {
+        errors.push(`Invalid wave plan: batch "${batchId}" must include at least one insight.`);
+        continue;
+      }
+
+      const batchRecord = {
+        ...batch,
+        id: batchId,
+        wave: wave.wave,
+        batchIndex: batchIdx,
+        insightIds: [],
+      };
+      batchById.set(batchId, batchRecord);
+
+      for (let insIdx = 0; insIdx < batch.insights.length; insIdx += 1) {
+        const insight = batch.insights[insIdx];
+        const insightId = String(insight?.id ?? '').trim();
+        if (!insightId) {
+          errors.push(
+            `Invalid wave plan: batch "${batchId}" insight[${insIdx}].id must be a non-empty string.`
+          );
+          continue;
+        }
+        if (insightById.has(insightId)) {
+          errors.push(`Invalid wave plan: duplicate insight id "${insightId}".`);
+        }
+        batchRecord.insightIds.push(insightId);
+        insightById.set(insightId, {
+          ...insight,
+          id: insightId,
+          wave: wave.wave,
+          batchId,
+          batchIndex: batchIdx,
+          insightIndex: insIdx,
+        });
+      }
+    }
+  }
+
+  for (let i = 0; i < orderedWaveNumbers.length; i += 1) {
+    if (orderedWaveNumbers[i] !== i) {
+      errors.push(
+        `Invalid wave plan: waves must be ordered sequentially from 0 (expected ${i}, got ${orderedWaveNumbers[i]}).`
+      );
+      break;
+    }
+  }
+
+  if (registry?.waves) {
+    const registryWaveNumbers = registry.waves.map((wave) => wave.wave);
+    if (
+      registryWaveNumbers.length !== orderedWaveNumbers.length ||
+      registryWaveNumbers.some((waveNum, idx) => waveNum !== orderedWaveNumbers[idx])
+    ) {
+      errors.push(
+        `Invalid wave plan: wave numbers [${orderedWaveNumbers.join(', ')}] do not match registry waves [${registryWaveNumbers.join(', ')}].`
+      );
+    }
+  }
+
+  // Validate batch dependencies, insight dependencies, and deduplication targets
+  for (const batch of batchById.values()) {
+    for (const depBatchId of batch.dependsOnBatches ?? []) {
+      const depBatch = batchById.get(depBatchId);
+      if (!depBatch) {
+        errors.push(
+          `Invalid wave plan: batch "${batch.id}" depends on unknown batch "${depBatchId}".`
+        );
+      } else if (
+        depBatch.wave > batch.wave ||
+        (depBatch.wave === batch.wave && depBatch.batchIndex >= batch.batchIndex)
+      ) {
+        errors.push(
+          `Invalid wave plan: batch "${batch.id}" (wave ${batch.wave}) cannot depend on later or self batch "${depBatchId}" (wave ${depBatch.wave}).`
+        );
+      }
+    }
+  }
+
+  for (const insight of insightById.values()) {
+    if (insight.deduplicatedInto) {
+      const lead = insightById.get(insight.deduplicatedInto);
+      if (!lead) {
+        errors.push(
+          `Invalid wave plan: insight "${insight.id}" references unknown deduplicatedInto target "${insight.deduplicatedInto}".`
+        );
+      } else if (lead.batchId !== insight.batchId) {
+        errors.push(
+          `Invalid wave plan: deduplicated insight "${insight.id}" must belong to the same batch as "${lead.id}".`
+        );
+      }
+    }
+
+    for (const depInsightId of insight.dependsOn ?? []) {
+      const depInsight = insightById.get(depInsightId);
+      if (!depInsight) {
+        errors.push(
+          `Invalid wave plan: insight "${insight.id}" depends on unknown insight "${depInsightId}".`
+        );
+      } else if (
+        depInsight.wave > insight.wave ||
+        (depInsight.wave === insight.wave && depInsight.batchIndex > insight.batchIndex) ||
+        (depInsight.batchId === insight.batchId && depInsight.insightIndex >= insight.insightIndex)
+      ) {
+        errors.push(
+          `Invalid wave plan: insight "${insight.id}" cannot depend on later or self insight "${depInsightId}".`
+        );
+      }
+    }
+  }
+
+  if (
+    Number.isInteger(rawWavePlan.totalInsights) &&
+    insightById.size !== rawWavePlan.totalInsights
+  ) {
+    errors.push(
+      `Invalid wave plan: expected totalInsights=${rawWavePlan.totalInsights}, found ${insightById.size}.`
+    );
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    wavePlan: rawWavePlan,
+    batchById,
+    insightById,
+  };
+}
+
+/**
+ * Loads and validates `.github/loop-wave-plan.json` from disk.
+ */
+export function loadWavePlan(wavePlanPath = DEFAULT_LOOP_WAVE_PLAN_PATH, registry = null) {
+  const raw = JSON.parse(readFileSync(wavePlanPath, 'utf8'));
+  const result = validateWavePlan(raw, registry);
+  if (!result.ok) {
+    throw new Error(`Invalid wave plan at ${wavePlanPath}: ${result.errors.join(' ')}`);
+  }
+  return result;
 }
 
 /**
@@ -279,6 +538,22 @@ export function normalizePullRequestForPlanning(pr, registry) {
   const primarySurface = selectPrimarySurface(surfaceMatches);
   const priority = detectPriorityLane({ labels, headRef }, registry);
 
+  const explicitInsightIds = [
+    ...(Array.isArray(pr?.insightIds) ? pr.insightIds : []),
+    ...(typeof pr?.insightId === 'string' && pr.insightId.trim() ? [pr.insightId.trim()] : []),
+    ...labels
+      .filter((label) => label.toLowerCase().startsWith('insight:'))
+      .map((label) => label.slice('insight:'.length).trim())
+      .filter(Boolean),
+  ];
+  const batchId =
+    typeof pr?.batchId === 'string' && pr.batchId.trim()
+      ? pr.batchId.trim()
+      : (labels
+          .find((label) => label.toLowerCase().startsWith('batch:wave-'))
+          ?.slice('batch:'.length)
+          .trim() ?? null);
+
   return {
     number: Number(pr.number),
     title: String(pr.title ?? '').trim(),
@@ -292,6 +567,8 @@ export function normalizePullRequestForPlanning(pr, registry) {
     fileEntries,
     fileCount: effectiveFileCount,
     edits: Array.isArray(pr?.edits) ? pr.edits : [],
+    insightIds: [...new Set(explicitInsightIds)],
+    batchId,
     surfaceMatches,
     surfaces,
     primarySurface,
@@ -549,11 +826,52 @@ function prReconcilesPrintOnlyInGlobalStyles(pr) {
   return addedLines.some((line) => /\.print-only\b/.test(line));
 }
 
+function prViolatesReelIndexDesktopCinemaGate(pr) {
+  const hasStructuredViolation = (pr.edits ?? []).some(
+    (edit) =>
+      normalizeFilePath(edit.file) === 'src/app/app.html' &&
+      edit.action === 'wrap-in-desktop-cinema-defer'
+  );
+  if (hasStructuredViolation) {
+    return true;
+  }
+
+  const appHtmlEntry = findFileEntry(pr, 'src/app/app.html');
+  if (!appHtmlEntry?.patch) {
+    return false;
+  }
+
+  const patch = String(appHtmlEntry.patch);
+  const addedLines = getPatchAddedLines(patch).join('\n');
+  if (!addedLines) {
+    return false;
+  }
+
+  const touchesReelIndex =
+    /<app-reel-index\b|#reelIndexDeferModal\b|\breelIndexDeferModal\b|\bisReelIndexOpen\s*\(\s*\)/.test(
+      patch
+    );
+  const addsDesktopCinemaDefer = /@defer\s*\([^)]*\bisDesktopCinema\s*\(\s*\)[^)]*\)/.test(
+    addedLines
+  );
+  if (addsDesktopCinemaDefer && touchesReelIndex) {
+    return true;
+  }
+
+  const addsDesktopCinemaIf = /@if\s*\(\s*isDesktopCinema\s*\(\s*\)\s*\)/.test(addedLines);
+  const addsReelIndexInSameDiff =
+    /<app-reel-index\b|#reelIndexDeferModal\b|\breelIndexDeferModal\b|@defer\s*\(\s*when\s+isReelIndexOpen\s*\(\s*\)\s*\)/.test(
+      addedLines
+    );
+  return addsDesktopCinemaIf && addsReelIndexInSameDiff;
+}
+
 /**
  * Evaluates architectural invariants and forbidden operations from `.github/loop-surfaces.json`
+ * (and optional declarative wave/batch ordering from `.github/loop-wave-plan.json`)
  * across all open PRs, returning blocking contradictions with actionable remediation steps.
  */
-export function evaluateContradictionGate(openPrNodes, registry) {
+export function evaluateContradictionGate(openPrNodes, registry, wavePlan = null) {
   const contradictions = [];
 
   // 1. Cross-PR Print Stylesheet contradiction: media="print" extraction vs @media not print .print-only in _print.scss
@@ -710,12 +1028,122 @@ export function evaluateContradictionGate(openPrNodes, registry) {
         }
       }
     }
+
+    // 2e. Reel Index gating invariant in src/app/app.html
+    if (prViolatesReelIndexDesktopCinemaGate(pr)) {
+      contradictions.push({
+        id: `reel-index-desktop-cinema-defer-${pr.number}`,
+        invariantId: 'reel-index-defer-outside-desktop-cinema',
+        surfaceId: 'reel-index',
+        severity: 'blocking',
+        involvedPrs: [pr.number],
+        summary: `PR #${pr.number} viola el invariante \`reel-index-defer-outside-desktop-cinema\` al envolver Reel Index (\`app-reel-index\` o \`#reelIndexDeferModal\`) dentro de \`@defer (when isDesktopCinema())\` o \`@if (isDesktopCinema())\` en \`src/app/app.html\`.`,
+        remediation:
+          'Mantener `<app-reel-index>` y `#reelIndexDeferModal` bajo `@defer (when isReelIndexOpen())` fuera de `@if (isDesktopCinema())` para garantizar acceso desde Classic Mode y móvil.',
+      });
+    }
+  }
+
+  // 3. Validate declarative wave/batch plan integrity and PR serial/deduplication order
+  if (wavePlan) {
+    const rawPlan = wavePlan.wavePlan ?? wavePlan;
+    const validated = validateWavePlan(rawPlan, registry);
+
+    if (!validated.ok) {
+      contradictions.push({
+        id: 'wave-plan-schema-order-invalid',
+        invariantId: 'wave-plan-order-contract',
+        surfaceId: 'workflows',
+        severity: 'blocking',
+        involvedPrs: openPrNodes.map((pr) => pr.number),
+        summary: `El manifiesto de olas y lotes contiene errores de orden o contrato: ${validated.errors.join(' ')}`,
+        remediation:
+          'Corregir el orden secuencial de olas (0 a 4), dependencias de lotes y dependencias seriales en `.github/loop-wave-plan.json`.',
+      });
+    } else {
+      const openByInsightId = new Map();
+      const openByBatchId = new Map();
+
+      for (const pr of openPrNodes) {
+        for (const insightId of pr.insightIds ?? []) {
+          openByInsightId.set(insightId, pr);
+          const meta = validated.insightById.get(insightId);
+          if (meta) {
+            openByBatchId.set(meta.batchId, pr);
+          }
+        }
+        if (pr.batchId && validated.batchById.has(pr.batchId)) {
+          openByBatchId.set(pr.batchId, pr);
+        }
+      }
+
+      for (const pr of openPrNodes) {
+        for (const insightId of pr.insightIds ?? []) {
+          const meta = validated.insightById.get(insightId);
+          if (!meta) continue;
+
+          // Flag standalone PR for a deduplicated insight when its lead insight is not in the same PR
+          if (meta.deduplicatedInto && !(pr.insightIds ?? []).includes(meta.deduplicatedInto)) {
+            contradictions.push({
+              id: `wave-plan-deduplicated-${insightId}-${pr.number}`,
+              invariantId: 'wave-plan-order-contract',
+              surfaceId: pr.primarySurface?.id ?? 'workflows',
+              severity: 'blocking',
+              involvedPrs: [pr.number],
+              summary: `PR #${pr.number} abre el insight deduplicado \`${insightId}\` por separado; el plan de olas lo consolida dentro de \`${meta.deduplicatedInto}\` en el lote \`${meta.batchId}\`.`,
+              remediation: `Consolidar \`${insightId}\` dentro del lote \`${meta.batchId}\` junto con \`${meta.deduplicatedInto}\` antes de abrir rama independiente.`,
+            });
+          }
+
+          // Flag serial insight dependency when prerequisite insight is still open in another PR
+          for (const depInsightId of meta.dependsOn ?? []) {
+            const depPr = openByInsightId.get(depInsightId);
+            if (depPr && depPr.number !== pr.number) {
+              contradictions.push({
+                id: `wave-plan-serial-insight-${insightId}-after-${depInsightId}-${pr.number}`,
+                invariantId: 'wave-plan-order-contract',
+                surfaceId: pr.primarySurface?.id ?? 'workflows',
+                severity: 'blocking',
+                involvedPrs: [pr.number],
+                summary: `PR #${pr.number} (\`${insightId}\`, Ola ${meta.wave}) viola el orden serial declarado porque su prerrequisito \`${depInsightId}\` sigue abierto en #${depPr.number}.`,
+                remediation: `Fusionar primero #${depPr.number} (\`${depInsightId}\`) y rebasear #${pr.number} (\`${insightId}\`) sobre \`${registry.baseBranch}\`.`,
+              });
+            }
+          }
+        }
+
+        const prBatchIds = new Set(
+          [
+            pr.batchId,
+            ...(pr.insightIds ?? []).map((id) => validated.insightById.get(id)?.batchId),
+          ].filter(Boolean)
+        );
+        for (const batchId of prBatchIds) {
+          const batchMeta = validated.batchById.get(batchId);
+          if (!batchMeta) continue;
+          for (const depBatchId of batchMeta.dependsOnBatches ?? []) {
+            const depPr = openByBatchId.get(depBatchId);
+            if (depPr && depPr.number !== pr.number) {
+              contradictions.push({
+                id: `wave-plan-batch-order-${batchId}-after-${depBatchId}-${pr.number}`,
+                invariantId: 'wave-plan-order-contract',
+                surfaceId: pr.primarySurface?.id ?? 'workflows',
+                severity: 'blocking',
+                involvedPrs: [pr.number],
+                summary: `PR #${pr.number} (lote \`${batchId}\`, Ola ${batchMeta.wave}) viola el orden de lotes declarado porque el lote prerrequisito \`${depBatchId}\` sigue abierto en #${depPr.number}.`,
+                remediation: `Fusionar primero el lote \`${depBatchId}\` (#${depPr.number}) antes de avanzar el lote \`${batchId}\`.`,
+              });
+            }
+          }
+        }
+      }
+    }
   }
 
   return contradictions;
 }
 
-function buildBlockTitle(surfaceIds, isCrossCutting = false) {
+function buildBlockTitle(surfaceIds, isCrossCutting = false, registry = null) {
   if (isCrossCutting) {
     return 'Cross-Cutting / High Blast Radius (Final Exclusive Wave)';
   }
@@ -727,29 +1155,30 @@ function buildBlockTitle(surfaceIds, isCrossCutting = false) {
   }
 
   const labels = surfaceIds
-    .filter((id) => SURFACE_DISPLAY_NAMES[id])
-    .map((id) => SURFACE_DISPLAY_NAMES[id]);
+    .map((id) => registry?.surfaceById?.get(id)?.name ?? null)
+    .filter(Boolean);
   if (labels.length > 0) {
     return [...new Set(labels)].join(' & ');
   }
   return surfaceIds.join(' & ') || 'Functional Collision Block';
 }
 
-function computeBlockSortKey(block) {
+function computeBlockSortKey(block, registry = null) {
   if (block.isFinalCrossCutting) {
     return [99, 99, block.id];
   }
   const wave = block.wave ?? 2;
+  const surfaceOrderById = resolveSurfaceOrderById(registry);
   const primaryOrder =
-    block.primarySurfaceId && WAVE1_SURFACE_ORDER[block.primarySurfaceId] !== undefined
-      ? WAVE1_SURFACE_ORDER[block.primarySurfaceId]
+    block.primarySurfaceId && surfaceOrderById.has(block.primarySurfaceId)
+      ? surfaceOrderById.get(block.primarySurfaceId)
       : 50;
   return [wave, primaryOrder, block.id];
 }
 
-function compareBlockSortKeys(a, b) {
-  const keyA = computeBlockSortKey(a);
-  const keyB = computeBlockSortKey(b);
+function compareBlockSortKeys(a, b, registry = null) {
+  const keyA = computeBlockSortKey(a, registry);
+  const keyB = computeBlockSortKey(b, registry);
   if (keyA[0] !== keyB[0]) return keyA[0] - keyB[0];
   if (keyA[1] !== keyB[1]) return keyA[1] - keyB[1];
   return String(keyA[2]).localeCompare(String(keyB[2]));
@@ -760,7 +1189,13 @@ function compareBlockSortKeys(a, b) {
  * contradictions, detects recent-merge duplications, isolates cross-cutting PRs into
  * the final exclusive wave, and exempts fast-track PRs without manual approval.
  */
-export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, options = {} }) {
+export function planPrBatches({
+  openPrs = [],
+  recentMergedPrs = [],
+  registry,
+  wavePlan = null,
+  options = {},
+}) {
   const maxCrossCuttingFiles = options.maxCrossCuttingFiles ?? DEFAULT_CROSS_CUTTING_MAX_FILES;
   const maxCrossCuttingSurfaces =
     options.maxCrossCuttingSurfaces ?? DEFAULT_CROSS_CUTTING_MAX_SURFACES;
@@ -823,7 +1258,7 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
   const duplicatePrSet = new Set(duplicationCandidates.map((item) => item.prNumber));
 
   // 3. Evaluate contradiction gate across all active open PRs
-  const contradictions = evaluateContradictionGate(allNodes, registry);
+  const contradictions = evaluateContradictionGate(allNodes, registry, wavePlan);
   const contradictionsByPr = new Map();
   for (const finding of contradictions) {
     for (const prNum of finding.involvedPrs) {
@@ -855,14 +1290,16 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
   }
 
   // 5. Group functional PRs into coherent wave blocks
-  //    a) Dedicated Wave 1 collision surfaces remain isolated so incidental shared files
-  //       (like src/index.html or scripts/hash-cinema-stylesheet.mjs) do not fuse Print Stylesheet with Cinema Mode.
+  //    a) Dedicated Wave 1 collision surfaces derived from `.github/loop-surfaces.json`
+  //       remain isolated so incidental shared files (like src/index.html or
+  //       scripts/hash-cinema-stylesheet.mjs) do not fuse Print Stylesheet with Cinema Mode.
+  const dedicatedCollisionSurfaces = resolveDedicatedCollisionSurfaces(registry);
   const dedicatedGroups = new Map();
   const remainingFunctionalPrs = [];
 
   for (const pr of functionalPrs) {
     const primaryId = pr.primarySurface?.id;
-    if (primaryId && DEDICATED_WAVE1_COLLISION_SURFACES.has(primaryId)) {
+    if (primaryId && dedicatedCollisionSurfaces.has(primaryId)) {
       if (!dedicatedGroups.has(primaryId)) {
         dedicatedGroups.set(primaryId, []);
       }
@@ -901,7 +1338,7 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
         wave: surfaceMeta?.defaultWave ?? 1,
         primarySurfaceId: surfaceId,
         surfaces: [...new Set(sortedPrs.flatMap((pr) => pr.surfaces))].sort(),
-        title: buildBlockTitle([surfaceId]),
+        title: buildBlockTitle([surfaceId], false, registry),
         prs: sortedPrs,
         contradictions: blockContradictions,
         relatedDuplicates,
@@ -962,7 +1399,7 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
         wave: maxWave,
         primarySurfaceId,
         surfaces: componentSurfaces,
-        title: buildBlockTitle(componentSurfaces),
+        title: buildBlockTitle(componentSurfaces, false, registry),
         prs: sortedPrs,
         contradictions: componentContradictions,
         relatedDuplicates: [],
@@ -974,8 +1411,8 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
     }
   }
 
-  // Sort functional blocks by wave and deterministic surface order
-  rawBlocks.sort(compareBlockSortKeys);
+  // Sort functional blocks by wave and deterministic surface order from `.github/loop-surfaces.json`
+  rawBlocks.sort((a, b) => compareBlockSortKeys(a, b, registry));
 
   // 6. Append Final Exclusive Cross-Cutting Wave block (e.g. #194 and #199 serialized last)
   if (crossCuttingPrs.length > 0) {
@@ -986,10 +1423,10 @@ export function planPrBatches({ openPrs = [], recentMergedPrs = [], registry, op
 
     rawBlocks.push({
       id: 'wave-final-cross-cutting',
-      wave: 3,
+      wave: resolveFinalCrossCuttingWave(registry),
       primarySurfaceId: 'cross-cutting',
       surfaces: [...new Set(sortedCrossCutting.flatMap((pr) => pr.surfaces))].sort(),
-      title: buildBlockTitle([], true),
+      title: buildBlockTitle([], true, registry),
       prs: sortedCrossCutting,
       contradictions: contradictions.filter((item) =>
         item.involvedPrs.some((num) => crossCuttingNumbers.has(num))
@@ -1444,6 +1881,7 @@ export async function executeBatchPlanInGitHub({
   prNumber,
   baseBranch,
   registry,
+  wavePlan = null,
   syncPeers = true,
   recentMergedLimit = DEFAULT_RECENT_MERGED_LIMIT,
 }) {
@@ -1484,6 +1922,7 @@ export async function executeBatchPlanInGitHub({
     openPrs: hydratedOpenPrs,
     recentMergedPrs: hydratedMergedPrs,
     registry: effectiveRegistry,
+    wavePlan,
   });
 
   const targetVerdict = plan.prVerdicts[prNumber];
@@ -1567,6 +2006,7 @@ export async function executeBatchPlanInGitHub({
 function parseCliArgs(argv) {
   const options = {
     loopSurfacesPath: DEFAULT_LOOP_SURFACES_PATH,
+    wavePlanPath: DEFAULT_LOOP_WAVE_PLAN_PATH,
     fixturePath: null,
     prNumber: null,
     dryRun: false,
@@ -1577,6 +2017,9 @@ function parseCliArgs(argv) {
     const arg = argv[i];
     if (arg === '--loop-surfaces' && argv[i + 1]) {
       options.loopSurfacesPath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (arg === '--wave-plan' && argv[i + 1]) {
+      options.wavePlanPath = resolve(argv[i + 1]);
       i += 1;
     } else if (arg === '--fixture' && argv[i + 1]) {
       options.fixturePath = resolve(argv[i + 1]);
@@ -1603,6 +2046,10 @@ function writeStepSummary(markdown) {
 async function main() {
   const cli = parseCliArgs(process.argv.slice(2));
   const registry = loadUnifiedSurfaceRegistry(cli.loopSurfacesPath);
+  const wavePlan =
+    cli.wavePlanPath && existsSync(cli.wavePlanPath)
+      ? loadWavePlan(cli.wavePlanPath, registry)
+      : null;
 
   if (cli.fixturePath) {
     const fixture = JSON.parse(readFileSync(cli.fixturePath, 'utf8'));
@@ -1612,7 +2059,7 @@ async function main() {
     const recentMergedPrs = Array.isArray(fixture) ? [] : (fixture.recentMergedPrs ?? []);
     const targetNumber = cli.prNumber ?? openPrs[0]?.number;
 
-    const plan = planPrBatches({ openPrs, recentMergedPrs, registry });
+    const plan = planPrBatches({ openPrs, recentMergedPrs, registry, wavePlan });
     const comment = formatBatchPlanComment(plan, targetNumber);
 
     if (cli.json) {
@@ -1672,6 +2119,7 @@ async function main() {
       prNumber,
       baseBranch,
       registry,
+      wavePlan,
       syncPeers: !cli.dryRun,
     });
 
