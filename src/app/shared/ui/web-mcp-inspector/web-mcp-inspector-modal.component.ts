@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { KeyboardNavigationService, LocaleService, WebMcpInspectorService } from '@core';
 import type {
@@ -110,7 +111,7 @@ function buildDefaultFormValues(
           {{ catalogError() }}
         </p>
       } @else if (isLoadingCatalog()) {
-        <p class="wm-box" role="status" data-testid="webmcp-loading">
+        <p class="wm-box" data-testid="webmcp-loading">
           {{ inspectorCopy().loadingCatalog }}
         </p>
       } @else {
@@ -128,7 +129,7 @@ function buildDefaultFormValues(
                     (click)="selectTool(tool.name)"
                   >
                     <span class="wm-row wm-between">
-                      <span class="wm-name">{{ tool.name }}</span>
+                      <span class="wm-name" lang="en">{{ tool.name }}</span>
                       <span
                         class="wm-badge"
                         [class.is-int]="!tool.readOnly"
@@ -141,7 +142,12 @@ function buildDefaultFormValues(
                         }}
                       </span>
                     </span>
-                    <span class="wm-sum">{{ getToolSummary(tool) }}</span>
+                    <span
+                      class="wm-sum"
+                      [attr.lang]="hasLocalizedToolSummary(tool) ? null : 'en'"
+                    >
+                      {{ getToolSummary(tool) }}
+                    </span>
                   </button>
                 </li>
               }
@@ -156,7 +162,7 @@ function buildDefaultFormValues(
             >
               <div class="wm-head">
                 <div class="wm-row wm-between">
-                  <h4 class="wm-name wm-name--lg" data-testid="webmcp-selected-tool">
+                  <h4 class="wm-name wm-name--lg" lang="en" data-testid="webmcp-selected-tool">
                     {{ tool.name }}
                   </h4>
                   <span class="wm-badge" [class.is-int]="!tool.readOnly">
@@ -167,7 +173,12 @@ function buildDefaultFormValues(
                     }}
                   </span>
                 </div>
-                <p class="wm-desc">{{ tool.description }}</p>
+                <p
+                  class="wm-desc"
+                  [attr.lang]="hasLocalizedToolDescription(tool) ? null : 'en'"
+                >
+                  {{ getToolDescription(tool) }}
+                </p>
               </div>
 
               @if (!tool.readOnly) {
@@ -194,15 +205,18 @@ function buildDefaultFormValues(
                           [attr.data-testid]="'webmcp-param-' + param.key"
                           (change)="onCheckboxChange(param.key, $event)"
                         />
-                        <span>{{ param.key }}</span>
+                        <span [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'">
+                          {{ getParamLabel(param.key) }}
+                        </span>
                       </label>
                     } @else if (param.enumValues && param.enumValues.length > 0) {
                       <div class="wm-field">
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <select
                           class="wm-in"
@@ -213,7 +227,14 @@ function buildDefaultFormValues(
                           (change)="onTextChange(param.key, $event)"
                         >
                           @for (option of param.enumValues; track option) {
-                            <option [value]="option">{{ option }}</option>
+                            <option
+                              [value]="option"
+                              [attr.lang]="
+                                hasLocalizedEnumOptionLabel(param.key, option) ? null : 'en'
+                              "
+                            >
+                              {{ getEnumOptionLabel(param.key, option) }}
+                            </option>
                           }
                         </select>
                       </div>
@@ -222,8 +243,9 @@ function buildDefaultFormValues(
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -242,8 +264,9 @@ function buildDefaultFormValues(
                         <label
                           class="wm-lbl"
                           [attr.for]="paramInputId(tool.name, param.key)"
+                          [attr.lang]="hasLocalizedParamLabel(param.key) ? null : 'en'"
                         >
-                          {{ param.key }}
+                          {{ getParamLabel(param.key) }}
                         </label>
                         <input
                           class="wm-in"
@@ -270,6 +293,12 @@ function buildDefaultFormValues(
                   {{ isRunning() ? inspectorCopy().runningTool : inspectorCopy().runTool }}
                 </button>
               </form>
+
+              @if (runError(); as errorMessage) {
+                <p class="wm-box wm-box--error" role="alert" data-testid="webmcp-run-error">
+                  {{ errorMessage }}
+                </p>
+              }
 
               <div class="wm-col">
                 <div class="wm-row wm-between">
@@ -305,7 +334,7 @@ function buildDefaultFormValues(
                   [attr.aria-label]="inspectorCopy().jsonOutputAriaLabel"
                   data-testid="webmcp-json-output"
                 >
-                  <pre class="wm-pre"><code>{{ formattedJson() }}</code></pre>
+                  <pre class="wm-pre" lang="en"><code>{{ formattedJson() }}</code></pre>
                 </div>
               </div>
             </section>
@@ -335,6 +364,7 @@ function buildDefaultFormValues(
       .wm-dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--accent-gold); transform: rotate(45deg); }
       .wm-dot.is-on { background: var(--color-success); }
       .wm-box { margin: 0; padding: 1rem; }
+      .wm-box--error { border-left: 3px solid var(--color-error, #b91c1c); padding: 0.7rem 0.9rem; font: 500 0.82rem/1.45 var(--font-body); }
       .wm-grid { display: grid; grid-template-columns: minmax(250px, 38%) minmax(0, 1fr); gap: 1.1rem; align-items: start; }
       .wm-item { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.65rem 0.85rem; text-align: start; cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast); }
       .wm-item:hover { border-color: var(--g); background: var(--surface-subtle); }
@@ -378,6 +408,7 @@ export class WebMcpInspectorModalComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modalDialog = viewChild(ModalDialogComponent);
 
   private webMcpService: WebMcpService | null = null;
   private copyResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -395,6 +426,7 @@ export class WebMcpInspectorModalComponent {
   protected readonly formValues = signal<FormValues>({});
   protected readonly isRunning = signal(false);
   protected readonly lastResult = signal<WebMcpToolResult | null>(null);
+  protected readonly runError = signal<string | null>(null);
   protected readonly jsonCopied = signal(false);
   protected readonly statusMessage = signal('');
 
@@ -422,8 +454,11 @@ export class WebMcpInspectorModalComponent {
   });
 
   constructor() {
+    this.inspectorService.setDialogMounted(true);
+
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
+      this.inspectorService.setDialogMounted(false);
       this.clearTimers();
     });
 
@@ -451,18 +486,58 @@ export class WebMcpInspectorModalComponent {
     this.formValues.set(buildDefaultFormValues(match.name, params));
     this.jsonCopied.set(false);
     this.lastResult.set(null);
+    this.runError.set(null);
   }
 
   paramInputId(toolName: string, key: string): string {
     return `webmcp-param-${toolName}-${key}`;
   }
 
+  hasLocalizedToolSummary(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolSummaries, tool.name);
+  }
+
   getToolSummary(tool: WebMcpToolCatalogEntry): string {
-    return this.inspectorCopy().toolSummaries[tool.name] ?? tool.description;
+    return this.hasLocalizedToolSummary(tool)
+      ? this.inspectorCopy().toolSummaries[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedToolDescription(tool: WebMcpToolCatalogEntry): boolean {
+    return Object.hasOwn(this.inspectorCopy().toolDescriptions, tool.name);
+  }
+
+  getToolDescription(tool: WebMcpToolCatalogEntry): string {
+    return this.hasLocalizedToolDescription(tool)
+      ? this.inspectorCopy().toolDescriptions[tool.name]
+      : tool.description;
+  }
+
+  hasLocalizedParamLabel(key: string): boolean {
+    return Object.hasOwn(this.inspectorCopy().paramLabels, key);
+  }
+
+  getParamLabel(key: string): string {
+    return this.hasLocalizedParamLabel(key) ? this.inspectorCopy().paramLabels[key] : key;
+  }
+
+  hasLocalizedEnumOptionLabel(paramKey: string, option: string): boolean {
+    const paramEnumLabels = this.inspectorCopy().enumLabels;
+    return (
+      Object.hasOwn(paramEnumLabels, paramKey) && Object.hasOwn(paramEnumLabels[paramKey], option)
+    );
+  }
+
+  getEnumOptionLabel(paramKey: string, option: string): string {
+    return this.hasLocalizedEnumOptionLabel(paramKey, option)
+      ? this.inspectorCopy().enumLabels[paramKey][option]
+      : option;
   }
 
   getParamPlaceholder(key: string): string {
-    return this.inspectorCopy().paramPlaceholders[key] ?? '';
+    return Object.hasOwn(this.inspectorCopy().paramPlaceholders, key)
+      ? this.inspectorCopy().paramPlaceholders[key]
+      : '';
   }
 
   isChecked(key: string): boolean {
@@ -507,23 +582,42 @@ export class WebMcpInspectorModalComponent {
     }
 
     const input = this.buildExecutionInput(tool);
+    const shouldNavigateAfterRun =
+      tool.name === 'prepare_contact_inquiry' && input['navigateToContact'] === true;
+    const invocationInput = shouldNavigateAfterRun ? { ...input, navigateToContact: false } : input;
+
     this.isRunning.set(true);
     this.jsonCopied.set(false);
+    this.runError.set(null);
 
     try {
-      const result = await service.invokeTool(tool.name, input);
+      const result = await service.invokeTool(tool.name, invocationInput);
       if (this.isDestroyed) return;
       this.lastResult.set(result);
       this.announceStatus(
         `${this.inspectorCopy().statusRanPrefix}${tool.name}${this.inspectorCopy().statusRanSuffix}`
       );
 
-      if (tool.name === 'prepare_contact_inquiry' && input['navigateToContact'] === true) {
-        this.close(false);
+      if (shouldNavigateAfterRun) {
+        const navParams = await this.resolveContactNavigationParams(input, result);
+        if (this.isDestroyed) return;
+        this.closeForNavigation(() => {
+          this.keyboardNav.navigateToSectionById(
+            'contact',
+            'smooth',
+            undefined,
+            'replace',
+            undefined,
+            { params: navParams }
+          );
+        });
       }
     } catch {
       if (this.isDestroyed) return;
-      this.announceStatus(`${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`);
+      const errorMessage = `${this.inspectorCopy().statusRunErrorPrefix}${tool.name}.`;
+      this.lastResult.set(null);
+      this.runError.set(errorMessage);
+      this.announceStatus(errorMessage);
     } finally {
       if (!this.isDestroyed) {
         this.isRunning.set(false);
@@ -563,8 +657,46 @@ export class WebMcpInspectorModalComponent {
   }
 
   navigateToContact(): void {
+    this.closeForNavigation(() => {
+      this.keyboardNav.navigateToSectionById('contact');
+    });
+  }
+
+  private closeForNavigation(navigate: () => void): void {
     this.close(false);
-    this.keyboardNav.navigateToSectionById('contact');
+    this.modalDialog()?.closeImmediately(true);
+    navigate();
+  }
+
+  private async resolveContactNavigationParams(
+    input: Record<string, unknown>,
+    result: WebMcpToolResult
+  ): Promise<Record<string, string>> {
+    const content = result.structuredContent;
+    if (content['source'] === 'project') {
+      try {
+        const { ContactContextService } = await import('@core/services/contact-context.service');
+        if (!this.isDestroyed) {
+          const projectSlug = this.injector.get(ContactContextService).context()?.projectSlug;
+          if (projectSlug) {
+            return { project: projectSlug };
+          }
+        }
+      } catch {
+        // Fall back to raw project input if ContactContextService lookup fails
+      }
+      const rawProject = input['projectSlugOrId'];
+      if (typeof rawProject === 'string' && rawProject.trim().length > 0) {
+        return { project: rawProject.trim().toLowerCase() };
+      }
+      return {};
+    }
+
+    const topic = content['topic'];
+    if (typeof topic === 'string' && topic.trim().length > 0 && topic !== 'advisory') {
+      return { topic: topic.trim().toLowerCase() };
+    }
+    return {};
   }
 
   private async initializeForOpen(requestedTool: string): Promise<void> {
@@ -592,6 +724,7 @@ export class WebMcpInspectorModalComponent {
 
     this.isLoadingCatalog.set(true);
     this.catalogError.set(null);
+    this.announceStatus(this.inspectorCopy().loadingCatalog);
 
     try {
       const { WebMcpService: WebMcpServiceClass } = await import('@core/services/web-mcp.service');
@@ -601,11 +734,13 @@ export class WebMcpInspectorModalComponent {
       this.catalog.set(service.getToolCatalog());
       this.modelContextSupported.set(service.hasModelContextSupport());
       this.isLoadingCatalog.set(false);
+      this.announceStatus(this.inspectorCopy().statusCatalogLoaded);
       return service;
     } catch {
       if (!this.isDestroyed) {
         this.isLoadingCatalog.set(false);
         this.catalogError.set(this.inspectorCopy().catalogLoadError);
+        this.statusMessage.set('');
       }
       return null;
     }

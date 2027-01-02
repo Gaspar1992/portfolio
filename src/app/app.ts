@@ -1,5 +1,6 @@
 import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -40,7 +41,6 @@ import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
-import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -76,7 +76,6 @@ function isModelContextCandidate(candidate: unknown): boolean {
     DeferredModalsHostComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
-    WebMcpInspectorModalComponent,
     NavigationComponent,
     NgTemplateOutlet,
     UpperCasePipe,
@@ -144,6 +143,8 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private idleProfileCallbackId: number | null = null;
+  private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   protected readonly briefCopied = signal(false);
@@ -160,10 +161,18 @@ export class App {
   protected readonly isReelIndexMounted = signal(false);
   protected readonly reelIndexDeferStatusMessage = signal('');
   protected readonly hasRequestedModal = computed(
-    () => this.isReelIndexOpen() || this.isKeyboardPanelOpen() || this.playbillService.hasOpened()
+    () =>
+      this.isReelIndexOpen() ||
+      this.isKeyboardPanelOpen() ||
+      this.playbillService.hasOpened() ||
+      this.webMcpInspector.hasOpened()
   );
   protected readonly hasOpenModal = computed(
-    () => this.isReelIndexOpen() || this.isKeyboardPanelOpen() || this.playbillService.isOpen()
+    () =>
+      this.isReelIndexOpen() ||
+      this.isKeyboardPanelOpen() ||
+      this.playbillService.isOpen() ||
+      this.webMcpInspector.isOpen()
   );
 
   constructor() {
@@ -179,6 +188,10 @@ export class App {
       if (this.hasModelContextSupport()) {
         void this.registerWebMcpTools();
       }
+
+      afterNextRender(() => {
+        this.scheduleIdleProfileHydration();
+      });
 
       effect(() => {
         if (this.prefetchedSections().size > 0) {
@@ -200,6 +213,7 @@ export class App {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.clearIdleProfileSchedule();
     });
   }
 
@@ -258,10 +272,15 @@ export class App {
     this.playbillService.close();
   }
 
+  protected closeWebMcpInspector(): void {
+    this.webMcpInspector.close();
+  }
+
   protected closeActiveModal(): void {
     if (this.isReelIndexOpen()) this.closeReelIndex();
     if (this.isKeyboardPanelOpen()) this.closeKeyboardPanel();
     if (this.playbillService.isOpen()) this.closePlaybill();
+    if (this.webMcpInspector.isOpen()) this.closeWebMcpInspector();
   }
 
   async copyRecruiterBrief(): Promise<void> {
@@ -284,12 +303,50 @@ export class App {
   }
 
   private requestFullProfileForHydration(): void {
+    this.clearIdleProfileSchedule();
     if (this.profileService.requestFullProfile) {
       this.profileService.requestFullProfile();
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => {
         // Deferred sections or explicit loadProfile() can retry later
       });
+    }
+  }
+
+  private scheduleIdleProfileHydration(): void {
+    if (this.isDestroyed || typeof window === 'undefined') {
+      return;
+    }
+
+    const run = (): void => {
+      this.idleProfileCallbackId = null;
+      this.idleProfileTimeoutId = null;
+      if (this.isDestroyed) {
+        return;
+      }
+      this.requestFullProfileForHydration();
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      this.idleProfileCallbackId = idleWindow.requestIdleCallback(() => run(), { timeout: 2000 });
+    } else {
+      this.idleProfileTimeoutId = setTimeout(run, 200);
+    }
+  }
+
+  private clearIdleProfileSchedule(): void {
+    if (this.idleProfileCallbackId !== null && typeof window !== 'undefined') {
+      const idleWindow = window as Window & { cancelIdleCallback?: (handle: number) => void };
+      idleWindow.cancelIdleCallback?.(this.idleProfileCallbackId);
+      this.idleProfileCallbackId = null;
+    }
+    if (this.idleProfileTimeoutId !== null) {
+      clearTimeout(this.idleProfileTimeoutId);
+      this.idleProfileTimeoutId = null;
     }
   }
 

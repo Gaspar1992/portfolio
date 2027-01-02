@@ -157,7 +157,7 @@
         <!-- Sections -->
         @if (shell()) {
         <!-- About -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
         } @loading (after 150ms; minimum 150ms) {
@@ -171,7 +171,11 @@
           id="about"
           [attr.aria-label]="copy().sections.about"
           data-testid="about-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.about }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -182,7 +186,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Experience -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('experience')) {
         <app-experience class="cinema-slide"></app-experience>
         } @loading (after 150ms; minimum 150ms) {
@@ -196,7 +200,11 @@
           id="experience"
           [attr.aria-label]="copy().sections.experience"
           data-testid="experience-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.experience }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -207,7 +215,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Projects -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide" [isPrinting]="isPrinting()"></app-projects>
         } @loading (after 150ms; minimum 150ms) {
@@ -221,7 +229,11 @@
           id="projects"
           [attr.aria-label]="copy().sections.projects"
           data-testid="projects-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.projects }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -232,7 +244,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Skills -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
         } @loading (after 150ms; minimum 150ms) {
@@ -246,7 +258,11 @@
           id="skills"
           [attr.aria-label]="copy().sections.skills"
           data-testid="skills-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.skills }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -257,7 +273,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Education -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('education')) {
         <app-education class="cinema-slide"></app-education>
         } @loading (after 150ms; minimum 150ms) {
@@ -271,7 +287,11 @@
           id="education"
           [attr.aria-label]="copy().sections.education"
           data-testid="education-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.education }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -282,7 +302,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Certifications -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
         } @loading (after 150ms; minimum 150ms) {
@@ -299,7 +319,11 @@
           id="certifications"
           [attr.aria-label]="copy().sections.certifications"
           data-testid="certifications-section"
-        ></section>
+        >
+          <p class="print-only section-placeholder-print-note">
+            {{ copy().sections.certifications }} — {{ copy().app.sectionPrintPlaceholderNote }}
+          </p>
+        </section>
         } @error {
         <ng-container
           [ngTemplateOutlet]="sectionError"
@@ -313,7 +337,7 @@
         <div class="film-strip-separator" aria-hidden="true"></div>
 
         <!-- Contact -->
-        @defer (on viewport( { threshold: 0.1 }); when isPrinting(); prefetch when
+        @defer (on viewport( { threshold: 0.1 }); on idle; when isPrinting(); prefetch when
         shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
         } @loading (after 150ms; minimum 150ms) {
@@ -328,7 +352,11 @@
             id="contact"
             [attr.aria-label]="copy().sections.contact"
             data-testid="contact-section"
-          ></section>
+          >
+            <p class="print-only section-placeholder-print-note">
+              {{ copy().sections.contact }} — {{ copy().app.sectionPrintPlaceholderNote }}
+            </p>
+          </section>
         </div>
         } @error {
         <ng-container
@@ -447,7 +475,7 @@
 
   @if (shell()) {
   <!-- Top-level footer landmark -->
-  @defer (on viewport; when isPrinting()) {
+  @defer (on viewport; on idle; when isPrinting()) {
   <app-footer></app-footer>
   } @placeholder {
   <footer class="footer-section section-placeholder-footer" data-testid="footer"></footer>
@@ -474,7 +502,7 @@
     <span class="toggle-icon" aria-hidden="true">⌘</span>
   </button>
 
-  <!-- On-demand modals host (Reel Index, Keyboard Shortcuts, Playbill Dossier) -->
+  <!-- On-demand modals host (Reel Index, Keyboard Shortcuts, Playbill Dossier, WebMCP Inspector) -->
   @defer (when hasRequestedModal(); prefetch on idle) {
   <app-deferred-modals-host
     [isDesktopCinema]="isDesktopCinema()"
@@ -509,11 +537,6 @@
     </div>
   </div>
   } }
-
-  <!-- WebMCP Live Inspector (deferred until opened) -->
-  @defer (when webMcpInspector.hasOpened()) {
-  <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
-  }
 
   <ng-template #sectionLoading let-id="id" let-label="label">
     <section

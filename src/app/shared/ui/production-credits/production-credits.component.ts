@@ -88,7 +88,11 @@ const SCROLL_TOP_CLEARANCE_PX = 12;
             type="button"
             class="credit-link credit-link--btn print-hidden"
             aria-haspopup="dialog"
-            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+            [attr.aria-controls]="
+              webMcpInspector.isOpen() && webMcpInspector.isDialogMounted()
+                ? 'webmcp-inspector-dialog'
+                : null
+            "
             data-testid="production-credits-webmcp-btn"
             (click)="openWebMcpInspector($event)"
           >

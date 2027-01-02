@@ -15,6 +15,7 @@ import {
   LocaleService,
   OverlayFocusDirective,
   PlaybillDossierService,
+  WebMcpInspectorService,
 } from '@core';
 import { CV_PATH_EN, CV_PATH_ES } from '@core/utils/cv-paths';
 import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
@@ -25,6 +26,7 @@ import {
 } from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
 import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
 import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
+import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component';
 
 @Component({
   selector: 'app-deferred-modals-host',
@@ -36,6 +38,7 @@ import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-d
     OverlayFocusDirective,
     PlaybillDossierComponent,
     ReelIndexComponent,
+    WebMcpInspectorModalComponent,
   ],
   template: `
     @if (isDesktopCinema()) {
@@ -121,6 +124,34 @@ import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-d
         *ngTemplateOutlet="
           deferredModal;
           context: { v: 'pb', m: playbillRetry.isLoading() ? 'loading' : 'error' }
+        "
+      ></ng-container>
+    }
+
+    <!-- WebMCP Live Inspector (deferred until opened) -->
+    @if (webMcpInspectorRetry.attempt() === 0) {
+      @defer (when webMcpInspector.hasOpened()) {
+        <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
+      } @loading (after 150ms; minimum 150ms) {
+        @if (webMcpInspector.isOpen()) {
+          <ng-container
+            *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'loading' }"
+          ></ng-container>
+        }
+      } @error {
+        @if (webMcpInspector.isOpen()) {
+          <ng-container
+            *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'error' }"
+          ></ng-container>
+        }
+      }
+    } @else if (webMcpInspectorRetry.component(); as comp) {
+      <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
+    } @else if (webMcpInspector.isOpen()) {
+      <ng-container
+        *ngTemplateOutlet="
+          deferredModal;
+          context: { v: 'wm', m: webMcpInspectorRetry.isLoading() ? 'loading' : 'error' }
         "
       ></ng-container>
     }
@@ -257,6 +288,7 @@ export class DeferredModalsHostComponent {
   protected readonly copy = inject(LocaleService).copy;
   private readonly keyboardNav = inject(KeyboardNavigationService);
   protected readonly playbillService = inject(PlaybillDossierService);
+  protected readonly webMcpInspector = inject(WebMcpInspectorService);
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly isDesktopCinema = input(false);
@@ -299,6 +331,11 @@ export class DeferredModalsHostComponent {
   protected readonly playbillRetry = new DeferredViewRetry(() =>
     import('@shared/ui/playbill-dossier/playbill-dossier.component').then(
       (m) => m.PlaybillDossierComponent
+    )
+  );
+  protected readonly webMcpInspectorRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component').then(
+      (m) => m.WebMcpInspectorModalComponent
     )
   );
 
@@ -365,6 +402,10 @@ export class DeferredModalsHostComponent {
     this.playbillService.close();
   }
 
+  protected closeWebMcpInspector(): void {
+    this.webMcpInspector.close();
+  }
+
   protected retryReelIndex(): void {
     void this.reelIndexRetry.retry();
   }
@@ -377,7 +418,11 @@ export class DeferredModalsHostComponent {
     void this.playbillRetry.retry();
   }
 
-  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+  protected retryWebMcpInspector(): void {
+    void this.webMcpInspectorRetry.retry();
+  }
+
+  protected modalFallback(v: 'kb' | 'pb' | 'wm', m: 'loading' | 'error') {
     const c = this.copy();
     if (v === 'kb') {
       return {
@@ -388,6 +433,20 @@ export class DeferredModalsHostComponent {
         desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
         close: c.keyboardShortcuts.closeLabel,
         trigger: this.keyboardToggleEl(),
+      };
+    }
+    if (v === 'wm') {
+      return {
+        id: 'webmcp-inspector-dialog',
+        prefix: 'webmcp-inspector-defer',
+        kicker: c.webMcpInspector.kicker,
+        title: c.webMcpInspector.dialogErrorTitle,
+        desc:
+          m === 'loading'
+            ? c.webMcpInspector.loadingDialog
+            : c.webMcpInspector.dialogErrorDescription,
+        close: c.webMcpInspector.closeAriaLabel,
+        trigger: this.webMcpInspector.triggerElement(),
       };
     }
     return {
@@ -401,13 +460,15 @@ export class DeferredModalsHostComponent {
     };
   }
 
-  protected onModalRetry(view: 'kb' | 'pb'): void {
+  protected onModalRetry(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.retryKeyboardShortcuts();
+    else if (view === 'wm') this.retryWebMcpInspector();
     else this.retryPlaybill();
   }
 
-  protected onModalClose(view: 'kb' | 'pb'): void {
+  protected onModalClose(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.closeKeyboardPanel();
+    else if (view === 'wm') this.closeWebMcpInspector();
     else this.closePlaybill();
   }
 }

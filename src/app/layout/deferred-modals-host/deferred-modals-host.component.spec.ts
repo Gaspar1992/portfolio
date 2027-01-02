@@ -5,7 +5,7 @@ import {
   DeferBlockState,
   TestBed,
 } from '@angular/core/testing';
-import { KeyboardNavigationService, PlaybillDossierService } from '@core';
+import { KeyboardNavigationService, PlaybillDossierService, WebMcpInspectorService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeferredModalsHostComponent } from './deferred-modals-host.component';
 
@@ -21,6 +21,7 @@ describe('DeferredModalsHostComponent', () => {
   let fixture: ComponentFixture<DeferredModalsHostComponent>;
   let component: DeferredModalsHostComponent;
   let playbillService: PlaybillDossierService;
+  let webMcpInspector: WebMcpInspectorService;
 
   const mockKeyboardNavService = {
     currentSectionIndex: signal(0),
@@ -67,6 +68,8 @@ describe('DeferredModalsHostComponent', () => {
 
     playbillService = TestBed.inject(PlaybillDossierService);
     playbillService.close();
+    webMcpInspector = TestBed.inject(WebMcpInspectorService);
+    webMcpInspector.close();
 
     fixture = TestBed.createComponent(DeferredModalsHostComponent);
     component = fixture.componentInstance;
@@ -291,6 +294,58 @@ describe('DeferredModalsHostComponent', () => {
     });
 
     errorWrap?.querySelector<HTMLButtonElement>('[data-testid="playbill-defer-retry"]')?.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="stub-retry-modal"]')).toBeTruthy();
+  });
+
+  it('handles WebMCP Live Inspector @loading, @error, close, and retry', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const webMcpDefer = deferBlocks[3];
+    expect(webMcpDefer).toBeTruthy();
+
+    await webMcpDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="webmcp-inspector-defer-loading"]')).toBeNull();
+
+    webMcpInspector.open({ initialTool: 'get_projects' });
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-inspector-defer-loading"] #webmcp-inspector-dialog'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+
+    await webMcpDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-inspector-defer-error"]'
+    );
+    expect(errorWrap?.querySelector('#webmcp-inspector-dialog')?.getAttribute('role')).toBe(
+      'alert'
+    );
+
+    const retryController = (
+      component as unknown as {
+        webMcpInspectorRetry: {
+          retry: () => Promise<void>;
+          attempt: ReturnType<typeof signal<number>>;
+          component: ReturnType<typeof signal<unknown>>;
+          status: ReturnType<typeof signal<string>>;
+        };
+      }
+    ).webMcpInspectorRetry;
+    vi.spyOn(retryController, 'retry').mockImplementation(async () => {
+      retryController.attempt.set(1);
+      retryController.component.set(StubRetryModalComponent);
+      retryController.status.set('loaded');
+    });
+
+    errorWrap
+      ?.querySelector<HTMLButtonElement>('[data-testid="webmcp-inspector-defer-retry"]')
+      ?.click();
     await Promise.resolve();
     fixture.detectChanges();
 
