@@ -1263,10 +1263,10 @@ test('sendWebhookAlert enforces HTTP timeout and redacts webhook URL on network 
   });
 
   assert.equal(networkFailResult.delivered, false);
-  assert.match(
+  assert.equal(
     networkFailResult.alertAction,
-    /webhook: failed \(connect ECONNREFUSED \[REDACTED\]/
+    'github-issues: disabled (SYNC_ALERT_GITHUB_ISSUES=false); webhook: failed (connect ECONNREFUSED [REDACTED] token=[REDACTED])'
   );
-  assert.ok(!networkFailResult.alertAction.includes(secretUrl));
+  assert.ok(!networkFailResult.alertAction.includes('secret-path-abc123'));
   assert.ok(!networkFailResult.alertAction.includes('ghp_network_test_secret'));
 });
