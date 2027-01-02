@@ -309,4 +309,5 @@ export const ES_UI_COPY: UiCopy = {
   },
   sectionState: ES_UI_SHELL_COPY.sectionState,
   deferredFallback: ES_UI_SHELL_COPY.deferredFallback,
+  webMcpInspector: ES_UI_SHELL_COPY.webMcpInspector,
 };

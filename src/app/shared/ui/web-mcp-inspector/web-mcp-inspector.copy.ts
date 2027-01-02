@@ -23,6 +23,7 @@ export interface WebMcpInspectorCopy {
   loadingCatalog: string;
   catalogLoadError: string;
   topicAnyOption: string;
+  statusCatalogLoaded: string;
   statusRanPrefix: string;
   statusRanSuffix: string;
   statusRunErrorPrefix: string;
@@ -56,6 +57,7 @@ const EN_INSPECTOR_COPY: WebMcpInspectorCopy = {
   loadingCatalog: 'Loading WebMCP tool catalog…',
   catalogLoadError: 'Unable to load the WebMCP tool catalog right now.',
   topicAnyOption: 'Default (advisory)',
+  statusCatalogLoaded: 'WebMCP tool catalog loaded.',
   statusRanPrefix: 'Executed ',
   statusRanSuffix: ' and updated JSON output.',
   statusRunErrorPrefix: 'Unable to execute ',
@@ -102,6 +104,7 @@ const ES_INSPECTOR_COPY: WebMcpInspectorCopy = {
   loadingCatalog: 'Cargando catálogo de herramientas WebMCP…',
   catalogLoadError: 'No se pudo cargar el catálogo de herramientas WebMCP en este momento.',
   topicAnyOption: 'Por defecto (advisory)',
+  statusCatalogLoaded: 'Catálogo de herramientas WebMCP cargado.',
   statusRanPrefix: 'Ejecutada ',
   statusRanSuffix: ' y salida JSON actualizada.',
   statusRunErrorPrefix: 'No se pudo ejecutar ',

@@ -277,4 +277,177 @@ describe('WebMcpInspectorModalComponent', () => {
       );
     });
   });
+
+  it('tracks isDialogMounted across component mount and destroy', () => {
+    expect(inspectorService.isDialogMounted()).toBe(true);
+    fixture.destroy();
+    expect(inspectorService.isDialogMounted()).toBe(false);
+  });
+
+  it('closes the native dialog synchronously before navigating via Go to #contact', async () => {
+    inspectorService.open({ initialTool: 'prepare_contact_inquiry' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-param-navigateToContact"]')).toBeTruthy();
+    });
+
+    const callOrder: string[] = [];
+    const modalDialogDebug = fixture.debugElement.query((el) => el.name === 'app-modal-dialog')
+      ?.componentInstance as { closeImmediately: (blurTrigger?: boolean) => void };
+    const closeImmediatelySpy = vi
+      .spyOn(modalDialogDebug, 'closeImmediately')
+      .mockImplementation(() => {
+        callOrder.push('closeImmediately');
+      });
+    navigateToSectionByIdMock.mockImplementation(() => {
+      callOrder.push('navigateToSectionById');
+      return true;
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-go-contact-btn"]')).toBeTruthy();
+    });
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-go-contact-btn"]')?.click();
+    fixture.detectChanges();
+
+    expect(closeImmediatelySpy).toHaveBeenCalledWith(true);
+    expect(navigateToSectionByIdMock).toHaveBeenCalledWith('contact');
+    expect(callOrder).toEqual(['closeImmediately', 'navigateToSectionById']);
+    expect(inspectorService.isOpen()).toBe(false);
+    expect(inspectorService.restoreFocusOnClose()).toBe(false);
+  });
+
+  it('invokes prepare_contact_inquiry without premature navigation and closes synchronously before navigating with resolved params', async () => {
+    inspectorService.open({ initialTool: 'prepare_contact_inquiry' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-param-navigateToContact"]')).toBeTruthy();
+    });
+
+    const webMcpService = (
+      fixture.componentInstance as unknown as {
+        webMcpService: {
+          invokeTool: (name: string, input: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).webMcpService;
+    const invokeSpy = vi.spyOn(webMcpService, 'invokeTool');
+
+    const callOrder: string[] = [];
+    const modalDialogDebug = fixture.debugElement.query((el) => el.name === 'app-modal-dialog')
+      ?.componentInstance as { closeImmediately: (blurTrigger?: boolean) => void };
+    const closeImmediatelySpy = vi
+      .spyOn(modalDialogDebug, 'closeImmediately')
+      .mockImplementation(() => {
+        callOrder.push('closeImmediately');
+      });
+    navigateToSectionByIdMock.mockImplementation(() => {
+      callOrder.push('navigateToSectionById');
+      return true;
+    });
+
+    const topicSelect = host.querySelector<HTMLSelectElement>('[data-testid="webmcp-param-topic"]');
+    if (topicSelect) {
+      topicSelect.value = 'ai';
+      topicSelect.dispatchEvent(new Event('change'));
+    }
+    const navCheckbox = host.querySelector<HTMLInputElement>(
+      '[data-testid="webmcp-param-navigateToContact"]'
+    );
+    if (navCheckbox) {
+      navCheckbox.checked = true;
+      navCheckbox.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(navigateToSectionByIdMock).toHaveBeenCalledTimes(1);
+    });
+
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'prepare_contact_inquiry',
+      expect.objectContaining({ topic: 'ai', navigateToContact: false })
+    );
+    expect(closeImmediatelySpy).toHaveBeenCalledWith(true);
+    expect(navigateToSectionByIdMock).toHaveBeenCalledWith(
+      'contact',
+      'smooth',
+      undefined,
+      'replace',
+      undefined,
+      { params: { topic: 'ai' } }
+    );
+    expect(callOrder).toEqual(['closeImmediately', 'navigateToSectionById']);
+    expect(inspectorService.isOpen()).toBe(false);
+  });
+
+  it('omits dynamic role="status" on catalog loading box and announces via persistent live region', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const loadingBox = host.querySelector('[data-testid="webmcp-loading"]');
+    expect(loadingBox).toBeTruthy();
+    expect(loadingBox?.getAttribute('role')).toBeNull();
+
+    const liveStatus = host.querySelector('[data-testid="webmcp-live-status"]');
+    expect(liveStatus?.getAttribute('role')).toBe('status');
+    expect(liveStatus?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('clears stale results, renders a visible role="alert" error, keeps modal open on rejection, and clears on tool switch', async () => {
+    inspectorService.open({ initialTool: 'get_projects' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent).toContain(
+        'ai-systems-mcps'
+      );
+    });
+
+    const webMcpService = (
+      fixture.componentInstance as unknown as {
+        webMcpService: {
+          invokeTool: (name: string, input: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).webMcpService;
+    vi.spyOn(webMcpService, 'invokeTool').mockRejectedValueOnce(new Error('Execution failed'));
+
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-run-btn"]')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const errorAlert = host.querySelector('[data-testid="webmcp-run-error"]');
+      expect(errorAlert?.getAttribute('role')).toBe('alert');
+      expect(errorAlert?.textContent).toContain('Unable to execute get_projects.');
+    });
+
+    expect(host.querySelector('[data-testid="webmcp-json-output"]')?.textContent?.trim()).toBe('');
+    expect(
+      host.querySelector<HTMLButtonElement>('[data-testid="webmcp-copy-json-btn"]')?.disabled
+    ).toBe(true);
+    expect(host.querySelector('[data-testid="webmcp-live-status"]')?.textContent).toContain(
+      'Unable to execute get_projects.'
+    );
+    expect(inspectorService.isOpen()).toBe(true);
+
+    // Switching tools clears the visible error alert
+    host.querySelector<HTMLButtonElement>('[data-testid="webmcp-tool-get_skills"]')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="webmcp-run-error"]')).toBeNull();
+  });
 });
