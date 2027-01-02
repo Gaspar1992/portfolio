@@ -42,6 +42,12 @@ export const profileLocationSchema = strictObject({
   countryCode: nullable(string()),
 });
 
+export const careerStageSchema = union([
+  literal('architecture'),
+  literal('engineering'),
+  literal('foundations'),
+]);
+
 export const profileExperienceSchema = strictObject({
   id: nonEmptyString,
   title: string(),
@@ -59,6 +65,7 @@ export const profileExperienceSchema = strictObject({
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
   relatedProjectIds: optional(array(nonEmptyString)),
+  careerStage: optional(nullable(careerStageSchema)),
 });
 
 export const profileEducationSchema = strictObject({
@@ -306,6 +313,7 @@ export const experienceEnrichmentSchema = strictObject({
   scope: optional(nullable(string())),
   impact: optional(nullable(string())),
   relatedProjectIds: optional(array(nonEmptyString)),
+  careerStage: optional(nullable(careerStageSchema)),
 });
 
 export const educationMatchKeySchema = strictObject({
@@ -397,6 +405,7 @@ export const profileEditorialSchema = strictObject({
 
 export type ProfileMeta = ZodInfer<typeof profileMetaSchema>;
 export type ProfileLocation = ZodInfer<typeof profileLocationSchema>;
+export type CareerStage = ZodInfer<typeof careerStageSchema>;
 export type ProfileExperience = ZodInfer<typeof profileExperienceSchema>;
 export type ProfileEducation = ZodInfer<typeof profileEducationSchema>;
 export type ProfileSkill = ZodInfer<typeof profileSkillSchema>;

@@ -107,6 +107,23 @@ export interface UiCopy {
     showLessTechAriaPrefix: string;
     showMoreTechAriaPrefix: string;
     showMoreTechAriaMiddle: string;
+    careerArcNavAriaLabel: string;
+    careerArcTitle: string;
+    stageFiltersAriaLabel: string;
+    careerActsAriaLabel: string;
+    takeJumpAriaLabel: string;
+    stageAllLabel: string;
+    stageArchitectureLabel: string;
+    stageEngineeringLabel: string;
+    stageFoundationsLabel: string;
+    actPrefix: string;
+    nowLabel: string;
+    yearsShort: string;
+    takeShortPrefix: string;
+    filterStatusAllPrefix: string;
+    filterStatusStagePrefix: string;
+    filterStatusStageMiddle: string;
+    filterStatusRolesSuffix: string;
   };
   projects: {
     title: string;

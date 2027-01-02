@@ -441,6 +441,10 @@ function mergeExperience(syncedExperience, experienceEnrichments) {
       merged.relatedProjectIds = mergedRelatedProjectIds;
     }
 
+    if (enrichment.careerStage !== undefined) {
+      merged.careerStage = enrichment.careerStage;
+    }
+
     return merged;
   });
 }

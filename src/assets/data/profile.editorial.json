@@ -90,6 +90,7 @@
         "company": "knowmad mood",
         "startDate": "2022-07-01"
       },
+      "careerStage": "architecture",
       "summary": "Leading enterprise Angular platform architecture, Nx monorepo governance, and AI-assisted frontend engineering workflows across multi-team delivery.",
       "highlights": [
         "Designed modular Nx monorepo libraries and shared UI design patterns for scalable enterprise Angular applications.",
@@ -128,6 +129,7 @@
         "company": "Tasafy",
         "startDate": "2021-11-01"
       },
+      "careerStage": "architecture",
       "summary": "Acted as Front-End Architect driving web and mobile application architecture within a unified Nx monorepo and predictable NgRx state management.",
       "highlights": [
         "Structured an Nx monorepo to share domain logic, Angular Material UI components, and design patterns across web and mobile clients.",
@@ -154,6 +156,7 @@
         "company": "Accenture España",
         "startDate": "2020-12-01"
       },
+      "careerStage": "engineering",
       "summary": "Delivered enterprise Angular applications within Nx monorepo workspaces as part of large-scale business and integration architecture initiatives.",
       "highlights": [
         "Built modular Angular 2+ feature modules and reusable Angular Material interfaces inside multi-project Nx monorepos.",
@@ -178,6 +181,7 @@
         "company": "Teralco (CONVOTIS Iberia)",
         "startDate": "2019-07-01"
       },
+      "careerStage": "engineering",
       "summary": "Engineered production web applications with Angular and hybrid mobile applications with Ionic and Cordova for client engagements.",
       "highlights": [
         "Developed responsive Angular 2+ web applications using TypeScript and Angular Material component libraries.",
@@ -202,6 +206,7 @@
         "company": "Recursos en la Red",
         "startDate": "2017-08-01"
       },
+      "careerStage": "foundations",
       "summary": "Full-stack analyst-programmer maintaining and extending enterprise web platforms across PHP, JavaEE, and relational/NoSQL databases.",
       "highlights": [
         "Developed and maintained backend and storefront solutions using Zend PHP, JavaEE/JSP, PrestaShop, MySQL, and MongoDB.",
@@ -229,6 +234,7 @@
         "company": "Grupo Enfoca",
         "startDate": "2016-08-01"
       },
+      "careerStage": "foundations",
       "summary": "Contributed to commercial web and e-commerce projects during an engineering internship spanning PHP frameworks, CMS platforms, and core web standards.",
       "highlights": [
         "Implemented frontend layouts and interactive features using HTML5, CSS3, and JavaScript across client websites.",

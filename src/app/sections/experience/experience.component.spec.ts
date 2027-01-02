@@ -731,4 +731,222 @@ describe('ExperienceComponent', () => {
       localeService.setLocale('en');
     });
   });
+
+  describe('35mm career arc and stage selector', () => {
+    const sixStageProfile: LinkedInProfile = {
+      ...mockProfile,
+      experience: [
+        {
+          ...mockProfile.experience[0],
+          id: 'exp-001',
+          title: 'Front End Architect',
+          company: 'knowmad mood',
+          startDate: '2022-07-01',
+          endDate: null,
+          isCurrent: true,
+          careerStage: 'architecture',
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-002',
+          title: 'Senior Software Developer',
+          company: 'Tasafy',
+          startDate: '2021-11-01',
+          endDate: '2022-07-01',
+          isCurrent: false,
+          careerStage: 'architecture',
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-003',
+          title: 'Business & Integration Arch Analyst',
+          company: 'Accenture España',
+          startDate: '2020-12-01',
+          endDate: '2021-11-01',
+          isCurrent: false,
+          careerStage: 'engineering',
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-004',
+          title: 'Middle Senior Developer',
+          company: 'Teralco (CONVOTIS Iberia)',
+          startDate: '2019-07-01',
+          endDate: '2020-12-01',
+          isCurrent: false,
+          careerStage: 'engineering',
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-005',
+          title: 'Analyst - Programmer',
+          company: 'Recursos en la Red',
+          startDate: '2017-08-01',
+          endDate: '2019-06-01',
+          isCurrent: false,
+          careerStage: 'foundations',
+        },
+        {
+          ...mockProfile.experience[1],
+          id: 'exp-006',
+          title: 'Web Developer',
+          company: 'Grupo Enfoca',
+          startDate: '2016-08-01',
+          endDate: '2017-06-01',
+          isCurrent: false,
+          careerStage: 'foundations',
+        },
+      ],
+    };
+
+    it('should render semantic 35mm career arc nav with 3 acts and filter timeline by stage', () => {
+      profileService.profile.set(sixStageProfile);
+      fixture.detectChanges();
+
+      const nav = fixture.nativeElement.querySelector(
+        'nav[data-testid="experience-career-arc"]'
+      ) as HTMLElement | null;
+      expect(nav).toBeTruthy();
+      expect(nav?.getAttribute('aria-hidden')).toBeNull();
+
+      const allBtn = fixture.nativeElement.querySelector(
+        '[data-testid="career-stage-filter-all"]'
+      ) as HTMLButtonElement;
+      const archBtn = fixture.nativeElement.querySelector(
+        '[data-testid="career-stage-filter-architecture"]'
+      ) as HTMLButtonElement;
+      const engSegment = fixture.nativeElement.querySelector(
+        '[data-testid="career-act-segment-engineering"]'
+      ) as HTMLButtonElement;
+      const status = fixture.nativeElement.querySelector(
+        '[data-testid="career-arc-status"]'
+      ) as HTMLElement;
+
+      expect(allBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        6
+      );
+
+      archBtn.click();
+      fixture.detectChanges();
+
+      expect(archBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(allBtn.getAttribute('aria-pressed')).toBe('false');
+      const archItems = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      expect(archItems.length).toBe(2);
+      expect(archItems[0].id).toBe('experience-item-exp-001');
+      expect(archItems[1].id).toBe('experience-item-exp-002');
+      expect(status.textContent?.trim()).toBe('Showing 2 of 6 roles — Architecture');
+
+      // Clicking proportional act segment switches filter and preserves original take numbering
+      engSegment.click();
+      fixture.detectChanges();
+
+      const engItems = fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]');
+      expect(engItems.length).toBe(2);
+      expect(engItems[0].id).toBe('experience-item-exp-003');
+      expect(engItems[0].querySelector('.slate-take')?.textContent?.trim()).toBe('TAKE 03');
+      expect(status.textContent?.trim()).toBe('Showing 2 of 6 roles — Engineering');
+    });
+
+    it('should reset stage filter when jumping to a hidden take chip', () => {
+      profileService.profile.set(sixStageProfile);
+      fixture.detectChanges();
+
+      const archBtn = fixture.nativeElement.querySelector(
+        '[data-testid="career-stage-filter-architecture"]'
+      ) as HTMLButtonElement;
+      archBtn.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        2
+      );
+
+      const take05Chip = fixture.nativeElement.querySelector(
+        '[data-testid="career-take-chip-exp-005"]'
+      ) as HTMLButtonElement;
+      take05Chip.click();
+      fixture.detectChanges();
+
+      expect(component.activeStage()).toBe('all');
+      expect(component.activeTakeId()).toBe('exp-005');
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        6
+      );
+    });
+
+    it('should reset active stage filter when SectionHighlightService highlights a hidden role', () => {
+      const highlightService = TestBed.inject(SectionHighlightService);
+      profileService.profile.set(sixStageProfile);
+      fixture.detectChanges();
+
+      component.selectStage('architecture');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        2
+      );
+
+      highlightService.highlightedExperienceIds.set(new Set(['exp-004']));
+      fixture.detectChanges();
+
+      expect(component.activeStage()).toBe('all');
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        6
+      );
+    });
+
+    it('should bypass stage filter when PrintLifecycleService.isPrinting is true', () => {
+      profileService.profile.set(sixStageProfile);
+      fixture.detectChanges();
+
+      component.selectStage('architecture');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        2
+      );
+
+      window.dispatchEvent(new Event('beforeprint'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        6
+      );
+
+      window.dispatchEvent(new Event('afterprint'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="experience-item"]').length).toBe(
+        2
+      );
+    });
+
+    it('should localize 35mm career arc labels and live announcements in Spanish', async () => {
+      const localeService = TestBed.inject(LocaleService);
+      localeService.setLocale('es');
+      await localeService.loadCopy();
+      try {
+        profileService.profile.set(sixStageProfile);
+        fixture.detectChanges();
+
+        const title = fixture.nativeElement.querySelector(
+          '[data-testid="career-arc-title"]'
+        ) as HTMLElement;
+        expect(title.textContent?.trim()).toContain('ARCO PROFESIONAL 35MM');
+        expect(title.textContent?.trim()).toContain('2016–ACTUALIDAD');
+
+        const archBtn = fixture.nativeElement.querySelector(
+          '[data-testid="career-stage-filter-architecture"]'
+        ) as HTMLButtonElement;
+        expect(archBtn.textContent?.trim()).toBe('Arquitectura (2)');
+
+        archBtn.click();
+        fixture.detectChanges();
+
+        const status = fixture.nativeElement.querySelector(
+          '[data-testid="career-arc-status"]'
+        ) as HTMLElement;
+        expect(status.textContent?.trim()).toBe('Mostrando 2 de 6 roles — Arquitectura');
+      } finally {
+        localeService.setLocale('en');
+      }
+    });
+  });
 });

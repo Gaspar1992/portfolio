@@ -118,6 +118,7 @@
         "company": "knowmad mood",
         "startDate": "2022-07-01"
       },
+      "careerStage": "architecture",
       "title": "Arquitecto Front End",
       "location": "España · Remoto",
       "employmentType": "Jornada completa",
@@ -159,6 +160,7 @@
         "company": "Tasafy",
         "startDate": "2021-11-01"
       },
+      "careerStage": "architecture",
       "title": "Desarrollador de Software Senior",
       "location": "Alicante, Comunidad Valenciana, España · Híbrido",
       "employmentType": "Jornada completa",
@@ -188,6 +190,7 @@
         "company": "Accenture España",
         "startDate": "2020-12-01"
       },
+      "careerStage": "engineering",
       "title": "Analista de Arquitectura de Negocio e Integración",
       "location": "Alicante, Comunidad Valenciana, España · Remoto",
       "employmentType": "Jornada completa",
@@ -215,6 +218,7 @@
         "company": "Teralco (CONVOTIS Iberia)",
         "startDate": "2019-07-01"
       },
+      "careerStage": "engineering",
       "title": "Desarrollador Middle Senior",
       "location": "Alicante · Presencial",
       "employmentType": "Jornada completa",
@@ -242,6 +246,7 @@
         "company": "Recursos en la Red",
         "startDate": "2017-08-01"
       },
+      "careerStage": "foundations",
       "title": "Analista - Programador",
       "location": "Área metropolitana de Murcia · Presencial",
       "employmentType": "Jornada completa",
@@ -272,6 +277,7 @@
         "company": "Grupo Enfoca",
         "startDate": "2016-08-01"
       },
+      "careerStage": "foundations",
       "title": "Desarrollador Web",
       "location": "Alicante · Presencial",
       "employmentType": "Prácticas",

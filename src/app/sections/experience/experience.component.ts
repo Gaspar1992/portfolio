@@ -1,10 +1,22 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
+  afterNextRender,
+  Component,
+  computed,
+  DOCUMENT,
+  effect,
+  Injector,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import {
+  type CareerStage,
   LocaleService,
   PrintLifecycleService,
   type ProfileExperience,
   type ProfileProject,
   ProfileService,
+  ViewModeService,
 } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -22,6 +34,12 @@ import {
   SectionAsyncStateComponent,
   type SectionAsyncStateMode,
 } from '@shared/ui/section-async-state/section-async-state.component';
+import {
+  buildCareerArcModel,
+  type CareerStageFilter,
+  resolveCareerStage,
+} from './experience-career-arc';
+import { ExperienceCareerArcComponent } from './experience-career-arc.component';
 import { ExperienceFilmStylesComponent } from './experience-film-styles.component';
 import { ExperienceRelatedProjectsComponent } from './experience-related-projects.component';
 
@@ -33,6 +51,7 @@ const INITIAL_VISIBLE_SKILLS = 5;
     DateRangePipe,
     DecoTagStylesComponent,
     DisclosurePanelComponent,
+    ExperienceCareerArcComponent,
     ExperienceFilmStylesComponent,
     ExperienceRelatedProjectsComponent,
     SectionAsyncStateComponent,
@@ -71,13 +90,19 @@ const INITIAL_VISIBLE_SKILLS = 5;
         />
 
         @if (asyncStateMode() !== 'error' && asyncStateMode() !== 'loading') {
-        <div class="film-reel" aria-hidden="true">
-          <span class="reel-label reel-label--left">KODAK · SAFETY FILM · 5247</span>
-          <span class="reel-label reel-label--right">★ PORTFOLIO ★ 35MM ★</span>
-        </div>
+        @if (careerArc().totalRoles > 0) {
+          <app-experience-career-arc
+            [arc]="careerArc()"
+            [activeStage]="activeStage()"
+            [activeTakeId]="activeTakeId()"
+            [statusAnnouncement]="filterStatusAnnouncement()"
+            [copy]="copy().experience"
+            (stageSelect)="selectStage($event)"
+            (takeSelect)="jumpToTake($event)" />
+        }
 
         <ul class="film-strip timeline" role="list" [attr.aria-label]="copy().experience.timelineAriaLabel" data-testid="experience-timeline">
-          @for (exp of profile()?.experience; track exp.id; let i = $index) {
+          @for (exp of visibleExperiences(); track exp.id) {
             <li class="timeline-list-item">
               <article 
                 class="reel-frame timeline-item" 
@@ -89,14 +114,14 @@ const INITIAL_VISIBLE_SKILLS = 5;
                 data-testid="experience-item">
                 <div class="frame-slate">
                   <div class="slate-left">
-                    <span class="slate-take" aria-hidden="true">{{ copy().experience.takeLabel }} {{ formatFrameNumber(i + 1) }}</span>
+                    <span class="slate-take" aria-hidden="true">{{ copy().experience.takeLabel }} {{ formatFrameNumber(getExperienceNumber(exp.id)) }}</span>
                     @if (exp.isCurrent) {
                       <span class="slate-headliner-badge" data-testid="experience-current-badge">
                         {{ copy().experience.currentRoleBadge }}
                       </span>
                     }
                   </div>
-                  <span class="slate-scene" aria-hidden="true">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(i + 1) }}</span>
+                  <span class="slate-scene" aria-hidden="true">{{ copy().experience.sceneLabel }} {{ profile()?.experience?.length }}-{{ formatFrameNumber(getExperienceNumber(exp.id)) }}</span>
                 </div>
                 <div class="card-deco frame-card timeline-card">
                   <header class="timeline-header">
@@ -274,13 +299,34 @@ const INITIAL_VISIBLE_SKILLS = 5;
   ],
 })
 export class ExperienceComponent {
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly highlightService = inject(SectionHighlightService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly printLifecycle = inject(PrintLifecycleService);
+  private readonly viewModeService = inject(ViewModeService);
   readonly isPrinting = this.printLifecycle.isPrinting;
   readonly copy = this.localeService.copy;
   profile = this.profileService.profile;
+  readonly activeStage = signal<CareerStageFilter>('all');
+  readonly activeTakeId = signal<string | null>(null);
+  readonly filterStatusAnnouncement = signal<string>('');
+  readonly careerArc = computed(() =>
+    buildCareerArcModel(this.profile()?.experience ?? [], this.localeService.locale())
+  );
+  readonly experienceIndexById = computed<Map<string, number>>(() => {
+    const experiences = this.profile()?.experience ?? [];
+    return new Map(experiences.map((exp, index) => [exp.id, index + 1]));
+  });
+  readonly visibleExperiences = computed<readonly ProfileExperience[]>(() => {
+    const experiences = this.profile()?.experience ?? [];
+    if (this.isPrinting() || this.activeStage() === 'all') {
+      return experiences;
+    }
+    const stage = this.activeStage();
+    return experiences.filter((exp) => resolveCareerStage(exp) === stage);
+  });
   readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
   readonly error = computed(() => this.profileService.error?.() ?? null);
   readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
@@ -333,11 +379,26 @@ export class ExperienceComponent {
     });
     effect(() => {
       const highlighted = this.highlightService.highlightedExperienceIds();
+      if (highlighted.size === 0) return;
+
+      const experiences = this.profile()?.experience ?? [];
+      const currentStage = untracked(() => this.activeStage());
+      if (currentStage !== 'all') {
+        const hasHiddenHighlightedRole = experiences.some(
+          (exp) => highlighted.has(exp.id) && resolveCareerStage(exp) !== currentStage
+        );
+        if (hasHiddenHighlightedRole) {
+          this.activeStage.set('all');
+          this.filterStatusAnnouncement.set(
+            this.buildFilterAnnouncement('all', experiences.length)
+          );
+        }
+      }
+
       const activeSkill = this.highlightService.activeSkillName();
-      if (highlighted.size === 0 || !activeSkill) return;
+      if (!activeSkill) return;
 
       const normalizedTarget = normalizeSkillName(activeSkill);
-      const experiences = this.profile()?.experience ?? [];
       const toExpand: string[] = [];
 
       for (const exp of experiences) {
@@ -491,6 +552,98 @@ export class ExperienceComponent {
 
   getFirstParagraph(description: string): string {
     return getFirstParagraph(description);
+  }
+
+  selectStage(stage: CareerStageFilter): void {
+    this.activeStage.set(stage);
+    const total = this.profile()?.experience?.length ?? 0;
+    const visible = this.visibleExperiences().length;
+    this.filterStatusAnnouncement.set(this.buildFilterAnnouncement(stage, total, visible));
+  }
+
+  jumpToTake(expId: string): void {
+    const experiences = this.profile()?.experience ?? [];
+    const target = experiences.find((exp) => exp.id === expId);
+    if (!target) return;
+
+    this.activeTakeId.set(expId);
+
+    const currentStage = this.activeStage();
+    const needsReset = currentStage !== 'all' && resolveCareerStage(target) !== currentStage;
+    if (needsReset) {
+      this.activeStage.set('all');
+      this.filterStatusAnnouncement.set(this.buildFilterAnnouncement('all', experiences.length));
+    }
+
+    const behavior: ScrollBehavior = this.shouldUseInstantScroll() ? 'instant' : 'smooth';
+    const elementId = `experience-item-${expId}`;
+
+    if (!needsReset) {
+      const existing = this.document.getElementById(elementId);
+      if (existing) {
+        this.scrollAndFocusExperienceItem(existing, behavior);
+        return;
+      }
+    }
+
+    afterNextRender(
+      () => {
+        const targetEl = this.document.getElementById(elementId);
+        if (targetEl) {
+          this.scrollAndFocusExperienceItem(targetEl, behavior);
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  getExperienceNumber(expId: string): number {
+    return this.experienceIndexById().get(expId) ?? 1;
+  }
+
+  private buildFilterAnnouncement(
+    stage: CareerStageFilter,
+    totalCount: number,
+    visibleCount = totalCount
+  ): string {
+    const expCopy = this.copy().experience;
+    if (stage === 'all') {
+      return `${expCopy.filterStatusAllPrefix}${totalCount}${expCopy.filterStatusRolesSuffix}`;
+    }
+    const stageLabel = this.getStageDisplayLabel(stage);
+    return `${expCopy.filterStatusStagePrefix}${visibleCount}${expCopy.filterStatusStageMiddle}${totalCount}${expCopy.filterStatusRolesSuffix} — ${stageLabel}`;
+  }
+
+  private getStageDisplayLabel(stage: CareerStage): string {
+    const expCopy = this.copy().experience;
+    switch (stage) {
+      case 'architecture':
+        return expCopy.stageArchitectureLabel;
+      case 'engineering':
+        return expCopy.stageEngineeringLabel;
+      case 'foundations':
+        return expCopy.stageFoundationsLabel;
+    }
+  }
+
+  private shouldUseInstantScroll(): boolean {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return prefersReducedMotion || Boolean(this.viewModeService.effectsPaused?.());
+  }
+
+  private scrollAndFocusExperienceItem(element: HTMLElement, behavior: ScrollBehavior): void {
+    if (typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ behavior, block: 'start' });
+    }
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '-1');
+    }
+    if (typeof element.focus === 'function') {
+      element.focus({ preventScroll: true });
+    }
   }
 
   formatFrameNumber(n: number): string {

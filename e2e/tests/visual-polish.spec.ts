@@ -833,16 +833,12 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
       }
 
       const mobileGeometry = await page.evaluate(() => {
-        const reelLabels = Array.from(document.querySelectorAll('.film-reel .reel-label')).map(
-          (el) => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            return {
-              text: el.textContent?.trim() ?? '',
-              lineCount: range.getClientRects().length,
-            };
-          }
-        );
+        const careerArcTitle = document.querySelector('[data-testid="career-arc-title"]');
+        const titleRange = careerArcTitle ? document.createRange() : null;
+        if (careerArcTitle && titleRange) {
+          titleRange.selectNodeContents(careerArcTitle);
+        }
+        const careerArcTitleLines = titleRange ? titleRange.getClientRects().length : 0;
 
         const slate = document.querySelector('.frame-slate');
         const take = slate?.querySelector('.slate-take');
@@ -857,7 +853,8 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
         };
 
         return {
-          reelLabels,
+          careerArcTitleText: careerArcTitle?.textContent?.trim() ?? '',
+          careerArcTitleLines,
           takeRect: take?.getBoundingClientRect().toJSON() ?? null,
           sceneRect: scene?.getBoundingClientRect().toJSON() ?? null,
           badgeRect: badge?.getBoundingClientRect().toJSON() ?? null,
@@ -866,13 +863,14 @@ test.describe('Visual Polish, Noir Assets, Motion & Print Regressions', () => {
         };
       });
 
-      expect(mobileGeometry.reelLabels.length, `${locale}: expected 2 reel labels`).toBe(2);
-      for (const label of mobileGeometry.reelLabels) {
-        expect(
-          label.lineCount,
-          `${locale}: reel label "${label.text}" should not wrap into orphan tokens`
-        ).toBe(1);
-      }
+      expect(
+        mobileGeometry.careerArcTitleText.length,
+        `${locale}: expected 35mm career arc header title`
+      ).toBeGreaterThan(0);
+      expect(
+        mobileGeometry.careerArcTitleLines,
+        `${locale}: career arc title "${mobileGeometry.careerArcTitleText}" should not wrap into orphan tokens`
+      ).toBe(1);
 
       expect(mobileGeometry.takeLines, `${locale}: TAKE label should not wrap`).toBe(1);
       expect(mobileGeometry.sceneLines, `${locale}: SCENE label should not wrap`).toBe(1);

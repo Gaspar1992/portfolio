@@ -17,25 +17,6 @@ import { Component, ViewEncapsulation } from '@angular/core';
   styles: [
     `
       @layer base {
-        .film-reel {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 0.5rem 1rem;
-          background: var(--color-black);
-          border: 2px solid var(--color-gold-dark);
-          border-block-end: 1px solid var(--color-black);
-          margin-block-end: -1px;
-          font: 0.65rem / 1.2 var(--font-display);
-          letter-spacing: 0.25em;
-          color: var(--color-gold-light);
-          text-transform: uppercase;
-        }
-
-        .reel-label {
-          opacity: 0.7;
-        }
-
         .film-strip {
           --perf: linear-gradient(
             to bottom,
@@ -105,23 +86,12 @@ import { Component, ViewEncapsulation } from '@angular/core';
         }
 
         @container section-container (max-width: 720px) {
-          .film-reel {
-            flex-wrap: wrap;
-            gap: 0.35rem 0.75rem;
-            letter-spacing: 0.12em;
-          }
-
           .film-strip {
             padding: 1.5rem 2.2rem;
             background-size:
               1rem 1.8rem,
               1rem 1.8rem,
               auto;
-          }
-
-          .reel-label {
-            font-size: 0.55rem;
-            white-space: nowrap;
           }
 
           .frame-slate {
