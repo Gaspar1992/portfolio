@@ -620,8 +620,8 @@ describe('audit-cross-loop-budgets', () => {
   it('bounds concurrent referenced PR lookups and returns the first match in input order', async () => {
     const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const cap = 3;
-    const mgSha = 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
-    const commitsUrl = `https://api.github.com/repos/Gaspar1992/portfolio/commits/${mgSha}/pulls`;
+    const pushSha = 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+    const commitsUrl = `https://api.github.com/repos/Gaspar1992/portfolio/commits/${pushSha}/pulls`;
     const warnings = [];
 
     let activeInFlight = 0;
@@ -664,6 +664,74 @@ describe('audit-cross-loop-budgets', () => {
 
     const result = await resolveUrgentFixBypass({
       env: {},
+      eventName: 'push',
+      repository: 'Gaspar1992/portfolio',
+      sha: pushSha,
+      token: 'test-token',
+      eventPayload: {
+        head_commit: {
+          message: 'Merge pull request #501 (#502) (#503) (#504) (#505)',
+        },
+      },
+      fetchImpl,
+      concurrency: cap,
+      onWarning: (msg) => warnings.push(msg),
+      checkGitTrailer: false,
+    });
+
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(cap);
+    expect(result).toEqual({
+      enabled: true,
+      source: 'github-pr-label',
+      reason: 'Referenced PR #502 has label "urgent-fix" (push)',
+    });
+    expect(warnings).toEqual([expect.stringContaining('Failed to query PR #501')]);
+  });
+
+  it('forwards concurrency cap to merge_group event urgent-fix bypass resolution', async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cap = 2;
+    const mgSha = 'd4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5';
+    const warnings = [];
+
+    let activeInFlight = 0;
+    let maxInFlight = 0;
+
+    const prConfig = new Map([
+      [601, { delayMs: 15, fail: true }],
+      [602, { delayMs: 35, labels: [{ name: 'urgent-fix' }] }],
+      [603, { delayMs: 15, labels: [{ name: 'chore' }] }],
+      [604, { delayMs: 5, labels: [{ name: 'urgent-fix' }] }],
+    ]);
+
+    const fetchImpl = vi.fn(async (url) => {
+      if (url.includes('/compare/')) {
+        return { ok: true, json: async () => ({ commits: [] }) };
+      }
+
+      const match = url.match(/\/pulls\/(\d+)$/);
+      const prNumber = match ? Number(match[1]) : null;
+      const entry = prConfig.get(prNumber);
+
+      activeInFlight += 1;
+      maxInFlight = Math.max(maxInFlight, activeInFlight);
+      try {
+        await delay(entry?.delayMs ?? 15);
+        if (entry?.fail) {
+          return { ok: false, status: 500, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          json: async () => ({ number: prNumber, labels: entry?.labels ?? [] }),
+        };
+      } finally {
+        activeInFlight -= 1;
+      }
+    });
+
+    const result = await resolveUrgentFixBypass({
+      env: {},
       eventName: 'merge_group',
       repository: 'Gaspar1992/portfolio',
       sha: mgSha,
@@ -673,7 +741,7 @@ describe('audit-cross-loop-budgets', () => {
           base_sha: '2222222222222222222222222222222222222222',
           head_sha: mgSha,
           head_commit: {
-            message: 'Merge pull request #501 (#502) (#503) (#504) (#505)',
+            message: 'Merge pull request #601 (#602) (#603) (#604)',
           },
         },
       },
@@ -688,17 +756,39 @@ describe('audit-cross-loop-budgets', () => {
     expect(result).toEqual({
       enabled: true,
       source: 'github-pr-label',
-      reason: 'Referenced PR #502 has label "urgent-fix" (merge_group)',
+      reason: 'Referenced PRs #602, #604 have label "urgent-fix" (merge_group)',
     });
-    expect(warnings).toEqual([expect.stringContaining('Failed to query PR #501')]);
+    expect(warnings).toEqual([expect.stringContaining('Could not fetch PR #601')]);
   });
 
   it('resolves base_sha and writes GITHUB_OUTPUT for pull_request, merge_group, and push', async () => {
+    const staleBaseSha = '1111111111111111111111111111111111111111';
+    const mergeFirstParentSha = '7a3357e111111111111111111111111111111111';
+    const mergeSecondParentSha = '7a2a176222222222222222222222222222222222';
+
+    // Non-merge checkout -> falls back to pull_request.base.sha
     expect(
-      resolveBaseShaFromEvent('pull_request', {
-        pull_request: { base: { sha: '1111111111111111111111111111111111111111' } },
-      })
-    ).toBe('1111111111111111111111111111111111111111');
+      resolveBaseShaFromEvent(
+        'pull_request',
+        { pull_request: { base: { sha: staleBaseSha } } },
+        { resolveGitRef: () => '' }
+      )
+    ).toBe(staleBaseSha);
+
+    // Synthetic merge commit (HEAD^2 exists) -> resolves HEAD^1 instead of stale pull_request.base.sha
+    const mergeResolver = (ref) => {
+      if (ref === 'HEAD^1') return mergeFirstParentSha;
+      if (ref === 'HEAD^2') return mergeSecondParentSha;
+      return '';
+    };
+    expect(
+      resolveBaseShaFromEvent(
+        'pull_request',
+        { pull_request: { base: { sha: staleBaseSha } } },
+        { resolveGitRef: mergeResolver }
+      )
+    ).toBe(mergeFirstParentSha);
+
     expect(
       resolveBaseShaFromEvent('merge_group', {
         merge_group: { base_sha: '2222222222222222222222222222222222222222' },
@@ -736,6 +826,157 @@ describe('audit-cross-loop-budgets', () => {
       expect(written).toContain(
         'urgent_fix_bypass_reason=Commit trailer "Bypass-Bundle-Budget: urgent-fix"'
       );
+
+      // pull_request with synthetic merge commit writes HEAD^1 to GITHUB_OUTPUT
+      const prOutputPath = join(tempDir, 'pr-github-output.txt');
+      const prContext = await resolveCiAuditContext({
+        env: {},
+        eventName: 'pull_request',
+        eventPayload: {
+          pull_request: {
+            number: 196,
+            base: { sha: staleBaseSha },
+            labels: [],
+          },
+        },
+        resolveGitRef: mergeResolver,
+        githubOutputPath: prOutputPath,
+        checkGitTrailer: false,
+      });
+
+      expect(prContext.baseSha).toBe(mergeFirstParentSha);
+      expect(prContext.urgentFixBypass).toBe(false);
+      const prWritten = readFileSync(prOutputPath, 'utf8');
+      expect(prWritten).toContain(`base_sha=${mergeFirstParentSha}`);
+      expect(prWritten).toContain('urgent_fix_bypass=false');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves merge_group urgent-fix bypass via Compare API and preserves commit trailer fallback', async () => {
+    const baseSha = '2222222222222222222222222222222222222222';
+    const headSha = 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+    const compareUrl = `https://api.github.com/repos/Gaspar1992/portfolio/compare/${baseSha}...${headSha}`;
+    const pr240Url = 'https://api.github.com/repos/Gaspar1992/portfolio/pulls/240';
+
+    const compareFetch = vi.fn(async (url) => {
+      if (url === compareUrl) {
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              commits: [{ sha: 'abc1234', commit: { message: 'fix: p0 hotfix (#240)' } }],
+            }),
+        };
+      }
+      if (url === pr240Url) {
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ number: 240, labels: [{ name: 'urgent-fix' }] }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => '{}' };
+    });
+
+    const bypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: headSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: baseSha,
+          head_sha: headSha,
+          head_ref: 'refs/heads/gh-readonly-queue/main/batch-c3d4e5f',
+          head_commit: { message: 'Merge group for batch' },
+        },
+      },
+      fetchImpl: compareFetch,
+      checkGitTrailer: false,
+    });
+
+    expect(bypass).toEqual({
+      enabled: true,
+      source: 'github-pr-label',
+      reason: 'Referenced PR #240 has label "urgent-fix" (merge_group)',
+    });
+
+    // Commit trailer fallback still works on merge_group when API fails
+    const trailerBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: headSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: baseSha,
+          head_sha: headSha,
+          head_commit: { message: 'fix: emergency\n\nBypass-Bundle-Budget: urgent-fix' },
+        },
+      },
+      fetchImpl: vi.fn(async () => ({ ok: false, status: 500, text: async () => '{}' })),
+      checkGitTrailer: false,
+    });
+
+    expect(trailerBypass).toEqual({
+      enabled: true,
+      source: 'commit-trailer',
+      reason: 'Commit trailer "Bypass-Bundle-Budget: urgent-fix"',
+    });
+  });
+
+  it('fails closed when base_sha is set and base-browser-stats.json is missing unless urgentFixBypass is active', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'audit-fail-closed-'));
+    try {
+      const prStats = createBaselineStats();
+      prStats.outputs['main-ABC123.js'].bytes = 320_000; // under 375 kB ceiling
+      const statsPath = join(tempDir, 'browser-stats.json');
+      const missingBasePath = join(tempDir, 'base-browser-stats.json');
+      const summaryPath = join(tempDir, 'step-summary.md');
+      writeFileSync(statsPath, JSON.stringify(prStats), 'utf8');
+
+      // Without urgentFixBypass -> must fail closed when baseSha is present
+      expect(() =>
+        auditCrossLoopBudgets(statsPath, {
+          baseSha: '7a3357e111111111111111111111111111111111',
+          baseStatsPath: missingBasePath,
+          stepSummaryPath: summaryPath,
+          urgentFixBypass: false,
+        })
+      ).toThrow(/\[base-stats-missing\].*7a3357e111111111111111111111111111111111/);
+
+      const failureSummary = readFileSync(summaryPath, 'utf8');
+      expect(failureSummary).toContain('Cross-loop bundle budget audit failed');
+      expect(failureSummary).toContain('[base-stats-missing]');
+
+      // With urgentFixBypass -> allowed to degrade to ceiling-only with explicit warning
+      const warnings = [];
+      const degradedResult = auditCrossLoopBudgets(statsPath, {
+        baseSha: '7a3357e111111111111111111111111111111111',
+        baseStatsPath: missingBasePath,
+        urgentFixBypass: true,
+        bypassReason: 'PR #196 has label "urgent-fix"',
+        onWarning: (msg) => warnings.push(msg),
+      });
+
+      expect(degradedResult.ok).toBe(true);
+      expect(degradedResult.initialBundle.mode).toBe('ceiling-only');
+      expect(degradedResult.initialBundle.degradedReason).toContain('base-stats-not-found');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('7a3357e111111111111111111111111111111111');
+      expect(warnings[0]).toContain('urgent-fix');
+
+      // Initial push with ZERO_GIT_SHA (no base) -> keeps ceiling-only validation without failing
+      const initialPushResult = auditCrossLoopBudgets(statsPath, {
+        baseSha: ZERO_GIT_SHA,
+        baseStatsPath: missingBasePath,
+        urgentFixBypass: false,
+      });
+      expect(initialPushResult.ok).toBe(true);
+      expect(initialPushResult.initialBundle.mode).toBe('ceiling-only');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

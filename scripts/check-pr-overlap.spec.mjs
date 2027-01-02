@@ -806,6 +806,18 @@ describe('GitHub workflow guardrails', () => {
     expect(testsWorkflow).toContain('pnpm run check:surfaces');
   });
 
+  it('gates all four tests.yml jobs for stitch/* PRs behind the ci:run label', () => {
+    const testsWorkflow = readFileSync(join(REPO_ROOT, '.github/workflows/tests.yml'), 'utf8');
+    expect(testsWorkflow).toMatch(/types:\s*\[[^\]]*\blabeled\b[^\]]*\]/);
+
+    const countOccurrences = (pattern) => (testsWorkflow.match(pattern) ?? []).length;
+    expect(countOccurrences(/github\.event_name != 'pull_request'/g)).toBe(4);
+    expect(countOccurrences(/!startsWith\(github\.head_ref, 'stitch\/'\)/g)).toBe(4);
+    expect(
+      countOccurrences(/contains\(github\.event\.pull_request\.labels\.\*\.name, 'ci:run'\)/g)
+    ).toBe(4);
+  });
+
   it('configures minimal permissions and SHA-pinned actions in .github/workflows/pr-coordination.yml', () => {
     const coordWorkflow = readFileSync(
       join(REPO_ROOT, '.github/workflows/pr-coordination.yml'),

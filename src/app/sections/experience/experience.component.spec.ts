@@ -315,12 +315,12 @@ describe('ExperienceComponent', () => {
       profileService.profile.set(richExperienceProfile);
       fixture.detectChanges();
 
-      const normalizeAccessibleText = (value: string | null | undefined): string =>
-        (value ?? '')
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
+      const expectVisibleLabelPrefix = (button: HTMLButtonElement): void => {
+        const visibleLabel = button.textContent?.trim().toLowerCase() ?? '';
+        const ariaLabel = button.getAttribute('aria-label')?.trim().toLowerCase() ?? '';
+        expect(visibleLabel.length).toBeGreaterThan(0);
+        expect(ariaLabel.startsWith(visibleLabel)).toBe(true);
+      };
 
       const firstCard = fixture.nativeElement.querySelector('[data-testid="experience-item"]');
       const toggleBtn = firstCard.querySelector(
@@ -328,10 +328,8 @@ describe('ExperienceComponent', () => {
       ) as HTMLButtonElement;
 
       const initialAriaLabel = toggleBtn.getAttribute('aria-label');
-      expect(initialAriaLabel).toBe('Show 16 more technologies for Front End Architect');
-      expect(normalizeAccessibleText(initialAriaLabel)).toContain(
-        normalizeAccessibleText(toggleBtn.textContent)
-      );
+      expect(initialAriaLabel).toBe('+16 more technologies for Front End Architect');
+      expectVisibleLabelPrefix(toggleBtn);
 
       toggleBtn.click();
       fixture.detectChanges();
@@ -342,9 +340,7 @@ describe('ExperienceComponent', () => {
       expect(expandedAriaLabel).toBe('Show less technologies for Front End Architect');
       expect(expandedAriaLabel?.startsWith('Show less')).toBe(true);
       expect(expandedAriaLabel).toContain('Front End Architect');
-      expect(normalizeAccessibleText(expandedAriaLabel)).toContain(
-        normalizeAccessibleText(toggleBtn.textContent)
-      );
+      expectVisibleLabelPrefix(toggleBtn);
       expect(firstCard.querySelectorAll('[data-testid="experience-skill-tag"]').length).toBe(21);
 
       toggleBtn.click();
@@ -353,10 +349,8 @@ describe('ExperienceComponent', () => {
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
       expect(toggleBtn.textContent?.trim()).toBe('+16 MORE');
       const collapsedAriaLabel = toggleBtn.getAttribute('aria-label');
-      expect(collapsedAriaLabel).toBe('Show 16 more technologies for Front End Architect');
-      expect(normalizeAccessibleText(collapsedAriaLabel)).toContain(
-        normalizeAccessibleText(toggleBtn.textContent)
-      );
+      expect(collapsedAriaLabel).toBe('+16 more technologies for Front End Architect');
+      expectVisibleLabelPrefix(toggleBtn);
       expect(firstCard.querySelectorAll('[data-testid="experience-skill-tag"]').length).toBe(5);
     });
 
@@ -376,6 +370,15 @@ describe('ExperienceComponent', () => {
       const toggleBtn = fixture.nativeElement.querySelector(
         '[data-testid="experience-skills-toggle"]'
       ) as HTMLButtonElement;
+
+      const collapsedAriaLabel = toggleBtn.getAttribute('aria-label');
+      expect(collapsedAriaLabel).toBe(`+16 more technologies for ${punctuatedTitle}`);
+      expect(
+        collapsedAriaLabel
+          ?.trim()
+          .toLowerCase()
+          .startsWith(toggleBtn.textContent?.trim().toLowerCase() ?? '')
+      ).toBe(true);
 
       toggleBtn.click();
       fixture.detectChanges();
@@ -398,18 +401,24 @@ describe('ExperienceComponent', () => {
           '[data-testid="experience-skills-toggle"]'
         ) as HTMLButtonElement;
 
-        expect(toggleBtn.textContent?.trim()).toBe('+16 MÁS');
+        const collapsedVisible = toggleBtn.textContent?.trim() ?? '';
+        expect(collapsedVisible).toBe('+16 MÁS');
         const collapsedAria = toggleBtn.getAttribute('aria-label');
         expect(collapsedAria).toBe('+16 más tecnologías de Front End Architect');
-        expect(collapsedAria?.toLowerCase().startsWith('+16 más')).toBe(true);
+        expect(collapsedAria?.trim().toLowerCase().startsWith(collapsedVisible.toLowerCase())).toBe(
+          true
+        );
 
         toggleBtn.click();
         fixture.detectChanges();
 
-        expect(toggleBtn.textContent?.trim()).toBe('VER MENOS');
+        const expandedVisible = toggleBtn.textContent?.trim() ?? '';
+        expect(expandedVisible).toBe('VER MENOS');
         const expandedAria = toggleBtn.getAttribute('aria-label');
         expect(expandedAria).toBe('Ver menos tecnologías de Front End Architect');
-        expect(expandedAria?.toLowerCase().startsWith('ver menos')).toBe(true);
+        expect(expandedAria?.trim().toLowerCase().startsWith(expandedVisible.toLowerCase())).toBe(
+          true
+        );
       } finally {
         localeService.setLocale('en');
       }
