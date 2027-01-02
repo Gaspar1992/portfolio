@@ -11,6 +11,13 @@ export interface GeneratedExperience {
   readonly impact?: string | null;
 }
 
+export interface GeneratedProjectDecision {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string;
+  readonly evidenceUrl?: string;
+}
+
 export interface GeneratedProject {
   readonly id: string;
   readonly name: string;
@@ -18,6 +25,7 @@ export interface GeneratedProject {
   readonly startDate?: string | null;
   readonly endDate?: string | null;
   readonly featured?: boolean;
+  readonly decisions?: readonly GeneratedProjectDecision[];
 }
 
 export interface GeneratedProfileData {

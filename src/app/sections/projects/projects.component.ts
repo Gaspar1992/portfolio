@@ -225,6 +225,7 @@ type Project = PortfolioProject;
                           [decisions]="project.decisions ?? []"
                           [layer]="getActiveLayer(project)"
                           [artifacts]="project.artifacts ?? []"
+                          [isPrinting]="isPrinting()"
                           [copySectionId]="project.slug ? 'projects/' + project.slug : null"
                           [copyHashParams]="buildProjectHashParams(project)"
                           [copyLabel]="getProjectCopyLabel(project)"
