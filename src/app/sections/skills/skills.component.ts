@@ -9,7 +9,6 @@ import {
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import {
   KeyboardNavigationService,
@@ -255,14 +254,17 @@ function scoreSkill(
 
             @if (selectedSkillGroup() === 'headliners') {
               @if (selectedSkillName(); as skillName) {
-                <app-skill-evidence-panel
-                  [skillName]="skillName"
-                  [evidence]="selectedEvidence()"
-                  (panelClose)="closeEvidencePanel(true)"
-                  (experienceSelect)="navigateToExperience($event)"
-                  (viewAllExperiences)="navigateToAllExperiences()"
-                  (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                @defer (when selectedSkillName()) {
+                  <app-skill-evidence-panel
+                    [skillName]="skillName"
+                    [evidence]="selectedEvidence()"
+                    (panelReady)="onEvidencePanelReady()"
+                    (panelClose)="closeEvidencePanel(true)"
+                    (experienceSelect)="navigateToExperience($event)"
+                    (viewAllExperiences)="navigateToAllExperiences()"
+                    (projectSelect)="navigateToProject($event)"
+                    (viewAllProjects)="navigateToAllProjects()" />
+                }
               }
             }
           </div>
@@ -299,14 +301,17 @@ function scoreSkill(
 
             @if (selectedSkillGroup() === 'expert') {
               @if (selectedSkillName(); as skillName) {
-                <app-skill-evidence-panel
-                  [skillName]="skillName"
-                  [evidence]="selectedEvidence()"
-                  (panelClose)="closeEvidencePanel(true)"
-                  (experienceSelect)="navigateToExperience($event)"
-                  (viewAllExperiences)="navigateToAllExperiences()"
-                  (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                @defer (when selectedSkillName()) {
+                  <app-skill-evidence-panel
+                    [skillName]="skillName"
+                    [evidence]="selectedEvidence()"
+                    (panelReady)="onEvidencePanelReady()"
+                    (panelClose)="closeEvidencePanel(true)"
+                    (experienceSelect)="navigateToExperience($event)"
+                    (viewAllExperiences)="navigateToAllExperiences()"
+                    (projectSelect)="navigateToProject($event)"
+                    (viewAllProjects)="navigateToAllProjects()" />
+                }
               }
             }
           </div>
@@ -340,14 +345,17 @@ function scoreSkill(
 
             @if (selectedSkillGroup() === 'additional') {
               @if (selectedSkillName(); as skillName) {
-                <app-skill-evidence-panel
-                  [skillName]="skillName"
-                  [evidence]="selectedEvidence()"
-                  (panelClose)="closeEvidencePanel(true)"
-                  (experienceSelect)="navigateToExperience($event)"
-                  (viewAllExperiences)="navigateToAllExperiences()"
-                  (projectSelect)="navigateToProject($event)"
-                  (viewAllProjects)="navigateToAllProjects()" />
+                @defer (when selectedSkillName()) {
+                  <app-skill-evidence-panel
+                    [skillName]="skillName"
+                    [evidence]="selectedEvidence()"
+                    (panelReady)="onEvidencePanelReady()"
+                    (panelClose)="closeEvidencePanel(true)"
+                    (experienceSelect)="navigateToExperience($event)"
+                    (viewAllExperiences)="navigateToAllExperiences()"
+                    (projectSelect)="navigateToProject($event)"
+                    (viewAllProjects)="navigateToAllProjects()" />
+                }
               }
             }
           </div>
@@ -438,9 +446,9 @@ export class SkillsComponent {
   private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
-  private readonly evidencePanel = viewChild(SkillEvidencePanelComponent);
 
   private statusAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private pendingPanelFocus: { skillName: string; scrollIntoView: boolean } | null = null;
   private lastHashSection: string | null = null;
   private lastHashSubPath: string | null = null;
 
@@ -534,6 +542,7 @@ export class SkillsComponent {
           untracked(() => {
             if (this.highlightService.pendingSkillSelection()) return;
             if (this.selectedSkillName() !== null) {
+              this.pendingPanelFocus = null;
               this.selectedSkillName.set(null);
               this.selectedSkillGroup.set(null);
             }
@@ -655,6 +664,7 @@ export class SkillsComponent {
       return;
     }
 
+    this.pendingPanelFocus = null;
     this.selectedSkillName.set(null);
     this.selectedSkillGroup.set(null);
     this.syncSkillHash(null);
@@ -796,32 +806,58 @@ export class SkillsComponent {
     }
   }
 
+  onEvidencePanelReady(): void {
+    if (!this.pendingPanelFocus) {
+      return;
+    }
+    this.flushPendingPanelFocus(this.pendingPanelFocus.skillName);
+  }
+
   private schedulePanelFocus(options?: { scrollIntoView?: boolean }): void {
     const requestedSkill = this.selectedSkillName();
     if (!requestedSkill) {
+      this.pendingPanelFocus = null;
       return;
     }
 
+    this.pendingPanelFocus = {
+      skillName: requestedSkill,
+      scrollIntoView: options?.scrollIntoView ?? false,
+    };
+
     afterNextRender(
       () => {
-        if (this.selectedSkillName() !== requestedSkill) {
-          return;
-        }
-        const panelEl = this.document.getElementById('skill-evidence-panel');
-        if (options?.scrollIntoView && panelEl && typeof panelEl.scrollIntoView === 'function') {
-          const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
-          panelEl.scrollIntoView({ behavior, block: 'nearest' });
-        }
-
-        const panelComponent = this.evidencePanel();
-        if (panelComponent) {
-          panelComponent.focusPanel({ preventScroll: options?.scrollIntoView ?? false });
-        } else if (panelEl && typeof panelEl.focus === 'function') {
-          panelEl.focus({ preventScroll: options?.scrollIntoView ?? false });
-        }
+        this.flushPendingPanelFocus(requestedSkill);
       },
       { injector: this.injector }
     );
+  }
+
+  private flushPendingPanelFocus(requestedSkill: string): void {
+    const pending = this.pendingPanelFocus;
+    if (!pending || pending.skillName !== requestedSkill) {
+      return;
+    }
+
+    if (this.selectedSkillName() !== requestedSkill) {
+      this.pendingPanelFocus = null;
+      return;
+    }
+
+    const panelEl = this.document.getElementById('skill-evidence-panel');
+    if (!panelEl) {
+      return;
+    }
+
+    this.pendingPanelFocus = null;
+    if (pending.scrollIntoView && typeof panelEl.scrollIntoView === 'function') {
+      const behavior: ScrollBehavior = this.prefersReducedMotion() ? 'instant' : 'smooth';
+      panelEl.scrollIntoView({ behavior, block: 'nearest' });
+    }
+
+    if (typeof panelEl.focus === 'function') {
+      panelEl.focus({ preventScroll: pending.scrollIntoView });
+    }
   }
 
   private prefersReducedMotion(): boolean {

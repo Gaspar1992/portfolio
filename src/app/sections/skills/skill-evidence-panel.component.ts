@@ -1,12 +1,4 @@
-import {
-  Component,
-  computed,
-  type ElementRef,
-  inject,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
+import { afterNextRender, Component, computed, inject, input, output } from '@angular/core';
 import { LocaleService, type ProfileExperience, type ProfileProject } from '@core';
 import { DateRangePipe } from '@core/pipes/date-range.pipe';
 import { formatSkillDisplayLabel } from '@core/utils/profile-curation.mjs';
@@ -23,7 +15,6 @@ export interface SkillEvidence {
   imports: [DateRangePipe, SectionCopyLinkComponent],
   template: `
     <div
-      #evidencePanel
       id="skill-evidence-panel"
       class="evidence-panel"
       role="region"
@@ -284,7 +275,6 @@ export interface SkillEvidence {
 })
 export class SkillEvidencePanelComponent {
   private readonly localeService = inject(LocaleService);
-  private readonly panelRef = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   readonly copy = this.localeService.copy;
 
   readonly skillName = input.required<string>();
@@ -298,17 +288,17 @@ export class SkillEvidencePanelComponent {
     return slug ? `skills/${slug}` : 'skills';
   });
 
+  readonly panelReady = output<void>();
   readonly panelClose = output<void>();
   readonly experienceSelect = output<string>();
   readonly viewAllExperiences = output<void>();
   readonly projectSelect = output<string>();
   readonly viewAllProjects = output<void>();
 
-  focusPanel(options?: FocusOptions): void {
-    const panel = this.panelRef()?.nativeElement;
-    if (panel && typeof panel.focus === 'function') {
-      panel.focus(options);
-    }
+  constructor() {
+    afterNextRender(() => {
+      this.panelReady.emit();
+    });
   }
 
   onEscape(event: Event): void {

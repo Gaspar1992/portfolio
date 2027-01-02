@@ -7,6 +7,8 @@ import {
   auditDeferredBundleStats,
   DEFERRED_ONLY_MODULES,
   KEYBOARD_SHORTCUTS_MODULE,
+  SKILL_EVIDENCE_PANEL_MODULE,
+  SKILLS_MODULE,
 } from './audit-deferred-bundle.mjs';
 
 function createCleanStats() {
@@ -29,18 +31,35 @@ function createCleanStats() {
           [KEYBOARD_SHORTCUTS_MODULE]: { bytesInOutput: 12760 },
         },
       },
+      'chunk-SKILLS1.js': {
+        entryPoint: SKILLS_MODULE,
+        bytes: 21600,
+        inputs: {
+          [SKILLS_MODULE]: { bytesInOutput: 21600 },
+        },
+      },
+      'chunk-EVIDENCE1.js': {
+        entryPoint: SKILL_EVIDENCE_PANEL_MODULE,
+        bytes: 9400,
+        inputs: {
+          [SKILL_EVIDENCE_PANEL_MODULE]: { bytesInOutput: 9400 },
+        },
+      },
     },
   };
 }
 
 describe('audit-deferred-bundle', () => {
-  it('passes when no deferred-only modules are in main and KeyboardShortcutsComponent has a lazy chunk', () => {
+  it('passes when no deferred-only modules are in main and deferred components have dedicated lazy chunks', () => {
     const result = auditDeferredBundleStats(createCleanStats());
 
     expect(result.ok).toBe(true);
     expect(result.mainChunk).toBe('main-CLEAN123.js');
     expect(result.hoistedModules).toEqual([]);
     expect(result.keyboardShortcutsChunks).toEqual([{ chunk: 'chunk-KBSHORT1.js', bytes: 12760 }]);
+    expect(result.skillEvidencePanelChunks).toEqual([{ chunk: 'chunk-EVIDENCE1.js', bytes: 9400 }]);
+    expect(result.skillsChunk).toBe('chunk-SKILLS1.js');
+    expect(result.skillEvidencePanelInSkillsChunk).toBeNull();
   });
 
   it('fails when any deferred-only module is hoisted into the main entry chunk', () => {
@@ -94,6 +113,32 @@ describe('audit-deferred-bundle', () => {
     expect(result.keyboardShortcutsChunks).toEqual([]);
   });
 
+  it('fails when SkillEvidencePanelComponent has no dedicated lazy chunk', () => {
+    const stats = createCleanStats();
+    delete stats.outputs['chunk-EVIDENCE1.js'];
+
+    const result = auditDeferredBundleStats(stats);
+
+    expect(result.ok).toBe(false);
+    expect(result.skillEvidencePanelChunks).toEqual([]);
+  });
+
+  it('fails when SkillEvidencePanelComponent is bundled inside the SkillsComponent chunk', () => {
+    const stats = createCleanStats();
+    stats.outputs['chunk-SKILLS1.js'].inputs[SKILL_EVIDENCE_PANEL_MODULE] = {
+      bytesInOutput: 9392,
+    };
+
+    const result = auditDeferredBundleStats(stats);
+
+    expect(result.ok).toBe(false);
+    expect(result.skillEvidencePanelInSkillsChunk).toEqual({
+      chunk: 'chunk-SKILLS1.js',
+      modulePath: SKILL_EVIDENCE_PANEL_MODULE,
+      bytesInOutput: 9392,
+    });
+  });
+
   it('reads stats from disk and throws descriptive errors on violations', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'audit-deferred-bundle-'));
     try {
@@ -106,11 +151,21 @@ describe('audit-deferred-bundle', () => {
         bytesInOutput: 12760,
       };
       delete badStats.outputs['chunk-KBSHORT1.js'];
+      delete badStats.outputs['chunk-EVIDENCE1.js'];
+      badStats.outputs['chunk-SKILLS1.js'].inputs[SKILL_EVIDENCE_PANEL_MODULE] = {
+        bytesInOutput: 9392,
+      };
       const badPath = join(tempDir, 'bad-stats.json');
       writeFileSync(badPath, JSON.stringify(badStats), 'utf8');
 
       expect(() => auditDeferredBundle(badPath)).toThrow(/Deferred-only modules hoisted/);
-      expect(() => auditDeferredBundle(badPath)).toThrow(/Missing dedicated lazy chunk/);
+      expect(() => auditDeferredBundle(badPath)).toThrow(
+        /Missing dedicated lazy chunk for .*keyboard-shortcuts/
+      );
+      expect(() => auditDeferredBundle(badPath)).toThrow(
+        /Missing dedicated lazy chunk for .*skill-evidence-panel/
+      );
+      expect(() => auditDeferredBundle(badPath)).toThrow(/bundled inside SkillsComponent chunk/);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

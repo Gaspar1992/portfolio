@@ -1,5 +1,10 @@
 import { signal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import {
   KeyboardNavigationService,
   type LinkedInProfile,
@@ -804,6 +809,12 @@ describe('SkillsComponent', () => {
       ],
     };
 
+    const flushDeferredPanel = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
     it('should render accessible buttons with aria-expanded and conditional aria-controls across all tiers', () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
@@ -819,7 +830,7 @@ describe('SkillsComponent', () => {
       }
     });
 
-    it('should open cross-evidence panel with matching experiences and projects on click', () => {
+    it('should open cross-evidence panel with matching experiences and projects on click', async () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -827,7 +838,7 @@ describe('SkillsComponent', () => {
         '#skill-btn-angular'
       ) as HTMLButtonElement;
       angularBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       expect(angularBtn.getAttribute('aria-expanded')).toBe('true');
       expect(angularBtn.getAttribute('aria-controls')).toBe('skill-evidence-panel');
@@ -871,7 +882,7 @@ describe('SkillsComponent', () => {
       expect(playwrightEvidence.projects.map((p) => p.id)).toEqual(['proj-004']);
     });
 
-    it('should navigate and highlight target experience or project from evidence panel', () => {
+    it('should navigate and highlight target experience or project from evidence panel', async () => {
       const highlightService = TestBed.inject(SectionHighlightService);
       const highlightSpy = vi
         .spyOn(highlightService, 'highlightAndNavigate')
@@ -884,7 +895,7 @@ describe('SkillsComponent', () => {
         '#skill-btn-angular'
       ) as HTMLButtonElement;
       angularBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       const firstExpBtn = fixture.nativeElement.querySelector(
         '[data-testid="evidence-experience-item"]'
@@ -911,7 +922,7 @@ describe('SkillsComponent', () => {
       });
     });
 
-    it('should show empty state when a skill has no linked experiences or projects and close on button click', () => {
+    it('should show empty state when a skill has no linked experiences or projects and close on button click', async () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -919,7 +930,7 @@ describe('SkillsComponent', () => {
         '#skill-btn-docker'
       ) as HTMLButtonElement;
       dockerBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       const empty = fixture.nativeElement.querySelector('[data-testid="evidence-empty"]');
       expect(empty?.textContent).toContain('No linked roles or projects recorded for Docker yet.');
@@ -983,13 +994,13 @@ describe('SkillsComponent', () => {
       expect(browserApisEvidence.projects.map((p) => p.id)).toEqual(['proj-004']);
     });
 
-    it('should open evidence panel when SectionHighlightService emits a pendingSkillSelection', () => {
+    it('should open evidence panel when SectionHighlightService emits a pendingSkillSelection', async () => {
       const highlightService = TestBed.inject(SectionHighlightService);
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
       highlightService.pendingSkillSelection.set({ skillName: 'AI', requestId: 1 });
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       expect(component.selectedSkillName()).toBe('AI');
       expect(highlightService.pendingSkillSelection()).toBeNull();
@@ -1069,7 +1080,7 @@ describe('SkillsComponent', () => {
       expect(status.textContent?.trim()).toBe('Closed evidence panel for Docker.');
     });
 
-    it('should move focus to #skill-evidence-panel on open and switch across groups', () => {
+    it('should move focus to #skill-evidence-panel on open and switch across groups', async () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -1084,7 +1095,7 @@ describe('SkillsComponent', () => {
       // Open in headliners group
       angularBtn.focus();
       angularBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       const headlinerPanel = fixture.nativeElement.querySelector(
         '#skill-evidence-panel'
@@ -1096,7 +1107,7 @@ describe('SkillsComponent', () => {
       // Switch within the same group (headliners -> headliners)
       aiBtn.focus();
       aiBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
       const sameGroupPanel = fixture.nativeElement.querySelector(
         '#skill-evidence-panel'
       ) as HTMLElement;
@@ -1105,7 +1116,7 @@ describe('SkillsComponent', () => {
       // Switch across groups (headliners -> additional)
       dockerBtn.focus();
       dockerBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
       const crossGroupPanel = fixture.nativeElement.querySelector(
         '#skill-evidence-panel'
       ) as HTMLElement;
@@ -1120,7 +1131,7 @@ describe('SkillsComponent', () => {
       expect(document.activeElement).toBe(dockerBtn);
     });
 
-    it('should restore focus to trigger button on close button click', () => {
+    it('should restore focus to trigger button on close button click', async () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -1128,7 +1139,7 @@ describe('SkillsComponent', () => {
         '#skill-btn-angular'
       ) as HTMLButtonElement;
       angularBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       const closeBtn = fixture.nativeElement.querySelector(
         '[data-testid="evidence-close-btn"]'
@@ -1167,7 +1178,7 @@ describe('SkillsComponent', () => {
       expect(status.textContent?.trim()).toBe('Closed evidence panel for Angular.');
     });
 
-    it('should dismiss panel on Escape from inside #skill-evidence-panel without duplicate close calls', () => {
+    it('should dismiss panel on Escape from inside #skill-evidence-panel without duplicate close calls', async () => {
       profileService.profile.set(interactiveProfile);
       fixture.detectChanges();
 
@@ -1180,7 +1191,7 @@ describe('SkillsComponent', () => {
       ) as HTMLElement;
 
       angularBtn.click();
-      fixture.detectChanges();
+      await flushDeferredPanel();
 
       const panel = fixture.nativeElement.querySelector('#skill-evidence-panel') as HTMLElement;
       const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
@@ -1281,7 +1292,7 @@ describe('SkillsComponent', () => {
       ).toBe('Archive');
     });
 
-    it('should hydrate #skills/<slug> after deferred profile load, sync hash on toggle/close, and render copy link', () => {
+    it('should hydrate #skills/<slug> after deferred profile load, sync hash on toggle/close, and render copy link', async () => {
       const keyboardNav = TestBed.inject(KeyboardNavigationService);
 
       // Set hash before profile is loaded
@@ -1291,6 +1302,8 @@ describe('SkillsComponent', () => {
 
       // Load profile -> panel opens automatically
       profileService.profile.set(mockProfile);
+      fixture.detectChanges();
+      await fixture.whenStable();
       fixture.detectChanges();
       expect(component.selectedSkillName()).toBe('TypeScript');
       expect(
@@ -1315,6 +1328,135 @@ describe('SkillsComponent', () => {
       keyboardNav.setSectionHashState('skills', 'unknown-skill-xyz', null, 'replace');
       fixture.detectChanges();
       expect(component.selectedSkillName()).toBeNull();
+    });
+  });
+
+  describe('deferred evidence panel async focus handoff', () => {
+    const createManualFixture = async () => {
+      TestBed.resetTestingModule();
+      const profileSignal = signal<LinkedInProfile | null>(mockProfile);
+      await TestBed.configureTestingModule({
+        deferBlockBehavior: DeferBlockBehavior.Manual,
+        imports: [SkillsComponent],
+        providers: [
+          {
+            provide: ProfileService,
+            useValue: {
+              profile: profileSignal,
+            },
+          },
+        ],
+      }).compileComponents();
+
+      const manualFixture = TestBed.createComponent(SkillsComponent);
+      manualFixture.detectChanges();
+      return manualFixture;
+    };
+
+    it('should focus #skill-evidence-panel after the first deferred chunk finishes loading', async () => {
+      const manualFixture = await createManualFixture();
+      const angularBtn = manualFixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+
+      angularBtn.focus();
+      angularBtn.click();
+      manualFixture.detectChanges();
+
+      // Panel is not mounted yet while the deferred chunk is pending
+      expect(manualFixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+      expect(document.activeElement).toBe(angularBtn);
+
+      const deferBlocks = await manualFixture.getDeferBlocks();
+      expect(deferBlocks.length).toBe(1);
+      await deferBlocks[0].render(DeferBlockState.Complete);
+      manualFixture.detectChanges();
+
+      const panel = manualFixture.nativeElement.querySelector(
+        '#skill-evidence-panel'
+      ) as HTMLElement;
+      expect(panel).toBeTruthy();
+      expect(document.activeElement).toBe(panel);
+    });
+
+    it('should cancel pending focus if Escape is pressed before the deferred chunk resolves', async () => {
+      const manualFixture = await createManualFixture();
+      const angularBtn = manualFixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+
+      angularBtn.focus();
+      angularBtn.click();
+      manualFixture.detectChanges();
+      expect(manualFixture.nativeElement.querySelector('#skill-evidence-panel')).toBeNull();
+
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      angularBtn.dispatchEvent(escapeEvent);
+      manualFixture.detectChanges();
+
+      expect(manualFixture.componentInstance.selectedSkillName()).toBeNull();
+      expect(document.activeElement).toBe(angularBtn);
+      expect((await manualFixture.getDeferBlocks()).length).toBe(0);
+    });
+
+    it('should focus the latest skill panel when switching skills before the deferred chunk resolves', async () => {
+      const manualFixture = await createManualFixture();
+      const angularBtn = manualFixture.nativeElement.querySelector(
+        '#skill-btn-angular'
+      ) as HTMLButtonElement;
+      const dockerBtn = manualFixture.nativeElement.querySelector(
+        '#skill-btn-docker'
+      ) as HTMLButtonElement;
+
+      angularBtn.focus();
+      angularBtn.click();
+      manualFixture.detectChanges();
+
+      // Switch to a skill in another group before the first deferred block resolves
+      dockerBtn.focus();
+      dockerBtn.click();
+      manualFixture.detectChanges();
+
+      const deferBlocks = await manualFixture.getDeferBlocks();
+      expect(deferBlocks.length).toBe(1);
+      await deferBlocks[0].render(DeferBlockState.Complete);
+      manualFixture.detectChanges();
+
+      const panel = manualFixture.nativeElement.querySelector(
+        '#skill-evidence-panel'
+      ) as HTMLElement;
+      expect(panel).toBeTruthy();
+      expect(panel.textContent).toContain('Evidence for Docker');
+      expect(document.activeElement).toBe(panel);
+    });
+
+    it('should scroll into view and focus #skill-evidence-panel for pendingSkillSelection after chunk resolves', async () => {
+      const manualFixture = await createManualFixture();
+      const highlightService = TestBed.inject(SectionHighlightService);
+
+      highlightService.pendingSkillSelection.set({ skillName: 'TypeScript', requestId: 42 });
+      manualFixture.detectChanges();
+
+      const deferBlocks = await manualFixture.getDeferBlocks();
+      expect(deferBlocks.length).toBe(1);
+
+      const scrollIntoViewSpy = vi.fn();
+      const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy;
+      try {
+        await deferBlocks[0].render(DeferBlockState.Complete);
+        manualFixture.detectChanges();
+
+        const panel = manualFixture.nativeElement.querySelector(
+          '#skill-evidence-panel'
+        ) as HTMLElement;
+        expect(panel).toBeTruthy();
+        expect(panel.textContent).toContain('Evidence for TypeScript');
+        expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(panel);
+      } finally {
+        HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      }
     });
   });
 });

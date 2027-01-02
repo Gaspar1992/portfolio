@@ -2,7 +2,9 @@
 
 /**
  * Post-build audit script that verifies deferred-only modules are not hoisted
- * into the main entry chunk and that KeyboardShortcutsComponent has a lazy chunk.
+ * into the main entry chunk, that KeyboardShortcutsComponent and
+ * SkillEvidencePanelComponent each have a dedicated lazy chunk, and that
+ * SkillEvidencePanelComponent is absent from the SkillsComponent chunk.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,9 +18,13 @@ export const DEFAULT_STATS_PATH = join(__dirname, '..', 'dist', 'portfolio', 'br
 
 export const KEYBOARD_SHORTCUTS_MODULE =
   'src/app/layout/keyboard-shortcuts/keyboard-shortcuts.component.ts';
+export const SKILLS_MODULE = 'src/app/sections/skills/skills.component.ts';
+export const SKILL_EVIDENCE_PANEL_MODULE =
+  'src/app/sections/skills/skill-evidence-panel.component.ts';
 
 export const DEFERRED_ONLY_MODULES = Object.freeze([
   KEYBOARD_SHORTCUTS_MODULE,
+  SKILL_EVIDENCE_PANEL_MODULE,
   'src/app/layout/footer/footer.component.ts',
   'src/app/layout/section-copy-link/section-copy-link.component.ts',
   'src/app/shared/ui/modal-dialog/modal-dialog.component.ts',
@@ -98,12 +104,51 @@ export function auditDeferredBundleStats(stats) {
       bytes: Number(meta?.bytes ?? 0),
     }));
 
+  const skillEvidencePanelChunks = jsOutputs
+    .filter(([outputKey, meta]) => {
+      if (outputKey === mainChunk) {
+        return false;
+      }
+      return normalizeModulePath(meta?.entryPoint) === SKILL_EVIDENCE_PANEL_MODULE;
+    })
+    .map(([outputKey, meta]) => ({
+      chunk: outputKey,
+      bytes: Number(meta?.bytes ?? 0),
+    }));
+
+  const skillsEntry = jsOutputs.find(
+    ([outputKey, meta]) =>
+      outputKey !== mainChunk && normalizeModulePath(meta?.entryPoint) === SKILLS_MODULE
+  );
+  const skillsChunk = skillsEntry?.[0] ?? null;
+  let skillEvidencePanelInSkillsChunk = null;
+  if (skillsEntry) {
+    const [, skillsMeta] = skillsEntry;
+    for (const [inputPath, inputMeta] of Object.entries(skillsMeta?.inputs ?? {})) {
+      if (normalizeModulePath(inputPath) === SKILL_EVIDENCE_PANEL_MODULE) {
+        skillEvidencePanelInSkillsChunk = {
+          chunk: skillsChunk,
+          modulePath: SKILL_EVIDENCE_PANEL_MODULE,
+          bytesInOutput: Number(inputMeta?.bytesInOutput ?? 0),
+        };
+        break;
+      }
+    }
+  }
+
   return {
-    ok: hoistedModules.length === 0 && keyboardShortcutsChunks.length > 0,
+    ok:
+      hoistedModules.length === 0 &&
+      keyboardShortcutsChunks.length > 0 &&
+      skillEvidencePanelChunks.length > 0 &&
+      skillEvidencePanelInSkillsChunk === null,
     mainChunk,
     mainBytes: Number(mainMeta?.bytes ?? 0),
     hoistedModules,
     keyboardShortcutsChunks,
+    skillEvidencePanelChunks,
+    skillsChunk,
+    skillEvidencePanelInSkillsChunk,
   };
 }
 
@@ -142,6 +187,17 @@ export function auditDeferredBundle(statsPath = DEFAULT_STATS_PATH) {
         `Missing dedicated lazy chunk for ${KEYBOARD_SHORTCUTS_MODULE}. Ensure KeyboardShortcutsComponent is imported directly and deferred under @defer.`
       );
     }
+    if (result.skillEvidencePanelChunks.length === 0) {
+      problems.push(
+        `Missing dedicated lazy chunk for ${SKILL_EVIDENCE_PANEL_MODULE}. Ensure SkillEvidencePanelComponent is deferred under @defer without runtime class queries.`
+      );
+    }
+    if (result.skillEvidencePanelInSkillsChunk) {
+      const { chunk, modulePath, bytesInOutput } = result.skillEvidencePanelInSkillsChunk;
+      problems.push(
+        `Deferred-only module ${modulePath} (${bytesInOutput} B) is bundled inside SkillsComponent chunk ${chunk}. Remove runtime viewChild(SkillEvidencePanelComponent) references and wrap <app-skill-evidence-panel> in @defer.`
+      );
+    }
     throw new Error(problems.join('\n\n'));
   }
 
@@ -170,8 +226,11 @@ if (isExecutedDirectly()) {
     const shortcutChunkList = result.keyboardShortcutsChunks
       .map(({ chunk, bytes }) => `${chunk} (${(bytes / 1000).toFixed(2)} kB)`)
       .join(', ');
+    const evidencePanelChunkList = result.skillEvidencePanelChunks
+      .map(({ chunk, bytes }) => `${chunk} (${(bytes / 1000).toFixed(2)} kB)`)
+      .join(', ');
     console.log(
-      `✅ Deferred bundle audit passed: 0/${DEFERRED_ONLY_MODULES.length} deferred-only modules in ${result.mainChunk} (${(result.mainBytes / 1000).toFixed(2)} kB); KeyboardShortcutsComponent lazy chunk: ${shortcutChunkList}`
+      `✅ Deferred bundle audit passed: 0/${DEFERRED_ONLY_MODULES.length} deferred-only modules in ${result.mainChunk} (${(result.mainBytes / 1000).toFixed(2)} kB); KeyboardShortcutsComponent lazy chunk: ${shortcutChunkList}; SkillEvidencePanelComponent lazy chunk: ${evidencePanelChunkList}`
     );
   } catch (error) {
     console.error(`❌ Deferred bundle audit failed:\n${error.message}`);
