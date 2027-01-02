@@ -73,6 +73,7 @@ describe('App', () => {
     shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
     ensureFullProfileLoaded: vi.fn().mockResolvedValue(sampleProfile),
+    ensureProjectBlueprintsLoaded: vi.fn().mockResolvedValue({}),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -128,6 +129,7 @@ describe('App', () => {
     mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
     mockProfileService.ensureFullProfileLoaded.mockClear();
+    mockProfileService.ensureProjectBlueprintsLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
@@ -1099,15 +1101,24 @@ describe('App', () => {
     }
   });
 
-  it('should load full profile when prefetchedSections receives a deferred section ID', () => {
+  it('should load full profile when prefetchedSections receives a deferred section ID and load blueprints only for projects', () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
     expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).not.toHaveBeenCalled();
 
-    mockKeyboardNavService.prefetchedSections.set(new Set(['projects']));
+    mockKeyboardNavService.prefetchedSections.set(
+      new Set(['about', 'experience', 'skills', 'education', 'certifications', 'contact'])
+    );
     fixture.detectChanges();
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).not.toHaveBeenCalled();
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['about', 'projects']));
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('should render .keyboard-toggle eagerly in App with accessible state bindings', () => {
@@ -1247,6 +1258,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
     ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
+    ensureProjectBlueprintsLoaded: vi.fn().mockResolvedValue({}),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -1293,6 +1305,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
     mockProfileService.ensureFullProfileLoaded.mockClear();
+    mockProfileService.ensureProjectBlueprintsLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
@@ -1450,6 +1463,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     fixture.detectChanges();
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).toHaveBeenCalled();
     expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
     expect(host.querySelector('.section-placeholder-footer')).toBeNull();
     expect(host.querySelector('app-about')).toBeTruthy();

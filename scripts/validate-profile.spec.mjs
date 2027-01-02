@@ -3,10 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  parseLinkedInProfile,
-  parseMergedLinkedInProfile,
-} from '../src/app/core/schemas/profile.schema.ts';
+import { parseMergedLinkedInProfile } from '../src/app/core/schemas/profile.schema.ts';
 import {
   buildEducationKey,
   buildExperienceKey,
@@ -19,12 +16,18 @@ import {
   checkGeneratedProfileShell,
   DEFAULT_EDITORIAL_ES_PATH,
   DEFAULT_EDITORIAL_PATH,
+  DEFAULT_GENERATED_BLUEPRINTS_ES_PATH,
+  DEFAULT_GENERATED_BLUEPRINTS_PATH,
   DEFAULT_GENERATED_ES_PATH,
   DEFAULT_GENERATED_PATH,
   DEFAULT_GENERATED_SHELL_PATH,
   DEFAULT_PROFILE_PATH,
   deriveProfileShell,
+  PROJECT_BLUEPRINT_KEYS,
+  splitProfileBlueprints,
+  validateBilingualBlueprintParity,
   validateEditorialFile,
+  validateGeneratedBlueprintsFile,
   validateGeneratedProfileFile,
   validateMergedProfile,
   validateProfileFile,
@@ -442,32 +445,99 @@ describe('validate-profile', () => {
     ).toThrow(/profile\.editorial\.es\.json[\s\S]*languageEnrichments.*Klingon/);
   });
 
-  it('generates src/assets/data/profile.generated.json matching parseLinkedInProfile(mergeProfileData(synced, editorial))', () => {
+  it('generates slim profile.generated*.json without blueprint fields (>=44% raw reduction) and companion profile.blueprints.generated*.json', () => {
     const synced = JSON.parse(readFileSync(DEFAULT_PROFILE_PATH, 'utf8'));
-    const editorial = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
-    const expected = parseLinkedInProfile(mergeProfileData(synced, editorial));
+    const editorialEn = JSON.parse(readFileSync(DEFAULT_EDITORIAL_PATH, 'utf8'));
+    const editorialEs = JSON.parse(readFileSync(DEFAULT_EDITORIAL_ES_PATH, 'utf8'));
+    const expectedFullEn = parseMergedLinkedInProfile(mergeProfileData(synced, editorialEn));
+    const expectedFullEs = parseMergedLinkedInProfile(mergeProfileData(synced, editorialEs));
 
     buildGeneratedProfile();
+    buildGeneratedProfile({
+      syncedPath: DEFAULT_PROFILE_PATH,
+      editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+      outputPath: DEFAULT_GENERATED_ES_PATH,
+      blueprintsOutputPath: DEFAULT_GENERATED_BLUEPRINTS_ES_PATH,
+    });
+
     expect(existsSync(DEFAULT_GENERATED_PATH)).toBe(true);
+    expect(existsSync(DEFAULT_GENERATED_ES_PATH)).toBe(true);
+    expect(existsSync(DEFAULT_GENERATED_BLUEPRINTS_PATH)).toBe(true);
+    expect(existsSync(DEFAULT_GENERATED_BLUEPRINTS_ES_PATH)).toBe(true);
 
-    const generated = JSON.parse(readFileSync(DEFAULT_GENERATED_PATH, 'utf8'));
-    expect(generated).toEqual(expected);
-    expect(generated.email).toBeNull();
-    expect(generated.contactInfo.email).toBeNull();
+    const generatedEn = JSON.parse(readFileSync(DEFAULT_GENERATED_PATH, 'utf8'));
+    const generatedEs = JSON.parse(readFileSync(DEFAULT_GENERATED_ES_PATH, 'utf8'));
+    const blueprintsEn = JSON.parse(readFileSync(DEFAULT_GENERATED_BLUEPRINTS_PATH, 'utf8'));
+    const blueprintsEs = JSON.parse(readFileSync(DEFAULT_GENERATED_BLUEPRINTS_ES_PATH, 'utf8'));
 
+    // Slim core profiles must omit all blueprint keys on every project
+    for (const coreProfile of [generatedEn, generatedEs]) {
+      expect(coreProfile.email).toBeNull();
+      expect(coreProfile.contactInfo.email).toBeNull();
+      for (const project of coreProfile.projects) {
+        for (const key of PROJECT_BLUEPRINT_KEYS) {
+          expect(project[key]).toBeUndefined();
+        }
+      }
+    }
+
+    // Recombining core + blueprints matches the full merged profile identically
+    const recombinedEn = {
+      ...generatedEn,
+      projects: generatedEn.projects.map((project) => ({
+        ...project,
+        ...(blueprintsEn[project.id] ?? {}),
+      })),
+    };
+    const recombinedEs = {
+      ...generatedEs,
+      projects: generatedEs.projects.map((project) => ({
+        ...project,
+        ...(blueprintsEs[project.id] ?? {}),
+      })),
+    };
+    expect(recombinedEn).toEqual(expectedFullEn);
+    expect(recombinedEs).toEqual(expectedFullEs);
+
+    // Minified raw byte reduction is at least 44% in both EN and ES
+    const fullEnBytes = Buffer.byteLength(JSON.stringify(expectedFullEn), 'utf8');
+    const coreEnBytes = Buffer.byteLength(JSON.stringify(generatedEn), 'utf8');
+    const enReduction = (fullEnBytes - coreEnBytes) / fullEnBytes;
+    expect(enReduction).toBeGreaterThanOrEqual(0.44);
+
+    const fullEsBytes = Buffer.byteLength(JSON.stringify(expectedFullEs), 'utf8');
+    const coreEsBytes = Buffer.byteLength(JSON.stringify(generatedEs), 'utf8');
+    const esReduction = (fullEsBytes - coreEsBytes) / fullEsBytes;
+    expect(esReduction).toBeGreaterThanOrEqual(0.44);
+
+    expect(() => validateGeneratedBlueprintsFile(DEFAULT_GENERATED_BLUEPRINTS_PATH)).not.toThrow();
+    expect(() =>
+      validateGeneratedBlueprintsFile(DEFAULT_GENERATED_BLUEPRINTS_ES_PATH)
+    ).not.toThrow();
+    expect(() => validateBilingualBlueprintParity(blueprintsEn, blueprintsEs)).not.toThrow();
     expect(() => checkGeneratedProfile()).not.toThrow();
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_ES_PATH,
+        outputPath: DEFAULT_GENERATED_ES_PATH,
+        blueprintsOutputPath: DEFAULT_GENERATED_BLUEPRINTS_ES_PATH,
+      })
+    ).not.toThrow();
   });
 
-  it('detects missing or out-of-date generated profile artifacts in checkGeneratedProfile', () => {
+  it('detects missing or out-of-date generated profile and blueprint artifacts in checkGeneratedProfile', () => {
     const dir = mkdtempSync(join(tmpdir(), 'validate-profile-gen-'));
     tempDirs.push(dir);
     const outputPath = join(dir, 'profile.generated.json');
+    const blueprintsOutputPath = join(dir, 'profile.blueprints.generated.json');
 
     expect(() =>
       checkGeneratedProfile({
         syncedPath: DEFAULT_PROFILE_PATH,
         editorialPath: DEFAULT_EDITORIAL_PATH,
         outputPath,
+        blueprintsOutputPath,
       })
     ).toThrow(/missing/i);
 
@@ -475,14 +545,36 @@ describe('validate-profile', () => {
       syncedPath: DEFAULT_PROFILE_PATH,
       editorialPath: DEFAULT_EDITORIAL_PATH,
       outputPath,
+      blueprintsOutputPath,
     });
     expect(() =>
       checkGeneratedProfile({
         syncedPath: DEFAULT_PROFILE_PATH,
         editorialPath: DEFAULT_EDITORIAL_PATH,
         outputPath,
+        blueprintsOutputPath,
       })
     ).not.toThrow();
+
+    writeFileSync(blueprintsOutputPath, '{"stale": true}\n', 'utf8');
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+        blueprintsOutputPath,
+      })
+    ).toThrow(/blueprints.*out of date/i);
+
+    rmSync(blueprintsOutputPath);
+    expect(() =>
+      checkGeneratedProfile({
+        syncedPath: DEFAULT_PROFILE_PATH,
+        editorialPath: DEFAULT_EDITORIAL_PATH,
+        outputPath,
+        blueprintsOutputPath,
+      })
+    ).toThrow(/blueprints.*missing/i);
 
     writeFileSync(outputPath, '{"stale": true}\n', 'utf8');
     expect(() =>
@@ -490,8 +582,35 @@ describe('validate-profile', () => {
         syncedPath: DEFAULT_PROFILE_PATH,
         editorialPath: DEFAULT_EDITORIAL_PATH,
         outputPath,
+        blueprintsOutputPath,
       })
     ).toThrow(/out of date/i);
+  });
+
+  it('rejects personal emails in blueprints and detects bilingual blueprint parity mismatches', () => {
+    const mergedEn = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
+    const mergedEs = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
+    const { blueprints: enBp } = splitProfileBlueprints(mergedEn);
+    const { blueprints: esBp } = splitProfileBlueprints(mergedEs);
+
+    const leakedEmailProfile = structuredClone(mergedEn);
+    const featuredProject = leakedEmailProfile.projects.find((p) => p.narrative);
+    featuredProject.narrative.impact = 'Contact leak@example.com for details';
+    expect(() => splitProfileBlueprints(leakedEmailProfile)).toThrow(/email/i);
+
+    const missingProjectEs = structuredClone(esBp);
+    delete missingProjectEs['proj-angular-helpers'];
+    expect(() => validateBilingualBlueprintParity(enBp, missingProjectEs)).toThrow(
+      /project ID mismatch/i
+    );
+
+    const mismatchedLayerEs = structuredClone(esBp);
+    mismatchedLayerEs['proj-angular-helpers'].layers = mismatchedLayerEs[
+      'proj-angular-helpers'
+    ].layers.slice(0, 1);
+    expect(() => validateBilingualBlueprintParity(enBp, mismatchedLayerEs)).toThrow(
+      /layer ID mismatch/i
+    );
   });
 
   it('blocks build-time generation on invalid URLs, path traversal, unknown keys, or personal emails', () => {
