@@ -130,8 +130,17 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context
 
-      - name: Checkout base reference for delta bundle comparison
+      - name: Restore cached base bundle stats
+        id: base_stats_cache
         if: steps.audit_context.outputs.base_sha != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/base-browser-stats.json
+          key: bundle-base-stats-v1-${{ runner.os }}-${{ steps.audit_context.outputs.base_sha }}
+
+      - name: Checkout base reference for delta bundle comparison
+        if: steps.audit_context.outputs.base_sha != '' && steps.base_stats_cache.outputs.cache-hit != 'true'
         continue-on-error: ${{ steps.audit_context.outputs.urgent_fix_bypass == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,7 +149,8 @@ jobs:
           persist-credentials: false
 
       - name: Build base reference bundle stats
-        if: steps.audit_context.outputs.base_sha != ''
+        id: build_base_stats
+        if: steps.audit_context.outputs.base_sha != '' && steps.base_stats_cache.outputs.cache-hit != 'true'
         continue-on-error: ${{ steps.audit_context.outputs.urgent_fix_bypass == 'true' }}
         run: |
           trap 'rm -rf .bundle-base' EXIT
@@ -149,8 +159,17 @@ jobs:
             pnpm install --frozen-lockfile
             node scripts/generate-favicon.mjs
             pnpm run build:prod
-            cp dist/portfolio/browser-stats.json "${RUNNER_TEMP}/base-browser-stats.json"
+            cp -f dist/portfolio/browser-stats.json "${RUNNER_TEMP}/base-browser-stats.json"
+            echo "stats_ready=true" >> "${GITHUB_OUTPUT}"
           fi
+
+      - name: Save fallback base bundle stats to cache
+        if: steps.audit_context.outputs.base_sha != '' && steps.base_stats_cache.outputs.cache-hit != 'true' && steps.build_base_stats.outputs.stats_ready == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/base-browser-stats.json
+          key: bundle-base-stats-v1-${{ runner.os }}-${{ steps.audit_context.outputs.base_sha }}
 
       - name: Generate favicons
         run: node scripts/generate-favicon.mjs
@@ -162,6 +181,24 @@ jobs:
           BUNDLE_BASE_SHA: ${{ steps.audit_context.outputs.base_sha }}
           BUNDLE_BASE_STATS_PATH: ${{ runner.temp }}/base-browser-stats.json
         run: pnpm run check:bundle
+
+      - name: Stage head bundle stats for cache
+        id: stage_head_stats
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+        continue-on-error: true
+        run: |
+          if [ -f dist/portfolio/browser-stats.json ]; then
+            cp -f dist/portfolio/browser-stats.json "${RUNNER_TEMP}/base-browser-stats.json"
+            echo "stats_ready=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Save head bundle stats to cache
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && steps.stage_head_stats.outputs.stats_ready == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/base-browser-stats.json
+          key: bundle-base-stats-v1-${{ runner.os }}-${{ github.sha }}
 
   e2e-tests:
     name: E2E Tests (Playwright Chromium)

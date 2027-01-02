@@ -852,4 +852,64 @@ describe('audit-cross-loop-budgets', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('configures exact-SHA base bundle stats caching in .github/workflows/tests.yml', () => {
+    const testsWorkflow = readFileSync(
+      join(process.cwd(), '.github', 'workflows', 'tests.yml'),
+      'utf8'
+    );
+
+    const bundleAuditStart = testsWorkflow.indexOf('  bundle-audit:');
+    const e2eTestsStart = testsWorkflow.indexOf('  e2e-tests:');
+    expect(bundleAuditStart).toBeGreaterThan(-1);
+    expect(e2eTestsStart).toBeGreaterThan(bundleAuditStart);
+
+    const bundleAuditSection = testsWorkflow.slice(bundleAuditStart, e2eTestsStart);
+
+    // Permissions remain least-privilege
+    expect(bundleAuditSection).toContain('contents: read');
+    expect(bundleAuditSection).toContain('pull-requests: read');
+
+    // SHA-pinned actions/cache/restore and actions/cache/save
+    expect(bundleAuditSection).toMatch(
+      /uses:\s*actions\/cache\/restore@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+/
+    );
+    expect(bundleAuditSection).toMatch(
+      /uses:\s*actions\/cache\/save@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+/
+    );
+
+    // Exact SHA keys with schema version prefix and no restore-keys fallback
+    expect(bundleAuditSection).toContain(
+      'key: bundle-base-stats-v1-${{ runner.os }}-${{ steps.audit_context.outputs.base_sha }}'
+    );
+    expect(bundleAuditSection).toContain(
+      'key: bundle-base-stats-v1-${{ runner.os }}-${{ github.sha }}'
+    );
+    expect(bundleAuditSection).not.toContain('restore-keys:');
+
+    // All cache restore/save steps share the exact same path so @actions/cache version hashes match
+    const cachePaths = [
+      ...bundleAuditSection.matchAll(/^\s+path:\s*(\$\{\{\s*runner\.temp\s*\}\}\/[^\s]+)$/gm),
+    ].map((match) => match[1]);
+    expect(cachePaths).toEqual([
+      '${{ runner.temp }}/base-browser-stats.json',
+      '${{ runner.temp }}/base-browser-stats.json',
+      '${{ runner.temp }}/base-browser-stats.json',
+    ]);
+
+    // Fallback base checkout and build are gated on cache miss and fail closed unless urgent_fix_bypass is active
+    const gatedMatches = bundleAuditSection.match(
+      /if:\s*steps\.audit_context\.outputs\.base_sha != '' && steps\.base_stats_cache\.outputs\.cache-hit != 'true'/g
+    );
+    expect(gatedMatches?.length).toBeGreaterThanOrEqual(2);
+    const failClosedMatches = bundleAuditSection.match(
+      /continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/g
+    );
+    expect(failClosedMatches?.length).toBe(2);
+
+    // Push-to-main/develop head stats save
+    expect(bundleAuditSection).toContain(
+      "github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')"
+    );
+  });
 });
