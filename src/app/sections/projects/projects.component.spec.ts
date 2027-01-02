@@ -13,6 +13,7 @@ import {
   PrintLifecycleService,
   ProfileService,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -1879,6 +1880,46 @@ describe('ProjectsComponent', () => {
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
     }
+  });
+
+  it('should gate WebMCP trigger aria-controls until the deferred dialog is mounted', () => {
+    const inspector = TestBed.inject(WebMcpInspectorService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-ai-systems-mcps',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          description: 'WebMCP showcase project',
+          url: null,
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: true,
+          technologies: ['Angular', 'MCP'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="project-inspect-webmcp-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(trigger).toBeTruthy();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.open();
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.setDialogMounted(true);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBe('webmcp-inspector-dialog');
+
+    inspector.setDialogMounted(false);
+    inspector.close(false);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
   });
 });
 

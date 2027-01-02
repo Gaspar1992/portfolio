@@ -438,4 +438,12 @@ export const EN_UI_COPY: UiCopy = {
     reloadPage: 'Reload page',
     closeButton: 'Close',
   },
+  webMcpInspector: {
+    kicker: 'WebMCP Live Inspector',
+    closeAriaLabel: 'Close WebMCP Live Inspector',
+    loadingDialog: 'Preparing the WebMCP Live Inspector…',
+    dialogErrorTitle: 'Unable to open WebMCP Live Inspector',
+    dialogErrorDescription:
+      'The interactive tool inspector could not be loaded right now. Retry or reload the page.',
+  },
 };

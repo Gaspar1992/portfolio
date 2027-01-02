@@ -204,6 +204,11 @@ export class App {
       (m) => m.PlaybillDossierComponent
     )
   );
+  protected readonly webMcpInspectorRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component').then(
+      (m) => m.WebMcpInspectorModalComponent
+    )
+  );
 
   constructor() {
     effect(() => {
@@ -334,6 +339,10 @@ export class App {
     this.playbillService.close();
   }
 
+  protected closeWebMcpInspector(): void {
+    this.webMcpInspector.close();
+  }
+
   protected retryReelIndex(): void {
     void this.reelIndexRetry.retry();
   }
@@ -346,7 +355,11 @@ export class App {
     void this.playbillRetry.retry();
   }
 
-  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+  protected retryWebMcpInspector(): void {
+    void this.webMcpInspectorRetry.retry();
+  }
+
+  protected modalFallback(v: 'kb' | 'pb' | 'wm', m: 'loading' | 'error') {
     const c = this.copy();
     if (v === 'kb') {
       return {
@@ -357,6 +370,20 @@ export class App {
         desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
         close: c.keyboardShortcuts.closeLabel,
         trigger: this.keyboardToggleEl(),
+      };
+    }
+    if (v === 'wm') {
+      return {
+        id: 'webmcp-inspector-dialog',
+        prefix: 'webmcp-inspector-defer',
+        kicker: c.webMcpInspector.kicker,
+        title: c.webMcpInspector.dialogErrorTitle,
+        desc:
+          m === 'loading'
+            ? c.webMcpInspector.loadingDialog
+            : c.webMcpInspector.dialogErrorDescription,
+        close: c.webMcpInspector.closeAriaLabel,
+        trigger: this.webMcpInspector.triggerElement(),
       };
     }
     return {
@@ -370,13 +397,15 @@ export class App {
     };
   }
 
-  protected onModalRetry(view: 'kb' | 'pb'): void {
+  protected onModalRetry(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.retryKeyboardShortcuts();
+    else if (view === 'wm') this.retryWebMcpInspector();
     else this.retryPlaybill();
   }
 
-  protected onModalClose(view: 'kb' | 'pb'): void {
+  protected onModalClose(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.closeKeyboardPanel();
+    else if (view === 'wm') this.closeWebMcpInspector();
     else this.closePlaybill();
   }
 

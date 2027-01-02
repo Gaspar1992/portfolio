@@ -18,6 +18,7 @@ import {
   type ThemeMode,
   type ViewMode,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { afterEach, vi } from 'vitest';
 import { App } from './app';
@@ -925,6 +926,51 @@ describe('App', () => {
     fixture.detectChanges();
     expect(playbillService.isOpen()).toBe(false);
     expect(host.querySelector('[data-testid="playbill-defer-error"]')).toBeNull();
+  });
+
+  it('should render WebMCP Live Inspector @loading and @error fallbacks with retry, reload, and close controls', async () => {
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const deferBlocks = await fixture.getDeferBlocks();
+    const webMcpDefer = deferBlocks[3];
+    expect(webMcpDefer).toBeTruthy();
+
+    await webMcpDefer.render(DeferBlockState.Loading);
+    expect(host.querySelector('[data-testid="webmcp-inspector-defer-loading"]')).toBeNull();
+
+    const webMcpInspector = TestBed.inject(WebMcpInspectorService);
+    webMcpInspector.open({ initialTool: 'get_projects' });
+    fixture.detectChanges();
+
+    const loadingCard = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-inspector-defer-loading"] #webmcp-inspector-dialog'
+    );
+    expect(loadingCard?.getAttribute('role')).toBe('status');
+    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingCard?.textContent).toContain('Preparing the WebMCP Live Inspector');
+
+    await webMcpDefer.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const errorWrap = host.querySelector<HTMLElement>(
+      '[data-testid="webmcp-inspector-defer-error"]'
+    );
+    const errorCard = errorWrap?.querySelector<HTMLElement>('#webmcp-inspector-dialog');
+
+    expect(errorCard?.getAttribute('role')).toBe('alert');
+    expect(errorCard?.textContent).toContain('Unable to open WebMCP Live Inspector');
+    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-retry"]')).toBeTruthy();
+    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-reload"]')).toBeTruthy();
+
+    errorWrap
+      ?.querySelector<HTMLButtonElement>('[data-testid="webmcp-inspector-defer-close"]')
+      ?.click();
+    fixture.detectChanges();
+    expect(webMcpInspector.isOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="webmcp-inspector-defer-error"]')).toBeNull();
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {

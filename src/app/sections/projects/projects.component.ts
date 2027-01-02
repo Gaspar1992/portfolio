@@ -302,7 +302,11 @@ type Project = PortfolioProject;
                             type="button"
                             class="btn-deco"
                             aria-haspopup="dialog"
-                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            [attr.aria-controls]="
+                              webMcpInspector.isOpen() && webMcpInspector.isDialogMounted()
+                                ? 'webmcp-inspector-dialog'
+                                : null
+                            "
                             (click)="openWebMcpInspector($event)"
                             data-testid="project-inspect-webmcp-btn">
                             <span>{{ copy().projects.inspectWebMcp }}</span>

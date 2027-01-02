@@ -9,6 +9,7 @@ export interface UiShellCopy {
   sectionIndicator: UiCopy['sectionIndicator'];
   sectionState: UiCopy['sectionState'];
   deferredFallback: UiCopy['deferredFallback'];
+  webMcpInspector: UiCopy['webMcpInspector'];
   playbill: Pick<
     UiCopy['playbill'],
     | 'kicker'
@@ -164,6 +165,14 @@ export const ES_UI_SHELL_COPY: UiShellCopy = {
     retryButton: 'Reintentar',
     reloadPage: 'Recargar página',
     closeButton: 'Cerrar',
+  },
+  webMcpInspector: {
+    kicker: 'Inspector WebMCP en Vivo',
+    closeAriaLabel: 'Cerrar Inspector WebMCP en Vivo',
+    loadingDialog: 'Preparando el Inspector WebMCP en Vivo…',
+    dialogErrorTitle: 'No se pudo abrir el Inspector WebMCP en Vivo',
+    dialogErrorDescription:
+      'El inspector interactivo de herramientas no se pudo cargar ahora. Reintenta o recarga la página.',
   },
   playbill: {
     kicker: 'Playbill para Recruiter',

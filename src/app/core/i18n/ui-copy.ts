@@ -425,4 +425,11 @@ export interface UiCopy {
     reloadPage: string;
     closeButton: string;
   };
+  webMcpInspector: {
+    kicker: string;
+    closeAriaLabel: string;
+    loadingDialog: string;
+    dialogErrorTitle: string;
+    dialogErrorDescription: string;
+  };
 }

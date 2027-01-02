@@ -569,8 +569,23 @@
   }
 
   <!-- WebMCP Live Inspector (deferred until opened) -->
-  @defer (when webMcpInspector.hasOpened()) {
+  @if (webMcpInspectorRetry.attempt() === 0) { @defer (when webMcpInspector.hasOpened()) {
   <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
+  } @loading (after 150ms; minimum 150ms) { @if (webMcpInspector.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'loading' }"
+  ></ng-container>
+  } } @error { @if (webMcpInspector.isOpen()) {
+  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'wm', m: 'error' }"></ng-container>
+  } } } @else if (webMcpInspectorRetry.component(); as comp) {
+  <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
+  } @else if (webMcpInspector.isOpen()) {
+  <ng-container
+    *ngTemplateOutlet="
+      deferredModal;
+      context: { v: 'wm', m: webMcpInspectorRetry.isLoading() ? 'loading' : 'error' }
+    "
+  ></ng-container>
   }
 
   <ng-template #deferredModal let-v="v" let-m="m">
