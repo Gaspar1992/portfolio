@@ -4,8 +4,15 @@ import {
   getFeaturedGeneratedProjects,
 } from '../helpers/profile-data';
 
-const expectedFeaturedProjectCount = getFeaturedGeneratedProjects().length;
+const featuredGeneratedProjects = getFeaturedGeneratedProjects();
+const expectedFeaturedProjectCount = featuredGeneratedProjects.length;
 const expectedArchivedProjectCount = getArchivedGeneratedProjects().length;
+const expectedFeaturedDecisions = featuredGeneratedProjects.flatMap(
+  (project) => project.decisions ?? []
+);
+const expectedFeaturedEvidenceUrls = expectedFeaturedDecisions
+  .map((decision) => decision.evidenceUrl)
+  .filter((url): url is string => Boolean(url));
 
 interface ContrastSample {
   readonly selector: string;
@@ -251,7 +258,32 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       expect(hiddenControls.heroActionsCount).toBe(1);
       expect(hiddenControls.heroActionsDisplays).toEqual(['none']);
 
-      // 6. Restoring screen media preserves screen Cinema stage and open modal
+      // 6. All featured ADRs expand in print across both noir and sepia themes and ADR chrome stays hidden
+      await expect(
+        page.locator('[data-testid="project-adr-panel"] [data-testid="adr-body"]')
+      ).toHaveCount(expectedFeaturedDecisions.length);
+
+      const adrChromeHidden = await page.evaluate(() => {
+        const selectors = [
+          '.adr-tablist',
+          '.adr-counter',
+          '.adr-layer-badge',
+          '.adr-evidence-link',
+        ];
+        const visible: Array<{ selector: string; display: string }> = [];
+        for (const selector of selectors) {
+          for (const el of Array.from(document.querySelectorAll(selector))) {
+            const display = window.getComputedStyle(el).display;
+            if (display !== 'none') {
+              visible.push({ selector, display });
+            }
+          }
+        }
+        return visible;
+      });
+      expect(adrChromeHidden).toEqual([]);
+
+      // 7. Restoring screen media preserves screen Cinema stage and open modal
       await page.emulateMedia({ media: 'screen' });
       await expect(page.locator('.cinema-screen-header')).toBeVisible();
       await expect(dialog).toBeVisible();
@@ -308,6 +340,10 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       // 3. None of the audited interactive controls are visible in @media print
       const auditedHiddenSelectors = [
         '.reel-tablist',
+        '.adr-tablist',
+        '.adr-counter',
+        '.adr-layer-badge',
+        '.adr-evidence-link',
         '.project-links',
         '.project-skill-btn',
         '.contact-topic-chips',
@@ -398,20 +434,63 @@ test.describe('Print Media & PDF Output Regression Tests', () => {
       await expect(printContactLinks).toContainText('https://linkedin.com/in/grodriguez1992');
       await expect(printContactLinks).toContainText('https://github.com/Gaspar1992');
 
-      // 7. Static technology tags remain visible in Projects
+      // 7. All 9 ADRs across the 3 featured projects expand without tabpanel ARIA bindings and print plain-text evidence URLs
+      const printedAdrBodies = page.locator(
+        '[data-testid="project-adr-panel"] [data-testid="adr-body"]'
+      );
+      expect(expectedFeaturedDecisions.length).toBeGreaterThanOrEqual(9);
+      await expect(printedAdrBodies).toHaveCount(expectedFeaturedDecisions.length);
+
+      const adrAudit = await page.evaluate(() => {
+        const bodies = Array.from(
+          document.querySelectorAll('[data-testid="project-adr-panel"] [data-testid="adr-body"]')
+        );
+        return bodies.map((body) => ({
+          title: body.querySelector('[data-testid="adr-title"]')?.textContent?.trim() ?? '',
+          role: body.getAttribute('role'),
+          ariaLabelledby: body.getAttribute('aria-labelledby'),
+        }));
+      });
+      expect(adrAudit.map((entry) => entry.title)).toEqual(
+        expectedFeaturedDecisions.map((decision) => `${decision.code} · ${decision.title}`)
+      );
+      for (const entry of adrAudit) {
+        expect(entry.role).toBeNull();
+        expect(entry.ariaLabelledby).toBeNull();
+      }
+
+      const printEvidenceUrls = page.locator(
+        '[data-testid="project-adr-panel"] [data-testid="adr-evidence-print-url"]'
+      );
+      expect(expectedFeaturedEvidenceUrls.length).toBeGreaterThan(0);
+      await expect(printEvidenceUrls).toHaveCount(expectedFeaturedEvidenceUrls.length);
+      for (let i = 0; i < expectedFeaturedEvidenceUrls.length; i++) {
+        await expect(printEvidenceUrls.nth(i)).toBeVisible();
+        await expect(printEvidenceUrls.nth(i)).toHaveText(expectedFeaturedEvidenceUrls[i]);
+      }
+
+      // 8. Static technology tags remain visible in Projects
       const staticProjectTagsCount = await page
         .locator('[data-testid="project-static-tag"]')
         .count();
       expect(staticProjectTagsCount).toBeGreaterThan(0);
 
-      // 8. After emitting afterprint and returning to screen media, Projects restores single tabpanel and collapsed archive,
-      // Production Credits restores collapsed state, and Contact hides .print-only links
+      // 9. After emitting afterprint and returning to screen media, Projects restores single tabpanel, single ADR + visible tablist,
+      // collapsed archive, Production Credits restores collapsed state, and Contact/ADR hide .print-only links
       await page.evaluate(() => {
         window.dispatchEvent(new Event('afterprint'));
       });
       await page.emulateMedia({ media: 'screen' });
 
       await expect(page.locator('[role="tabpanel"][data-testid="project-card"]')).toHaveCount(1);
+      await expect(printedAdrBodies).toHaveCount(1);
+      await expect(
+        page.locator('[data-testid="project-adr-panel"] [data-testid="adr-tablist"]')
+      ).toBeVisible();
+      const screenPrintEvidenceCount = await printEvidenceUrls.count();
+      for (let i = 0; i < screenPrintEvidenceCount; i++) {
+        await expect(printEvidenceUrls.nth(i)).not.toBeVisible();
+      }
       await expect(page.locator('app-project-archive-grid')).toHaveCount(0);
       await expect(footerCredits).not.toHaveAttribute('open', '');
       await expect(printContactLinks).not.toBeVisible();

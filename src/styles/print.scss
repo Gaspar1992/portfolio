@@ -84,7 +84,6 @@
       .related-production-chip,
       .archive-era-badge,
       .archive-tag,
-      .adr-layer-badge,
       .playbill-platform
     ) {
     background: #ffffff !important;
@@ -123,6 +122,10 @@
   .hero-actions,
   .inspect-diagram-chip,
   .reel-tablist,
+  .adr-tablist,
+  .adr-counter,
+  .adr-layer-badge,
+  .adr-evidence-link,
   .project-links,
   .project-skill-btn,
   .contact-topic-chips,
@@ -252,6 +255,23 @@
     top: auto !important;
   }
 
+  .adr-body + .adr-body {
+    border-top: 1px solid #222222 !important;
+  }
+
+  .adr-header {
+    border-bottom-color: #444444 !important;
+  }
+
+  .adr-evidence-print-url {
+    display: inline;
+    margin-inline-start: 0.35rem;
+    color: #111111 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
   .projects-archive-print-heading {
     display: block !important;
     margin: 0 0 0.75rem !important;
@@ -299,7 +319,7 @@
   .project-card,
   .cert-item,
   .archive-item,
-  .adr-panel,
+  .adr-body,
   .contact-card,
   .footer-section {
     break-inside: avoid;

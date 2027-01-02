@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   LOCALE_STORAGE_KEY,
   LocaleService,
+  PrintLifecycleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
 } from '@core';
@@ -24,6 +26,7 @@ describe('ProjectAdrPanelComponent', () => {
       tradeoff: 'Requires serialization boundary.',
       alternatives: ['Run inline on main thread'],
       evidence: 'Verified in unit specs.',
+      evidenceUrl: 'https://github.com/Gaspar1992/angular-helpers',
     },
     {
       id: 'adr-02',
@@ -241,5 +244,87 @@ describe('ProjectAdrPanelComponent', () => {
       '[data-testid="adr-status"]'
     ) as HTMLElement | null;
     expect(status?.textContent?.trim()).toBe('ADR-01: Thin Main Thread Facade. Decisión 1 de 3');
+  });
+
+  it('should expand all ADRs in order without tabpanel ARIA bindings in print mode and render print-only evidence URLs', () => {
+    fixture.componentRef.setInput('decision', decisions[1]);
+    fixture.componentRef.setInput('decisions', decisions);
+    fixture.componentRef.setInput('layer', layer2);
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector(
+      '[data-testid="adr-panel"]'
+    ) as HTMLElement | null;
+    expect(panel?.classList.contains('adr-panel--printing')).toBe(true);
+
+    const bodies = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="adr-body"]')
+    ) as HTMLElement[];
+    expect(bodies).toHaveLength(3);
+
+    const titles = bodies.map((body) =>
+      body.querySelector('[data-testid="adr-title"]')?.textContent?.trim()
+    );
+    expect(titles).toEqual([
+      'ADR-01 · Thin Main Thread Facade',
+      'ADR-02 · Web Worker ReDoS Sandbox',
+      'ADR-03 · Structured SafeResult Contract',
+    ]);
+
+    for (const body of bodies) {
+      expect(body.getAttribute('role')).toBeNull();
+      expect(body.getAttribute('aria-labelledby')).toBeNull();
+      expect(body.getAttribute('id')).toBeNull();
+      const details = body.querySelector('[data-testid="adr-details"]');
+      expect(details?.getAttribute('aria-live')).toBeNull();
+      expect(details?.getAttribute('aria-atomic')).toBeNull();
+    }
+
+    const printUrls = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="adr-evidence-print-url"]')
+    ) as HTMLElement[];
+    expect(printUrls).toHaveLength(1);
+    expect(printUrls[0].classList.contains('print-only')).toBe(true);
+    expect(printUrls[0].textContent?.trim()).toBe('https://github.com/Gaspar1992/angular-helpers');
+
+    // Exiting print mode restores single active tabpanel and ARIA bindings
+    fixture.componentRef.setInput('isPrinting', false);
+    fixture.detectChanges();
+
+    const restoredBodies = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid="adr-body"]')
+    ) as HTMLElement[];
+    expect(restoredBodies).toHaveLength(1);
+    expect(restoredBodies[0].getAttribute('role')).toBe('tabpanel');
+    expect(restoredBodies[0].getAttribute('aria-labelledby')).toBe('adr-panel-tab-adr-02');
+    expect(restoredBodies[0].getAttribute('id')).toBe('adr-panel-content-adr-02');
+    expect(restoredBodies[0].querySelector('[data-testid="adr-title"]')?.textContent?.trim()).toBe(
+      'ADR-02 · Web Worker ReDoS Sandbox'
+    );
+  });
+
+  it('should react to PrintLifecycleService.isPrinting when isPrinting input is not bound', async () => {
+    TestBed.resetTestingModule();
+    const isPrintingSignal = signal(false);
+    await TestBed.configureTestingModule({
+      imports: [ProjectAdrPanelComponent],
+      providers: [{ provide: PrintLifecycleService, useValue: { isPrinting: isPrintingSignal } }],
+    }).compileComponents();
+
+    const localFixture = TestBed.createComponent(ProjectAdrPanelComponent);
+    localFixture.componentRef.setInput('decision', decisions[0]);
+    localFixture.componentRef.setInput('decisions', decisions);
+    localFixture.detectChanges();
+
+    expect(localFixture.nativeElement.querySelectorAll('[data-testid="adr-body"]').length).toBe(1);
+
+    isPrintingSignal.set(true);
+    localFixture.detectChanges();
+    expect(localFixture.nativeElement.querySelectorAll('[data-testid="adr-body"]').length).toBe(3);
+
+    isPrintingSignal.set(false);
+    localFixture.detectChanges();
+    expect(localFixture.nativeElement.querySelectorAll('[data-testid="adr-body"]').length).toBe(1);
   });
 });

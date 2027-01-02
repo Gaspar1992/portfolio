@@ -1407,6 +1407,77 @@ describe('ProjectsComponent', () => {
     expect(fixture.nativeElement.querySelector('app-project-archive-grid')).toBeNull();
   });
 
+  it('should expand all ADRs for featured projects during print and restore single active ADR after print', async () => {
+    const projectWithDecisions: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-adr-print',
+      name: 'Angular Helpers',
+      featured: true,
+      decisions: [
+        {
+          id: 'adr-01',
+          layerId: 'layer-1',
+          code: 'ADR-01',
+          title: 'Facade Boundary',
+          context: 'Keep main thread responsive.',
+          decision: 'Expose typed facade.',
+          tradeoff: 'Serialization overhead.',
+          alternatives: ['Inline execution'],
+          evidence: 'Unit suite.',
+          evidenceUrl: 'https://github.com/Gaspar1992/angular-helpers',
+        },
+        {
+          id: 'adr-02',
+          layerId: 'layer-2',
+          code: 'ADR-02',
+          title: 'Worker Sandbox',
+          context: 'Isolate regex evaluation.',
+          decision: 'Run in cancellable worker.',
+          tradeoff: 'Worker startup cost.',
+          alternatives: ['Main thread timeout'],
+          evidence: 'Benchmark logs.',
+        },
+      ],
+    };
+
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [projectWithDecisions],
+    });
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="project-adr-panel"] [data-testid="adr-body"]'
+      ).length
+    ).toBe(1);
+
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+
+    const expandedBodies = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="project-adr-panel"] [data-testid="adr-body"]'
+      )
+    ) as HTMLElement[];
+    expect(expandedBodies).toHaveLength(2);
+    expect(expandedBodies.every((el) => el.getAttribute('role') === null)).toBe(true);
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="adr-evidence-print-url"]').length
+    ).toBe(1);
+
+    fixture.componentRef.setInput('isPrinting', false);
+    fixture.detectChanges();
+
+    const restoredBodies = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="project-adr-panel"] [data-testid="adr-body"]'
+      )
+    ) as HTMLElement[];
+    expect(restoredBodies).toHaveLength(1);
+    expect(restoredBodies[0].getAttribute('role')).toBe('tabpanel');
+  });
+
   it('should select featured project and hydrate blueprint params from legacy #projects?project=<slug>', async () => {
     const keyboardNav = TestBed.inject(KeyboardNavigationService);
     const secondProject: LinkedInProfile['projects'][number] = {

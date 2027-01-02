@@ -11,6 +11,7 @@ import {
 import {
   type HashParamInput,
   LocaleService,
+  PrintLifecycleService,
   type ProfileProjectArtifact,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
@@ -21,19 +22,20 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
   selector: 'app-project-adr-panel',
   imports: [SectionCopyLinkComponent],
   template: `
-    @if (decision(); as adr) {
+    @if (renderedDecisions().length > 0) {
       <section
         class="adr-panel"
         [class.adr-panel--expanded]="expanded()"
+        [class.adr-panel--printing]="isPrinting()"
         [attr.data-testid]="panelTestId()">
-        @if (hasDecisionSelector()) {
+        @if (hasDecisionSelector() && decision(); as activeAdr) {
           <div
             class="adr-tablist"
             role="tablist"
             [attr.aria-label]="copy().projects.adrSelectorAriaLabel"
             data-testid="adr-tablist">
             @for (item of decisions(); track item.id; let i = $index) {
-              @let isSelected = item.id === adr.id;
+              @let isSelected = item.id === activeAdr.id;
               <button
                 #adrTab
                 type="button"
@@ -42,7 +44,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 [class.active]="isSelected"
                 [id]="tabId(item.id)"
                 [attr.aria-selected]="isSelected"
-                [attr.aria-controls]="isSelected ? panelContentId(adr) : null"
+                [attr.aria-controls]="isSelected ? panelContentId(activeAdr) : null"
                 [attr.tabindex]="isSelected ? 0 : -1"
                 [attr.aria-label]="item.code + ': ' + item.title"
                 [attr.title]="item.code + ' · ' + item.title"
@@ -61,102 +63,108 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
             data-testid="adr-status">{{ selectionStatusAnnouncement() }}</p>
         }
 
-        <div
-          class="adr-body"
-          [id]="panelContentId(adr)"
-          [attr.role]="hasDecisionSelector() ? 'tabpanel' : null"
-          [attr.aria-labelledby]="hasDecisionSelector() ? tabId(adr.id) : null">
-          <header class="adr-header">
-            <h4 class="adr-title" data-testid="adr-title">
-              {{ adr.code }} · {{ adr.title }}
-            </h4>
-            <div class="adr-header-actions">
-              @if (decisionCounterText(); as counterText) {
-                <span class="adr-counter" data-testid="adr-counter">
-                  <span class="sr-only">{{ decisionCounterAriaLabel() }}</span>
-                  <span aria-hidden="true">{{ counterText }}</span>
-                </span>
-              }
-              @if (layer(); as activeLayer) {
-                <span class="adr-layer-badge" data-testid="adr-layer-label">
-                  {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
-                </span>
-              }
-              @if (copySectionId(); as sectionId) {
-                <app-section-copy-link
-                  [sectionId]="sectionId"
-                  [hashParams]="copyHashParams()"
-                  [sectionLabel]="resolvedCopyLabel()"
-                  [buttonTestId]="copyButtonTestId()" />
-              }
-            </div>
-          </header>
+        @for (adr of renderedDecisions(); track adr.id) {
+          <div
+            class="adr-body"
+            [attr.id]="isPrinting() ? null : panelContentId(adr)"
+            [attr.role]="!isPrinting() && hasDecisionSelector() ? 'tabpanel' : null"
+            [attr.aria-labelledby]="!isPrinting() && hasDecisionSelector() ? tabId(adr.id) : null"
+            data-testid="adr-body">
+            <header class="adr-header">
+              <h4 class="adr-title" data-testid="adr-title">
+                {{ adr.code }} · {{ adr.title }}
+              </h4>
+              <div class="adr-header-actions">
+                @if (decisionCounterText(); as counterText) {
+                  <span class="adr-counter" data-testid="adr-counter">
+                    <span class="sr-only">{{ decisionCounterAriaLabel() }}</span>
+                    <span aria-hidden="true">{{ counterText }}</span>
+                  </span>
+                }
+                @if (layer(); as activeLayer) {
+                  <span class="adr-layer-badge" data-testid="adr-layer-label">
+                    {{ copy().projects.layerLabelPrefix }}{{ activeLayer.code }}{{ copy().projects.layerSelectedSuffix }}
+                  </span>
+                }
+                @if (!isPrinting() && copySectionId(); as sectionId) {
+                  <app-section-copy-link
+                    [sectionId]="sectionId"
+                    [hashParams]="copyHashParams()"
+                    [sectionLabel]="resolvedCopyLabel()"
+                    [buttonTestId]="copyButtonTestId()" />
+                }
+              </div>
+            </header>
 
-          <dl class="adr-details" data-testid="adr-details">
-            @if (expanded()) {
+            <dl class="adr-details" data-testid="adr-details">
+              @if (expanded()) {
+                <div class="adr-row">
+                  <dt>{{ copy().projects.adrContext }}</dt>
+                  <dd>{{ adr.context }}</dd>
+                </div>
+              }
               <div class="adr-row">
-                <dt>{{ copy().projects.adrContext }}</dt>
-                <dd>{{ adr.context }}</dd>
+                <dt>{{ copy().projects.adrDecision }}</dt>
+                <dd>{{ adr.decision }}</dd>
+              </div>
+              <div class="adr-row">
+                <dt>{{ copy().projects.adrTradeoff }}</dt>
+                <dd>{{ adr.tradeoff }}</dd>
+              </div>
+              @if (expanded() && adr.alternatives.length > 0) {
+                <div class="adr-row">
+                  <dt>{{ copy().projects.adrAlternatives }}</dt>
+                  <dd>{{ adr.alternatives.join(' · ') }}</dd>
+                </div>
+              }
+              <div class="adr-row">
+                <dt>{{ copy().projects.adrEvidence }}</dt>
+                <dd>
+                  {{ adr.evidence }}
+                  @if (adr.evidenceUrl) {
+                    <a
+                      [href]="adr.evidenceUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="adr-evidence-link">
+                      {{ copy().projects.adrVerifySource }}
+                    </a>
+                    <span class="adr-evidence-print-url print-only" data-testid="adr-evidence-print-url">
+                      {{ adr.evidenceUrl }}
+                    </span>
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            @if (expanded() && artifacts().length > 0) {
+              <div class="adr-artifacts" data-testid="adr-artifacts">
+                <h5 class="adr-artifacts-heading">{{ copy().projects.adrArtifactsHeading }}</h5>
+                <ul class="adr-artifacts-list" role="list">
+                  @for (artifact of artifacts(); track artifact.label) {
+                    <li class="adr-artifact-item">
+                      <strong>{{ artifact.label }}:</strong> {{ artifact.summary }}
+                      @if (artifact.url) {
+                        <a
+                          [href]="artifact.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="adr-evidence-link">
+                          {{ copy().projects.adrOpenArtifact }}<span class="sr-only">: {{ artifact.label }}</span>
+                        </a>
+                      } @else if (artifact.proofBadge) {
+                        <span class="adr-artifact-badge">{{ artifact.proofBadge }}</span>
+                      }
+                      @if (artifact.specNote) {
+                        <code class="adr-artifact-spec">{{ artifact.specNote }}</code>
+                      }
+                    </li>
+                  }
+                </ul>
               </div>
             }
-            <div class="adr-row">
-              <dt>{{ copy().projects.adrDecision }}</dt>
-              <dd>{{ adr.decision }}</dd>
-            </div>
-            <div class="adr-row">
-              <dt>{{ copy().projects.adrTradeoff }}</dt>
-              <dd>{{ adr.tradeoff }}</dd>
-            </div>
-            @if (expanded() && adr.alternatives.length > 0) {
-              <div class="adr-row">
-                <dt>{{ copy().projects.adrAlternatives }}</dt>
-                <dd>{{ adr.alternatives.join(' · ') }}</dd>
-              </div>
-            }
-            <div class="adr-row">
-              <dt>{{ copy().projects.adrEvidence }}</dt>
-              <dd>
-                {{ adr.evidence }}
-                @if (adr.evidenceUrl) {
-                  <a
-                    [href]="adr.evidenceUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="adr-evidence-link">
-                    {{ copy().projects.adrVerifySource }}
-                  </a>
-                }
-              </dd>
-            </div>
-          </dl>
-
-          @if (expanded() && artifacts().length > 0) {
-            <div class="adr-artifacts" data-testid="adr-artifacts">
-              <h5 class="adr-artifacts-heading">{{ copy().projects.adrArtifactsHeading }}</h5>
-              <ul class="adr-artifacts-list" role="list">
-                @for (artifact of artifacts(); track artifact.label) {
-                  <li class="adr-artifact-item">
-                    <strong>{{ artifact.label }}:</strong> {{ artifact.summary }}
-                    @if (artifact.url) {
-                      <a
-                        [href]="artifact.url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="adr-evidence-link">
-                        {{ copy().projects.adrOpenArtifact }}<span class="sr-only">: {{ artifact.label }}</span>
-                      </a>
-                    } @else if (artifact.proofBadge) {
-                      <span class="adr-artifact-badge">{{ artifact.proofBadge }}</span>
-                    }
-                    @if (artifact.specNote) {
-                      <code class="adr-artifact-spec">{{ artifact.specNote }}</code>
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
-          }
-        </div>
+          </div>
+        }
       </section>
     }
   `,
@@ -376,12 +384,15 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
   ],
 })
 export class ProjectAdrPanelComponent {
+  private readonly printLifecycle = inject(PrintLifecycleService);
   readonly copy = inject(LocaleService).copy;
   readonly decision = input<ProfileProjectDecision | null>(null);
   readonly decisions = input<ReadonlyArray<ProfileProjectDecision>>([]);
   readonly layer = input<ProfileProjectLayer | null>(null);
   readonly artifacts = input<ReadonlyArray<ProfileProjectArtifact>>([]);
   readonly expanded = input<boolean>(false);
+  readonly isPrintingInput = input<boolean | null>(null, { alias: 'isPrinting' });
+  readonly isPrinting = computed(() => this.isPrintingInput() ?? this.printLifecycle.isPrinting());
   readonly panelTestId = input<string>('adr-panel');
   readonly copySectionId = input<string | null>(null);
   readonly copyHashParams = input<HashParamInput | null>(null);
@@ -394,6 +405,15 @@ export class ProjectAdrPanelComponent {
   private readonly announcedDecisionId = signal<string | null>(null);
 
   readonly hasDecisionSelector = computed(() => this.decisions().length > 1);
+
+  readonly renderedDecisions = computed<ReadonlyArray<ProfileProjectDecision>>(() => {
+    if (this.isPrinting()) {
+      const list = this.decisions();
+      if (list.length > 0) return list;
+    }
+    const active = this.decision();
+    return active ? [active] : [];
+  });
 
   readonly activeDecisionIndex = computed(() => {
     const active = this.decision();

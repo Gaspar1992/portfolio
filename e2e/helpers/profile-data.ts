@@ -11,6 +11,13 @@ export interface GeneratedExperience {
   readonly impact?: string | null;
 }
 
+export interface GeneratedProjectDecision {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string;
+  readonly evidenceUrl?: string;
+}
+
 export interface GeneratedProject {
   readonly id: string;
   readonly name: string;
@@ -18,6 +25,7 @@ export interface GeneratedProject {
   readonly startDate?: string | null;
   readonly endDate?: string | null;
   readonly featured?: boolean;
+  readonly decisions?: readonly GeneratedProjectDecision[];
 }
 
 export interface GeneratedProfileData {
@@ -34,14 +42,34 @@ const GENERATED_PROFILE_PATH = join(
   'data',
   'profile.generated.json'
 );
+const GENERATED_BLUEPRINTS_PATH = join(
+  __dirname,
+  '..',
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.blueprints.generated.json'
+);
 
 let cachedProfile: GeneratedProfileData | null = null;
 
 export function loadGeneratedProfile(): GeneratedProfileData {
   if (!cachedProfile) {
-    cachedProfile = JSON.parse(
+    const profile = JSON.parse(
       readFileSync(GENERATED_PROFILE_PATH, 'utf8')
     ) as GeneratedProfileData;
+    const blueprints = JSON.parse(readFileSync(GENERATED_BLUEPRINTS_PATH, 'utf8')) as Record<
+      string,
+      Partial<GeneratedProject>
+    >;
+    cachedProfile = {
+      ...profile,
+      projects: profile.projects.map((project) => {
+        const blueprint = blueprints[project.id];
+        return blueprint ? { ...project, ...blueprint } : project;
+      }),
+    };
   }
   return cachedProfile;
 }
