@@ -20,7 +20,6 @@ import {
   KeyboardNavigationService,
   type LinkedInProfile,
   LocaleService,
-  OverlayFocusDirective,
   PlaybillDossierService,
   PrintLifecycleService,
   ProfileService,
@@ -29,11 +28,9 @@ import {
   ViewModeService,
   WebMcpInspectorService,
 } from '@core';
-import { CV_PATH_EN, CV_PATH_ES } from '@core/utils/cv-paths';
 import { NavigationComponent, SectionIndicatorComponent } from '@layout';
+import { DeferredModalsHostComponent } from '@layout/deferred-modals-host/deferred-modals-host.component';
 import { FooterComponent } from '@layout/footer/footer.component';
-import { KeyboardShortcutsComponent } from '@layout/keyboard-shortcuts/keyboard-shortcuts.component';
-import { ReelIndexComponent } from '@layout/reel-index/reel-index.component';
 import { AboutComponent } from '@sections/about/about.component';
 import { CertificationsComponent } from '@sections/certifications/certifications.component';
 import { ContactComponent } from '@sections/contact/contact.component';
@@ -42,15 +39,8 @@ import { ExperienceComponent } from '@sections/experience/experience.component';
 import { HeroComponent } from '@sections/hero/hero.component';
 import { ProjectsComponent } from '@sections/projects/projects.component';
 import { SkillsComponent } from '@sections/skills/skills.component';
-import {
-  DeferredRetryOutletComponent,
-  DeferredViewRetry,
-} from '@shared/ui/deferred-view-fallback/deferred-chunk-retry';
-import { DeferredViewFallbackComponent } from '@shared/ui/deferred-view-fallback/deferred-view-fallback.component';
-import { PlaybillDossierComponent } from '@shared/ui/playbill-dossier/playbill-dossier.component';
 import { PlaybillTriggerButtonComponent } from '@shared/ui/playbill-trigger-button/playbill-trigger-button.component';
 import { ProductionCreditsComponent } from '@shared/ui/production-credits/production-credits.component';
-import { WebMcpInspectorModalComponent } from '@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component';
 
 const EMPTY_PREFETCH_SET: ReadonlySet<string> = new Set();
 
@@ -83,15 +73,9 @@ function isModelContextCandidate(candidate: unknown): boolean {
     ContactComponent,
     FooterComponent,
     SectionIndicatorComponent,
-    DeferredRetryOutletComponent,
-    DeferredViewFallbackComponent,
-    KeyboardShortcutsComponent,
-    OverlayFocusDirective,
-    PlaybillDossierComponent,
+    DeferredModalsHostComponent,
     PlaybillTriggerButtonComponent,
     ProductionCreditsComponent,
-    WebMcpInspectorModalComponent,
-    ReelIndexComponent,
     NavigationComponent,
     NgTemplateOutlet,
     UpperCasePipe,
@@ -163,8 +147,6 @@ export class App {
   private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
-  protected readonly cvPathEn = CV_PATH_EN;
-  protected readonly cvPathEs = CV_PATH_ES;
   protected readonly briefCopied = signal(false);
   protected readonly briefStatusMessage = signal('');
   private readonly reelIndexTriggerRef =
@@ -172,42 +154,25 @@ export class App {
   protected readonly reelIndexTriggerEl = computed(
     () => this.reelIndexTriggerRef()?.nativeElement ?? null
   );
-  private readonly reelIndexRef = viewChild('reelIndex');
   private readonly keyboardToggleRef = viewChild<ElementRef<HTMLButtonElement>>('keyboardToggle');
   protected readonly keyboardToggleEl = computed(
     () => this.keyboardToggleRef()?.nativeElement ?? null
   );
-  private readonly deferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('deferDialog');
-  private readonly deferLoadingRef = viewChild<ElementRef<HTMLElement>>('deferLoading');
-  protected readonly reelIndexRetryInputs = computed(() => ({
-    triggerElement: this.reelIndexTriggerEl(),
-  }));
-  protected readonly keyboardShortcutsRetryInputs = computed(() => ({
-    triggerElement: this.keyboardToggleEl(),
-  }));
-  protected readonly reelIndexRetry = new DeferredViewRetry(() =>
-    import('@layout/reel-index/reel-index.component').then((m) => m.ReelIndexComponent)
+  protected readonly isReelIndexMounted = signal(false);
+  protected readonly reelIndexDeferStatusMessage = signal('');
+  protected readonly hasRequestedModal = computed(
+    () =>
+      this.isReelIndexOpen() ||
+      this.isKeyboardPanelOpen() ||
+      this.playbillService.hasOpened() ||
+      this.webMcpInspector.hasOpened()
   );
-  protected readonly isReelIndexMounted = computed(() =>
-    Boolean(this.reelIndexRef() || this.reelIndexRetry.component() || this.deferDialogRef())
-  );
-  protected readonly reelIndexDeferStatusMessage = computed(() =>
-    this.isReelIndexOpen() && this.deferLoadingRef() ? this.copy().reelIndex.loadingDialog : ''
-  );
-  protected readonly keyboardShortcutsRetry = new DeferredViewRetry(() =>
-    import('@layout/keyboard-shortcuts/keyboard-shortcuts.component').then(
-      (m) => m.KeyboardShortcutsComponent
-    )
-  );
-  protected readonly playbillRetry = new DeferredViewRetry(() =>
-    import('@shared/ui/playbill-dossier/playbill-dossier.component').then(
-      (m) => m.PlaybillDossierComponent
-    )
-  );
-  protected readonly webMcpInspectorRetry = new DeferredViewRetry(() =>
-    import('@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component').then(
-      (m) => m.WebMcpInspectorModalComponent
-    )
+  protected readonly hasOpenModal = computed(
+    () =>
+      this.isReelIndexOpen() ||
+      this.isKeyboardPanelOpen() ||
+      this.playbillService.isOpen() ||
+      this.webMcpInspector.isOpen()
   );
 
   constructor() {
@@ -246,38 +211,6 @@ export class App {
             this.requestFullProfileForHydration();
             this.requestProjectBlueprintsForHydration();
           });
-        }
-      });
-
-      effect((onCleanup) => {
-        const dialog = this.deferDialogRef()?.nativeElement;
-        if (!dialog) {
-          return;
-        }
-        if (this.isReelIndexOpen()) {
-          if (!dialog.open) {
-            dialog.showModal?.();
-          }
-          const ac = new AbortController();
-          const opt = { signal: ac.signal };
-          const close = () => this.closeReelIndex();
-          dialog.addEventListener(
-            'cancel',
-            (e) => {
-              e.preventDefault();
-              close();
-            },
-            opt
-          );
-          dialog.addEventListener('click', (e) => e.target === dialog && close(), opt);
-          dialog.addEventListener(
-            'keydown',
-            (e) => !/^(Escape|Tab|k|K)$/.test(e.key) && e.stopPropagation(),
-            opt
-          );
-          onCleanup(() => ac.abort());
-        } else if (dialog.open) {
-          dialog.close?.();
         }
       });
     }
@@ -344,74 +277,11 @@ export class App {
     this.playbillService.close();
   }
 
-  protected closeWebMcpInspector(): void {
-    this.webMcpInspector.close();
-  }
-
-  protected retryReelIndex(): void {
-    void this.reelIndexRetry.retry();
-  }
-
-  protected retryKeyboardShortcuts(): void {
-    void this.keyboardShortcutsRetry.retry();
-  }
-
-  protected retryPlaybill(): void {
-    void this.playbillRetry.retry();
-  }
-
-  protected retryWebMcpInspector(): void {
-    void this.webMcpInspectorRetry.retry();
-  }
-
-  protected modalFallback(v: 'kb' | 'pb' | 'wm', m: 'loading' | 'error') {
-    const c = this.copy();
-    if (v === 'kb') {
-      return {
-        id: 'keyboard-panel',
-        prefix: 'keyboard-shortcuts-defer',
-        kicker: c.keyboardShortcuts.title,
-        title: c.keyboardShortcuts.dialogErrorTitle,
-        desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
-        close: c.keyboardShortcuts.closeLabel,
-        trigger: this.keyboardToggleEl(),
-      };
-    }
-    if (v === 'wm') {
-      return {
-        id: 'webmcp-inspector-dialog',
-        prefix: 'webmcp-inspector-defer',
-        kicker: c.webMcpInspector.kicker,
-        title: c.webMcpInspector.dialogErrorTitle,
-        desc:
-          m === 'loading'
-            ? c.webMcpInspector.loadingDialog
-            : c.webMcpInspector.dialogErrorDescription,
-        close: c.webMcpInspector.closeAriaLabel,
-        trigger: this.webMcpInspector.triggerElement(),
-      };
-    }
-    return {
-      id: 'playbill-dossier-dialog',
-      prefix: 'playbill-defer',
-      kicker: c.playbill.kicker,
-      title: c.playbill.dialogErrorTitle,
-      desc: m === 'loading' ? c.playbill.loadingDialog : c.playbill.dialogErrorDescription,
-      close: c.playbill.closeAriaLabel,
-      trigger: this.playbillService.triggerElement(),
-    };
-  }
-
-  protected onModalRetry(view: 'kb' | 'pb' | 'wm'): void {
-    if (view === 'kb') this.retryKeyboardShortcuts();
-    else if (view === 'wm') this.retryWebMcpInspector();
-    else this.retryPlaybill();
-  }
-
-  protected onModalClose(view: 'kb' | 'pb' | 'wm'): void {
-    if (view === 'kb') this.closeKeyboardPanel();
-    else if (view === 'wm') this.closeWebMcpInspector();
-    else this.closePlaybill();
+  protected closeActiveModal(): void {
+    if (this.isReelIndexOpen()) this.closeReelIndex();
+    if (this.isKeyboardPanelOpen()) this.closeKeyboardPanel();
+    if (this.playbillService.isOpen()) this.closePlaybill();
+    if (this.webMcpInspector.isOpen()) this.webMcpInspector.close();
   }
 
   async copyRecruiterBrief(): Promise<void> {

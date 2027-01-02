@@ -18,7 +18,6 @@ import {
   type ThemeMode,
   type ViewMode,
   ViewModeService,
-  WebMcpInspectorService,
 } from '@core';
 import { afterEach, vi } from 'vitest';
 import { App } from './app';
@@ -282,8 +281,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
-    expect(deferBlocks.length).toBe(11);
+    // 7 below-the-fold sections + 1 footer + 1 deferred modals host
+    expect(deferBlocks.length).toBe(9);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -300,6 +299,7 @@ describe('App', () => {
       'app-certifications',
       'app-contact',
       'app-footer',
+      'app-deferred-modals-host',
       'app-keyboard-shortcuts',
       'app-playbill-dossier',
       'app-web-mcp-inspector-modal',
@@ -323,8 +323,12 @@ describe('App', () => {
       expect(host.querySelectorAll(`#${id}`).length).toBe(1);
     }
 
-    // Complete all @defer blocks and verify components mount without duplicate IDs
+    // Complete all outer @defer blocks and inner modal host @defer blocks
     for (const block of deferBlocks) {
+      await block.render(DeferBlockState.Complete);
+    }
+    const innerModalBlocks = await deferBlocks[8].getDeferBlocks();
+    for (const block of innerModalBlocks) {
       await block.render(DeferBlockState.Complete);
     }
 
@@ -510,8 +514,10 @@ describe('App', () => {
     expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // With shell() present: 7 deferred sections (0..6), deferred Footer (7), then Reel Index (8)
-    await deferBlocks[8].render(DeferBlockState.Complete);
+    // With shell() present in Desktop Cinema Mode: 7 sections (0..6), #the-end credits (7), Footer (8), Deferred Modals Host (9)
+    await deferBlocks[9].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[9].getDeferBlocks();
+    await modalDeferBlocks[0].render(DeferBlockState.Complete);
     fixture.detectChanges();
     expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
@@ -721,8 +727,10 @@ describe('App', () => {
     expect(deferStatusRegion?.textContent?.trim()).toBe('');
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
-    const reelIndexDefer = deferBlocks[0];
+    // With shell() null, outer deferBlocks are: Deferred Modals Host (0), WebMCP Inspector (1)
+    await deferBlocks[0].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[0].getDeferBlocks();
+    const reelIndexDefer = modalDeferBlocks[0];
     expect(reelIndexDefer).toBeTruthy();
 
     // While closed, @loading must not render open fallback content
@@ -837,7 +845,9 @@ describe('App', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const kbDefer = deferBlocks[1];
+    await deferBlocks[0].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[0].getDeferBlocks();
+    const kbDefer = modalDeferBlocks[1];
     expect(kbDefer).toBeTruthy();
 
     await kbDefer.render(DeferBlockState.Loading);
@@ -889,7 +899,9 @@ describe('App', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const playbillDefer = deferBlocks[2];
+    await deferBlocks[0].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[0].getDeferBlocks();
+    const playbillDefer = modalDeferBlocks[2];
     expect(playbillDefer).toBeTruthy();
 
     await playbillDefer.render(DeferBlockState.Loading);
@@ -930,49 +942,41 @@ describe('App', () => {
     expect(host.querySelector('[data-testid="playbill-defer-error"]')).toBeNull();
   });
 
-  it('should render WebMCP Live Inspector @loading and @error fallbacks with retry, reload, and close controls', async () => {
+  it('should render outer @error recovery dialog with Reload and Close actions when DeferredModalsHostComponent chunk fails', async () => {
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const webMcpDefer = deferBlocks[3];
-    expect(webMcpDefer).toBeTruthy();
-
-    await webMcpDefer.render(DeferBlockState.Loading);
-    expect(host.querySelector('[data-testid="webmcp-inspector-defer-loading"]')).toBeNull();
-
-    const webMcpInspector = TestBed.inject(WebMcpInspectorService);
-    webMcpInspector.open({ initialTool: 'get_projects' });
+    await deferBlocks[0].render(DeferBlockState.Error);
     fixture.detectChanges();
 
-    const loadingCard = host.querySelector<HTMLElement>(
-      '[data-testid="webmcp-inspector-defer-loading"] #webmcp-inspector-dialog'
-    );
-    expect(loadingCard?.getAttribute('role')).toBe('status');
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
-    expect(loadingCard?.textContent).toContain('Preparing the WebMCP Live Inspector');
+    // Hidden while no modal is open
+    expect(host.querySelector('[data-testid="deferred-modals-host-error"]')).toBeNull();
 
-    await webMcpDefer.render(DeferBlockState.Error);
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+    mockKeyboardNavService.isKeyboardPanelOpen.set(true);
     fixture.detectChanges();
 
-    const errorWrap = host.querySelector<HTMLElement>(
-      '[data-testid="webmcp-inspector-defer-error"]'
+    const errorBackdrop = host.querySelector<HTMLElement>(
+      '[data-testid="deferred-modals-host-error"]'
     );
-    const errorCard = errorWrap?.querySelector<HTMLElement>('#webmcp-inspector-dialog');
+    expect(errorBackdrop).toBeTruthy();
+    expect(errorBackdrop?.querySelector('[role="alert"]')).toBeTruthy();
 
-    expect(errorCard?.getAttribute('role')).toBe('alert');
-    expect(errorCard?.textContent).toContain('Unable to open WebMCP Live Inspector');
-    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-retry"]')).toBeTruthy();
-    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-reload"]')).toBeTruthy();
+    errorBackdrop
+      ?.querySelector<HTMLButtonElement>('[data-testid="deferred-modals-host-reload"]')
+      ?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
 
-    errorWrap
-      ?.querySelector<HTMLButtonElement>('[data-testid="webmcp-inspector-defer-close"]')
+    errorBackdrop
+      ?.querySelector<HTMLButtonElement>('[data-testid="deferred-modals-host-close"]')
       ?.click();
     fixture.detectChanges();
-    expect(webMcpInspector.isOpen()).toBe(false);
-    expect(host.querySelector('[data-testid="webmcp-inspector-defer-error"]')).toBeNull();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="deferred-modals-host-error"]')).toBeNull();
   });
 
   it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {

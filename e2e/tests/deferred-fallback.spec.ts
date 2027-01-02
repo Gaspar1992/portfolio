@@ -72,11 +72,28 @@ test.describe('Deferred View Fallback E2E Tests', () => {
     }
   });
 
+  async function waitForIdlePrefetch(page: import('@playwright/test').Page): Promise<void> {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number })
+            .requestIdleCallback;
+          if (typeof idle === 'function') {
+            idle(() => resolve());
+          } else {
+            setTimeout(resolve, 50);
+          }
+        })
+    );
+    await page.waitForLoadState('networkidle');
+  }
+
   test('Playbill Dossier fallback exposes working EN/ES CV PDF links and recovers in-place on Retry', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     let navigations = 0;
     page.on('framenavigated', () => {
@@ -124,6 +141,7 @@ test.describe('Deferred View Fallback E2E Tests', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     let blockChunks = true;
     await page.route(CHUNK_URL_RE, (route) =>
@@ -155,6 +173,7 @@ test.describe('Deferred View Fallback E2E Tests', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await waitForIdlePrefetch(page);
 
     await page.route(CHUNK_URL_RE, (route) => route.abort('failed'));
 
@@ -172,14 +191,34 @@ test.describe('Deferred View Fallback E2E Tests', () => {
   });
 
   test('Projects archive inline fallback recovers in-place on Retry', async ({ page }) => {
+    const statsPath = path.resolve(DIST_DIR, '..', 'browser-stats.json');
+    let archiveChunkName = '';
+    if (fs.existsSync(statsPath)) {
+      const stats = JSON.parse(fs.readFileSync(statsPath, 'utf8')) as {
+        outputs?: Record<string, { inputs?: Record<string, unknown> }>;
+      };
+      for (const [outputKey, meta] of Object.entries(stats.outputs ?? {})) {
+        if (
+          Object.keys(meta?.inputs ?? {}).some((input) =>
+            input.includes('project-archive-grid.component.ts')
+          )
+        ) {
+          archiveChunkName = path.basename(outputKey);
+          break;
+        }
+      }
+    }
+    expect(archiveChunkName).toMatch(/^chunk-[^/?]+\.js$/);
+
+    let blockChunks = true;
+    await page.route(
+      (url) => url.pathname.endsWith(`/${archiveChunkName}`),
+      (route) => (blockChunks ? route.abort('failed') : route.continue())
+    );
+
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${baseUrl}#projects`, { waitUntil: 'networkidle' });
     await expect(page.locator('app-projects')).toBeVisible();
-
-    let blockChunks = true;
-    await page.route(CHUNK_URL_RE, (route) =>
-      blockChunks ? route.abort('failed') : route.continue()
-    );
 
     const archiveToggle = page.locator('[data-testid="projects-archive-toggle"]');
     await archiveToggle.scrollIntoViewIfNeeded();

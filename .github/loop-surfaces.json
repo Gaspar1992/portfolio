@@ -349,6 +349,7 @@
       "filePatterns": [
         "src/app/app.*",
         "src/app/shared/ui/deferred-view-fallback/**",
+        "src/app/layout/deferred-modals-host/**",
         "src/app/layout/navigation/**",
         "src/app/layout/footer/**",
         "src/app/layout/index.ts",
