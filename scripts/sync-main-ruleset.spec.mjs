@@ -106,7 +106,7 @@ describe('sync-main-ruleset', () => {
     });
   });
 
-  it('configures tests.yml concurrency for merge_group and main push SHA isolation plus urgent-fix resolver', () => {
+  it('configures tests.yml concurrency for merge_group and main push SHA isolation plus unified audit_context resolver', () => {
     const testsWorkflow = readFileSync(DEFAULT_TESTS_WORKFLOW_PATH, 'utf8');
 
     expect(testsWorkflow).toContain("github.event_name == 'merge_group'");
@@ -115,9 +115,23 @@ describe('sync-main-ruleset', () => {
       "(github.event_name == 'push' && github.ref == 'refs/heads/main') && format('main-{0}', github.sha)"
     );
     expect(testsWorkflow).toContain('pull-requests: read');
-    expect(testsWorkflow).toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+    expect(testsWorkflow).not.toContain('node scripts/resolve-urgent-fix-bypass.mjs');
+    expect(testsWorkflow).not.toContain('id: urgent_fix_bypass');
+    expect(testsWorkflow).toContain('id: audit_context');
+    expect(testsWorkflow).toContain(
+      'node scripts/audit-cross-loop-budgets.mjs --resolve-ci-context'
+    );
     expect(testsWorkflow).toMatch(
-      /URGENT_FIX_BYPASS:\s*\$\{\{\s*steps\.urgent_fix_bypass\.outputs\.urgent_fix_bypass\s*\}\}/
+      /URGENT_FIX_BYPASS:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass\s*\}\}/
+    );
+    expect(testsWorkflow).toMatch(
+      /BUNDLE_BASE_SHA:\s*\$\{\{\s*steps\.audit_context\.outputs\.base_sha\s*\}\}/
+    );
+    expect(testsWorkflow).toMatch(
+      /- name: Checkout base reference for delta bundle comparison(?:\n(?!\s*- name:)[^\n]*)*\n\s+continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/
+    );
+    expect(testsWorkflow).toMatch(
+      /- name: Build base reference bundle stats(?:\n(?!\s*- name:)[^\n]*)*\n\s+continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/
     );
   });
 

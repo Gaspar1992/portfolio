@@ -301,14 +301,18 @@ describe('ModalDialogComponent', () => {
     }
   });
 
-  it('should reset .modal-body scrollTop to 0 when reopened', () => {
+  it('should reset .modal-frame and .modal-body scrollTop to 0 when reopened', () => {
     host.isOpen.set(true);
     fixture.detectChanges();
 
+    const modalFrame = dialogEl.querySelector('.modal-frame') as HTMLElement;
     const modalBody = dialogEl.querySelector('.modal-body') as HTMLElement;
+    expect(modalFrame).toBeTruthy();
     expect(modalBody).toBeTruthy();
 
+    modalFrame.scrollTop = 120;
     modalBody.scrollTop = 240;
+    expect(modalFrame.scrollTop).toBe(120);
     expect(modalBody.scrollTop).toBe(240);
 
     host.isOpen.set(false);
@@ -317,7 +321,45 @@ describe('ModalDialogComponent', () => {
     host.isOpen.set(true);
     fixture.detectChanges();
 
+    expect(modalFrame.scrollTop).toBe(0);
     expect(modalBody.scrollTop).toBe(0);
+  });
+
+  it('should render separate close text and icon spans with aria-hidden while preserving accessible label in centered and docked-right variants', async () => {
+    const localeService = TestBed.inject(LocaleService);
+    for (const variant of ['centered', 'docked-right'] as const) {
+      host.variant.set(variant);
+      host.isOpen.set(true);
+      fixture.detectChanges();
+
+      const closeBtn = dialogEl.querySelector<HTMLButtonElement>(
+        '[data-testid="test-modal-close"]'
+      );
+      const closeText = closeBtn?.querySelector<HTMLElement>('.modal-close-text');
+      const closeIcon = closeBtn?.querySelector<HTMLElement>('.modal-close-icon');
+
+      expect(closeBtn?.getAttribute('aria-label')).toBe('Close test modal');
+      expect(closeText?.getAttribute('aria-hidden')).toBe('true');
+      expect(closeIcon?.getAttribute('aria-hidden')).toBe('true');
+      expect(closeText?.textContent?.trim()).toBe('Close');
+      expect(closeIcon?.textContent?.trim()).toBe('×');
+      expect(closeBtn?.textContent?.trim()).toBe('Close ×');
+
+      localeService.setLocale('es');
+      await localeService.loadCopy();
+      fixture.detectChanges();
+      try {
+        expect(closeText?.textContent?.trim()).toBe('Cerrar');
+        expect(closeIcon?.textContent?.trim()).toBe('×');
+        expect(closeBtn?.textContent?.trim()).toBe('Cerrar ×');
+      } finally {
+        localeService.setLocale('en');
+        fixture.detectChanges();
+      }
+
+      host.isOpen.set(false);
+      fixture.detectChanges();
+    }
   });
 
   it('should render modal header as a div without implicit header or footer landmarks inside the dialog', () => {
