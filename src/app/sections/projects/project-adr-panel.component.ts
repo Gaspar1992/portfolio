@@ -5,6 +5,7 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChildren,
 } from '@angular/core';
 import {
@@ -43,6 +44,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
                 [attr.aria-selected]="isSelected"
                 [attr.aria-controls]="isSelected ? panelContentId(adr) : null"
                 [attr.tabindex]="isSelected ? 0 : -1"
+                [attr.aria-label]="item.code + ': ' + item.title"
                 [attr.title]="item.code + ' · ' + item.title"
                 (click)="selectDecision(item)"
                 (keydown)="onTabKeydown($event, i)"
@@ -51,6 +53,12 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
               </button>
             }
           </div>
+          <p
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-testid="adr-status">{{ selectionStatusAnnouncement() }}</p>
         }
 
         <div
@@ -84,7 +92,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
             </div>
           </header>
 
-          <dl class="adr-details" aria-live="polite" aria-atomic="true" data-testid="adr-details">
+          <dl class="adr-details" data-testid="adr-details">
             @if (expanded()) {
               <div class="adr-row">
                 <dt>{{ copy().projects.adrContext }}</dt>
@@ -159,7 +167,7 @@ import { SectionCopyLinkComponent } from '@layout/section-copy-link/section-copy
       }
 
       .adr-panel {
-        border: 1px solid color-mix(in srgb, var(--color-gold), transparent 35%);
+        border: 1px solid var(--border-control-gold);
         background: var(--surface-elevated);
       }
 
@@ -383,6 +391,7 @@ export class ProjectAdrPanelComponent {
   readonly decisionSelected = output<ProfileProjectDecision>();
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('adrTab');
+  private readonly announcedDecisionId = signal<string | null>(null);
 
   readonly hasDecisionSelector = computed(() => this.decisions().length > 1);
 
@@ -399,12 +408,19 @@ export class ProjectAdrPanelComponent {
     return `${index + 1} / ${total}`;
   });
 
-  readonly decisionCounterAriaLabel = computed<string>(() => {
-    const total = this.decisions().length;
-    const index = this.activeDecisionIndex();
-    if (total <= 1 || index < 0) return '';
-    const t = this.copy().projects;
-    return `${t.adrCounterAriaPrefix}${index + 1}${t.adrCounterAriaOf}${total}`;
+  readonly decisionCounterAriaLabel = computed<string>(() =>
+    this.formatCounterAriaLabel(this.activeDecisionIndex(), this.decisions().length)
+  );
+
+  readonly selectionStatusAnnouncement = computed<string>(() => {
+    const announcedId = this.announcedDecisionId();
+    if (!announcedId || !this.hasDecisionSelector()) return '';
+    const items = this.decisions();
+    const index = items.findIndex((item) => item.id === announcedId);
+    if (index < 0) return '';
+    const announced = items[index];
+    const counter = this.formatCounterAriaLabel(index, items.length);
+    return `${announced.code}: ${announced.title}. ${counter}`;
   });
 
   readonly resolvedCopyLabel = computed(() => {
@@ -413,6 +429,12 @@ export class ProjectAdrPanelComponent {
     const adr = this.decision();
     return adr ? `${adr.code} · ${adr.title}` : this.copy().projects.title;
   });
+
+  private formatCounterAriaLabel(index: number, total: number): string {
+    if (total <= 1 || index < 0) return '';
+    const t = this.copy().projects;
+    return `${t.adrCounterAriaPrefix}${index + 1}${t.adrCounterAriaOf}${total}`;
+  }
 
   tabId(decisionId: string): string {
     return `${this.panelTestId()}-tab-${decisionId}`;
@@ -423,6 +445,7 @@ export class ProjectAdrPanelComponent {
   }
 
   selectDecision(decision: ProfileProjectDecision, focusTab = false): void {
+    this.announcedDecisionId.set(decision.id);
     this.decisionSelected.emit(decision);
     if (focusTab) {
       const targetIndex = this.decisions().findIndex((item) => item.id === decision.id);

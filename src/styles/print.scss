@@ -138,6 +138,22 @@
   }
 
   // Editorial Art Deco section layout & typography
+  .section-placeholder,
+  .section-placeholder-anchor,
+  .section-placeholder-footer {
+    min-height: auto !important;
+  }
+
+  .section-placeholder-print-note {
+    margin: 0.5rem 0 !important;
+    padding: 0.75rem 1rem !important;
+    border: 1px dashed #444444 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-size: 0.85rem !important;
+    break-inside: avoid;
+  }
+
   .section-transition {
     padding: 1rem 0 !important;
     min-height: auto !important;

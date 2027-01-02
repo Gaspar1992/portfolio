@@ -13,6 +13,7 @@ import {
   PrintLifecycleService,
   ProfileService,
   ViewModeService,
+  WebMcpInspectorService,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
 import { SectionHighlightService } from '@core/services/section-highlight.service';
@@ -1150,36 +1151,52 @@ describe('ProjectsComponent', () => {
       '[data-testid="project-copy-link"]'
     ) as HTMLButtonElement | null;
     expect(projectCopyBtn).toBeTruthy();
-    expect(projectCopyBtn?.getAttribute('title')).toBe(
+    expect(projectCopyBtn?.getAttribute('title')).toBe('Copy link to AI Systems & MCPs');
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe('Copy link to AI Systems & MCPs');
+
+    const adrCopyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-adr-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(adrCopyBtn).toBeTruthy();
+    expect(adrCopyBtn?.getAttribute('title')).toBe(
       'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
-    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+    expect(adrCopyBtn?.getAttribute('aria-label')).toBe(
       'Copy link to AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
 
     localeService.locale.set('es');
     fixture.detectChanges();
-    expect(projectCopyBtn?.getAttribute('title')).toBe(
+    expect(projectCopyBtn?.getAttribute('title')).toBe('Copiar enlace a AI Systems & MCPs');
+    expect(adrCopyBtn?.getAttribute('title')).toBe(
       'Copiar enlace a AI Systems & MCPs · ADR-01 · A11Y RULES'
     );
 
     projectCopyBtn?.click();
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledTimes(1);
-    const copiedNodeUrl = new URL(writeText.mock.calls[0][0] as string);
+    const copiedProjectUrl = new URL(writeText.mock.calls[0][0] as string);
+    expect(copiedProjectUrl.searchParams.get('lang')).toBe('es');
+    expect(copiedProjectUrl.hash).toBe('#projects/ai-systems-mcps');
+
+    adrCopyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(2);
+    const copiedNodeUrl = new URL(writeText.mock.calls[1][0] as string);
     expect(copiedNodeUrl.searchParams.get('lang')).toBe('es');
     expect(copiedNodeUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1');
 
-    // Clearing the selected subnode drops node from copied URL and label
+    // Clearing the selected subnode drops node from ADR copy URL and label while header stays clean
     component.selectNode('proj-ai', null);
     fixture.detectChanges();
-    expect(projectCopyBtn?.getAttribute('aria-label')).toBe(
+    expect(projectCopyBtn?.getAttribute('aria-label')).toBe('Copiar enlace a AI Systems & MCPs');
+    expect(adrCopyBtn?.getAttribute('aria-label')).toBe(
       'Copiar enlace a AI Systems & MCPs · ADR-01'
     );
-    projectCopyBtn?.click();
+    adrCopyBtn?.click();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalledTimes(2);
-    const copiedAdrUrl = new URL(writeText.mock.calls[1][0] as string);
+    expect(writeText).toHaveBeenCalledTimes(3);
+    const copiedAdrUrl = new URL(writeText.mock.calls[2][0] as string);
     expect(copiedAdrUrl.searchParams.get('lang')).toBe('es');
     expect(copiedAdrUrl.hash).toBe('#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01');
 
@@ -1202,8 +1219,8 @@ describe('ProjectsComponent', () => {
     );
     lightboxCopyBtn?.click();
     await Promise.resolve();
-    expect(writeText).toHaveBeenCalledTimes(3);
-    const copiedLightboxUrl = new URL(writeText.mock.calls[2][0] as string);
+    expect(writeText).toHaveBeenCalledTimes(4);
+    const copiedLightboxUrl = new URL(writeText.mock.calls[3][0] as string);
     expect(copiedLightboxUrl.searchParams.get('lang')).toBe('es');
     expect(copiedLightboxUrl.hash).toBe(
       '#projects/ai-systems-mcps?layer=ai-layer-1&adr=ADR-01&node=1'
@@ -1262,6 +1279,52 @@ describe('ProjectsComponent', () => {
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe('#projects/static-showcase');
+  });
+
+  it('should copy clean #projects/<slug> when an interactive project has blueprint layers but no decisions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const layersOnlyProject: LinkedInProfile['projects'][number] = {
+      ...mockProfile.projects[0],
+      id: 'proj-layers-only',
+      slug: 'layers-only-showcase',
+      name: 'Layers Only Showcase',
+      layers: [
+        {
+          id: 'layer-1',
+          order: 1,
+          code: 'L1',
+          title: 'Runtime Layer',
+          subtitle: 'Core runtime',
+          decisionId: 'adr-missing',
+          nodes: [{ title: 'SHELL', subtitle: 'App shell' }],
+        },
+      ],
+      decisions: [],
+    };
+
+    profileService.profile.set({ ...mockProfile, projects: [layersOnlyProject] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="project-adr-panel"]')).toBeNull();
+    const copyBtn = fixture.nativeElement.querySelector(
+      '[data-testid="project-copy-link"]'
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).toBeTruthy();
+    expect(copyBtn?.getAttribute('aria-label')).toBe('Copy link to Layers Only Showcase');
+
+    copyBtn?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(new URL(writeText.mock.calls[0][0] as string).hash).toBe(
+      '#projects/layers-only-showcase'
+    );
   });
 
   it('should expand and highlight archived project when deep-linked via #projects/<archived-slug>', async () => {
@@ -1817,6 +1880,46 @@ describe('ProjectsComponent', () => {
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
     }
+  });
+
+  it('should gate WebMCP trigger aria-controls until the deferred dialog is mounted', () => {
+    const inspector = TestBed.inject(WebMcpInspectorService);
+    profileService.profile.set({
+      ...mockProfile,
+      projects: [
+        {
+          id: 'proj-ai-systems-mcps',
+          slug: 'ai-systems-mcps',
+          name: 'AI Systems & MCPs',
+          description: 'WebMCP showcase project',
+          url: null,
+          startDate: '2025-01-01',
+          endDate: null,
+          featured: true,
+          technologies: ['Angular', 'MCP'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="project-inspect-webmcp-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(trigger).toBeTruthy();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.open();
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
+
+    inspector.setDialogMounted(true);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBe('webmcp-inspector-dialog');
+
+    inspector.setDialogMounted(false);
+    inspector.close(false);
+    fixture.detectChanges();
+    expect(trigger?.getAttribute('aria-controls')).toBeNull();
   });
 });
 
