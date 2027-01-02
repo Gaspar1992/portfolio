@@ -229,9 +229,13 @@ export class App {
       });
 
       effect(() => {
-        if (this.prefetchedSections().size > 0) {
+        const prefetched = this.prefetchedSections();
+        if (prefetched.size > 0) {
           untracked(() => {
             this.requestFullProfileForHydration();
+            if (prefetched.has('projects')) {
+              this.requestProjectBlueprintsForHydration();
+            }
           });
         }
       });
@@ -240,6 +244,7 @@ export class App {
         if (this.isPrinting()) {
           untracked(() => {
             this.requestFullProfileForHydration();
+            this.requestProjectBlueprintsForHydration();
           });
         }
       });
@@ -473,6 +478,16 @@ export class App {
     if (this.idleProfileTimeoutId !== null) {
       clearTimeout(this.idleProfileTimeoutId);
       this.idleProfileTimeoutId = null;
+    }
+  }
+
+  private requestProjectBlueprintsForHydration(): void {
+    if (this.profileService.requestProjectBlueprints) {
+      this.profileService.requestProjectBlueprints();
+    } else {
+      void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => {
+        // Projects section or explicit load can retry later
+      });
     }
   }
 

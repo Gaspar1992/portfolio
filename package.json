@@ -4,8 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "pnpm run build:profile && ng serve",
-    "build": "pnpm run build:profile && ng build && node scripts/hash-cinema-stylesheet.mjs",
-    "build:prod": "pnpm run build:profile && ng build --configuration production --base-href /portfolio/ --stats-json && node scripts/hash-cinema-stylesheet.mjs",
+    "build": "pnpm run build:profile && ng build && node scripts/hash-cinema-stylesheet.mjs && node scripts/inject-hero-font-preloads.mjs",
+    "build:prod": "pnpm run build:profile && ng build --configuration production --base-href /portfolio/ --stats-json && node scripts/hash-cinema-stylesheet.mjs && node scripts/inject-hero-font-preloads.mjs",
     "audit:bundle": "node scripts/audit-deferred-bundle.mjs",
     "audit:budgets": "node scripts/audit-cross-loop-budgets.mjs",
     "check:bundle": "pnpm run build:prod && pnpm run audit:bundle && pnpm run audit:budgets",

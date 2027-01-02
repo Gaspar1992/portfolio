@@ -11,6 +11,7 @@ import {
   LOCALE_STORAGE_KEY,
   LocaleService,
   PrintLifecycleService,
+  type ProfileProjectBlueprintsMap,
   ProfileService,
   ViewModeService,
   WebMcpInspectorService,
@@ -2054,5 +2055,181 @@ describe('ProjectsComponent deferred fallbacks (manual defer)', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.lightboxProject()).toBeNull();
+  });
+
+  it('requests lazy blueprints on hydration and merges them for interactive blueprints, ADRs, archive takeaways, print mode, and retry', async () => {
+    const slimProfile: LinkedInProfile = {
+      ...archiveProfile,
+      projects: [
+        {
+          id: 'proj-bp',
+          slug: 'angular-helpers',
+          name: 'Angular-helpers',
+          featured: true,
+          description: 'Core project description',
+          url: 'https://github.com/Gaspar1992/angular-helpers',
+          technologies: ['Angular', 'TypeScript'],
+          startDate: '2026-03-22',
+          endDate: null,
+          blueprintVariant: 'worker-sandbox',
+          defaultLayerId: 'layer-1',
+        },
+        {
+          id: 'arch-bp',
+          slug: 'retro-archive',
+          name: 'Retro Archive',
+          featured: false,
+          description: 'Archived project description',
+          url: null,
+          technologies: ['C++'],
+          startDate: '2016-06-01',
+          endDate: '2016-07-01',
+        },
+      ],
+    };
+
+    const blueprintsMap: ProfileProjectBlueprintsMap = {
+      'proj-bp': {
+        narrative: {
+          challenge: 'Challenge text from blueprint',
+          architecture: 'Architecture text from blueprint',
+          impact: 'Impact text from blueprint',
+        },
+        layers: [
+          {
+            id: 'layer-1',
+            order: 1,
+            code: '01',
+            title: 'Worker Sandbox',
+            subtitle: 'Isolated execution',
+            decisionId: 'adr-1',
+          },
+          {
+            id: 'layer-2',
+            order: 2,
+            code: '02',
+            title: 'Signal Bridge',
+            subtitle: 'Reactive bindings',
+            decisionId: 'adr-2',
+          },
+        ],
+        decisions: [
+          {
+            id: 'adr-1',
+            layerId: 'layer-1',
+            code: 'ADR-01',
+            title: 'Dedicated Worker Isolation',
+            context: 'Keep main thread smooth',
+            decision: 'Run heavy work in Web Workers.',
+            tradeoff: 'Requires structured clone.',
+            alternatives: ['Main thread'],
+            evidence: 'Benchmarks',
+          },
+          {
+            id: 'adr-2',
+            layerId: 'layer-2',
+            code: 'ADR-02',
+            title: 'Signal Facade',
+            context: 'Reduce subscriptions',
+            decision: 'Expose read-only signals.',
+            tradeoff: 'Angular 16+ required.',
+            alternatives: ['RxJS only'],
+            evidence: 'Unit tests',
+          },
+        ],
+        artifacts: [
+          {
+            label: 'Worker Spec',
+            summary: 'Verified worker isolation spec',
+            url: 'https://github.com/Gaspar1992/angular-helpers',
+          },
+        ],
+      },
+      'arch-bp': {
+        narrative: {
+          challenge: 'Archive challenge',
+          architecture: 'Archive architecture',
+          impact: 'Archive takeaway impact text',
+        },
+      },
+    };
+
+    const profileSig = signal<LinkedInProfile | null>(slimProfile);
+    const blueprintsSig = signal<ProfileProjectBlueprintsMap | null>(null);
+    const blueprintsErrSig = signal<Error | null>(null);
+    const requestFullProfile = vi.fn();
+    const requestProjectBlueprints = vi.fn();
+    const retryBlueprintsLoad = vi.fn(async () => {
+      blueprintsErrSig.set(null);
+      blueprintsSig.set(blueprintsMap);
+      return blueprintsMap;
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [ProjectsComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: profileSig,
+            projectBlueprints: blueprintsSig,
+            loadedLocale: signal<'en' | 'es' | null>('en'),
+            loadedBlueprintsLocale: signal<'en' | 'es' | null>('en'),
+            isLoading: signal(false),
+            isLoadingBlueprints: signal(false),
+            error: signal<Error | null>(null),
+            localeSwitchError: signal<Error | null>(null),
+            blueprintsError: blueprintsErrSig,
+            blueprintsLocaleSwitchError: signal<Error | null>(null),
+            requestFullProfile,
+            requestProjectBlueprints,
+            retryBlueprintsLoad,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProjectsComponent);
+    fixture.detectChanges();
+
+    expect(requestFullProfile).toHaveBeenCalledTimes(1);
+    expect(requestProjectBlueprints).toHaveBeenCalledTimes(1);
+
+    // Simulate blueprint failure and retry recovery
+    blueprintsErrSig.set(new Error('Blueprint chunk offline'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.asyncStateMode()).toBe('locale-error');
+
+    fixture.componentInstance.retryLoad();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(retryBlueprintsLoad).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.asyncStateMode()).toBe('idle');
+
+    // Interactive blueprint, narrative, and ADR render after blueprints arrive
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="project-preview"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="project-narrative"]')?.textContent).toContain(
+      'Challenge text from blueprint'
+    );
+    expect(host.querySelector('[data-testid="project-adr-panel"]')?.textContent).toContain(
+      'ADR-01'
+    );
+
+    // Selecting ADR-02 updates active decision
+    const mergedFeatured = fixture.componentInstance.featuredProjects()[0];
+    fixture.componentInstance.selectDecision(mergedFeatured.id, mergedFeatured.decisions![1]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.getActiveDecision(mergedFeatured)?.code).toBe('ADR-02');
+
+    // Print mode expands archive grid and renders archived project takeaway from blueprint
+    fixture.componentRef.setInput('isPrinting', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="archive-project-takeaway"]')?.textContent).toContain(
+      'Archive takeaway impact text'
+    );
   });
 });
