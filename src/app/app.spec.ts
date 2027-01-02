@@ -18,7 +18,6 @@ import {
   type ThemeMode,
   type ViewMode,
   ViewModeService,
-  WebMcpInspectorService,
 } from '@core';
 import { afterEach, vi } from 'vitest';
 import { App } from './app';
@@ -74,6 +73,7 @@ describe('App', () => {
     shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
     ensureFullProfileLoaded: vi.fn().mockResolvedValue(sampleProfile),
+    ensureProjectBlueprintsLoaded: vi.fn().mockResolvedValue({}),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -129,6 +129,7 @@ describe('App', () => {
     mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
     mockProfileService.ensureFullProfileLoaded.mockClear();
+    mockProfileService.ensureProjectBlueprintsLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(false);
     mockTheme.set('sepia');
@@ -231,8 +232,30 @@ describe('App', () => {
     });
   });
 
-  it('should delegate rewindToStart to KeyboardNavigationService', () => {
-    component.rewindToStart();
+  async function hydrateDesktopCinemaChrome() {
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[0].render(DeferBlockState.Complete);
+    await blocks[1].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    return blocks[1];
+  }
+
+  it('should delegate rewindToStart to KeyboardNavigationService from #the-end', async () => {
+    mockProfileService.shell.set(sampleShell);
+    mockMode.set('cinema');
+    mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const blocks = await fixture.getDeferBlocks();
+    // With shell() in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2..8=sections, 9=the-end
+    await blocks[9].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    const rewindBtn = fixture.nativeElement.querySelector(
+      '.btn-rewind'
+    ) as HTMLButtonElement | null;
+    expect(rewindBtn).toBeTruthy();
+    rewindBtn?.click();
     expect(mockKeyboardNavService.navigateToSection).toHaveBeenCalledWith(0);
   });
 
@@ -247,16 +270,30 @@ describe('App', () => {
     expect(host.querySelector('.cinema-stage-environment')).toBeNull();
     expect(host.querySelector('.cinema-beam')).toBeNull();
     expect(host.querySelector('.cinema-screen-header')).toBeNull();
+    expect(host.querySelector('.cinema-screen-header-placeholder')).toBeNull();
     expect(host.querySelector('.cinema-the-end-slide')).toBeNull();
+    expect(host.querySelector('#the-end')).toBeNull();
   });
 
-  it('should mount desktop Cinema DOM nodes when in desktop Cinema Mode and unmount in Classic Mode', () => {
+  it('should mount desktop Cinema DOM nodes when in desktop Cinema Mode and unmount in Classic Mode', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[1].render(DeferBlockState.Placeholder);
+    fixture.detectChanges();
+    // Before deferred chrome resolves, header placeholder prevents CLS and #the-end renders a section placeholder
+    expect(host.querySelector('.cinema-screen-header-placeholder')).not.toBeNull();
+    expect(host.querySelector('section#the-end.section-placeholder')).not.toBeNull();
+
+    await blocks[0].render(DeferBlockState.Complete);
+    await blocks[1].render(DeferBlockState.Complete);
+    await blocks[9].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
     expect(host.querySelector('.film-grain')).not.toBeNull();
     expect(host.querySelector('.cinema-stage-environment')).not.toBeNull();
     expect(host.querySelector('.cinema-beam')).not.toBeNull();
@@ -280,8 +317,8 @@ describe('App', () => {
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
 
-    // 7 below-the-fold sections + 1 footer + 1 keyboard shortcuts + 1 playbill dossier + 1 WebMCP inspector modal
-    expect(deferBlocks.length).toBe(11);
+    // 7 below-the-fold sections + 1 footer + 1 deferred modals host
+    expect(deferBlocks.length).toBe(9);
 
     // Eagerly rendered shell and hero
     expect(host.querySelector('app-hero')).toBeTruthy();
@@ -298,6 +335,7 @@ describe('App', () => {
       'app-certifications',
       'app-contact',
       'app-footer',
+      'app-deferred-modals-host',
       'app-keyboard-shortcuts',
       'app-playbill-dossier',
       'app-web-mcp-inspector-modal',
@@ -321,8 +359,12 @@ describe('App', () => {
       expect(host.querySelectorAll(`#${id}`).length).toBe(1);
     }
 
-    // Complete all @defer blocks and verify components mount without duplicate IDs
+    // Complete all outer @defer blocks and inner modal host @defer blocks
     for (const block of deferBlocks) {
+      await block.render(DeferBlockState.Complete);
+    }
+    const innerModalBlocks = await deferBlocks[8].getDeferBlocks();
+    for (const block of innerModalBlocks) {
       await block.render(DeferBlockState.Complete);
     }
 
@@ -361,22 +403,18 @@ describe('App', () => {
     expect(container.querySelector('.section-placeholder-footer')).toBeNull();
   });
 
-  it('should defer <app-production-credits> in #the-end with a non-italic placeholder and prefetch on the-end', async () => {
+  it('should defer #the-end and nested <app-production-credits> with a non-italic placeholder and prefetch on the-end', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const theEnd = host.querySelector<HTMLElement>('#the-end');
-    expect(theEnd).toBeTruthy();
-    expect(theEnd?.querySelector('app-production-credits')).toBeNull();
-
-    const placeholder = theEnd?.querySelector<HTMLElement>(
-      '.the-end-production-credits.the-end-production-credits-placeholder'
+    const theEndPlaceholder = host.querySelector<HTMLElement>(
+      'section#the-end.section-placeholder'
     );
-    expect(placeholder).toBeTruthy();
-    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+    expect(theEndPlaceholder).toBeTruthy();
+    expect(host.querySelector('app-cinema-the-end')).toBeNull();
 
     const shouldPrefetch = (
       component as unknown as { shouldPrefetchSection: (id: string) => boolean }
@@ -388,8 +426,23 @@ describe('App', () => {
     expect(shouldPrefetch('the-end')).toBe(true);
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // In Desktop Cinema Mode with shell(), index 7 is #the-end <app-production-credits>
-    await deferBlocks[7].render(DeferBlockState.Complete);
+    // In Desktop Cinema Mode with shell(), index 9 is <app-cinema-the-end>
+    await deferBlocks[9].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    const theEnd = host.querySelector<HTMLElement>('section#the-end.cinema-the-end-slide');
+    expect(theEnd).toBeTruthy();
+    expect(theEnd?.querySelector('app-production-credits')).toBeNull();
+
+    const placeholder = theEnd?.querySelector<HTMLElement>(
+      '.the-end-production-credits.the-end-production-credits-placeholder'
+    );
+    expect(placeholder).toBeTruthy();
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+
+    const nestedDeferBlocks = await deferBlocks[9].getDeferBlocks();
+    // Nested <app-production-credits> defer block inside <app-cinema-the-end>
+    await nestedDeferBlocks[0].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
     expect(theEnd?.querySelector('app-production-credits')).toBeTruthy();
@@ -397,10 +450,14 @@ describe('App', () => {
     expect(theEnd?.querySelector('[data-testid="production-credits-summary"]')).toBeTruthy();
   });
 
-  it('should align .btn-rewind accessible name with visible text and sr-only context', () => {
+  it('should align .btn-rewind accessible name with visible text and sr-only context', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
+    fixture.detectChanges();
+
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[9].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
     const rewindBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('.btn-rewind');
@@ -445,13 +502,14 @@ describe('App', () => {
     expect(viewport?.getAttribute('aria-label')).toBeTruthy();
   });
 
-  it('should update Cinema Mode header hint when single-character shortcuts are disabled', () => {
+  it('should update Cinema Mode header hint when single-character shortcuts are disabled', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockTheme.set('sepia');
     mockKeyboardNavService.singleKeyShortcutsEnabled.set(true);
     fixture.detectChanges();
+    await hydrateDesktopCinemaChrome();
 
     const hint = fixture.nativeElement.querySelector('.screen-hint') as HTMLElement;
     expect(hint).toBeTruthy();
@@ -465,11 +523,12 @@ describe('App', () => {
     expect(hint.textContent).not.toContain('?');
   });
 
-  it('should render active reel count and KEYS hint in Desktop Cinema Mode', () => {
+  it('should render active reel count and KEYS hint in Desktop Cinema Mode', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
+    await hydrateDesktopCinemaChrome();
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll('.screen-chapter-btn').length).toBe(8);
@@ -482,6 +541,7 @@ describe('App', () => {
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
+    const chromeDefer = await hydrateDesktopCinemaChrome();
 
     const el: HTMLElement = fixture.nativeElement;
     const triggerBtn = el.querySelector<HTMLButtonElement>('button.screen-indicator');
@@ -508,8 +568,10 @@ describe('App', () => {
     expect(triggerBtn?.getAttribute('aria-controls')).toBeNull();
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // With shell() present: 7 deferred sections (0..6), deferred Footer (7), then Reel Index (8)
-    await deferBlocks[8].render(DeferBlockState.Complete);
+    // With shell() present in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2..8=sections, 9=cinema-the-end, 10=footer, 11=deferred-modals-host
+    await deferBlocks[11].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[11].getDeferBlocks();
+    await modalDeferBlocks[0].render(DeferBlockState.Complete);
     fixture.detectChanges();
     expect(el.querySelector('#reel-index-dialog')).toBeTruthy();
     expect(triggerBtn?.getAttribute('aria-controls')).toBe('reel-index-dialog');
@@ -705,6 +767,7 @@ describe('App', () => {
     mockIsDesktop.set(true);
     mockKeyboardNavService.isReelIndexOpen.set(false);
     fixture.detectChanges();
+    const chromeDefer = await hydrateDesktopCinemaChrome();
 
     const host = fixture.nativeElement as HTMLElement;
     const triggerBtn = host.querySelector<HTMLButtonElement>('[data-testid="reel-index-trigger"]');
@@ -719,8 +782,10 @@ describe('App', () => {
     expect(deferStatusRegion?.textContent?.trim()).toBe('');
 
     const deferBlocks = await fixture.getDeferBlocks();
-    // With shell() null, deferBlocks are: Reel Index (0), Keyboard Shortcuts (1), Playbill Dossier (2)
-    const reelIndexDefer = deferBlocks[0];
+    // With shell() null in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2=deferred-modals-host
+    await deferBlocks[2].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[2].getDeferBlocks();
+    const reelIndexDefer = modalDeferBlocks[0];
     expect(reelIndexDefer).toBeTruthy();
 
     // While closed, @loading must not render open fallback content
@@ -835,7 +900,10 @@ describe('App', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const kbDefer = deferBlocks[1];
+    // With shell() null in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2=deferred-modals-host
+    await deferBlocks[2].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[2].getDeferBlocks();
+    const kbDefer = modalDeferBlocks[1];
     expect(kbDefer).toBeTruthy();
 
     await kbDefer.render(DeferBlockState.Loading);
@@ -887,7 +955,10 @@ describe('App', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const playbillDefer = deferBlocks[2];
+    // With shell() null in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2=deferred-modals-host
+    await deferBlocks[2].render(DeferBlockState.Complete);
+    const modalDeferBlocks = await deferBlocks[2].getDeferBlocks();
+    const playbillDefer = modalDeferBlocks[2];
     expect(playbillDefer).toBeTruthy();
 
     await playbillDefer.render(DeferBlockState.Loading);
@@ -928,58 +999,52 @@ describe('App', () => {
     expect(host.querySelector('[data-testid="playbill-defer-error"]')).toBeNull();
   });
 
-  it('should render WebMCP Live Inspector @loading and @error fallbacks with retry, reload, and close controls', async () => {
+  it('should render outer @error recovery dialog with Reload and Close actions when DeferredModalsHostComponent chunk fails', async () => {
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const deferBlocks = await fixture.getDeferBlocks();
-    const webMcpDefer = deferBlocks[3];
-    expect(webMcpDefer).toBeTruthy();
-
-    await webMcpDefer.render(DeferBlockState.Loading);
-    expect(host.querySelector('[data-testid="webmcp-inspector-defer-loading"]')).toBeNull();
-
-    const webMcpInspector = TestBed.inject(WebMcpInspectorService);
-    webMcpInspector.open({ initialTool: 'get_projects' });
+    // With shell() null in Desktop Cinema Mode: 0=stage-env, 1=screen-chrome, 2=deferred-modals-host
+    await deferBlocks[2].render(DeferBlockState.Error);
     fixture.detectChanges();
 
-    const loadingCard = host.querySelector<HTMLElement>(
-      '[data-testid="webmcp-inspector-defer-loading"] #webmcp-inspector-dialog'
-    );
-    expect(loadingCard?.getAttribute('role')).toBe('status');
-    expect(loadingCard?.getAttribute('aria-live')).toBe('polite');
-    expect(loadingCard?.textContent).toContain('Preparing the WebMCP Live Inspector');
+    // Hidden while no modal is open
+    expect(host.querySelector('[data-testid="deferred-modals-host-error"]')).toBeNull();
 
-    await webMcpDefer.render(DeferBlockState.Error);
+    const reloadSpy = vi.spyOn(component, 'reloadPage').mockImplementation(() => {});
+    mockKeyboardNavService.isKeyboardPanelOpen.set(true);
     fixture.detectChanges();
 
-    const errorWrap = host.querySelector<HTMLElement>(
-      '[data-testid="webmcp-inspector-defer-error"]'
+    const errorBackdrop = host.querySelector<HTMLElement>(
+      '[data-testid="deferred-modals-host-error"]'
     );
-    const errorCard = errorWrap?.querySelector<HTMLElement>('#webmcp-inspector-dialog');
+    expect(errorBackdrop).toBeTruthy();
+    expect(errorBackdrop?.querySelector('[role="alert"]')).toBeTruthy();
 
-    expect(errorCard?.getAttribute('role')).toBe('alert');
-    expect(errorCard?.textContent).toContain('Unable to open WebMCP Live Inspector');
-    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-retry"]')).toBeTruthy();
-    expect(errorWrap?.querySelector('[data-testid="webmcp-inspector-defer-reload"]')).toBeTruthy();
+    errorBackdrop
+      ?.querySelector<HTMLButtonElement>('[data-testid="deferred-modals-host-reload"]')
+      ?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
 
-    errorWrap
-      ?.querySelector<HTMLButtonElement>('[data-testid="webmcp-inspector-defer-close"]')
+    errorBackdrop
+      ?.querySelector<HTMLButtonElement>('[data-testid="deferred-modals-host-close"]')
       ?.click();
     fixture.detectChanges();
-    expect(webMcpInspector.isOpen()).toBe(false);
-    expect(host.querySelector('[data-testid="webmcp-inspector-defer-error"]')).toBeNull();
+
+    expect(mockKeyboardNavService.isKeyboardPanelOpen()).toBe(false);
+    expect(host.querySelector('[data-testid="deferred-modals-host-error"]')).toBeNull();
   });
 
-  it('should reflect top and bottom overflow cues in Desktop Cinema Mode', () => {
+  it('should reflect top and bottom overflow cues in Desktop Cinema Mode', async () => {
     mockProfileService.shell.set(sampleShell);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.activeSlideOverflowTop.set(false);
     mockKeyboardNavService.activeSlideOverflowBottom.set(true);
     fixture.detectChanges();
+    await hydrateDesktopCinemaChrome();
 
     const host = fixture.nativeElement as HTMLElement;
     const viewport = host.querySelector<HTMLElement>('.cinema-screen-viewport');
@@ -1016,6 +1081,10 @@ describe('App', () => {
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[9].render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
     const host = fixture.nativeElement as HTMLElement;
     const theEndCvBtn = host.querySelector<HTMLButtonElement>('[data-testid="the-end-cv-link"]');
     expect(theEndCvBtn?.tagName).toBe('BUTTON');
@@ -1033,19 +1102,23 @@ describe('App', () => {
     expect(copyBtn).toBeTruthy();
     expect(statusRegion?.getAttribute('aria-live')).toBe('polite');
 
-    await component.copyRecruiterBrief();
+    copyBtn?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
     fixture.detectChanges();
 
-    expect(writeText).toHaveBeenCalledTimes(1);
     expect(copyBtn?.textContent?.trim()).toBe('Brief Copied');
     expect(statusRegion?.textContent?.trim()).toBe('Recruiter brief copied to clipboard');
   });
 
-  it('should request section prefetch when hovering or focusing a Cinema Mode chapter button', () => {
+  it('should request section prefetch when hovering or focusing a Cinema Mode chapter button', async () => {
     mockProfileService.profile.set(sampleProfile);
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     fixture.detectChanges();
+    await hydrateDesktopCinemaChrome();
 
     const chapterButtons = Array.from(
       fixture.nativeElement.querySelectorAll('.screen-chapter-btn')
@@ -1159,15 +1232,24 @@ describe('App', () => {
     }
   });
 
-  it('should load full profile when prefetchedSections receives a deferred section ID', () => {
+  it('should load full profile when prefetchedSections receives a deferred section ID and load blueprints only for projects', () => {
     mockProfileService.shell.set(sampleShell);
     fixture.detectChanges();
     expect(mockProfileService.ensureFullProfileLoaded).not.toHaveBeenCalled();
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).not.toHaveBeenCalled();
 
-    mockKeyboardNavService.prefetchedSections.set(new Set(['projects']));
+    mockKeyboardNavService.prefetchedSections.set(
+      new Set(['about', 'experience', 'skills', 'education', 'certifications', 'contact'])
+    );
     fixture.detectChanges();
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalledTimes(1);
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).not.toHaveBeenCalled();
+
+    mockKeyboardNavService.prefetchedSections.set(new Set(['about', 'projects']));
+    fixture.detectChanges();
+
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('should render .keyboard-toggle eagerly in App with accessible state bindings', () => {
@@ -1289,14 +1371,21 @@ describe('App', () => {
     mockIsDesktop.set(true);
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
-    const statusRegion = host.querySelector<HTMLElement>('[data-testid="the-end-brief-status"]');
-
-    await component.copyRecruiterBrief();
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[9].render(DeferBlockState.Complete);
     fixture.detectChanges();
 
+    const host = fixture.nativeElement as HTMLElement;
+    const copyBtn = host.querySelector<HTMLButtonElement>('[data-testid="the-end-copy-brief"]');
+    const statusRegion = host.querySelector<HTMLElement>('[data-testid="the-end-brief-status"]');
+
+    copyBtn?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(statusRegion?.textContent?.trim()).toBe('Unable to copy recruiter brief');
+    });
+
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(statusRegion?.textContent?.trim()).toBe('Unable to copy recruiter brief');
   });
 });
 
@@ -1307,6 +1396,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     shell: signal<ProfileShell | LinkedInProfile | null>(null),
     profile: signal<LinkedInProfile | null>(null),
     ensureFullProfileLoaded: vi.fn().mockResolvedValue(null),
+    ensureProjectBlueprintsLoaded: vi.fn().mockResolvedValue({}),
   };
 
   const mockMode = signal<ViewMode>('cinema');
@@ -1353,6 +1443,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     mockProfileService.shell.set(null);
     mockProfileService.profile.set(null);
     mockProfileService.ensureFullProfileLoaded.mockClear();
+    mockProfileService.ensureProjectBlueprintsLoaded.mockClear();
     mockMode.set('cinema');
     mockIsDesktop.set(true);
     mockKeyboardNavService.isKeyboardPanelOpen.set(false);
@@ -1500,7 +1591,8 @@ describe('App deferred keyboard shortcuts trigger', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.section-placeholder').length).toBe(7);
+    // 7 printable deferred sections + 1 desktop-cinema-only #the-end placeholder
+    expect(host.querySelectorAll('.section-placeholder:not(#the-end)').length).toBe(7);
     expect(host.querySelector('.section-placeholder-footer')).toBeTruthy();
     expect(host.querySelector('app-footer')).toBeNull();
 
@@ -1510,6 +1602,7 @@ describe('App deferred keyboard shortcuts trigger', () => {
     fixture.detectChanges();
 
     expect(mockProfileService.ensureFullProfileLoaded).toHaveBeenCalled();
+    expect(mockProfileService.ensureProjectBlueprintsLoaded).toHaveBeenCalled();
     expect(host.querySelectorAll('.section-placeholder').length).toBe(0);
     expect(host.querySelector('.section-placeholder-footer')).toBeNull();
     expect(host.querySelector('app-about')).toBeTruthy();

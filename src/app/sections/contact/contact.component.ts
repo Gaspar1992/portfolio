@@ -16,6 +16,7 @@ import {
   resolveProjectSlug,
 } from '@core';
 import { ContactContextService } from '@core/services/contact-context.service';
+import { KeyboardNavigationService } from '@core/services/keyboard-navigation.service';
 import { RecruiterBriefService } from '@core/services/recruiter-brief.service';
 import {
   buildMailtoHref,
@@ -374,6 +375,7 @@ export class ContactComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly recruiterBriefService = inject(RecruiterBriefService);
   private readonly contactContextService = inject(ContactContextService);
+  private readonly keyboardNav = inject(KeyboardNavigationService);
   private readonly localeService = inject(LocaleService);
   private readonly profileService = inject(ProfileService);
   private readonly contactTitle = viewChild<ElementRef<HTMLElement>>('contactTitle');
@@ -508,8 +510,9 @@ export class ContactComponent {
   clearInquiryContext(): void {
     this.previousInquiryKey = null;
     this.resetInquiryBriefCopyState();
-    this.contactContextService.clearContext();
     this.focusAfterClearingInquiryContext();
+    this.contactContextService.clearContext();
+    this.keyboardNav.setSectionHashState?.('contact', null, null, 'replace');
     this.announceInquiryBriefStatus(this.copy().contact.inquiryContextClearedStatus);
   }
 

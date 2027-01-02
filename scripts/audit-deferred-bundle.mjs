@@ -19,8 +19,15 @@ export const KEYBOARD_SHORTCUTS_MODULE =
 
 export const DEFERRED_ONLY_MODULES = Object.freeze([
   KEYBOARD_SHORTCUTS_MODULE,
+  'src/app/layout/deferred-modals-host/deferred-modals-host.component.ts',
+  'src/app/layout/cinema-stage-environment/cinema-stage-environment.component.ts',
+  'src/app/layout/cinema-screen-chrome/cinema-screen-chrome.component.ts',
+  'src/app/layout/cinema-the-end/cinema-the-end.component.ts',
+  'src/app/layout/reel-index/reel-index.component.ts',
   'src/app/layout/footer/footer.component.ts',
   'src/app/layout/section-copy-link/section-copy-link.component.ts',
+  'src/app/shared/ui/deferred-view-fallback/deferred-view-fallback.component.ts',
+  'src/app/shared/ui/deferred-view-fallback/deferred-chunk-retry.ts',
   'src/app/shared/ui/modal-dialog/modal-dialog.component.ts',
   'src/app/shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component.ts',
   'src/app/shared/ui/disclosure-panel/disclosure-panel.component.ts',
@@ -33,6 +40,7 @@ export const DEFERRED_ONLY_MODULES = Object.freeze([
   'src/app/core/pipes/date-range.pipe.ts',
   'src/app/core/utils/architecture-brief.ts',
   'src/app/core/utils/contact-correspondence.ts',
+  'src/app/core/utils/cv-paths.ts',
   'src/app/core/utils/profile-curation.mjs',
   'src/app/core/utils/recruiter-brief.ts',
   'src/app/core/utils/skill-display-labels.mjs',

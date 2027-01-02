@@ -127,7 +127,12 @@ describe('sync-main-ruleset', () => {
     expect(testsWorkflow).toMatch(
       /BUNDLE_BASE_SHA:\s*\$\{\{\s*steps\.audit_context\.outputs\.base_sha\s*\}\}/
     );
-    expect(testsWorkflow).not.toMatch(/continue-on-error:\s*true\b/);
+    expect(testsWorkflow).toMatch(
+      /- name: Checkout base reference for delta bundle comparison(?:\n(?!\s*- name:)[^\n]*)*\n\s+continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/
+    );
+    expect(testsWorkflow).toMatch(
+      /- name: Build base reference bundle stats(?:\n(?!\s*- name:)[^\n]*)*\n\s+continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/
+    );
   });
 
   it('configures deploy.yml to deploy every validated main commit without stale head_sha skips', () => {

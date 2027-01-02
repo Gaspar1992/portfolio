@@ -1,8 +1,13 @@
 import { DOCUMENT, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import generatedBlueprintsJson from '../../../assets/data/profile.blueprints.generated.json';
 import generatedProfileJson from '../../../assets/data/profile.generated.json';
-import type { LinkedInProfile, ProfileShell } from '../schemas/profile.schema';
+import type {
+  LinkedInProfile,
+  ProfileProjectBlueprintsMap,
+  ProfileShell,
+} from '../schemas/profile.schema';
 import { ContactContextService } from './contact-context.service';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LocaleService } from './locale.service';
@@ -193,14 +198,24 @@ function setupService(options?: {
   locale?: 'en' | 'es';
   shell?: ProfileShell;
   profile?: LinkedInProfile | null;
+  blueprints?: ProfileProjectBlueprintsMap | null;
 }) {
   const localeSignal = signal<'en' | 'es'>(options?.locale ?? 'en');
   const shellSignal = signal<ProfileShell>(options?.shell ?? mockShell);
   const profileSignal = signal<LinkedInProfile | null>(options?.profile ?? null);
+  const blueprintsSignal = signal<ProfileProjectBlueprintsMap | null>(null);
   const loadProfile = vi.fn(async () => {
     const resolved = options?.profile ?? mockProfile;
     profileSignal.set(resolved);
     return resolved;
+  });
+  const ensureProjectBlueprintsLoaded = vi.fn(async () => {
+    const resolved = options?.blueprints ?? {};
+    blueprintsSignal.set(resolved);
+    return resolved;
+  });
+  const requestProjectBlueprints = vi.fn(() => {
+    void ensureProjectBlueprintsLoaded();
   });
 
   const navigateToSection = vi.fn();
@@ -232,7 +247,10 @@ function setupService(options?: {
         useValue: {
           shell: shellSignal,
           profile: profileSignal,
+          projectBlueprints: blueprintsSignal,
           loadProfile,
+          ensureProjectBlueprintsLoaded,
+          requestProjectBlueprints,
         },
       },
       {
@@ -249,6 +267,8 @@ function setupService(options?: {
     localeSignal,
     activeHashSection,
     loadProfile,
+    ensureProjectBlueprintsLoaded,
+    requestProjectBlueprints,
     navigateToSection,
     setSectionHashState,
   };
@@ -466,7 +486,11 @@ describe('WebMcpService', () => {
 
   it('exposes all generated projects, layers, ADRs, and artifacts via get_projects with filters and deep links', async () => {
     const realProfile = generatedProfileJson as unknown as LinkedInProfile;
-    const { service, document, localeSignal } = setupService({ profile: realProfile });
+    const realBlueprints = generatedBlueprintsJson as unknown as ProfileProjectBlueprintsMap;
+    const { service, document, localeSignal, ensureProjectBlueprintsLoaded } = setupService({
+      profile: realProfile,
+      blueprints: realBlueprints,
+    });
     const fake = createFakeModelContext();
     Object.defineProperty(document, 'modelContext', {
       value: fake.context,
@@ -479,6 +503,7 @@ describe('WebMcpService', () => {
     expect(service.registerTools()).toBe(true);
 
     const allResult = await fake.tools.get('get_projects')?.execute();
+    expect(ensureProjectBlueprintsLoaded).toHaveBeenCalled();
     expect(allResult?.structuredContent['count']).toBe(6);
     expect(allResult?.structuredContent['total']).toBe(6);
     const allItems = allResult?.structuredContent['items'] as Array<{
@@ -795,5 +820,46 @@ describe('WebMcpService', () => {
 
     const unknownResult = await service.invokeTool('non_existent_tool');
     expect(unknownResult.structuredContent['error']).toContain('Unknown WebMCP tool');
+  });
+
+  it('loads project blueprints only for get_projects and project-scoped prepare_contact_inquiry', async () => {
+    const realProfile = generatedProfileJson as unknown as LinkedInProfile;
+    const realBlueprints = generatedBlueprintsJson as unknown as ProfileProjectBlueprintsMap;
+    const { service, ensureProjectBlueprintsLoaded } = setupService({
+      profile: realProfile,
+      blueprints: realBlueprints,
+    });
+
+    await service.invokeTool('get_profile_summary');
+    await service.invokeTool('get_contact_channels');
+    await service.invokeTool('get_experience', { limit: 1 });
+    await service.invokeTool('get_skills', { expertOnly: true });
+    await service.invokeTool('prepare_contact_inquiry', {
+      topic: 'ai',
+      navigateToContact: false,
+    });
+    expect(ensureProjectBlueprintsLoaded).not.toHaveBeenCalled();
+
+    const projectInquiry = await service.invokeTool('prepare_contact_inquiry', {
+      projectSlugOrId: 'angular-helpers',
+      navigateToContact: false,
+    });
+    expect(ensureProjectBlueprintsLoaded).toHaveBeenCalled();
+    expect(projectInquiry.structuredContent['source']).toBe('project');
+    expect(String(projectInquiry.structuredContent['body'])).toContain('ADR-02');
+
+    ensureProjectBlueprintsLoaded.mockClear();
+    const projectsResult = await service.invokeTool('get_projects', {
+      slugOrId: 'angular-helpers',
+    });
+    expect(ensureProjectBlueprintsLoaded).toHaveBeenCalledTimes(1);
+    const items = projectsResult.structuredContent['items'] as Array<{
+      architectureLayers: unknown[];
+      architectureDecisions: unknown[];
+      narrative: { challenge: string } | null;
+    }>;
+    expect(items[0].architectureLayers.length).toBeGreaterThan(0);
+    expect(items[0].architectureDecisions.length).toBeGreaterThan(0);
+    expect(items[0].narrative?.challenge).toBeTruthy();
   });
 });

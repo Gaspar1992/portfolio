@@ -70,6 +70,7 @@ const DEFERRED_SECTION_IDS: ReadonlySet<string> = new Set([
   'education',
   'certifications',
   'contact',
+  'the-end',
 ]);
 
 function createCachedLoader<T>(importer: () => Promise<T>): {
@@ -1167,8 +1168,14 @@ export class KeyboardNavigationService {
             : fallbackMidpoint;
         const straddlesMidpoint = rect.top <= rootMidpoint && rect.bottom >= rootMidpoint;
 
+        const isAtDocumentBottom =
+          !this.isDesktopCinema() &&
+          typeof window !== 'undefined' &&
+          this.document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) <= 2;
+
         if (
           straddlesMidpoint ||
+          isAtDocumentBottom ||
           (this.cinemaController?.isWithinFocusedSectionResizeGuard(currentSection.id) ?? false)
         ) {
           return;
