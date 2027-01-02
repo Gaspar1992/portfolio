@@ -9,60 +9,11 @@
     copy().app.skipToMain
   }}</a>
 
-  <!-- Film effects -->
-  @if (isDesktopCinema()) {
-  <div class="film-grain" aria-hidden="true"></div>
-  }
+  <!-- Film effects & Desktop Cinema Stage Decor (deferred until desktop Cinema Mode) -->
+  @if (isDesktopCinema()) { @defer (when isDesktopCinema()) {
+  <app-cinema-stage-environment></app-cinema-stage-environment>
+  } }
   <div class="film-atmosphere" aria-hidden="true"></div>
-
-  <!-- Cinema Stage Decor: Auditorio de Época y Haz de Luz desde Atrás -->
-  @if (isDesktopCinema()) {
-  <div class="cinema-stage-environment" aria-hidden="true">
-    <div class="cinema-theater-room">
-      <div class="theater-backwall"></div>
-
-      <!-- Arquitectura de pared lateral derecha en fuga -->
-      <div class="theater-wall-right">
-        <div class="wall-pilasters"></div>
-        <div class="wall-boiserie"></div>
-        <div class="theater-sconce theater-sconce-far">
-          <div class="sconce-fixture"></div>
-          <div class="sconce-glow"></div>
-        </div>
-        <div class="theater-sconce">
-          <div class="sconce-fixture"></div>
-          <div class="sconce-glow"></div>
-        </div>
-      </div>
-
-      <!-- Telón de terciopelo carmesí y bambalina Art Deco -->
-      <div class="theater-curtain theater-curtain-left"></div>
-      <div class="theater-curtain theater-curtain-right"></div>
-      <div class="theater-valance"></div>
-
-      <!-- Cabina de proyección en la parte superior posterior -->
-      <div class="theater-projector-booth">
-        <div class="booth-port"></div>
-        <div class="booth-lens-glow"></div>
-      </div>
-
-      <!-- Moldura superior Art Deco -->
-      <div class="theater-crown-moulding"></div>
-
-      <!-- Base del proscenio bajo la pantalla -->
-      <div class="theater-stage-apron">
-        <div class="apron-screen-reflection"></div>
-      </div>
-
-      <!-- Silueta de butacas de terciopelo en primer plano -->
-      <div class="theater-seats"></div>
-
-      <!-- Matices de profundidad y halo ambiental -->
-      <div class="theater-screen-ambient-glow"></div>
-      <div class="theater-ambient-depth"></div>
-    </div>
-  </div>
-  }
 
   <!-- Main navigation -->
   <app-navigation></app-navigation>
@@ -75,69 +26,11 @@
     [attr.aria-label]="copy().app.mainAriaLabel"
   >
     <div class="cinema-screen-frame">
-      @if (isDesktopCinema()) {
-      <!-- Projection beam: drawn in the screen plane so its edges always meet the frame corners -->
-      <div class="cinema-beam" aria-hidden="true">
-        <div class="cinema-beam-face cinema-beam-face-top"></div>
-        <div class="cinema-beam-face cinema-beam-face-side"></div>
-        <div class="cinema-beam-ridge"></div>
-        <div class="cinema-beam-dust"></div>
-      </div>
-      <div class="cinema-screen-header">
-        <button
-          #reelIndexTrigger
-          type="button"
-          class="screen-indicator"
-          [attr.aria-expanded]="isReelIndexOpen()"
-          [attr.aria-controls]="isReelIndexOpen() && isReelIndexMounted() ? 'reel-index-dialog' : null"
-          data-testid="reel-index-trigger"
-          (mouseenter)="prefetchReelIndexData()"
-          (focus)="prefetchReelIndexData()"
-          (click)="toggleReelIndex()"
-        >
-          <span class="screen-indicator-text">
-            {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
-            {{ currentSectionLabel() | uppercase }}
-          </span>
-          <span class="screen-indicator-caret" aria-hidden="true">▾</span>
-          @if (singleKeyShortcutsEnabled()) {
-          <kbd class="screen-indicator-kbd" aria-hidden="true">K</kbd>
-          }
-          <span class="sr-only"> — {{ copy().reelIndex.openTriggerSr }}</span>
-        </button>
-
-        <span
-          class="sr-only"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="reel-status-live"
-        >
-          {{ copy().app.reelLabel }} {{ currentReelNumber() }} / {{ totalReelsFormatted() }} •
-          {{ currentSectionLabel() }}
-        </span>
-
-        <nav class="screen-chapters" [attr.aria-label]="copy().app.chaptersAriaLabel">
-          @for (section of sections(); track section.id; let i = $index) {
-          <button
-            type="button"
-            class="screen-chapter-btn"
-            [class.active]="currentSectionIndex() === i"
-            [attr.aria-current]="currentSectionIndex() === i ? 'step' : null"
-            [attr.aria-label]="copy().app.goToReelPrefix + formatReelNumber(i + 1) + ': ' + section.label"
-            [attr.title]="formatReelNumber(i + 1) + ' • ' + section.label"
-            (mouseenter)="prefetchSection(section.id)"
-            (focus)="prefetchSection(section.id)"
-            (click)="navigateToSection(i)"
-          >
-            <span class="chapter-diamond" aria-hidden="true"></span>
-          </button>
-          }
-        </nav>
-
-        <span class="screen-hint">{{ screenHint() }}</span>
-      </div>
-      }
+      @if (isDesktopCinema()) { @defer (when isDesktopCinema()) {
+      <app-cinema-screen-chrome (reload)="reloadPage()"></app-cinema-screen-chrome>
+      } @placeholder {
+      <div class="cinema-screen-header-placeholder" aria-hidden="true"></div>
+      } }
 
       <!-- biome-ignore-start lint/a11y/noNoninteractiveTabindex: Scrollable Cinema viewport must be keyboard-focusable per WCAG 2.1.1 -->
       <!-- biome-ignore-start lint/a11y/useSemanticElements: Preserves wrapper layout while exposing an accessible region landmark -->
@@ -161,10 +54,10 @@
         shouldPrefetchSection('about')) {
         <app-about class="cinema-slide"></app-about>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="about"
+          [label]="copy().sections.about"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -173,10 +66,11 @@
           data-testid="about-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'about', label: copy().sections.about }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="about"
+          [label]="copy().sections.about"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -186,10 +80,10 @@
         shouldPrefetchSection('experience')) {
         <app-experience class="cinema-slide"></app-experience>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="experience"
+          [label]="copy().sections.experience"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -198,10 +92,11 @@
           data-testid="experience-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'experience', label: copy().sections.experience }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="experience"
+          [label]="copy().sections.experience"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -211,10 +106,10 @@
         shouldPrefetchSection('projects')) {
         <app-projects class="cinema-slide" [isPrinting]="isPrinting()"></app-projects>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="projects"
+          [label]="copy().sections.projects"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -223,10 +118,11 @@
           data-testid="projects-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'projects', label: copy().sections.projects }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="projects"
+          [label]="copy().sections.projects"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -236,10 +132,10 @@
         shouldPrefetchSection('skills')) {
         <app-skills class="cinema-slide"></app-skills>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="skills"
+          [label]="copy().sections.skills"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -248,10 +144,11 @@
           data-testid="skills-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'skills', label: copy().sections.skills }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="skills"
+          [label]="copy().sections.skills"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -261,10 +158,10 @@
         shouldPrefetchSection('education')) {
         <app-education class="cinema-slide"></app-education>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="education"
+          [label]="copy().sections.education"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -273,10 +170,11 @@
           data-testid="education-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'education', label: copy().sections.education }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="education"
+          [label]="copy().sections.education"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -286,13 +184,10 @@
         shouldPrefetchSection('certifications')) {
         <app-certifications class="cinema-slide"></app-certifications>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{
-            id: 'certifications',
-            label: copy().sections.certifications
-          }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="certifications"
+          [label]="copy().sections.certifications"
+        ></app-section-loading-fallback>
         } @placeholder {
         <section
           class="cinema-slide section-placeholder"
@@ -301,13 +196,11 @@
           data-testid="certifications-section"
         ></section>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{
-            id: 'certifications',
-            label: copy().sections.certifications
-          }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="certifications"
+          [label]="copy().sections.certifications"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <div class="film-strip-separator" aria-hidden="true"></div>
@@ -317,10 +210,10 @@
         shouldPrefetchSection('contact')) {
         <app-contact class="cinema-slide"></app-contact>
         } @loading (after 150ms; minimum 150ms) {
-        <ng-container
-          [ngTemplateOutlet]="sectionLoading"
-          [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
-        ></ng-container>
+        <app-section-loading-fallback
+          sectionId="contact"
+          [label]="copy().sections.contact"
+        ></app-section-loading-fallback>
         } @placeholder {
         <div class="cinema-slide section-placeholder">
           <section
@@ -331,140 +224,25 @@
           ></section>
         </div>
         } @error {
-        <ng-container
-          [ngTemplateOutlet]="sectionError"
-          [ngTemplateOutletContext]="{ id: 'contact', label: copy().sections.contact }"
-        ></ng-container>
+        <app-section-error-fallback
+          sectionId="contact"
+          [label]="copy().sections.contact"
+          (reload)="reloadPage()"
+        ></app-section-error-fallback>
         }
 
         <!-- The End - Diapositiva final de clausura cinematográfica (solo activa en modo cine) -->
-        @if (isDesktopCinema()) {
+        @if (isDesktopCinema() && !isPrinting()) { @defer (on viewport( { threshold: 0.1 });
+        prefetch when shouldPrefetchSection('the-end')) {
+        <app-cinema-the-end></app-cinema-the-end>
+        } @placeholder {
         <section
-          class="cinema-slide cinema-the-end-slide"
+          class="cinema-slide section-placeholder"
           id="the-end"
           [attr.aria-label]="copy().app.endSlideAriaLabel"
-        >
-          <div class="the-end-frame">
-            <span class="the-end-badge" aria-hidden="true">{{ copy().app.endBadge }}</span>
-            <h2 class="the-end-title">{{ copy().app.endTitle }}</h2>
-            <div class="divider-deco mb-4" aria-hidden="true">
-              <div class="divider-icon">
-                <span>✦</span>
-              </div>
-            </div>
-            <p class="the-end-author">{{ shell()?.fullName | uppercase }}</p>
-            @if (shell()?.headline; as headline) {
-            <p class="the-end-headline">{{ headline }}</p>
-            }
-            <p class="the-end-credits">{{ copy().app.endCredits }}</p>
-            <div class="the-end-actions" data-testid="the-end-actions">
-              <app-playbill-trigger-button
-                tab="cv"
-                buttonClass="btn-deco btn-gold the-end-cta"
-                testId="the-end-cv-link"
-              >
-                <span>{{ copy().nav.downloadCv }}</span>
-              </app-playbill-trigger-button>
-              @if (shell()?.linkedInUrl; as linkedInUrl) {
-              <a
-                href="{{ linkedInUrl }}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn-deco the-end-cta"
-                data-testid="the-end-linkedin-link"
-              >
-                <span
-                  ><span [attr.lang]="localeService.isSpanish() ? 'en' : null">LinkedIn</span
-                  ><span class="sr-only">{{ copy().contact.profileSr }}</span></span
-                >
-              </a>
-              }
-              <button
-                type="button"
-                class="btn-deco the-end-cta"
-                (click)="copyRecruiterBrief()"
-                data-testid="the-end-copy-brief"
-              >
-                <span>{{
-                  briefCopied() ? copy().contact.recruiterBriefCopied : copy().contact.copyRecruiterBrief
-                }}</span>
-              </button>
-              <button class="btn-rewind" type="button" (click)="rewindToStart()">
-                <span aria-hidden="true">↺</span>
-                <span
-                  >{{ copy().app.rewindReel
-                  }}<span class="sr-only">{{ copy().app.rewindReelSr }}</span></span
-                >
-              </button>
-            </div>
-            @defer (on viewport; prefetch when shouldPrefetchSection('the-end')) {
-            <app-production-credits class="the-end-production-credits"></app-production-credits>
-            } @placeholder {
-            <div
-              class="the-end-production-credits the-end-production-credits-placeholder"
-              aria-hidden="true"
-            ></div>
-            }
-            <span
-              class="sr-only"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              data-testid="the-end-brief-status"
-              >{{
-                briefStatusMessage()
-              }}</span
-            >
-          </div>
-        </section>
-        } }
+        ></section>
+        } } }
       </div>
-      @if (isDesktopCinema()) {
-      <span
-        class="sr-only"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        data-testid="reel-index-defer-status"
-        >{{
-          reelIndexDeferStatusMessage()
-        }}</span
-      >
-      @if (reelIndexRetry.attempt() === 0) { @defer (when isReelIndexOpen()) {
-      <app-reel-index #reelIndex [triggerElement]="reelIndexTriggerEl()"></app-reel-index>
-      } @loading (after 150ms; minimum 150ms) {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: false }"
-      ></ng-container>
-      } @error {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: true }"
-      ></ng-container>
-      } } @else if (reelIndexRetry.component(); as comp) {
-      <app-deferred-retry-outlet
-        [component]="comp"
-        [inputs]="reelIndexRetryInputs()"
-      ></app-deferred-retry-outlet>
-      } @else {
-      <ng-container
-        [ngTemplateOutlet]="reelIndexDeferModal"
-        [ngTemplateOutletContext]="{ isError: !reelIndexRetry.isLoading() }"
-      ></ng-container>
-      }
-      <div
-        class="cinema-scroll-cue cinema-scroll-cue-top"
-        [class.visible]="viewportOverflowTop()"
-        aria-hidden="true"
-      ></div>
-      <div
-        class="cinema-scroll-cue cinema-scroll-cue-bottom"
-        [class.visible]="viewportOverflowBottom()"
-        aria-hidden="true"
-      ></div>
-      <div class="cinema-screen-vignette" aria-hidden="true"></div>
-      }
     </div>
   </main>
 
@@ -501,190 +279,133 @@
   @if (keyboardShortcutsRetry.attempt() === 0) { @defer (when isKeyboardPanelOpen()) {
   <app-keyboard-shortcuts [triggerElement]="keyboardToggle"></app-keyboard-shortcuts>
   } @loading (after 150ms; minimum 150ms) { @if (isKeyboardPanelOpen()) {
-  <ng-container
-    *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'loading' }"
-  ></ng-container>
+  <app-deferred-view-fallback
+    mode="loading"
+    containerId="keyboard-panel"
+    testIdPrefix="keyboard-shortcuts-defer"
+    [kicker]="copy().keyboardShortcuts.title"
+    [title]="copy().keyboardShortcuts.dialogErrorTitle"
+    [description]="copy().keyboardShortcuts.loadingDialog"
+    [closeLabel]="copy().keyboardShortcuts.closeLabel"
+    [triggerElement]="keyboardToggleEl()"
+    (retry)="retryKeyboardShortcuts()"
+    (reload)="reloadPage()"
+    (closed)="closeKeyboardPanel()"
+  ></app-deferred-view-fallback>
   } } @error { @if (isKeyboardPanelOpen()) {
-  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'kb', m: 'error' }"></ng-container>
+  <app-deferred-view-fallback
+    mode="error"
+    containerId="keyboard-panel"
+    testIdPrefix="keyboard-shortcuts-defer"
+    [kicker]="copy().keyboardShortcuts.title"
+    [title]="copy().keyboardShortcuts.dialogErrorTitle"
+    description=""
+    [closeLabel]="copy().keyboardShortcuts.closeLabel"
+    [triggerElement]="keyboardToggleEl()"
+    (retry)="retryKeyboardShortcuts()"
+    (reload)="reloadPage()"
+    (closed)="closeKeyboardPanel()"
+  ></app-deferred-view-fallback>
   } } } @else if (keyboardShortcutsRetry.component(); as comp) {
   <app-deferred-retry-outlet
     [component]="comp"
     [inputs]="keyboardShortcutsRetryInputs()"
   ></app-deferred-retry-outlet>
   } @else if (isKeyboardPanelOpen()) {
-  <ng-container
-    *ngTemplateOutlet="
-      deferredModal;
-      context: { v: 'kb', m: keyboardShortcutsRetry.isLoading() ? 'loading' : 'error' }
-    "
-  ></ng-container>
+  <app-deferred-view-fallback
+    [mode]="keyboardShortcutsRetry.isLoading() ? 'loading' : 'error'"
+    containerId="keyboard-panel"
+    testIdPrefix="keyboard-shortcuts-defer"
+    [kicker]="copy().keyboardShortcuts.title"
+    [title]="copy().keyboardShortcuts.dialogErrorTitle"
+    [description]="keyboardShortcutsRetry.isLoading() ? copy().keyboardShortcuts.loadingDialog : ''"
+    [closeLabel]="copy().keyboardShortcuts.closeLabel"
+    [triggerElement]="keyboardToggleEl()"
+    (retry)="retryKeyboardShortcuts()"
+    (reload)="reloadPage()"
+    (closed)="closeKeyboardPanel()"
+  ></app-deferred-view-fallback>
   }
 
   <!-- Recruiter Playbill Dossier (deferred until opened) -->
   @if (playbillRetry.attempt() === 0) { @defer (when playbillService.hasOpened()) {
   <app-playbill-dossier></app-playbill-dossier>
   } @loading (after 150ms; minimum 150ms) { @if (playbillService.isOpen()) {
-  <ng-container
-    *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'loading' }"
-  ></ng-container>
+  <app-deferred-view-fallback
+    mode="loading"
+    containerId="playbill-dossier-dialog"
+    testIdPrefix="playbill-defer"
+    [kicker]="copy().playbill.kicker"
+    [title]="copy().playbill.dialogErrorTitle"
+    [description]="copy().playbill.loadingDialog"
+    [closeLabel]="copy().playbill.closeAriaLabel"
+    [triggerElement]="playbillService.triggerElement()"
+    (retry)="retryPlaybill()"
+    (reload)="reloadPage()"
+    (closed)="closePlaybill()"
+  ></app-deferred-view-fallback>
   } } @error { @if (playbillService.isOpen()) {
-  <ng-container *ngTemplateOutlet="deferredModal; context: { v: 'pb', m: 'error' }"></ng-container>
+  <app-deferred-view-fallback
+    mode="error"
+    containerId="playbill-dossier-dialog"
+    testIdPrefix="playbill-defer"
+    [kicker]="copy().playbill.kicker"
+    [title]="copy().playbill.dialogErrorTitle"
+    [description]="copy().playbill.dialogErrorDescription"
+    [closeLabel]="copy().playbill.closeAriaLabel"
+    [triggerElement]="playbillService.triggerElement()"
+    (retry)="retryPlaybill()"
+    (reload)="reloadPage()"
+    (closed)="closePlaybill()"
+  >
+    <div class="playbill-fallback-cv-links" data-testid="playbill-defer-cv-links">
+      <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+      <a class="btn-deco btn-gold" [href]="cvPathEn" download data-testid="playbill-defer-cv-en">
+        {{ copy().playbill.downloadCvEn }}
+      </a>
+      <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+      <a class="btn-deco" [href]="cvPathEs" download data-testid="playbill-defer-cv-es">
+        {{ copy().playbill.downloadCvEs }}
+      </a>
+    </div>
+  </app-deferred-view-fallback>
   } } } @else if (playbillRetry.component(); as comp) {
   <app-deferred-retry-outlet [component]="comp"></app-deferred-retry-outlet>
   } @else if (playbillService.isOpen()) {
-  <ng-container
-    *ngTemplateOutlet="
-      deferredModal;
-      context: { v: 'pb', m: playbillRetry.isLoading() ? 'loading' : 'error' }
+  <app-deferred-view-fallback
+    [mode]="playbillRetry.isLoading() ? 'loading' : 'error'"
+    containerId="playbill-dossier-dialog"
+    testIdPrefix="playbill-defer"
+    [kicker]="copy().playbill.kicker"
+    [title]="copy().playbill.dialogErrorTitle"
+    [description]="
+      playbillRetry.isLoading()
+        ? copy().playbill.loadingDialog
+        : copy().playbill.dialogErrorDescription
     "
-  ></ng-container>
+    [closeLabel]="copy().playbill.closeAriaLabel"
+    [triggerElement]="playbillService.triggerElement()"
+    (retry)="retryPlaybill()"
+    (reload)="reloadPage()"
+    (closed)="closePlaybill()"
+  >
+    @if (!playbillRetry.isLoading()) {
+    <div class="playbill-fallback-cv-links" data-testid="playbill-defer-cv-links">
+      <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+      <a class="btn-deco btn-gold" [href]="cvPathEn" download data-testid="playbill-defer-cv-en">
+        {{ copy().playbill.downloadCvEn }}
+      </a>
+      <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
+      <a class="btn-deco" [href]="cvPathEs" download data-testid="playbill-defer-cv-es">
+        {{ copy().playbill.downloadCvEs }}
+      </a>
+    </div>
+    }
+  </app-deferred-view-fallback>
   }
 
   <!-- WebMCP Live Inspector (deferred until opened) -->
   @defer (when webMcpInspector.hasOpened()) {
   <app-web-mcp-inspector-modal></app-web-mcp-inspector-modal>
   }
-
-  <ng-template #deferredModal let-v="v" let-m="m">
-    @let f = modalFallback(v, m);
-    <app-deferred-view-fallback
-      [mode]="m"
-      [containerId]="f.id"
-      [testIdPrefix]="f.prefix"
-      [kicker]="f.kicker"
-      [title]="f.title"
-      [description]="f.desc"
-      [closeLabel]="f.close"
-      [triggerElement]="f.trigger"
-      (retry)="onModalRetry(v)"
-      (reload)="reloadPage()"
-      (closed)="onModalClose(v)"
-    >
-      @if (v === 'pb' && m === 'error') {
-      <div class="playbill-fallback-cv-links" data-testid="playbill-defer-cv-links">
-        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
-        <a class="btn-deco btn-gold" [href]="cvPathEn" download data-testid="playbill-defer-cv-en">
-          {{ copy().playbill.downloadCvEn }}
-        </a>
-        <!-- biome-ignore lint/a11y/useValidAnchor: Angular [href] binding supplies the CV PDF URL -->
-        <a class="btn-deco" [href]="cvPathEs" download data-testid="playbill-defer-cv-es">
-          {{ copy().playbill.downloadCvEs }}
-        </a>
-      </div>
-      }
-    </app-deferred-view-fallback>
-  </ng-template>
-
-  <ng-template #reelIndexDeferModal let-isError="isError">
-    <dialog
-      #deferDialog
-      id="reel-index-dialog"
-      class="rid-dialog"
-      data-testid="reel-index-dialog"
-      aria-labelledby="reel-index-defer-title"
-      [attr.aria-describedby]="isError && isReelIndexOpen() ? 'reel-index-defer-error-desc' : null"
-      [appOverlayFocus]="isReelIndexOpen"
-      [overlayTrigger]="reelIndexTriggerEl()"
-      [overlayInitialFocus]="deferCloseBtn"
-      (overlayEscape)="closeReelIndex()"
-    >
-      <div class="rid-card">
-        <div class="rid-head">
-          <h3 id="reel-index-defer-title" class="rid-title">
-            {{ isError ? copy().reelIndex.dialogErrorTitle : copy().reelIndex.title }}
-          </h3>
-          <button
-            #deferCloseBtn
-            type="button"
-            class="btn-deco"
-            [attr.aria-label]="copy().reelIndex.closeLabel"
-            data-testid="reel-index-defer-header-close"
-            (click)="closeReelIndex()"
-          >
-            <span aria-hidden="true">{{ copy().modalDialog.closeText }} ×</span>
-          </button>
-        </div>
-        @if (isReelIndexOpen()) { @if (isError) {
-        <div role="alert" data-testid="reel-index-defer-error">
-          <p id="reel-index-defer-error-desc" class="rid-desc">
-            {{ copy().reelIndex.dialogErrorDescription }}
-          </p>
-          <div class="rid-actions">
-            <button
-              type="button"
-              class="btn-deco btn-gold"
-              data-testid="reel-index-defer-retry"
-              (click)="retryReelIndex()"
-            >
-              {{ copy().deferredFallback.retryButton }}
-            </button>
-            <button
-              type="button"
-              class="btn-deco"
-              data-testid="reel-index-defer-reload"
-              (click)="reloadPage()"
-            >
-              {{ copy().sectionState.reloadPage }}
-            </button>
-            <button
-              type="button"
-              class="btn-deco"
-              data-testid="reel-index-defer-close"
-              (click)="closeReelIndex()"
-            >
-              {{ copy().reelIndex.closeDialogButton }}
-            </button>
-          </div>
-        </div>
-        } @else {
-        <div #deferLoading data-testid="reel-index-defer-loading">
-          <p class="section-loading-caption">{{ copy().reelIndex.loadingDialog }}</p>
-        </div>
-        } }
-      </div>
-    </dialog>
-  </ng-template>
-
-  <ng-template #sectionLoading let-id="id" let-label="label">
-    <section
-      class="cinema-slide section-loading"
-      [id]="id"
-      [attr.aria-label]="label"
-      aria-busy="true"
-      [attr.data-testid]="id + '-section'"
-    >
-      <div
-        class="section-loading-card"
-        role="status"
-        aria-live="polite"
-        [attr.data-testid]="id + '-loading'"
-      >
-        <span class="section-loading-kicker">{{ label }}</span>
-        <div class="section-loading-bars" aria-hidden="true">
-          <span class="section-loading-bar section-loading-bar--lg"></span>
-          <span class="section-loading-bar section-loading-bar--md"></span>
-          <span class="section-loading-bar section-loading-bar--sm"></span>
-        </div>
-        <p class="section-loading-caption">{{ copy().sectionState.loadingSubtitle }}</p>
-        <span class="sr-only">{{ copy().sectionState.loadingAnnouncementPrefix }}{{ label }}</span>
-      </div>
-    </section>
-  </ng-template>
-
-  <ng-template #sectionError let-id="id" let-label="label">
-    <section
-      class="cinema-slide section-error"
-      [id]="id"
-      [attr.aria-label]="label"
-      [attr.data-testid]="id + '-section'"
-    >
-      <div class="section-error-card" role="alert">
-        <h2>{{ label }}{{ copy().app.sectionUnavailableSuffix }}</h2>
-        <p>{{ copy().app.sectionLoadError }}</p>
-        <button type="button" class="btn-deco section-error-reload" (click)="reloadPage()">
-          {{ copy().app.reloadPage }}
-        </button>
-      </div>
-    </section>
-  </ng-template>
 </div>

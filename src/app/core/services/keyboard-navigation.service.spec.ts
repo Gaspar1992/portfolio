@@ -2493,7 +2493,6 @@ describe('KeyboardNavigationService', () => {
     expect(service.prefetchedSections().size).toBe(0);
 
     service.requestSectionPrefetch('hero');
-    service.requestSectionPrefetch('the-end');
     service.requestSectionPrefetch('unknown');
     expect(service.prefetchedSections().size).toBe(0);
 
@@ -2502,6 +2501,63 @@ describe('KeyboardNavigationService', () => {
     expect(service.prefetchedSections().size).toBe(1);
     expect(service.shouldPrefetchSection('about')).toBe(false);
     expect(service.shouldPrefetchSection('contact')).toBe(false);
+
+    service.requestSectionPrefetch('the-end');
+    expect(service.shouldPrefetchSection('the-end')).toBe(true);
+    expect(service.prefetchedSections().size).toBe(2);
+  });
+
+  it('should prefetch the-end and clear inert and focus heading once #the-end placeholder hydrates', async () => {
+    viewModeService.mode.set('cinema');
+    triggerMediaQueryChange(true);
+
+    const frame = document.createElement('div');
+    frame.className = 'cinema-screen-frame';
+    const viewport = document.createElement('div');
+    viewport.className = 'cinema-screen-viewport';
+    frame.appendChild(viewport);
+    document.body.appendChild(frame);
+
+    const hero = document.createElement('section');
+    hero.id = 'hero';
+    hero.className = 'cinema-slide';
+    viewport.appendChild(hero);
+
+    const theEndPlaceholder = document.createElement('section');
+    theEndPlaceholder.id = 'the-end';
+    theEndPlaceholder.className = 'cinema-slide section-placeholder';
+    viewport.appendChild(theEndPlaceholder);
+
+    viewModeService.cinemaStylesLoaded.set(true);
+    flushRenderAndEffects();
+    await vi.waitFor(() => {
+      expect(theEndPlaceholder.hasAttribute('inert')).toBe(true);
+    });
+
+    // Direct navigation to slide 9 (#the-end) while it is a placeholder
+    service.navigateToSection(8);
+    flushRenderAndEffects();
+
+    expect(service.shouldPrefetchSection('the-end')).toBe(true);
+    expect(service.currentSectionIndex()).toBe(8);
+
+    // Replace placeholder with hydrated #the-end slide containing h2
+    const hydratedTheEnd = document.createElement('section');
+    hydratedTheEnd.id = 'the-end';
+    hydratedTheEnd.className = 'cinema-slide cinema-the-end-slide';
+    const heading = document.createElement('h2');
+    heading.className = 'the-end-title';
+    heading.textContent = 'The End';
+    hydratedTheEnd.appendChild(heading);
+    theEndPlaceholder.replaceWith(hydratedTheEnd);
+
+    await vi.waitFor(() => {
+      expect(hydratedTheEnd.hasAttribute('inert')).toBe(false);
+      expect(hero.hasAttribute('inert')).toBe(true);
+      expect(document.activeElement).toBe(heading);
+    });
+
+    frame.remove();
   });
 
   it('should prefetch only the immediate next section in Desktop Cinema Mode after leaving Hero', () => {
