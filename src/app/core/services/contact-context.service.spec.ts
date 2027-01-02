@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LinkedInProfile } from '../schemas/profile.schema';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LinkedInProfile, ProfileProjectBlueprintsMap } from '../schemas/profile.schema';
 import { formatArchitectureBrief } from '../utils/architecture-brief';
 import { ContactContextService } from './contact-context.service';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
@@ -431,5 +431,76 @@ describe('ContactContextService', () => {
     expect(service.topic()).toBe('advisory');
     expect(keyboardNav.activeHashSection()).toBe('projects');
     expect(window.location.hash).toBe('#projects/angular-helpers');
+  });
+
+  describe('lazy project blueprint loading', () => {
+    it('requests blueprints only for #contact?project=... or setContext(), and recomputes context/draft once blueprints arrive', () => {
+      const slimEnglishProfile: LinkedInProfile = {
+        ...englishProfile,
+        projects: englishProfile.projects.map(
+          ({ layers, decisions, narrative, artifacts, ...rest }) => rest
+        ),
+      };
+      const enBlueprints: ProfileProjectBlueprintsMap = {
+        'proj-004': {
+          layers: englishProfile.projects[0].layers,
+          decisions: englishProfile.projects[0].decisions,
+        },
+      };
+
+      const slimProfileSignal = signal<LinkedInProfile | null>(slimEnglishProfile);
+      const blueprintsSignal = signal<ProfileProjectBlueprintsMap | null>(null);
+      const requestProjectBlueprints = vi.fn();
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ProfileService,
+            useValue: {
+              profile: slimProfileSignal,
+              projectBlueprints: blueprintsSignal,
+              requestProjectBlueprints,
+            },
+          },
+        ],
+      });
+
+      const lazyService = TestBed.inject(ContactContextService);
+      const keyboardNav = TestBed.inject(KeyboardNavigationService);
+
+      // Default #contact and #contact?topic=ai must NOT request blueprints
+      keyboardNav.setSectionHashState('contact', null, null, 'replace');
+      TestBed.flushEffects();
+      keyboardNav.setSectionHashState('contact', null, { topic: 'ai' }, 'replace');
+      TestBed.flushEffects();
+      lazyService.selectTopic('role');
+      lazyService.resetTopic();
+      expect(requestProjectBlueprints).not.toHaveBeenCalled();
+
+      // Deep link #contact?project=angular-helpers requests blueprints
+      keyboardNav.setSectionHashState(
+        'contact',
+        null,
+        { project: 'angular-helpers', layer: 'ah-layer-1', adr: 'ADR-01' },
+        'replace'
+      );
+      TestBed.flushEffects();
+      expect(requestProjectBlueprints).toHaveBeenCalledTimes(1);
+      expect(lazyService.context()?.projectId).toBe('proj-004');
+      expect(lazyService.context()?.adrCode).toBeNull();
+
+      // Once blueprints arrive, selection, context, and draft recompute with full ADR details
+      blueprintsSignal.set(enBlueprints);
+      TestBed.flushEffects();
+      expect(lazyService.context()?.layerId).toBe('ah-layer-1');
+      expect(lazyService.context()?.adrCode).toBe('ADR-01');
+      expect(lazyService.draft().body).toContain('Tradeoff: Requires structured-clone payloads.');
+
+      // Programmatic setContext() also requests blueprints
+      requestProjectBlueprints.mockClear();
+      lazyService.setContext({ projectId: 'proj-004' });
+      expect(requestProjectBlueprints).toHaveBeenCalledTimes(1);
+    });
   });
 });

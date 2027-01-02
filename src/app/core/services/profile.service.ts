@@ -18,7 +18,13 @@ import {
 } from '@angular/core';
 import generatedProfileShell from '../../../assets/data/profile.shell.generated.json';
 import type { Locale } from '../i18n/ui-copy';
-import type { LinkedInProfile, ProfileShell, ProfileShellBundle } from '../schemas/profile.schema';
+import type {
+  LinkedInProfile,
+  ProfileProject,
+  ProfileProjectBlueprintsMap,
+  ProfileShell,
+  ProfileShellBundle,
+} from '../schemas/profile.schema';
 import { LocaleService } from './locale.service';
 
 export type {
@@ -32,17 +38,38 @@ export type {
   ProfileLocation,
   ProfileMeta,
   ProfileProject,
+  ProfileProjectBlueprint,
+  ProfileProjectBlueprintsMap,
   ProfileShell,
   ProfileShellBundle,
   ProfileSkill,
 } from '../schemas/profile.schema';
 
 export type ProfileLocaleLoader = (locale: Locale) => Promise<LinkedInProfile>;
+export type ProfileProjectBlueprintsLoader = (
+  locale: Locale
+) => Promise<ProfileProjectBlueprintsMap>;
+
+export function mergeProjectWithBlueprint<T extends ProfileProject>(
+  project: T,
+  blueprints: ProfileProjectBlueprintsMap | null | undefined
+): T {
+  const blueprint = blueprints?.[project.id];
+  if (!blueprint) {
+    return project;
+  }
+  return {
+    ...project,
+    ...blueprint,
+  };
+}
 
 const profileShellBundle = generatedProfileShell as unknown as ProfileShellBundle;
 
 const cachedProfiles: Partial<Record<Locale, LinkedInProfile>> = {};
 const profilePromises: Partial<Record<Locale, Promise<LinkedInProfile>>> = {};
+const cachedBlueprints: Partial<Record<Locale, ProfileProjectBlueprintsMap>> = {};
+const blueprintPromises: Partial<Record<Locale, Promise<ProfileProjectBlueprintsMap>>> = {};
 
 async function loadLocaleProfileData(locale: Locale): Promise<LinkedInProfile> {
   const cached = cachedProfiles[locale];
@@ -82,6 +109,46 @@ export const PROFILE_LOCALE_LOADER = new InjectionToken<ProfileLocaleLoader>(
   }
 );
 
+async function loadLocaleProjectBlueprintsData(
+  locale: Locale
+): Promise<ProfileProjectBlueprintsMap> {
+  const cached = cachedBlueprints[locale];
+  if (cached) {
+    return cached;
+  }
+
+  let pending = blueprintPromises[locale];
+  if (!pending) {
+    const loader =
+      locale === 'es'
+        ? import('../../../assets/data/profile.blueprints.generated.es.json')
+        : import('../../../assets/data/profile.blueprints.generated.json');
+
+    pending = loader
+      .then((module) => {
+        const data = (module.default ?? module) as unknown as ProfileProjectBlueprintsMap;
+        cachedBlueprints[locale] = data;
+        return data;
+      })
+      .catch((error) => {
+        delete blueprintPromises[locale];
+        throw error;
+      });
+
+    blueprintPromises[locale] = pending;
+  }
+
+  return pending;
+}
+
+export const PROFILE_BLUEPRINTS_LOCALE_LOADER = new InjectionToken<ProfileProjectBlueprintsLoader>(
+  'PROFILE_BLUEPRINTS_LOCALE_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => loadLocaleProjectBlueprintsData,
+  }
+);
+
 function normalizeLoadError(error: unknown, locale: Locale): Error {
   if (error instanceof Error) {
     return error;
@@ -99,11 +166,19 @@ function normalizeLoadError(error: unknown, locale: Locale): Error {
 export class ProfileService {
   private readonly localeService = inject(LocaleService);
   private readonly localeLoader = inject(PROFILE_LOCALE_LOADER);
+  private readonly blueprintsLoader = inject(PROFILE_BLUEPRINTS_LOCALE_LOADER);
   private fullProfileRequested = false;
+  private blueprintsRequested = false;
   private lastEffectLocale: Locale = this.localeService.locale();
   private readonly localeErrors = signal<Partial<Record<Locale, Error>>>({});
+  private readonly localeBlueprintsErrors = signal<Partial<Record<Locale, Error>>>({});
   private readonly instanceProfileCache: Partial<Record<Locale, LinkedInProfile>> = {};
   private readonly inFlightLocaleProfiles: Partial<Record<Locale, Promise<LinkedInProfile>>> = {};
+  private readonly instanceBlueprintsCache: Partial<Record<Locale, ProfileProjectBlueprintsMap>> =
+    {};
+  private readonly inFlightLocaleBlueprints: Partial<
+    Record<Locale, Promise<ProfileProjectBlueprintsMap>>
+  > = {};
 
   readonly shell = computed<ProfileShell>(
     () => profileShellBundle[this.localeService.locale()] ?? profileShellBundle.en
@@ -131,6 +206,29 @@ export class ProfileService {
     return null;
   });
 
+  readonly projectBlueprints = signal<ProfileProjectBlueprintsMap | null>(null);
+  readonly loadedBlueprintsLocale = signal<Locale | null>(null);
+  readonly isLoadingBlueprints = signal<boolean>(false);
+  readonly blueprintsError = computed<Error | null>(
+    () => this.localeBlueprintsErrors()[this.localeService.locale()] ?? null
+  );
+  readonly blueprintsLocaleSwitchError = computed<Error | null>(() => {
+    const activeError = this.blueprintsError();
+    if (!activeError) {
+      return null;
+    }
+    const currentBlueprints = this.projectBlueprints();
+    const currentLoadedLocale = this.loadedBlueprintsLocale();
+    if (
+      currentBlueprints !== null &&
+      currentLoadedLocale !== null &&
+      currentLoadedLocale !== this.localeService.locale()
+    ) {
+      return activeError;
+    }
+    return null;
+  });
+
   constructor() {
     effect(() => {
       const targetLocale = this.localeService.locale();
@@ -141,14 +239,18 @@ export class ProfileService {
       }
 
       untracked(() => {
-        if (!this.fullProfileRequested) {
-          return;
+        if (
+          this.fullProfileRequested &&
+          !(targetLocale === this.loadedLocale() && this.profile() !== null)
+        ) {
+          this.requestFullProfile();
         }
-        if (targetLocale === this.loadedLocale() && this.profile() !== null) {
-          return;
+        if (
+          this.blueprintsRequested &&
+          !(targetLocale === this.loadedBlueprintsLocale() && this.projectBlueprints() !== null)
+        ) {
+          this.requestProjectBlueprints();
         }
-
-        this.requestFullProfile();
       });
     });
   }
@@ -279,6 +381,131 @@ export class ProfileService {
   }
 
   /**
+   * Solicita la carga del chunk de blueprints de proyectos capturando fallos.
+   */
+  requestProjectBlueprints(): void {
+    void this.ensureProjectBlueprintsLoaded().catch(() => {
+      // Failure is recorded in reactive error state for section-level recovery UI
+    });
+  }
+
+  /**
+   * Reintenta la carga del chunk de blueprints de proyectos para el idioma activo.
+   */
+  async retryBlueprintsLoad(): Promise<ProfileProjectBlueprintsMap | null> {
+    const targetLocale = this.localeService.locale();
+    this.clearLocaleBlueprintsError(targetLocale);
+    try {
+      return await this.ensureProjectBlueprintsLoaded();
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Asegura que el chunk de blueprints de proyectos para el idioma activo esté cargado.
+   */
+  async ensureProjectBlueprintsLoaded(): Promise<ProfileProjectBlueprintsMap> {
+    this.blueprintsRequested = true;
+    const targetLocale = this.localeService.locale();
+
+    if (targetLocale === this.loadedBlueprintsLocale()) {
+      const current = this.projectBlueprints();
+      if (current !== null) {
+        this.clearLocaleBlueprintsError(targetLocale);
+        this.isLoadingBlueprints.set(false);
+        return current;
+      }
+    }
+
+    const cached = this.getCachedProjectBlueprintsForLocale(targetLocale);
+    if (cached) {
+      this.instanceBlueprintsCache[targetLocale] = cached;
+      this.clearLocaleBlueprintsError(targetLocale);
+      if (this.localeService.locale() === targetLocale) {
+        this.loadedBlueprintsLocale.set(targetLocale);
+        this.isLoadingBlueprints.set(false);
+        this.projectBlueprints.set(cached);
+      }
+      return cached;
+    }
+
+    this.clearLocaleBlueprintsError(targetLocale);
+    this.isLoadingBlueprints.set(true);
+    try {
+      let pending = this.inFlightLocaleBlueprints[targetLocale];
+      if (!pending) {
+        pending = this.blueprintsLoader(targetLocale)
+          .then((loadedBlueprints) => {
+            this.instanceBlueprintsCache[targetLocale] = loadedBlueprints;
+            return loadedBlueprints;
+          })
+          .finally(() => {
+            delete this.inFlightLocaleBlueprints[targetLocale];
+          });
+        this.inFlightLocaleBlueprints[targetLocale] = pending;
+      }
+
+      const loadedBlueprints = await pending;
+      this.clearLocaleBlueprintsError(targetLocale);
+      if (this.localeService.locale() === targetLocale) {
+        this.loadedBlueprintsLocale.set(targetLocale);
+        this.projectBlueprints.set(loadedBlueprints);
+      }
+      return loadedBlueprints;
+    } catch (error) {
+      this.setLocaleBlueprintsError(targetLocale, normalizeLoadError(error, targetLocale));
+      throw error;
+    } finally {
+      if (this.localeService.locale() === targetLocale) {
+        this.isLoadingBlueprints.set(false);
+      }
+    }
+  }
+
+  /**
+   * Devuelve los blueprints en caché para un idioma específico si ya están disponibles.
+   */
+  getCachedProjectBlueprintsForLocale(locale: Locale): ProfileProjectBlueprintsMap | null {
+    if (this.loadedBlueprintsLocale() === locale && this.projectBlueprints() !== null) {
+      return this.projectBlueprints();
+    }
+    const instanceCached = this.instanceBlueprintsCache[locale];
+    if (instanceCached) {
+      return instanceCached;
+    }
+    if (this.blueprintsLoader === loadLocaleProjectBlueprintsData) {
+      return cachedBlueprints[locale] ?? null;
+    }
+    return null;
+  }
+
+  /**
+   * Carga los blueprints de proyectos para un idioma específico sin mutar el estado global.
+   */
+  async loadProjectBlueprintsForLocale(locale: Locale): Promise<ProfileProjectBlueprintsMap> {
+    const cached = this.getCachedProjectBlueprintsForLocale(locale);
+    if (cached) {
+      return cached;
+    }
+
+    let pending = this.inFlightLocaleBlueprints[locale];
+    if (!pending) {
+      pending = this.blueprintsLoader(locale)
+        .then((loadedBlueprints) => {
+          this.instanceBlueprintsCache[locale] = loadedBlueprints;
+          return loadedBlueprints;
+        })
+        .finally(() => {
+          delete this.inFlightLocaleBlueprints[locale];
+        });
+      this.inFlightLocaleBlueprints[locale] = pending;
+    }
+
+    return pending;
+  }
+
+  /**
    * Carga los datos del perfil del idioma activo (compatibilidad de API)
    */
   async loadProfile(): Promise<LinkedInProfile> {
@@ -303,6 +530,24 @@ export class ProfileService {
       return;
     }
     this.localeErrors.update((current) => {
+      const next = { ...current };
+      delete next[locale];
+      return next;
+    });
+  }
+
+  private setLocaleBlueprintsError(locale: Locale, error: Error): void {
+    this.localeBlueprintsErrors.update((current) => ({
+      ...current,
+      [locale]: error,
+    }));
+  }
+
+  private clearLocaleBlueprintsError(locale: Locale): void {
+    if (!this.localeBlueprintsErrors()[locale]) {
+      return;
+    }
+    this.localeBlueprintsErrors.update((current) => {
       const next = { ...current };
       delete next[locale];
       return next;

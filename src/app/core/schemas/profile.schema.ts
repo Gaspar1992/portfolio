@@ -182,6 +182,18 @@ export const mergedProfileProjectSchema = strictObject({
   featured: boolean(),
 });
 
+export const profileProjectBlueprintSchema = strictObject({
+  narrative: optional(nullable(profileProjectNarrativeSchema)),
+  layers: optional(array(profileProjectLayerSchema)),
+  decisions: optional(array(profileProjectDecisionSchema)),
+  artifacts: optional(array(profileProjectArtifactSchema)),
+});
+
+export const profileProjectBlueprintsMapSchema = record(
+  nonEmptyString,
+  profileProjectBlueprintSchema
+);
+
 export const profileLanguageSchema = strictObject({
   language: string(),
   proficiency: string(),
@@ -407,6 +419,8 @@ export type ProfileProjectDecision = ZodInfer<typeof profileProjectDecisionSchem
 export type ProfileProjectArtifact = ZodInfer<typeof profileProjectArtifactSchema>;
 export type ProfileProject = ZodInfer<typeof profileProjectSchema>;
 export type MergedProfileProject = ZodInfer<typeof mergedProfileProjectSchema>;
+export type ProfileProjectBlueprint = ZodInfer<typeof profileProjectBlueprintSchema>;
+export type ProfileProjectBlueprintsMap = ZodInfer<typeof profileProjectBlueprintsMapSchema>;
 export type ProfileLanguage = ZodInfer<typeof profileLanguageSchema>;
 export type ProfileContactInfo = ZodInfer<typeof profileContactInfoSchema>;
 export type ProfileHonor = ZodInfer<typeof profileHonorSchema>;
@@ -477,6 +491,16 @@ export function parseProfileShellBundle(data: unknown): ProfileShellBundle {
   if (!result.success) {
     throw new Error(
       `Invalid profile shell bundle data:\n${formatProfileValidationIssues(result.error.issues)}`
+    );
+  }
+  return result.data;
+}
+
+export function parseProfileProjectBlueprints(data: unknown): ProfileProjectBlueprintsMap {
+  const result = profileProjectBlueprintsMapSchema.safeParse(data);
+  if (!result.success) {
+    throw new Error(
+      `Invalid profile project blueprints data:\n${formatProfileValidationIssues(result.error.issues)}`
     );
   }
   return result.data;

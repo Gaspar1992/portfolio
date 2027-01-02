@@ -18,6 +18,7 @@ import {
   type HistoryMode,
   KeyboardNavigationService,
   LocaleService,
+  mergeProjectWithBlueprint,
   PrintLifecycleService,
   type ProfileProjectDecision,
   type ProfileProjectLayer,
@@ -171,8 +172,7 @@ type Project = PortfolioProject;
                         @if (project.slug) {
                           <app-section-copy-link
                             [sectionId]="'projects/' + project.slug"
-                            [hashParams]="buildProjectHashParams(project)"
-                            [sectionLabel]="getProjectCopyLabel(project)"
+                            [sectionLabel]="project.name"
                             buttonTestId="project-copy-link" />
                         }
                       </div>
@@ -303,7 +303,11 @@ type Project = PortfolioProject;
                             type="button"
                             class="btn-deco"
                             aria-haspopup="dialog"
-                            [attr.aria-controls]="webMcpInspector.isOpen() ? 'webmcp-inspector-dialog' : null"
+                            [attr.aria-controls]="
+                              webMcpInspector.isOpen() && webMcpInspector.isDialogMounted()
+                                ? 'webmcp-inspector-dialog'
+                                : null
+                            "
                             (click)="openWebMcpInspector($event)"
                             data-testid="project-inspect-webmcp-btn">
                             <span>{{ copy().projects.inspectWebMcp }}</span>
@@ -338,7 +342,7 @@ type Project = PortfolioProject;
               (expandedChange)="archiveExpanded.set($event)">
               <h3 class="projects-archive-print-heading">{{ archiveToggleLabel() }}</h3>
               @if (archiveRetry.attempt() === 0) {
-                @defer (when archiveExpanded() || isPrinting()) {
+                @defer (on idle; when archiveExpanded() || isPrinting()) {
                   <app-project-archive-grid
                     [projects]="archivedProjects()"
                     [highlightedProjectId]="deepLinkedArchiveProjectId()" />
@@ -607,14 +611,43 @@ export class ProjectsComponent {
   });
   readonly briefCopied = signal(false);
   readonly briefStatusMessage = signal('');
-  readonly isLoading = computed(() => this.profileService.isLoading?.() ?? false);
-  readonly error = computed(() => this.profileService.error?.() ?? null);
-  readonly localeSwitchError = computed(() => this.profileService.localeSwitchError?.() ?? null);
+  readonly isLoading = computed(
+    () =>
+      (this.profileService.isLoading?.() ?? false) ||
+      (this.profileService.isLoadingBlueprints?.() ?? false)
+  );
+  readonly error = computed(
+    () => this.profileService.error?.() ?? this.profileService.blueprintsError?.() ?? null
+  );
+  readonly localeSwitchError = computed(
+    () =>
+      this.profileService.localeSwitchError?.() ??
+      this.profileService.blueprintsLocaleSwitchError?.() ??
+      null
+  );
   readonly asyncStateMode = computed<SectionAsyncStateMode>(() => {
     if (this.profile() === null && this.error()) return 'error';
     if (this.profile() === null && this.isLoading()) return 'loading';
-    if (this.profile() !== null && this.localeSwitchError()) return 'locale-error';
+    if (
+      this.profile() !== null &&
+      (this.localeSwitchError() || this.profileService.blueprintsError?.())
+    ) {
+      return 'locale-error';
+    }
     return 'idle';
+  });
+
+  private readonly activeProjectBlueprints = computed(() => {
+    const blueprints = this.profileService.projectBlueprints?.() ?? null;
+    if (!blueprints) {
+      return null;
+    }
+    const blueprintsLocale = this.profileService.loadedBlueprintsLocale?.() ?? null;
+    const profileLocale = this.profileService.loadedLocale?.() ?? null;
+    if (blueprintsLocale !== null && profileLocale !== null && blueprintsLocale !== profileLocale) {
+      return null;
+    }
+    return blueprints;
   });
 
   constructor() {
@@ -622,6 +655,11 @@ export class ProjectsComponent {
       this.profileService.requestFullProfile();
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => undefined);
+    }
+    if (this.profileService.requestProjectBlueprints) {
+      this.profileService.requestProjectBlueprints();
+    } else {
+      void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => undefined);
     }
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
@@ -714,7 +752,15 @@ export class ProjectsComponent {
   }
 
   retryLoad(): void {
-    void this.profileService.retryLoad?.();
+    if (this.profileService.error?.() || this.profile() === null) {
+      void this.profileService.retryLoad?.();
+    }
+    if (
+      this.profileService.blueprintsError?.() ||
+      this.profileService.projectBlueprints?.() === null
+    ) {
+      void this.profileService.retryBlueprintsLoad?.();
+    }
   }
 
   private readonly skillNameByKey = computed<Map<string, string>>(() => {
@@ -904,7 +950,10 @@ export class ProjectsComponent {
 
   readonly sortedProjects = computed<Project[]>(() => {
     const projects = this.profile()?.projects ?? [];
-    return [...projects].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
+    const blueprints = this.activeProjectBlueprints();
+    return projects
+      .map((project) => mergeProjectWithBlueprint(project, blueprints))
+      .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
   });
 
   readonly featuredProjects = computed<Project[]>(() =>
