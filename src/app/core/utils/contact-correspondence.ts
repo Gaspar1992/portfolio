@@ -8,6 +8,14 @@ export const CONTACT_INQUIRY_TOPICS: readonly ContactInquiryTopic[] = ['advisory
 export const DEFAULT_CONTACT_TOPIC: ContactInquiryTopic = 'advisory';
 
 export const MAX_MAILTO_BODY_ENCODED_LENGTH = 1500;
+export const MAX_CONTACT_CONTEXT_FIELD_LENGTH = 120;
+export const MAX_CONTACT_CUSTOM_NOTE_LENGTH = 360;
+
+export interface ContactDraftContext {
+  senderCompany?: string | null;
+  roleOrFocus?: string | null;
+  customNote?: string | null;
+}
 
 export interface ContactCorrespondenceDraft {
   source: 'project' | 'topic';
@@ -15,6 +23,36 @@ export interface ContactCorrespondenceDraft {
   subject: string;
   body: string;
   clipboardText: string;
+}
+
+export function sanitizeDraftContextText(
+  value: string | null | undefined,
+  maxLength: number = MAX_CONTACT_CONTEXT_FIELD_LENGTH,
+  allowNewlines = false
+): string {
+  if (typeof value !== 'string' || maxLength <= 0) {
+    return '';
+  }
+
+  let cleaned = '';
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    const code = value.charCodeAt(i);
+    if (allowNewlines && (ch === '\n' || ch === '\r')) {
+      cleaned += ch === '\r' ? '\n' : ch;
+      continue;
+    }
+    if (code <= 0x1f || code === 0x7f) {
+      cleaned += ' ';
+      continue;
+    }
+    cleaned += ch;
+  }
+
+  const normalized = allowNewlines
+    ? cleaned.replace(/\n{3,}/g, '\n\n').trim()
+    : cleaned.replace(/\s+/g, ' ').trim();
+  return normalized.slice(0, maxLength).trim();
 }
 
 interface TopicTemplate {
@@ -68,15 +106,59 @@ export function formatDraftForClipboard(
   return normalizedSubject ? `${subjectPrefix} ${normalizedSubject}` : normalizedBody;
 }
 
+function formatContextClause(locale: Locale, senderCompany: string, roleOrFocus: string): string {
+  if (senderCompany && roleOrFocus) {
+    return locale === 'es'
+      ? `Contexto: ${roleOrFocus} en ${senderCompany}.`
+      : `Context: ${roleOrFocus} at ${senderCompany}.`;
+  }
+  if (senderCompany) {
+    return locale === 'es' ? `Empresa: ${senderCompany}.` : `Company: ${senderCompany}.`;
+  }
+  if (roleOrFocus) {
+    return locale === 'es' ? `Rol / Enfoque: ${roleOrFocus}.` : `Role / Focus: ${roleOrFocus}.`;
+  }
+  return '';
+}
+
 export function composeCorrespondenceDraft(options: {
   locale?: Locale;
   topic?: ContactInquiryTopic;
   inquiryContext?: ContactInquiryContext | null;
+  draftContext?: ContactDraftContext | null;
+  subjectOverride?: string | null;
+  bodyOverride?: string | null;
 }): ContactCorrespondenceDraft {
   const locale: Locale = options.locale === 'es' ? 'es' : 'en';
   const ctx = options.inquiryContext ?? null;
+  const senderCompany = sanitizeDraftContextText(
+    options.draftContext?.senderCompany,
+    MAX_CONTACT_CONTEXT_FIELD_LENGTH
+  );
+  const roleOrFocus = sanitizeDraftContextText(
+    options.draftContext?.roleOrFocus,
+    MAX_CONTACT_CONTEXT_FIELD_LENGTH
+  );
+  const customNote = sanitizeDraftContextText(
+    options.draftContext?.customNote,
+    MAX_CONTACT_CUSTOM_NOTE_LENGTH,
+    true
+  );
+  const subjectContextSuffix = senderCompany
+    ? ` — ${senderCompany}`
+    : roleOrFocus
+      ? ` — ${roleOrFocus}`
+      : '';
+  const contextClause = formatContextClause(locale, senderCompany, roleOrFocus);
+
+  let source: 'project' | 'topic';
+  let resolvedTopic: ContactInquiryTopic | null;
+  let generatedSubject: string;
+  let generatedBody: string;
 
   if (ctx) {
+    source = 'project';
+    resolvedTopic = null;
     const projectName = ctx.projectName.trim();
     const refPart = ctx.adrCode?.trim()
       ? `${ctx.adrCode.trim()}${ctx.adrTitle?.trim() ? ` (${ctx.adrTitle.trim()})` : ''}`
@@ -84,38 +166,60 @@ export function composeCorrespondenceDraft(options: {
         ? `${locale === 'es' ? 'Capa' : 'Layer'} ${ctx.layerCode.trim()}`
         : '';
 
-    const subject =
+    const baseSubject =
       locale === 'es'
         ? `Consulta de arquitectura: ${projectName}${refPart ? ` · ${refPart}` : ''}`
         : `Architecture Inquiry: ${projectName}${refPart ? ` · ${refPart}` : ''}`;
+    generatedSubject = `${baseSubject}${subjectContextSuffix}`;
 
     const intro =
       locale === 'es'
         ? `Hola Gaspar, me gustaría hablar sobre ${projectName}${refPart ? ` (${refPart})` : ''}.`
         : `Hi Gaspar, I would like to discuss ${projectName}${refPart ? ` (${refPart})` : ''}.`;
 
+    const introWithContext = contextClause ? `${intro} ${contextClause}` : intro;
     const brief = ctx.briefText.trim();
-    const body = brief ? `${intro}\n\n${brief}` : intro;
+    const bodyParts = [introWithContext];
+    if (customNote) {
+      bodyParts.push(customNote);
+    }
+    if (brief) {
+      bodyParts.push(brief);
+    }
+    generatedBody = bodyParts.join('\n\n');
+  } else {
+    source = 'topic';
+    const topic = options.topic ?? DEFAULT_CONTACT_TOPIC;
+    resolvedTopic = topic;
+    const templates = TOPIC_TEMPLATES[locale] ?? TOPIC_TEMPLATES.en;
+    const template = templates[topic] ?? templates[DEFAULT_CONTACT_TOPIC];
 
-    return {
-      source: 'project',
-      topic: null,
-      subject,
-      body,
-      clipboardText: formatDraftForClipboard(subject, body, locale),
-    };
+    generatedSubject = `${template.subject}${subjectContextSuffix}`;
+    const bodyParts = [template.body];
+    if (contextClause) {
+      bodyParts.push(contextClause);
+    }
+    if (customNote) {
+      bodyParts.push(customNote);
+    }
+    generatedBody = bodyParts.join('\n\n');
   }
 
-  const topic = options.topic ?? DEFAULT_CONTACT_TOPIC;
-  const templates = TOPIC_TEMPLATES[locale] ?? TOPIC_TEMPLATES.en;
-  const template = templates[topic] ?? templates[DEFAULT_CONTACT_TOPIC];
+  const subject =
+    options.subjectOverride !== null && options.subjectOverride !== undefined
+      ? options.subjectOverride
+      : generatedSubject;
+  const body =
+    options.bodyOverride !== null && options.bodyOverride !== undefined
+      ? options.bodyOverride
+      : generatedBody;
 
   return {
-    source: 'topic',
-    topic,
-    subject: template.subject,
-    body: template.body,
-    clipboardText: formatDraftForClipboard(template.subject, template.body, locale),
+    source,
+    topic: resolvedTopic,
+    subject,
+    body,
+    clipboardText: formatDraftForClipboard(subject, body, locale),
   };
 }
 

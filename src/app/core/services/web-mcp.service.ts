@@ -6,6 +6,9 @@ import {
   CONTACT_INQUIRY_TOPICS,
   type ContactInquiryTopic,
   DEFAULT_CONTACT_TOPIC,
+  MAX_CONTACT_CONTEXT_FIELD_LENGTH,
+  MAX_CONTACT_CUSTOM_NOTE_LENGTH,
+  sanitizeDraftContextText,
 } from '../utils/contact-correspondence';
 import { formatSectionHash, resolveProjectSlug } from '../utils/hash-navigation';
 import { getPortfolioUrl } from '../utils/portfolio-url';
@@ -86,6 +89,28 @@ function asPlainInput(input: unknown): Record<string, unknown> {
 
 function getOwnProp(obj: Record<string, unknown>, key: string): unknown {
   return Object.hasOwn(obj, key) ? obj[key] : undefined;
+}
+
+const PREPARE_CONTACT_INQUIRY_ALLOWED_KEYS = new Set([
+  'topic',
+  'projectSlugOrId',
+  'navigateToContact',
+  'senderCompany',
+  'roleOrFocus',
+  'customNote',
+]);
+
+function readBoundedText(
+  obj: Record<string, unknown>,
+  key: string,
+  maxLength: number,
+  allowNewlines = false
+): string {
+  const raw = getOwnProp(obj, key);
+  if (typeof raw !== 'string') {
+    return '';
+  }
+  return sanitizeDraftContextText(raw, maxLength, allowNewlines);
 }
 
 function readBoundedString(obj: Record<string, unknown>, key: string): string {
@@ -675,6 +700,24 @@ export class WebMcpService {
               type: 'boolean',
               description: 'Whether to navigate the page to the #contact section (default: true).',
             },
+            senderCompany: {
+              type: 'string',
+              maxLength: MAX_CONTACT_CONTEXT_FIELD_LENGTH,
+              description:
+                'Optional sender company or organization name to interpolate into the correspondence draft.',
+            },
+            roleOrFocus: {
+              type: 'string',
+              maxLength: MAX_CONTACT_CONTEXT_FIELD_LENGTH,
+              description:
+                'Optional role title or focus area to interpolate into the correspondence draft.',
+            },
+            customNote: {
+              type: 'string',
+              maxLength: MAX_CONTACT_CUSTOM_NOTE_LENGTH,
+              description:
+                'Optional short introductory note to append to the prepared correspondence draft.',
+            },
           },
           additionalProperties: false,
         },
@@ -684,9 +727,35 @@ export class WebMcpService {
             return this.inactiveResult();
           }
           const safeInput = asPlainInput(input);
+          const unexpectedKeys = Object.keys(safeInput).filter(
+            (key) => !PREPARE_CONTACT_INQUIRY_ALLOWED_KEYS.has(key)
+          );
+          if (unexpectedKeys.length > 0) {
+            return toToolResult({
+              error: `Unsupported parameter(s): ${unexpectedKeys.join(', ')}`,
+              allowedParameters: [...PREPARE_CONTACT_INQUIRY_ALLOWED_KEYS],
+            });
+          }
+
           const rawProject = readBoundedString(safeInput, 'projectSlugOrId');
           const rawTopic = getOwnProp(safeInput, 'topic');
           const shouldNavigate = getOwnProp(safeInput, 'navigateToContact') !== false;
+          const senderCompany = readBoundedText(
+            safeInput,
+            'senderCompany',
+            MAX_CONTACT_CONTEXT_FIELD_LENGTH
+          );
+          const roleOrFocus = readBoundedText(
+            safeInput,
+            'roleOrFocus',
+            MAX_CONTACT_CONTEXT_FIELD_LENGTH
+          );
+          const customNote = readBoundedText(
+            safeInput,
+            'customNote',
+            MAX_CONTACT_CUSTOM_NOTE_LENGTH,
+            true
+          );
           let matchedProjectName: string | null = null;
           let matchedProjectSlug: string | null = null;
 
@@ -733,6 +802,12 @@ export class WebMcpService {
               : DEFAULT_CONTACT_TOPIC;
             contactContext.selectTopic(topic);
           }
+
+          contactContext.setDraftContext({
+            senderCompany,
+            roleOrFocus,
+            customNote,
+          });
 
           const activeTopic = contactContext.topic();
           const nextParams = matchedProjectSlug

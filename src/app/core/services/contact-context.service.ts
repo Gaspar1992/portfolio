@@ -7,6 +7,7 @@ import {
 import {
   CONTACT_INQUIRY_TOPICS,
   type ContactCorrespondenceDraft,
+  type ContactDraftContext,
   type ContactInquiryTopic,
   composeCorrespondenceDraft,
   DEFAULT_CONTACT_TOPIC,
@@ -52,6 +53,19 @@ export class ContactContextService {
 
   readonly selection = signal<ContactInquirySelection | null>(null);
   readonly topic = signal<ContactInquiryTopic>(DEFAULT_CONTACT_TOPIC);
+  readonly senderCompany = signal<string>('');
+  readonly roleOrFocus = signal<string>('');
+  readonly customNote = signal<string>('');
+  readonly subjectOverride = signal<string | null>(null);
+  readonly bodyOverride = signal<string | null>(null);
+
+  readonly hasManualEdits = computed(
+    () => this.subjectOverride() !== null || this.bodyOverride() !== null
+  );
+  readonly hasDraftContext = computed(() =>
+    Boolean(this.senderCompany().trim() || this.roleOrFocus().trim() || this.customNote().trim())
+  );
+  readonly isDraftModified = computed(() => this.hasManualEdits() || this.hasDraftContext());
 
   constructor() {
     effect(() => {
@@ -196,12 +210,49 @@ export class ContactContextService {
       locale: this.localeService.locale(),
       topic: this.topic(),
       inquiryContext: this.context(),
+      draftContext: {
+        senderCompany: this.senderCompany(),
+        roleOrFocus: this.roleOrFocus(),
+        customNote: this.customNote(),
+      },
+      subjectOverride: this.subjectOverride(),
+      bodyOverride: this.bodyOverride(),
     })
   );
+
+  setDraftSubject(subject: string): void {
+    this.subjectOverride.set(subject);
+  }
+
+  setDraftBody(body: string): void {
+    this.bodyOverride.set(body);
+  }
+
+  setDraftContext(partial: ContactDraftContext): void {
+    if (partial.senderCompany !== undefined) {
+      this.senderCompany.set(partial.senderCompany ?? '');
+    }
+    if (partial.roleOrFocus !== undefined) {
+      this.roleOrFocus.set(partial.roleOrFocus ?? '');
+    }
+    if (partial.customNote !== undefined) {
+      this.customNote.set(partial.customNote ?? '');
+    }
+  }
+
+  clearDraftEdits(): void {
+    this.senderCompany.set('');
+    this.roleOrFocus.set('');
+    this.customNote.set('');
+    this.subjectOverride.set(null);
+    this.bodyOverride.set(null);
+  }
 
   setContext(selection: ContactInquirySelection): void {
     this.hydratedFromHash = false;
     this.requestProjectBlueprints();
+    this.subjectOverride.set(null);
+    this.bodyOverride.set(null);
     this.selection.set({
       projectId: selection.projectId,
       layerId: selection.layerId ?? null,
@@ -211,6 +262,8 @@ export class ContactContextService {
 
   clearContext(): void {
     this.hydratedFromHash = false;
+    this.subjectOverride.set(null);
+    this.bodyOverride.set(null);
     this.selection.set(null);
     if (this.keyboardNav.activeHashSection?.() === 'contact') {
       this.keyboardNav.setSectionHashState?.('contact', null, null, 'replace');
@@ -220,6 +273,8 @@ export class ContactContextService {
   selectTopic(topic: ContactInquiryTopic): void {
     this.hydratedFromHash = false;
     this.hydratedTopicFromHash = false;
+    this.subjectOverride.set(null);
+    this.bodyOverride.set(null);
     this.selection.set(null);
     this.topic.set(topic);
     if (this.keyboardNav.activeHashSection?.() === 'contact') {
@@ -231,6 +286,7 @@ export class ContactContextService {
   resetTopic(): void {
     this.hydratedFromHash = false;
     this.hydratedTopicFromHash = false;
+    this.clearDraftEdits();
     this.selection.set(null);
     this.topic.set(DEFAULT_CONTACT_TOPIC);
     if (this.keyboardNav.activeHashSection?.() === 'contact') {

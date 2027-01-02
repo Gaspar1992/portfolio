@@ -164,8 +164,8 @@ test.describe('Bilingual EN/ES Support', () => {
     await expect(page.locator('[data-testid="contact-reset-draft"]')).toBeVisible();
     await page.locator('[data-testid="contact-reset-draft"]').click();
     await expect(page.locator('[data-testid="contact-reset-draft"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="contact-draft-subject"]')).toContainText(
-      'Consulta sobre consultoría de arquitectura'
+    await expect(page.locator('[data-testid="contact-draft-subject"]')).toHaveValue(
+      /Consulta sobre consultoría de arquitectura/
     );
 
     // Reload and verify Spanish preference persists via localStorage
