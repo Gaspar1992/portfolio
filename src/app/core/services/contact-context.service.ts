@@ -15,7 +15,11 @@ import {
 import { resolveProjectSlug } from '../utils/hash-navigation';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
 import { LocaleService } from './locale.service';
-import { ProfileService } from './profile.service';
+import {
+  mergeProjectWithBlueprint,
+  type ProfileProjectBlueprintsMap,
+  ProfileService,
+} from './profile.service';
 
 export interface ContactInquirySelection {
   projectId: string;
@@ -68,6 +72,7 @@ export class ContactContextService {
       const section = this.keyboardNav.activeHashSection?.();
       const params = this.keyboardNav.activeHashParams?.() ?? {};
       const profile = this.profileService.profile();
+      const blueprints = this.getActiveBlueprints();
 
       if (section !== 'contact') {
         return;
@@ -87,18 +92,22 @@ export class ContactContextService {
         return;
       }
 
+      untracked(() => {
+        this.requestProjectBlueprints();
+      });
+
       if (!profile?.projects?.length) {
         return;
       }
 
-      const matchedProject = profile.projects.find(
+      const foundProject = profile.projects.find(
         (item) =>
           item.slug?.toLowerCase() === projectParam ||
           resolveProjectSlug(item) === projectParam ||
           item.id.toLowerCase() === projectParam
       );
 
-      if (!matchedProject) {
+      if (!foundProject) {
         if (this.hydratedFromHash) {
           this.hydratedFromHash = false;
           untracked(() => {
@@ -110,6 +119,8 @@ export class ContactContextService {
         this.hydrateTopicFromParams(params);
         return;
       }
+
+      const matchedProject = mergeProjectWithBlueprint(foundProject, blueprints);
 
       const layerParam = params['layer']?.trim().toLowerCase() || null;
       const adrParam = params['adr']?.trim().toLowerCase() || null;
@@ -166,11 +177,12 @@ export class ContactContextService {
     }
 
     const profile = this.profileService.profile();
-    const project = profile?.projects?.find((item) => item.id === selected.projectId);
-    if (!project) {
+    const foundProject = profile?.projects?.find((item) => item.id === selected.projectId);
+    if (!foundProject) {
       return null;
     }
 
+    const project = mergeProjectWithBlueprint(foundProject, this.getActiveBlueprints());
     const layer = resolveProjectLayer(project, selected.layerId);
     const adr = resolveProjectDecision(project, {
       layerId: selected.layerId,
@@ -240,6 +252,7 @@ export class ContactContextService {
     this.hydratedFromHash = false;
     this.subjectOverride.set(null);
     this.bodyOverride.set(null);
+    this.requestProjectBlueprints();
     this.selection.set({
       projectId: selection.projectId,
       layerId: selection.layerId ?? null,
@@ -278,6 +291,29 @@ export class ContactContextService {
     this.topic.set(DEFAULT_CONTACT_TOPIC);
     if (this.keyboardNav.activeHashSection?.() === 'contact') {
       this.keyboardNav.setSectionHashState?.('contact', null, null, 'replace');
+    }
+  }
+
+  private getActiveBlueprints(): ProfileProjectBlueprintsMap | null {
+    const blueprints = this.profileService.projectBlueprints?.() ?? null;
+    if (!blueprints) {
+      return null;
+    }
+    const blueprintsLocale = this.profileService.loadedBlueprintsLocale?.() ?? null;
+    const profileLocale = this.profileService.loadedLocale?.() ?? null;
+    if (blueprintsLocale !== null && profileLocale !== null && blueprintsLocale !== profileLocale) {
+      return null;
+    }
+    return blueprints;
+  }
+
+  private requestProjectBlueprints(): void {
+    if (this.profileService.requestProjectBlueprints) {
+      this.profileService.requestProjectBlueprints();
+    } else {
+      void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => {
+        // Inquiry context falls back gracefully to core project description
+      });
     }
   }
 

@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { DestroyRef, Injectable, inject, PLATFORM_ID, signal } from '@angular/core';
+import { ApplicationRef, DestroyRef, Injectable, inject, PLATFORM_ID, signal } from '@angular/core';
 
 @Injectable({
   providedIn: 'root',
@@ -7,6 +7,7 @@ import { DestroyRef, Injectable, inject, PLATFORM_ID, signal } from '@angular/co
 export class PrintLifecycleService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly appRef = inject(ApplicationRef);
   private readonly printing = signal(false);
 
   readonly isPrinting = this.printing.asReadonly();
@@ -16,12 +17,17 @@ export class PrintLifecycleService {
       return;
     }
 
+    const syncPrintingState = (next: boolean): void => {
+      this.printing.set(next);
+      this.appRef.tick();
+    };
+
     const onBeforePrint = (): void => {
-      this.printing.set(true);
+      syncPrintingState(true);
     };
 
     const onAfterPrint = (): void => {
-      this.printing.set(false);
+      syncPrintingState(false);
     };
 
     window.addEventListener('beforeprint', onBeforePrint);
@@ -35,7 +41,10 @@ export class PrintLifecycleService {
     }
 
     const onMediaChange = (event: MediaQueryListEvent): void => {
-      this.printing.set(event.matches);
+      if (this.printing() === event.matches) {
+        return;
+      }
+      syncPrintingState(event.matches);
     };
 
     if (printMediaQuery) {

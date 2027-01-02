@@ -6,7 +6,14 @@ import type { Locale } from '../i18n/ui-copy';
 import { linkedInProfileSchema, parseLinkedInProfile } from '../schemas/profile.schema';
 import { mergeProfileData, type ProfileEditorialOverrides } from '../utils/profile-merge.mjs';
 import { LOCALE_STORAGE_KEY, LocaleService } from './locale.service';
-import { type LinkedInProfile, PROFILE_LOCALE_LOADER, ProfileService } from './profile.service';
+import {
+  type LinkedInProfile,
+  mergeProjectWithBlueprint,
+  PROFILE_BLUEPRINTS_LOCALE_LOADER,
+  PROFILE_LOCALE_LOADER,
+  type ProfileProjectBlueprintsMap,
+  ProfileService,
+} from './profile.service';
 
 describe('ProfileService', () => {
   let service: ProfileService;
@@ -168,15 +175,28 @@ describe('ProfileService', () => {
     expect(data.projects.some((p) => p.id === 'proj-angular-helpers')).toBe(true);
   });
 
-  it('should expose pre-merged profile identical to parseLinkedInProfile(mergeProfileData(synced, editorial))', async () => {
+  it('should expose slim core profile + lazy blueprints recombining identically to parseLinkedInProfile(mergeProfileData(synced, editorial))', async () => {
     const expected = parseLinkedInProfile(
       mergeProfileData(
         rawProfileData as unknown as LinkedInProfile,
         editorialProfileData as ProfileEditorialOverrides
       )
     );
-    await service.ensureFullProfileLoaded();
-    expect(service.profile()).toEqual(expected);
+    const core = await service.ensureFullProfileLoaded();
+    expect(service.projectBlueprints()).toBeNull();
+    for (const project of core.projects) {
+      expect(project.narrative).toBeUndefined();
+      expect(project.layers).toBeUndefined();
+      expect(project.decisions).toBeUndefined();
+      expect(project.artifacts).toBeUndefined();
+    }
+
+    const blueprints = await service.ensureProjectBlueprintsLoaded();
+    const recombined: LinkedInProfile = {
+      ...core,
+      projects: core.projects.map((project) => mergeProjectWithBlueprint(project, blueprints)),
+    };
+    expect(recombined).toEqual(expected);
   });
 
   it('should validate the real src/assets/data/profile.synced.json against the shared Zod schema', async () => {
@@ -530,6 +550,213 @@ describe('ProfileService', () => {
       expect(localeService.locale()).toBe('en');
       expect(resilientService.error()).toBeNull();
       expect(resilientService.localeSwitchError()).toBeNull();
+    });
+  });
+
+  describe('lazy project blueprint chunk loading', () => {
+    const enBlueprints: ProfileProjectBlueprintsMap = {
+      'proj-1': {
+        narrative: {
+          challenge: 'Challenge EN',
+          architecture: 'Architecture EN',
+          impact: 'Impact EN',
+        },
+        layers: [
+          {
+            id: 'layer-1',
+            order: 1,
+            code: '01',
+            title: 'Layer EN',
+            subtitle: 'Subtitle EN',
+            decisionId: 'adr-1',
+          },
+        ],
+        decisions: [
+          {
+            id: 'adr-1',
+            layerId: 'layer-1',
+            code: 'ADR-01',
+            title: 'Decision EN',
+            context: 'Context EN',
+            decision: 'Decision body EN',
+            tradeoff: 'Tradeoff EN',
+            alternatives: ['Alt EN'],
+            evidence: 'Evidence EN',
+          },
+        ],
+        artifacts: [],
+      },
+    };
+
+    const esBlueprints: ProfileProjectBlueprintsMap = {
+      'proj-1': {
+        narrative: {
+          challenge: 'Reto ES',
+          architecture: 'Arquitectura ES',
+          impact: 'Impacto ES',
+        },
+        layers: [
+          {
+            id: 'layer-1',
+            order: 1,
+            code: '01',
+            title: 'Capa ES',
+            subtitle: 'Subtítulo ES',
+            decisionId: 'adr-1',
+          },
+        ],
+        decisions: [
+          {
+            id: 'adr-1',
+            layerId: 'layer-1',
+            code: 'ADR-01',
+            title: 'Decisión ES',
+            context: 'Contexto ES',
+            decision: 'Cuerpo ES',
+            tradeoff: 'Compromiso ES',
+            alternatives: ['Alt ES'],
+            evidence: 'Evidencia ES',
+          },
+        ],
+        artifacts: [],
+      },
+    };
+
+    function setupWithBothLoaders(
+      profileLoader: (locale: Locale) => Promise<LinkedInProfile>,
+      blueprintsLoader: (locale: Locale) => Promise<ProfileProjectBlueprintsMap>
+    ) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: PROFILE_LOCALE_LOADER, useValue: profileLoader },
+          { provide: PROFILE_BLUEPRINTS_LOCALE_LOADER, useValue: blueprintsLoader },
+        ],
+      });
+      return {
+        svc: TestBed.inject(ProfileService),
+        localeService: TestBed.inject(LocaleService),
+      };
+    }
+
+    it('should not invoke blueprint loader when ensureFullProfileLoaded() or locale switch runs without blueprint request', async () => {
+      const profileLoader = vi.fn((_locale: Locale) => Promise.resolve(mockProfile));
+      const blueprintsLoader = vi.fn((locale: Locale) =>
+        Promise.resolve(locale === 'es' ? esBlueprints : enBlueprints)
+      );
+      const { svc, localeService } = setupWithBothLoaders(profileLoader, blueprintsLoader);
+
+      await svc.ensureFullProfileLoaded();
+      expect(profileLoader).toHaveBeenCalledTimes(1);
+      expect(blueprintsLoader).not.toHaveBeenCalled();
+      expect(svc.projectBlueprints()).toBeNull();
+
+      localeService.setLocale('es');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(profileLoader).toHaveBeenCalledTimes(2);
+      });
+      expect(blueprintsLoader).not.toHaveBeenCalled();
+
+      localeService.setLocale('en');
+      TestBed.flushEffects();
+    });
+
+    it('should load, deduplicate in-flight promises, cache, and synchronize blueprints on locale switch', async () => {
+      let resolveEn!: (value: ProfileProjectBlueprintsMap) => void;
+      const enPromise = new Promise<ProfileProjectBlueprintsMap>((resolve) => {
+        resolveEn = resolve;
+      });
+      const blueprintsLoader = vi.fn((locale: Locale) =>
+        locale === 'en' ? enPromise : Promise.resolve(esBlueprints)
+      );
+      const { svc, localeService } = setupWithBothLoaders(
+        () => Promise.resolve(mockProfile),
+        blueprintsLoader
+      );
+
+      const first = svc.ensureProjectBlueprintsLoaded();
+      const second = svc.ensureProjectBlueprintsLoaded();
+      expect(svc.isLoadingBlueprints()).toBe(true);
+      expect(blueprintsLoader).toHaveBeenCalledTimes(1);
+
+      resolveEn(enBlueprints);
+      const [r1, r2] = await Promise.all([first, second]);
+      expect(r1).toEqual(enBlueprints);
+      expect(r2).toEqual(enBlueprints);
+      expect(svc.isLoadingBlueprints()).toBe(false);
+      expect(svc.loadedBlueprintsLocale()).toBe('en');
+      expect(svc.projectBlueprints()).toEqual(enBlueprints);
+
+      // Cached hit does not invoke loader again
+      await svc.ensureProjectBlueprintsLoaded();
+      expect(blueprintsLoader).toHaveBeenCalledTimes(1);
+
+      // Switching locale synchronizes blueprints automatically once requested
+      localeService.setLocale('es');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(svc.loadedBlueprintsLocale()).toBe('es');
+      });
+      expect(svc.projectBlueprints()).toEqual(esBlueprints);
+      expect(blueprintsLoader).toHaveBeenCalledTimes(2);
+
+      // Switching back to English reuses cached EN blueprints
+      localeService.setLocale('en');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(svc.loadedBlueprintsLocale()).toBe('en');
+      });
+      expect(blueprintsLoader).toHaveBeenCalledTimes(2);
+    });
+
+    it('should record blueprint chunk error, expose blueprintsLocaleSwitchError, and recover via retryBlueprintsLoad()', async () => {
+      let failEn = true;
+      let failEs = true;
+      const blueprintsLoader = vi.fn((locale: Locale) => {
+        if (locale === 'en') {
+          return failEn
+            ? Promise.reject(new Error('EN blueprints chunk failed'))
+            : Promise.resolve(enBlueprints);
+        }
+        return failEs
+          ? Promise.reject(new Error('ES blueprints chunk failed'))
+          : Promise.resolve(esBlueprints);
+      });
+      const { svc, localeService } = setupWithBothLoaders(
+        () => Promise.resolve(mockProfile),
+        blueprintsLoader
+      );
+
+      svc.requestProjectBlueprints();
+      await vi.waitFor(() => {
+        expect(svc.blueprintsError()).toBeInstanceOf(Error);
+      });
+      expect(svc.projectBlueprints()).toBeNull();
+      expect(svc.blueprintsLocaleSwitchError()).toBeNull();
+
+      failEn = false;
+      const recoveredEn = await svc.retryBlueprintsLoad();
+      expect(recoveredEn).toEqual(enBlueprints);
+      expect(svc.blueprintsError()).toBeNull();
+      expect(svc.loadedBlueprintsLocale()).toBe('en');
+
+      localeService.setLocale('es');
+      TestBed.flushEffects();
+      await vi.waitFor(() => {
+        expect(svc.blueprintsLocaleSwitchError()).toBeInstanceOf(Error);
+      });
+      expect(svc.projectBlueprints()).toEqual(enBlueprints);
+
+      failEs = false;
+      const recoveredEs = await svc.retryBlueprintsLoad();
+      expect(recoveredEs).toEqual(esBlueprints);
+      expect(svc.loadedBlueprintsLocale()).toBe('es');
+      expect(svc.blueprintsError()).toBeNull();
+      expect(svc.blueprintsLocaleSwitchError()).toBeNull();
+
+      localeService.setLocale('en');
+      TestBed.flushEffects();
     });
   });
 });

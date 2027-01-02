@@ -20,6 +20,7 @@ import {
   parseLinkedInProfile,
   parseMergedLinkedInProfile,
   parseProfileEditorial,
+  parseProfileProjectBlueprints,
   parseProfileShellBundle,
 } from '../src/app/core/schemas/profile.schema.ts';
 import { isFeaturedProject } from '../src/app/core/utils/profile-curation.mjs';
@@ -85,6 +86,31 @@ export const DEFAULT_GENERATED_ES_PATH = join(
   'profile.generated.es.json'
 );
 
+export const DEFAULT_GENERATED_BLUEPRINTS_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.blueprints.generated.json'
+);
+
+export const DEFAULT_GENERATED_BLUEPRINTS_ES_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'assets',
+  'data',
+  'profile.blueprints.generated.es.json'
+);
+
+export const PROJECT_BLUEPRINT_KEYS = Object.freeze([
+  'narrative',
+  'layers',
+  'decisions',
+  'artifacts',
+]);
+
 export const DEFAULT_GENERATED_SHELL_PATH = join(
   __dirname,
   '..',
@@ -104,6 +130,12 @@ export function validateGeneratedProfileFile(filePath = DEFAULT_GENERATED_PATH) 
   const raw = readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
   return parseMergedLinkedInProfile(parsed);
+}
+
+export function validateGeneratedBlueprintsFile(filePath = DEFAULT_GENERATED_BLUEPRINTS_PATH) {
+  const raw = readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw);
+  return parseProfileProjectBlueprints(parsed);
 }
 
 export function validateEditorialFile(filePath = DEFAULT_EDITORIAL_PATH) {
@@ -169,6 +201,108 @@ function assertNoPersonalEmailInShellBundle(shellBundle) {
   }
 }
 
+function assertNoPersonalEmailInBlueprints(blueprints) {
+  const serialized = JSON.stringify(blueprints);
+  if (PERSONAL_EMAIL_REGEX.test(serialized)) {
+    throw new Error('Profile blueprints serialized output must not contain an email address.');
+  }
+}
+
+export function splitProfileBlueprints(mergedProfile) {
+  const blueprints = {};
+  const coreProjects = (mergedProfile.projects ?? []).map((project) => {
+    const coreProject = { ...project };
+    const blueprint = {};
+    for (const key of PROJECT_BLUEPRINT_KEYS) {
+      if (coreProject[key] !== undefined) {
+        blueprint[key] = coreProject[key];
+        delete coreProject[key];
+      }
+    }
+    if (Object.keys(blueprint).length > 0) {
+      blueprints[project.id] = blueprint;
+    }
+    return coreProject;
+  });
+
+  const coreProfile = parseMergedLinkedInProfile({
+    ...mergedProfile,
+    projects: coreProjects,
+  });
+  const validatedBlueprints = parseProfileProjectBlueprints(blueprints);
+
+  assertNoPersonalEmail(coreProfile);
+  assertNoPersonalEmailInBlueprints(validatedBlueprints);
+
+  return {
+    coreProfile,
+    blueprints: validatedBlueprints,
+  };
+}
+
+export function validateBilingualBlueprintParity(enBlueprints, esBlueprints) {
+  const enIds = Object.keys(enBlueprints).sort();
+  const esIds = Object.keys(esBlueprints).sort();
+  if (enIds.join(',') !== esIds.join(',')) {
+    throw new Error(
+      `Bilingual blueprint project ID mismatch: EN=[${enIds.join(', ')}] vs ES=[${esIds.join(', ')}]`
+    );
+  }
+
+  for (const projectId of enIds) {
+    const enBp = enBlueprints[projectId];
+    const esBp = esBlueprints[projectId];
+    const enKeys = Object.keys(enBp).sort();
+    const esKeys = Object.keys(esBp).sort();
+    if (enKeys.join(',') !== esKeys.join(',')) {
+      throw new Error(
+        `Bilingual blueprint field mismatch for "${projectId}": EN=[${enKeys.join(', ')}] vs ES=[${esKeys.join(', ')}]`
+      );
+    }
+
+    const enLayerIds = (enBp.layers ?? []).map((layer) => layer.id);
+    const esLayerIds = (esBp.layers ?? []).map((layer) => layer.id);
+    if (enLayerIds.join(',') !== esLayerIds.join(',')) {
+      throw new Error(
+        `Bilingual blueprint layer ID mismatch for "${projectId}": EN=[${enLayerIds.join(', ')}] vs ES=[${esLayerIds.join(', ')}]`
+      );
+    }
+
+    const enDecisionIds = (enBp.decisions ?? []).map((decision) => decision.id);
+    const esDecisionIds = (esBp.decisions ?? []).map((decision) => decision.id);
+    if (enDecisionIds.join(',') !== esDecisionIds.join(',')) {
+      throw new Error(
+        `Bilingual blueprint decision ID mismatch for "${projectId}": EN=[${enDecisionIds.join(', ')}] vs ES=[${esDecisionIds.join(', ')}]`
+      );
+    }
+
+    const enArtifactCount = (enBp.artifacts ?? []).length;
+    const esArtifactCount = (esBp.artifacts ?? []).length;
+    if (enArtifactCount !== esArtifactCount) {
+      throw new Error(
+        `Bilingual blueprint artifact count mismatch for "${projectId}": EN=${enArtifactCount} vs ES=${esArtifactCount}`
+      );
+    }
+  }
+}
+
+function resolveBlueprintsOutputPath(outputPath, blueprintsOutputPath) {
+  if (blueprintsOutputPath !== undefined) {
+    return blueprintsOutputPath;
+  }
+  if (outputPath === DEFAULT_GENERATED_PATH) {
+    return DEFAULT_GENERATED_BLUEPRINTS_PATH;
+  }
+  if (outputPath === DEFAULT_GENERATED_ES_PATH) {
+    return DEFAULT_GENERATED_BLUEPRINTS_ES_PATH;
+  }
+  const file = basename(outputPath);
+  const derivedName = file.includes('.generated.')
+    ? file.replace('.generated.', '.blueprints.generated.')
+    : `${file}.blueprints.json`;
+  return join(dirname(outputPath), derivedName);
+}
+
 export function deriveProfileShell(profile) {
   const experience = Array.isArray(profile.experience) ? profile.experience : [];
   const experienceYears = experience
@@ -228,16 +362,30 @@ export function buildGeneratedProfile({
   syncedPath = DEFAULT_PROFILE_PATH,
   editorialPath = DEFAULT_EDITORIAL_PATH,
   outputPath = DEFAULT_GENERATED_PATH,
+  blueprintsOutputPath,
 } = {}) {
   validateProfileFile(syncedPath);
   const mergedProfile = validateMergedProfile(syncedPath, editorialPath);
   assertNoPersonalEmail(mergedProfile);
+  const { coreProfile, blueprints } = splitProfileBlueprints(mergedProfile);
 
-  const serialized = `${JSON.stringify(mergedProfile, null, 2)}\n`;
-  const existing = existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : null;
-  if (existing !== serialized) {
+  const serializedCore = `${JSON.stringify(coreProfile, null, 2)}\n`;
+  const existingCore = existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : null;
+  if (existingCore !== serializedCore) {
     mkdirSync(dirname(outputPath), { recursive: true });
-    writeFileSync(outputPath, serialized, 'utf8');
+    writeFileSync(outputPath, serializedCore, 'utf8');
+  }
+
+  const resolvedBlueprintsPath = resolveBlueprintsOutputPath(outputPath, blueprintsOutputPath);
+  if (resolvedBlueprintsPath) {
+    const serializedBlueprints = `${JSON.stringify(blueprints, null, 2)}\n`;
+    const existingBlueprints = existsSync(resolvedBlueprintsPath)
+      ? readFileSync(resolvedBlueprintsPath, 'utf8')
+      : null;
+    if (existingBlueprints !== serializedBlueprints) {
+      mkdirSync(dirname(resolvedBlueprintsPath), { recursive: true });
+      writeFileSync(resolvedBlueprintsPath, serializedBlueprints, 'utf8');
+    }
   }
 
   return mergedProfile;
@@ -271,10 +419,12 @@ export function checkGeneratedProfile({
   syncedPath = DEFAULT_PROFILE_PATH,
   editorialPath = DEFAULT_EDITORIAL_PATH,
   outputPath = DEFAULT_GENERATED_PATH,
+  blueprintsOutputPath,
 } = {}) {
   validateProfileFile(syncedPath);
   const expectedProfile = validateMergedProfile(syncedPath, editorialPath);
   assertNoPersonalEmail(expectedProfile);
+  const { coreProfile, blueprints } = splitProfileBlueprints(expectedProfile);
 
   if (!existsSync(outputPath)) {
     throw new Error(
@@ -283,11 +433,28 @@ export function checkGeneratedProfile({
   }
 
   const actualRaw = readFileSync(outputPath, 'utf8');
-  const expectedRaw = `${JSON.stringify(expectedProfile, null, 2)}\n`;
+  const expectedRaw = `${JSON.stringify(coreProfile, null, 2)}\n`;
   if (actualRaw !== expectedRaw) {
     throw new Error(
       `Generated profile at ${outputPath} is out of date. Run "pnpm run build:profile" to regenerate it.`
     );
+  }
+
+  const resolvedBlueprintsPath = resolveBlueprintsOutputPath(outputPath, blueprintsOutputPath);
+  if (resolvedBlueprintsPath) {
+    if (!existsSync(resolvedBlueprintsPath)) {
+      throw new Error(
+        `Generated profile blueprints are missing at ${resolvedBlueprintsPath}. Run "pnpm run build:profile" to generate them.`
+      );
+    }
+
+    const actualBlueprintsRaw = readFileSync(resolvedBlueprintsPath, 'utf8');
+    const expectedBlueprintsRaw = `${JSON.stringify(blueprints, null, 2)}\n`;
+    if (actualBlueprintsRaw !== expectedBlueprintsRaw) {
+      throw new Error(
+        `Generated profile blueprints at ${resolvedBlueprintsPath} are out of date. Run "pnpm run build:profile" to regenerate them.`
+      );
+    }
   }
 
   return expectedProfile;
@@ -332,14 +499,18 @@ export function main(args = process.argv.slice(2)) {
       syncedPath: DEFAULT_PROFILE_PATH,
       editorialPath: DEFAULT_EDITORIAL_ES_PATH,
       outputPath: DEFAULT_GENERATED_ES_PATH,
+      blueprintsOutputPath: DEFAULT_GENERATED_BLUEPRINTS_ES_PATH,
     });
+    const { blueprints: enBlueprints } = splitProfileBlueprints(mergedProfile);
+    const { blueprints: esBlueprints } = splitProfileBlueprints(mergedEsProfile);
+    validateBilingualBlueprintParity(enBlueprints, esBlueprints);
     buildGeneratedProfileShell({
       enProfile: mergedProfile,
       esProfile: mergedEsProfile,
       outputPath: DEFAULT_GENERATED_SHELL_PATH,
     });
     console.log(
-      `Generated validated profile artifacts: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH}, ${DEFAULT_GENERATED_SHELL_PATH} (${mergedProfile.fullName} / ${mergedEsProfile.fullName})`
+      `Generated validated profile artifacts: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH}, ${DEFAULT_GENERATED_BLUEPRINTS_PATH}, ${DEFAULT_GENERATED_BLUEPRINTS_ES_PATH}, ${DEFAULT_GENERATED_SHELL_PATH} (${mergedProfile.fullName} / ${mergedEsProfile.fullName})`
     );
     return mergedProfile;
   }
@@ -350,21 +521,34 @@ export function main(args = process.argv.slice(2)) {
       syncedPath: DEFAULT_PROFILE_PATH,
       editorialPath: DEFAULT_EDITORIAL_ES_PATH,
       outputPath: DEFAULT_GENERATED_ES_PATH,
+      blueprintsOutputPath: DEFAULT_GENERATED_BLUEPRINTS_ES_PATH,
     });
+    const { blueprints: enBlueprints } = splitProfileBlueprints(mergedProfile);
+    const { blueprints: esBlueprints } = splitProfileBlueprints(mergedEsProfile);
+    validateBilingualBlueprintParity(enBlueprints, esBlueprints);
     checkGeneratedProfileShell({
       enProfile: mergedProfile,
       esProfile: mergedEsProfile,
       outputPath: DEFAULT_GENERATED_SHELL_PATH,
     });
     console.log(
-      `Generated profile artifacts are up to date: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH}, ${DEFAULT_GENERATED_SHELL_PATH} (${mergedProfile.fullName})`
+      `Generated profile artifacts are up to date: ${DEFAULT_GENERATED_PATH}, ${DEFAULT_GENERATED_ES_PATH}, ${DEFAULT_GENERATED_BLUEPRINTS_PATH}, ${DEFAULT_GENERATED_BLUEPRINTS_ES_PATH}, ${DEFAULT_GENERATED_SHELL_PATH} (${mergedProfile.fullName})`
     );
     return mergedProfile;
   }
 
   if (args[0] && !args[0].startsWith('--')) {
     const targetPath = resolve(args[0]);
-    const profile = basename(targetPath).includes('.generated.')
+    const targetName = basename(targetPath);
+    if (targetName.includes('.blueprints.generated.')) {
+      const blueprints = validateGeneratedBlueprintsFile(targetPath);
+      assertNoPersonalEmailInBlueprints(blueprints);
+      console.log(
+        `Profile blueprints schema validation passed: ${targetPath} (${Object.keys(blueprints).length} projects)`
+      );
+      return blueprints;
+    }
+    const profile = targetName.includes('.generated.')
       ? validateGeneratedProfileFile(targetPath)
       : validateProfileFile(targetPath);
     console.log(`Profile schema validation passed: ${targetPath} (${profile.fullName})`);
@@ -373,11 +557,14 @@ export function main(args = process.argv.slice(2)) {
 
   const mergedProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_PATH);
   assertNoPersonalEmail(mergedProfile);
+  const { blueprints: enBlueprints } = splitProfileBlueprints(mergedProfile);
   const mergedEsProfile = validateMergedProfile(DEFAULT_PROFILE_PATH, DEFAULT_EDITORIAL_ES_PATH);
   assertNoPersonalEmail(mergedEsProfile);
+  const { blueprints: esBlueprints } = splitProfileBlueprints(mergedEsProfile);
+  validateBilingualBlueprintParity(enBlueprints, esBlueprints);
   deriveProfileShellBundle(mergedProfile, mergedEsProfile);
   console.log(
-    `Profile schema validation passed (synced + merged EN/ES editorial + shell): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
+    `Profile schema validation passed (synced + merged EN/ES editorial + blueprints + shell): ${DEFAULT_PROFILE_PATH} (${mergedProfile.fullName})`
   );
   return mergedProfile;
 }

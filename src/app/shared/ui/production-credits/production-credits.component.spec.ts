@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { WebMcpInspectorService } from '@core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductionCreditsComponent } from './production-credits.component';
 
@@ -91,6 +92,30 @@ describe('ProductionCreditsComponent', () => {
 
     details.open = true;
     expect(() => details.dispatchEvent(new Event('toggle'))).not.toThrow();
+  });
+
+  it('should gate WebMCP trigger aria-controls until the deferred dialog is mounted', () => {
+    const fixture = TestBed.createComponent(TestClassicFooterHostComponent);
+    const inspector = TestBed.inject(WebMcpInspectorService);
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="production-credits-webmcp-btn"]'
+    ) as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-controls')).toBeNull();
+
+    inspector.open();
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-controls')).toBeNull();
+
+    inspector.setDialogMounted(true);
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-controls')).toBe('webmcp-inspector-dialog');
+
+    inspector.setDialogMounted(false);
+    inspector.close(false);
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-controls')).toBeNull();
   });
 
   describe('Cinema Mode #the-end auto-scroll clamping', () => {

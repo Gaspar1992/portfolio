@@ -618,11 +618,33 @@ describe('audit-cross-loop-budgets', () => {
   });
 
   it('resolves base_sha and writes GITHUB_OUTPUT for pull_request, merge_group, and push', async () => {
+    const staleBaseSha = '1111111111111111111111111111111111111111';
+    const mergeFirstParentSha = '7a3357e111111111111111111111111111111111';
+    const mergeSecondParentSha = '7a2a176222222222222222222222222222222222';
+
+    // Non-merge checkout -> falls back to pull_request.base.sha
     expect(
-      resolveBaseShaFromEvent('pull_request', {
-        pull_request: { base: { sha: '1111111111111111111111111111111111111111' } },
-      })
-    ).toBe('1111111111111111111111111111111111111111');
+      resolveBaseShaFromEvent(
+        'pull_request',
+        { pull_request: { base: { sha: staleBaseSha } } },
+        { resolveGitRef: () => '' }
+      )
+    ).toBe(staleBaseSha);
+
+    // Synthetic merge commit (HEAD^2 exists) -> resolves HEAD^1 instead of stale pull_request.base.sha
+    const mergeResolver = (ref) => {
+      if (ref === 'HEAD^1') return mergeFirstParentSha;
+      if (ref === 'HEAD^2') return mergeSecondParentSha;
+      return '';
+    };
+    expect(
+      resolveBaseShaFromEvent(
+        'pull_request',
+        { pull_request: { base: { sha: staleBaseSha } } },
+        { resolveGitRef: mergeResolver }
+      )
+    ).toBe(mergeFirstParentSha);
+
     expect(
       resolveBaseShaFromEvent('merge_group', {
         merge_group: { base_sha: '2222222222222222222222222222222222222222' },
@@ -660,6 +682,157 @@ describe('audit-cross-loop-budgets', () => {
       expect(written).toContain(
         'urgent_fix_bypass_reason=Commit trailer "Bypass-Bundle-Budget: urgent-fix"'
       );
+
+      // pull_request with synthetic merge commit writes HEAD^1 to GITHUB_OUTPUT
+      const prOutputPath = join(tempDir, 'pr-github-output.txt');
+      const prContext = await resolveCiAuditContext({
+        env: {},
+        eventName: 'pull_request',
+        eventPayload: {
+          pull_request: {
+            number: 196,
+            base: { sha: staleBaseSha },
+            labels: [],
+          },
+        },
+        resolveGitRef: mergeResolver,
+        githubOutputPath: prOutputPath,
+        checkGitTrailer: false,
+      });
+
+      expect(prContext.baseSha).toBe(mergeFirstParentSha);
+      expect(prContext.urgentFixBypass).toBe(false);
+      const prWritten = readFileSync(prOutputPath, 'utf8');
+      expect(prWritten).toContain(`base_sha=${mergeFirstParentSha}`);
+      expect(prWritten).toContain('urgent_fix_bypass=false');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves merge_group urgent-fix bypass via Compare API and preserves commit trailer fallback', async () => {
+    const baseSha = '2222222222222222222222222222222222222222';
+    const headSha = 'c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
+    const compareUrl = `https://api.github.com/repos/Gaspar1992/portfolio/compare/${baseSha}...${headSha}`;
+    const pr240Url = 'https://api.github.com/repos/Gaspar1992/portfolio/pulls/240';
+
+    const compareFetch = vi.fn(async (url) => {
+      if (url === compareUrl) {
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              commits: [{ sha: 'abc1234', commit: { message: 'fix: p0 hotfix (#240)' } }],
+            }),
+        };
+      }
+      if (url === pr240Url) {
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ number: 240, labels: [{ name: 'urgent-fix' }] }),
+        };
+      }
+      return { ok: false, status: 404, text: async () => '{}' };
+    });
+
+    const bypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: headSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: baseSha,
+          head_sha: headSha,
+          head_ref: 'refs/heads/gh-readonly-queue/main/batch-c3d4e5f',
+          head_commit: { message: 'Merge group for batch' },
+        },
+      },
+      fetchImpl: compareFetch,
+      checkGitTrailer: false,
+    });
+
+    expect(bypass).toEqual({
+      enabled: true,
+      source: 'github-pr-label',
+      reason: 'Referenced PR #240 has label "urgent-fix" (merge_group)',
+    });
+
+    // Commit trailer fallback still works on merge_group when API fails
+    const trailerBypass = await resolveUrgentFixBypass({
+      env: {},
+      eventName: 'merge_group',
+      repository: 'Gaspar1992/portfolio',
+      sha: headSha,
+      token: 'test-token',
+      eventPayload: {
+        merge_group: {
+          base_sha: baseSha,
+          head_sha: headSha,
+          head_commit: { message: 'fix: emergency\n\nBypass-Bundle-Budget: urgent-fix' },
+        },
+      },
+      fetchImpl: vi.fn(async () => ({ ok: false, status: 500, text: async () => '{}' })),
+      checkGitTrailer: false,
+    });
+
+    expect(trailerBypass).toEqual({
+      enabled: true,
+      source: 'commit-trailer',
+      reason: 'Commit trailer "Bypass-Bundle-Budget: urgent-fix"',
+    });
+  });
+
+  it('fails closed when base_sha is set and base-browser-stats.json is missing unless urgentFixBypass is active', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'audit-fail-closed-'));
+    try {
+      const prStats = createBaselineStats();
+      prStats.outputs['main-ABC123.js'].bytes = 320_000; // under 375 kB ceiling
+      const statsPath = join(tempDir, 'browser-stats.json');
+      const missingBasePath = join(tempDir, 'base-browser-stats.json');
+      const summaryPath = join(tempDir, 'step-summary.md');
+      writeFileSync(statsPath, JSON.stringify(prStats), 'utf8');
+
+      // Without urgentFixBypass -> must fail closed when baseSha is present
+      expect(() =>
+        auditCrossLoopBudgets(statsPath, {
+          baseSha: '7a3357e111111111111111111111111111111111',
+          baseStatsPath: missingBasePath,
+          stepSummaryPath: summaryPath,
+          urgentFixBypass: false,
+        })
+      ).toThrow(/\[base-stats-missing\].*7a3357e111111111111111111111111111111111/);
+
+      const failureSummary = readFileSync(summaryPath, 'utf8');
+      expect(failureSummary).toContain('Cross-loop bundle budget audit failed');
+      expect(failureSummary).toContain('[base-stats-missing]');
+
+      // With urgentFixBypass -> allowed to degrade to ceiling-only with explicit warning
+      const warnings = [];
+      const degradedResult = auditCrossLoopBudgets(statsPath, {
+        baseSha: '7a3357e111111111111111111111111111111111',
+        baseStatsPath: missingBasePath,
+        urgentFixBypass: true,
+        bypassReason: 'PR #196 has label "urgent-fix"',
+        onWarning: (msg) => warnings.push(msg),
+      });
+
+      expect(degradedResult.ok).toBe(true);
+      expect(degradedResult.initialBundle.mode).toBe('ceiling-only');
+      expect(degradedResult.initialBundle.degradedReason).toContain('base-stats-not-found');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('7a3357e111111111111111111111111111111111');
+      expect(warnings[0]).toContain('urgent-fix');
+
+      // Initial push with ZERO_GIT_SHA (no base) -> keeps ceiling-only validation without failing
+      const initialPushResult = auditCrossLoopBudgets(statsPath, {
+        baseSha: ZERO_GIT_SHA,
+        baseStatsPath: missingBasePath,
+        urgentFixBypass: false,
+      });
+      expect(initialPushResult.ok).toBe(true);
+      expect(initialPushResult.initialBundle.mode).toBe('ceiling-only');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -678,5 +851,65 @@ describe('audit-cross-loop-budgets', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it('configures exact-SHA base bundle stats caching in .github/workflows/tests.yml', () => {
+    const testsWorkflow = readFileSync(
+      join(process.cwd(), '.github', 'workflows', 'tests.yml'),
+      'utf8'
+    );
+
+    const bundleAuditStart = testsWorkflow.indexOf('  bundle-audit:');
+    const e2eTestsStart = testsWorkflow.indexOf('  e2e-tests:');
+    expect(bundleAuditStart).toBeGreaterThan(-1);
+    expect(e2eTestsStart).toBeGreaterThan(bundleAuditStart);
+
+    const bundleAuditSection = testsWorkflow.slice(bundleAuditStart, e2eTestsStart);
+
+    // Permissions remain least-privilege
+    expect(bundleAuditSection).toContain('contents: read');
+    expect(bundleAuditSection).toContain('pull-requests: read');
+
+    // SHA-pinned actions/cache/restore and actions/cache/save
+    expect(bundleAuditSection).toMatch(
+      /uses:\s*actions\/cache\/restore@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+/
+    );
+    expect(bundleAuditSection).toMatch(
+      /uses:\s*actions\/cache\/save@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+/
+    );
+
+    // Exact SHA keys with schema version prefix and no restore-keys fallback
+    expect(bundleAuditSection).toContain(
+      'key: bundle-base-stats-v1-${{ runner.os }}-${{ steps.audit_context.outputs.base_sha }}'
+    );
+    expect(bundleAuditSection).toContain(
+      'key: bundle-base-stats-v1-${{ runner.os }}-${{ github.sha }}'
+    );
+    expect(bundleAuditSection).not.toContain('restore-keys:');
+
+    // All cache restore/save steps share the exact same path so @actions/cache version hashes match
+    const cachePaths = [
+      ...bundleAuditSection.matchAll(/^\s+path:\s*(\$\{\{\s*runner\.temp\s*\}\}\/[^\s]+)$/gm),
+    ].map((match) => match[1]);
+    expect(cachePaths).toEqual([
+      '${{ runner.temp }}/base-browser-stats.json',
+      '${{ runner.temp }}/base-browser-stats.json',
+      '${{ runner.temp }}/base-browser-stats.json',
+    ]);
+
+    // Fallback base checkout and build are gated on cache miss and fail closed unless urgent_fix_bypass is active
+    const gatedMatches = bundleAuditSection.match(
+      /if:\s*steps\.audit_context\.outputs\.base_sha != '' && steps\.base_stats_cache\.outputs\.cache-hit != 'true'/g
+    );
+    expect(gatedMatches?.length).toBeGreaterThanOrEqual(2);
+    const failClosedMatches = bundleAuditSection.match(
+      /continue-on-error:\s*\$\{\{\s*steps\.audit_context\.outputs\.urgent_fix_bypass == 'true'\s*\}\}/g
+    );
+    expect(failClosedMatches?.length).toBe(2);
+
+    // Push-to-main/develop head stats save
+    expect(bundleAuditSection).toContain(
+      "github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')"
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -158,6 +159,8 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   private briefResetTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private briefAnnounceTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private idleProfileCallbackId: number | null = null;
+  private idleProfileTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isDestroyed = false;
 
   protected readonly cvPathEn = CV_PATH_EN;
@@ -201,6 +204,11 @@ export class App {
       (m) => m.PlaybillDossierComponent
     )
   );
+  protected readonly webMcpInspectorRetry = new DeferredViewRetry(() =>
+    import('@shared/ui/web-mcp-inspector/web-mcp-inspector-modal.component').then(
+      (m) => m.WebMcpInspectorModalComponent
+    )
+  );
 
   constructor() {
     effect(() => {
@@ -216,10 +224,18 @@ export class App {
         void this.registerWebMcpTools();
       }
 
+      afterNextRender(() => {
+        this.scheduleIdleProfileHydration();
+      });
+
       effect(() => {
-        if (this.prefetchedSections().size > 0) {
+        const prefetched = this.prefetchedSections();
+        if (prefetched.size > 0) {
           untracked(() => {
             this.requestFullProfileForHydration();
+            if (prefetched.has('projects')) {
+              this.requestProjectBlueprintsForHydration();
+            }
           });
         }
       });
@@ -228,6 +244,7 @@ export class App {
         if (this.isPrinting()) {
           untracked(() => {
             this.requestFullProfileForHydration();
+            this.requestProjectBlueprintsForHydration();
           });
         }
       });
@@ -268,6 +285,7 @@ export class App {
     this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
       this.clearBriefTimers();
+      this.clearIdleProfileSchedule();
     });
   }
 
@@ -326,6 +344,10 @@ export class App {
     this.playbillService.close();
   }
 
+  protected closeWebMcpInspector(): void {
+    this.webMcpInspector.close();
+  }
+
   protected retryReelIndex(): void {
     void this.reelIndexRetry.retry();
   }
@@ -338,7 +360,11 @@ export class App {
     void this.playbillRetry.retry();
   }
 
-  protected modalFallback(v: 'kb' | 'pb', m: 'loading' | 'error') {
+  protected retryWebMcpInspector(): void {
+    void this.webMcpInspectorRetry.retry();
+  }
+
+  protected modalFallback(v: 'kb' | 'pb' | 'wm', m: 'loading' | 'error') {
     const c = this.copy();
     if (v === 'kb') {
       return {
@@ -349,6 +375,20 @@ export class App {
         desc: m === 'loading' ? c.keyboardShortcuts.loadingDialog : '',
         close: c.keyboardShortcuts.closeLabel,
         trigger: this.keyboardToggleEl(),
+      };
+    }
+    if (v === 'wm') {
+      return {
+        id: 'webmcp-inspector-dialog',
+        prefix: 'webmcp-inspector-defer',
+        kicker: c.webMcpInspector.kicker,
+        title: c.webMcpInspector.dialogErrorTitle,
+        desc:
+          m === 'loading'
+            ? c.webMcpInspector.loadingDialog
+            : c.webMcpInspector.dialogErrorDescription,
+        close: c.webMcpInspector.closeAriaLabel,
+        trigger: this.webMcpInspector.triggerElement(),
       };
     }
     return {
@@ -362,13 +402,15 @@ export class App {
     };
   }
 
-  protected onModalRetry(view: 'kb' | 'pb'): void {
+  protected onModalRetry(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.retryKeyboardShortcuts();
+    else if (view === 'wm') this.retryWebMcpInspector();
     else this.retryPlaybill();
   }
 
-  protected onModalClose(view: 'kb' | 'pb'): void {
+  protected onModalClose(view: 'kb' | 'pb' | 'wm'): void {
     if (view === 'kb') this.closeKeyboardPanel();
+    else if (view === 'wm') this.closeWebMcpInspector();
     else this.closePlaybill();
   }
 
@@ -392,11 +434,59 @@ export class App {
   }
 
   private requestFullProfileForHydration(): void {
+    this.clearIdleProfileSchedule();
     if (this.profileService.requestFullProfile) {
       this.profileService.requestFullProfile();
     } else {
       void this.profileService.ensureFullProfileLoaded?.().catch(() => {
         // Deferred sections or explicit loadProfile() can retry later
+      });
+    }
+  }
+
+  private scheduleIdleProfileHydration(): void {
+    if (this.isDestroyed || typeof window === 'undefined') {
+      return;
+    }
+
+    const run = (): void => {
+      this.idleProfileCallbackId = null;
+      this.idleProfileTimeoutId = null;
+      if (this.isDestroyed) {
+        return;
+      }
+      this.requestFullProfileForHydration();
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      this.idleProfileCallbackId = idleWindow.requestIdleCallback(() => run(), { timeout: 2000 });
+    } else {
+      this.idleProfileTimeoutId = setTimeout(run, 200);
+    }
+  }
+
+  private clearIdleProfileSchedule(): void {
+    if (this.idleProfileCallbackId !== null && typeof window !== 'undefined') {
+      const idleWindow = window as Window & { cancelIdleCallback?: (handle: number) => void };
+      idleWindow.cancelIdleCallback?.(this.idleProfileCallbackId);
+      this.idleProfileCallbackId = null;
+    }
+    if (this.idleProfileTimeoutId !== null) {
+      clearTimeout(this.idleProfileTimeoutId);
+      this.idleProfileTimeoutId = null;
+    }
+  }
+
+  private requestProjectBlueprintsForHydration(): void {
+    if (this.profileService.requestProjectBlueprints) {
+      this.profileService.requestProjectBlueprints();
+    } else {
+      void this.profileService.ensureProjectBlueprintsLoaded?.().catch(() => {
+        // Projects section or explicit load can retry later
       });
     }
   }
